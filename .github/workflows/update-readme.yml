@@ -62,6 +62,7 @@ jobs:
             fi
           done
           echo "" >> README.md
+          echo "---" >> README.md
 
           # 3. RECENT UPLOADS (Added - Fail yang baru masuk repo)
           echo "### ⬆️ RECENT UPLOADS (5 Terakhir):" >> README.md
