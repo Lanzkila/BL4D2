@@ -27,44 +27,40 @@ jobs:
           echo "" >> README.md
           echo "### 🕒 TERAKHIR DISIMPAN: \`$(TZ='Asia/Kuala_Lumpur' date +'%d-%m-%Y %H:%M:%S')\`" >> README.md
           echo "" >> README.md
-
-          # Cari hanya fail L4D2, abaikan folder dan file README
-          shopt -s globstar nullglob
-          FILES=(**/*.{sav,cfg,txt})
-          COUNT=${#FILES[@]}
-          echo "### 📊 JUMLAH FAIL DITEMUI: \`$COUNT\`" >> README.md
           echo "</div>" >> README.md
           echo "" >> README.md
           echo "---" >> README.md
 
           get_time() { TZ='Asia/Kuala_Lumpur' date -r "$1" +'%d-%m-%Y %H:%M:%S'; }
 
-          # 2. RECENT UPDATES (Fail yang diubah suai)
-          echo "### 🕒 RECENT UPDATES (5 Terakhir):" >> README.md
-          ls -t **/*.{sav,cfg,txt} 2>/dev/null | head -n 5 | while read -r f; do
-             echo "- 🔄 \`$f\` - [$(get_time "$f")]" >> README.md
+          # 2. RECENT UPLOADS (Fail baru ditambah)
+          echo "### ⬆️ RECENT UPLOADS (5 Terakhir):" >> README.md
+          git log --diff-filter=A --name-only --pretty=format: -- '**/*.sav' '**/*.cfg' '**/*.txt' | grep . | awk '!x[$0]++' | head -n 5 | while read -r f; do
+            if [ -f "$f" ]; then
+              echo "- 🚀 \`$f\` - [$(get_time "$f")]" >> README.md
+            fi
           done
           echo "" >> README.md
 
-          # 3. RECENT ADDED FOLDERS (Slot khas untuk folder yang ada file baru)
+          # 3. RECENT UPDATES (Fail sedia ada yang diubah)
+          echo "### 🕒 RECENT UPDATES (5 Terakhir):" >> README.md
+          git log --diff-filter=M --name-only --pretty=format: -- '**/*.sav' '**/*.cfg' '**/*.txt' | grep . | awk '!x[$0]++' | head -n 5 | while read -r f; do
+             if [ -f "$f" ]; then
+                echo "- 🔄 \`$f\` - [$(get_time "$f")]" >> README.md
+             fi
+          done
+          echo "" >> README.md
+
+          # 4. RECENT ADDED FOLDERS (Folder baharu dikesan)
           echo "### 📂 RECENT ADDED FOLDERS (5 Terakhir):" >> README.md
-          # Cari folder yang paling baru ada file .sav/.cfg/.txt
-          find . -type f \( -name "*.sav" -o -name "*.cfg" -o -name "*.txt" \) -printf '%T@ %h\n' | sort -nr | cut -d' ' -f2- | awk '!x[$0]++' | head -n 5 | while read -r dir; do
-             echo "- 📁 \`$dir\`" >> README.md
+          # Mencari folder yang paling baru dicipta
+          find . -type d \( -name "*" ! -name "." ! -name ".git" ! -name ".github" \) -printf '%T@ %p\n' | sort -nr | cut -d' ' -f2- | head -n 5 | while read -r dir; do
+             # Buang './' supaya nampak bersih
+             clean_dir=$(echo "$dir" | sed 's|^\./||')
+             echo "- 📁 \`$clean_dir\`" >> README.md
           done
           echo "" >> README.md
           
-          # 4. FULL INVENTORY
-          echo "#### 📄 FULL INVENTORY:" >> README.md
-          if [ $COUNT -eq 0 ]; then
-            echo "- ⚠️ Kosong." >> README.md
-          else
-            for f in "${FILES[@]}"; do
-              echo "- ✅ \`$f\` - [$(get_time "$f")]" >> README.md
-            done
-          fi
-          
-          echo "" >> README.md
           echo "---" >> README.md
           echo "<div align='center'>_Safehouse anda selamat dalam peti besi_ 🌚</div>" >> README.md
 
