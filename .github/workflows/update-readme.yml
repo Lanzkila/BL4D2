@@ -1,0 +1,79 @@
+name: Update L4D2 Vault README
+
+on:
+  push:
+    paths:
+      - '**/*.sav'
+      - '**/*.cfg'
+      - '**/*.txt'
+  workflow_dispatch:
+
+jobs:
+  update-readme:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write 
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Update README Content
+        run: |
+          # 1. Header & Status
+          echo "<div align='center'>" > README.md
+          echo "# 🧟 L4D2 BACKUP VAULT 🔫" >> README.md
+          echo "**Status:** _Sistem Pertahanan Safehouse Aktif_ 🛡️" >> README.md
+          echo "" >> README.md
+          echo "### 🕒 TERAKHIR DISIMPAN: \`$(TZ='Asia/Kuala_Lumpur' date +'%d-%m-%Y %H:%M:%S')\`" >> README.md
+          echo "" >> README.md
+
+          shopt -s globstar nullglob
+          FILES=(**/*.sav **/*.cfg **/*.txt)
+          COUNT=${#FILES[@]}
+          echo "### 📊 JUMLAH FAIL: \`$COUNT\`" >> README.md
+          echo "</div>" >> README.md
+          echo "" >> README.md
+          echo "---" >> README.md
+
+          # FUNGSI MASA
+          get_time() { TZ='Asia/Kuala_Lumpur' date -r "$1" +'%d-%m-%Y %H:%M:%S'; }
+
+          # 2. RECENT UPDATES (5 Terakhir berdasarkan tarikh ubah suai fail)
+          echo "### 🕒 RECENT UPDATES (5 Terakhir):" >> README.md
+          echo "" >> README.md
+          ls -t **/*.{sav,cfg,txt} 2>/dev/null | head -n 5 | while read -r f; do
+             echo "- 🔄 \`$f\` ($(du -sh "$f" | cut -f1)) - [$(get_time "$f")]" >> README.md
+          done
+          echo "" >> README.md
+
+          # 3. RECENT UPLOADS (5 Terakhir berdasarkan git log)
+          echo "### ⬆️ RECENT UPLOADS (5 Terakhir):" >> README.md
+          echo "" >> README.md
+          git log --diff-filter=A --name-only --pretty=format: -- '**/*.sav' '**/*.cfg' '**/*.txt' | grep . | awk '!x[$0]++' | head -n 5 | while read -r f; do
+            if [ -f "$f" ]; then
+              echo "- 🚀 \`$f\` ($(du -sh "$f" | cut -f1)) - [$(get_time "$f")]" >> README.md
+            fi
+          done
+          
+          # 4. FULL INVENTORY
+          echo "" >> README.md
+          echo "#### 📄 FULL INVENTORY:" >> README.md
+          if [ $COUNT -eq 0 ]; then
+            echo "- ⚠️ Kosong." >> README.md
+          else
+            for f in "${FILES[@]}"; do
+              echo "- ✅ \`$f\` ($(du -sh "$f" | cut -f1)) - [$(get_time "$f")]" >> README.md
+            done
+          fi
+          
+          echo "" >> README.md
+          echo "---" >> README.md
+          echo "<div align='center'>_Safehouse anda selamat dalam peti besi_ 🌚</div>" >> README.md
+
+      - name: Commit & Push
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "github-actions[bot]"
+          git add README.md
+          git diff --quiet && git diff --staged --quiet || (git commit -m "L4D2 Vault: Updated release & sidebar [skip ci]" && git push)
