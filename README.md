@@ -12,9 +12,10 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Population Editor/gamedata/l4d_population_editor.txt` (4.0K)
 - 🚀 `Standalone/Population Editor/data/l4d_population_editor.cfg` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1`
+### 📊 TOTAL FILES TRACKED: `2`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
