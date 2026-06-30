@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Glow/itemg.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Glow/shealth.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Glow/special.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Glow/survivor.nut` (4.0K)
 - 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/alarmcar.nut` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/barrel.nut` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/boomer.nut` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/charger.nut` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/common.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `76`
+### 📊 TOTAL FILES TRACKED: `80`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
