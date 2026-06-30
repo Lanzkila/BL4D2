@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `30-06-2026 21:40`
+### 🕒 LAST UPDATE: `30-06-2026 21:41`
 </div>
 
 ---
@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Standalone/Kirin Better/Scripts/weapon_autoshotgun.txt` (8.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/weapon_chainsaw.txt` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/weapon_defibrillator.txt` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/weapon_grenade_launcher.txt` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/weapon_hunting_rifle.txt` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/adrenaline.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/bilebomb.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/chainsaw.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/defib.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/devlosglm60fix.nut` (20K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `38`
+### 📊 TOTAL FILES TRACKED: `55`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
