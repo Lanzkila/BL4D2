@@ -1,0 +1,6 @@
+Convars.SetValue("z_gun_swing_coop_max_penalty", 16)
+Convars.SetValue("z_gun_swing_coop_min_penalty", 16)
+Convars.SetValue("z_gun_swing_interval", 0.5)
+Convars.SetValue("z_gun_range", 90)
+Convars.SetValue("z_gun_damage", 20)
+Convars.SetValue("z_charger_allow_shove", 0)

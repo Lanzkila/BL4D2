@@ -1,0 +1,7 @@
+Convars.SetValue("pipe_bomb_shake_amplitude", 80)
+Convars.SetValue("pipe_bomb_shake_radius", 750)
+Convars.SetValue("pipe_bomb_timer_duration", 12)
+Convars.SetValue("pipe_bomb_beep_interval_delta", 0.02)
+Convars.SetValue("pipe_bomb_initial_beep_interval", 0.66)
+Convars.SetValue("ammo_pipebomb_max", 1)
+Convars.SetValue("director_pipe_bomb_density", 1.5)
