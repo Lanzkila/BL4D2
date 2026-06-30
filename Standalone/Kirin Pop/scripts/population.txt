@@ -1,0 +1,1421 @@
+Population
+{
+	//------------------------------------------------------------------------
+	// Areas are defined in the map or the nav file.  Right now we're using
+	// nav place names.  If no place name is used, we look for 'default'.
+	// Populations are lists of models, with percentages adding up to 100.
+	// Model names should be specified without the .mdl extension, and
+	// without the directory name (this assumes all infected models are in
+	// models/infected).
+
+	
+
+	//------------------------------------------------------------------------
+	default
+    {
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+    }
+
+
+	defaultcemetery
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+
+
+	defaultmilltown
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+	defaultmilltown_mob
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+
+	defaultsugarmill
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+	defaultsugarmill_mob
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+	defaultmilltown_rain
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+	defaultmilltown_rain_mob
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+
+	defaultsugarmill_rain
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+	defaultsugarmill_rain_mob
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+	
+	// C3 
+	//------------------------------------------------------------------------
+	defaultswamp
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+		deepswamp
+		{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		}
+
+	//Urban Populations and sub-populations
+	//------------------------------------------------------------------------
+	defaulturban
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+		//------------------------------------------------------------------------
+		police
+		{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		}
+
+		//------------------------------------------------------------------------
+		maintenance
+		{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		}
+
+		//------------------------------------------------------------------------
+		hospitalgrounds
+		{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		}
+
+
+
+	//------------------------------------------------------------------------
+	hospital
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+		//------------------------------------------------------------------------
+		hospitalconstruction
+		{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		}
+
+
+
+	//------------------------------------------------------------------------
+	airport
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+	
+		//------------------------------------------------------------------------
+		airportfinale
+		{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		}
+	
+
+
+
+	//Rural Populations and sub-populations
+	//------------------------------------------------------------------------
+	defaultrural
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+
+	//Adding CEDA for Campaign 5
+	//------------------------------------------------------------------------
+	crescentcity
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+		busstation
+                {
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		}
+
+
+	//Minimizing the types for memory
+	//------------------------------------------------------------------------
+	frenchquarter
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+		ceda
+		{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		}
+
+	//Adding CEDA guys to Campaign 1
+	//------------------------------------------------------------------------
+	c1streets
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+
+	//Adding Clown guys to Campaign 2
+	//------------------------------------------------------------------------
+	whisperingoaks
+       {
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+	//Minimizing the types for memory in c3m1
+	//------------------------------------------------------------------------
+	gatorpark
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+
+	//------------------------------------------------------------------------
+	// random zombie type spawned at the church after the mini-finale
+	church
+    {
+    hunter      10
+    smoker      10
+    boomer      10
+    charger     15
+    jockey      15
+    spitter     15
+    witch       10
+    witch_bride 10
+    tank        5
+    }
+
+
+
+//------------------------------------------------------------------------
+//------------------------------------------------------------------------
+//		CAMPAIGN 6
+//------------------------------------------------------------------------
+//------------------------------------------------------------------------
+
+	riverbank
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		
+		survivor_biker_light	0
+		survivor_teenangst_light	0
+	}
+		riverbank_police
+		{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		}
+
+		riverbank_wedding
+		{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		}
+
+
+	redlight
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+	redlight_bikers
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+	port
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+		
+		survivor_teenangst	0
+		survivor_biker	0
+		survivor_manager 0
+	}
+
+
+
+//------------------------------------------------------------------------
+
+	zoo
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+	smoker
+	{
+		smoker	100
+	}
+
+	hunter
+	{
+		hunter	100
+	}
+
+	boomer
+	{
+		boomer	100
+	}
+
+	tank
+	{
+		tank	100
+	}
+
+	witch
+	{
+		witch	100
+	}
+
+	witch_bride
+	{
+		witch_bride 100
+	}
+	
+	jockey
+	{
+		jockey	100
+	}
+
+	charger
+	{
+		charger	100
+	}
+	spitter
+	{
+		spitter	100
+	}
+
+	new_special
+	{
+		jockey	33
+		charger	33
+		spitter	34
+	}
+
+	//------------------------------------------------------------------------
+	// River Populations and sub-populations
+	//------------------------------------------------------------------------
+	river
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+	
+	// tank spawned trapped in train car in the docks map
+	river_docks_trap
+	{
+		tank	100
+	}
+
+	riverintro
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+
+	riverarena
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		common_male_riot                 1
+
+
+	}
+	
+	riveratrium
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		ccommon_male_riot                 1
+
+
+	}
+	
+	riverfreighter
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		ccommon_male_riot                 1
+
+
+	}
+
+	riverport
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		ccommon_male_riot                 1
+
+
+	}
+	
+	//------------------------------------------------------------------------
+	hospital_test
+	{
+		common_patient_male01_l4d2	100
+	}
+	//------------------------------------------------------------------------
+	//Lighthouse Populations and sub-populations
+	//------------------------------------------------------------------------
+	junkyardrural_l4d1
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		ccommon_male_riot                 1
+
+
+	}
+
+	junkyard_l4d1
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		ccommon_male_riot                 1
+
+
+	}
+
+	junkyardroad_l4d1
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		ccommon_male_riot                 1
+
+
+	}
+
+	estuary_l4d1
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		ccommon_male_riot                 1
+
+
+	}
+
+	lighthouserural_l4d1
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		ccommon_male_riot                 1
+
+
+	}
+
+	lighthouse_l4d1
+	{
+		common_male_tshirt_cargos	1
+		common_female_formal	1
+		common_male_formal	1
+		common_female_tankTop_jeans	1
+		common_female_tshirt_skirt	1 
+        common_male_roadcrew            1
+        common_female_nurse01    1
+        common_male_tankTop_jeans_rain	1
+		common_female_tankTop_jeans_rain 1
+		common_military_male01       1
+        common_male_mud                 1
+        common_worker_male01 1
+		common_police_male01 1
+		common_female_tshirt_skirt_swamp 1
+        common_male_ceda                 1
+        common_male_pilot           1
+        common_male_biker	             1
+		common_male_fallen_survivor      1
+        common_male_clown                1
+		common_male_jimmy                1
+		ccommon_male_riot                 1 
+
+
+	}
+	
+}
