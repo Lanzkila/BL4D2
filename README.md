@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `30-06-2026 21:42`
+### 🕒 LAST UPDATE: `30-06-2026 21:45`
 </div>
 
 ---
@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Standalone/Kirin Better/addoninfo.txt` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/adrenaline.nut` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/bilebomb.nut` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/chainsaw.nut` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/defib.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/alarmcar.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/barrel.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/boomer.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/charger.nut` (4.0K)
+- 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/common.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `56`
+### 📊 TOTAL FILES TRACKED: `76`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
