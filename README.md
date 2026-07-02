@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `02-07-2026 08:28`
+### 🕒 LAST UPDATE: `02-07-2026 08:29`
 </div>
 
 ---
@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `EMS/kirin crash/evericemod/super_tanks/general_setting.txt` (4.0K)
+- 🚀 `EMS/kirin crash/evericemod/super_tanks/tank_power_setting.txt` (8.0K)
+- 🚀 `EMS/kirin crash/evericemod/super_tanks/tank_setting.txt` (12K)
 - 🚀 `EMS/kirin crash/cncsuperweapons/modsetting.txt` (4.0K)
 - 🚀 `EMS/gnome turret/gnome turret.txt` (4.0K)
-- 🚀 `EMS/gnome turret/virtual inventory/gnome virtual inventory.txt` (4.0K)
-- 🚀 `EMS/kirin crash/bridge_settings.nut` (4.0K)
-- 🚀 `EMS/kirin crash/gas_settings.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `211`
+### 📊 TOTAL FILES TRACKED: `214`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
