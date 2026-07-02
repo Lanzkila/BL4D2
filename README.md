@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `02-07-2026 08:03`
+### 🕒 LAST UPDATE: `02-07-2026 08:04`
 </div>
 
 ---
@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Standalone/Kirin Mutation/Missions/l4d2_tanksplayground.txt` (4.0K)
-- 🚀 `Standalone/Kirin Mutation/addoninfo.txt` (4.0K)
-- 🚀 `Standalone/Kirin Mutation/l4d2_tanksplayground_readme.txt` (16K)
-- 🚀 `Standalone/Kirin Variety Scripts/Scripts/Vscripts/spvslibs/sp_abilities.nut` (96K)
-- 🚀 `Standalone/Kirin Variety Scripts/Scripts/Vscripts/spvslibs/sp_config.nut` (28K)
+- 🚀 `Standalone/Kirin Mutation/Modes/povl.txt` (4.0K)
+- 🚀 `Standalone/Kirin Mutation/Modes/povlex.txt` (4.0K)
+- 🚀 `Standalone/Kirin Mutation/Modes/povlexgibfest.txt` (4.0K)
+- 🚀 `Standalone/Kirin Mutation/Modes/povlexl4d1.txt` (4.0K)
+- 🚀 `Standalone/Kirin Mutation/Modes/povll4d1.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `172`
+### 📊 TOTAL FILES TRACKED: `186`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
