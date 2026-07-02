@@ -2,12 +2,13 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `02-07-2026 09:53`
+### 🕒 LAST UPDATE: `02-07-2026 18:13`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📝 `Standalone/Kirin Pop/scripts/population.txt` (28K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
