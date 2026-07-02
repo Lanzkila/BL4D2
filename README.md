@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `02-07-2026 08:20`
+### 🕒 LAST UPDATE: `02-07-2026 08:27`
 </div>
 
 ---
@@ -12,9 +12,12 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Standalone/Kirin Mutation/Scripts/Vscripts/l4d2_tanksplayground_dead_players.nut` (4.0K)
+- 🚀 `EMS/kirin crash/bridge_settings.nut` (4.0K)
+- 🚀 `EMS/kirin crash/gas_settings.nut` (4.0K)
+- 🚀 `EMS/kirin crash/plane_settings.nut` (4.0K)
+- 🚀 `EMS/kirin crash/spp_settings.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `204`
+### 📊 TOTAL FILES TRACKED: `208`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
