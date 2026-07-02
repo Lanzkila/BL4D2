@@ -7,7 +7,7 @@ timer.GetScriptScope()["func"] <- function(){
 timer.ConnectOutput("OnTimer", "func")
 EntFire("!self","Enable",null,0,timer)
 
-local glowColor = Vector(124, 252, 0)
+local glowColor = Vector(139, 0, 0)
 local hasLeftSaferoom = false
 
 local function ConvertVectorToInt(vector){
