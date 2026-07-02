@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `EMS/kirin weapon/devlosglm60fix/cfg/reload/gl_reload_enable.txt` (4.0K)
+- 🚀 `EMS/kirin weapon/devlosglm60fix/cfg/reload/m60_reload_enable.txt` (4.0K)
 - 🚀 `EMS/kirin weapon/devlosglm60fix/cfg/drop/m60_drop_enable.txt` (4.0K)
 - 🚀 `EMS/kirin crash/stronguncommon/settings.cfg` (4.0K)
 - 🚀 `EMS/kirin crash/light/muzzle.txt` (4.0K)
-- 🚀 `EMS/kirin crash/light/projectile.txt` (4.0K)
-- 🚀 `EMS/kirin crash/interneted_relentlesswitch/settings.cfg` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `225`
+### 📊 TOTAL FILES TRACKED: `227`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
