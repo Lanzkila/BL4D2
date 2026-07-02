@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `02-07-2026 09:38`
+### 🕒 LAST UPDATE: `02-07-2026 09:43`
 </div>
 
 ---
@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Light Muzzle/Scripts/Vscripts/director_base_addon.nut` (4.0K)
+- 🚀 `Standalone/Light Muzzle/Scripts/Vscripts/light.nut` (8.0K)
+- 🚀 `Standalone/Light Muzzle/Scripts/Vscripts/light_muzzle.nut` (4.0K)
+- 🚀 `Standalone/Light Muzzle/Scripts/Vscripts/shared.nut` (4.0K)
 - 🚀 `Standalone/Kirin Pop/addoninfo.txt` (4.0K)
-- 🚀 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4bots2/automation/versus/l4b_automation_map_default.nut` (4.0K)
-- 🚀 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4bots2/automation/scavenge/l4b_automation_map_default.nut` (4.0K)
-- 🚀 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4bots2/automation/realism/l4b_automation_map_default.nut` (4.0K)
-- 🚀 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4bots2/automation/coop/l4b_automation_map_default.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `432`
+### 📊 TOTAL FILES TRACKED: `436`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
