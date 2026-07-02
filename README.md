@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `sourcemod/scripting/left4dhooks.sp` (60K)
+- 🚀 `sourcemod/scripting/left4dhooks_test.sp` (208K)
 - 🚀 `sourcemod/scripting/l4dd/l4dd_forwards.sp` (232K)
 - 🚀 `sourcemod/scripting/l4dd/l4dd_gamedata.sp` (140K)
 - 🚀 `sourcemod/scripting/l4dd/l4dd_natives.sp` (228K)
-- 🚀 `sourcemod/scripting/l4dd/l4dd_setup.sp` (68K)
-- 🚀 `sourcemod/scripting/l4dd/l4dd_targetfilters.sp` (24K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `332`
+### 📊 TOTAL FILES TRACKED: `334`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
