@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Standalone/Kirin Mutation/Modes/povl.txt` (4.0K)
-- 🚀 `Standalone/Kirin Mutation/Modes/povlex.txt` (4.0K)
-- 🚀 `Standalone/Kirin Mutation/Modes/povlexgibfest.txt` (4.0K)
-- 🚀 `Standalone/Kirin Mutation/Modes/povlexl4d1.txt` (4.0K)
-- 🚀 `Standalone/Kirin Mutation/Modes/povll4d1.txt` (4.0K)
+- 🚀 `Standalone/Kirin Mutation/Scripts/Vscripts/l4d2_tanksplayground_dead_players.nut` (4.0K)
+- 🚀 `Standalone/Kirin Mutation/Scripts/Vscripts/l4d2_tanksplayground_drowned_players.nut` (4.0K)
+- 🚀 `Standalone/Kirin Mutation/Scripts/Vscripts/l4d2_tanksplayground_finale.nut` (4.0K)
+- 🚀 `Standalone/Kirin Mutation/Scripts/Vscripts/l4d2_tanksplayground_night_finale.nut` (4.0K)
+- 🚀 `Standalone/Kirin Mutation/Scripts/Vscripts/povl.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `186`
+### 📊 TOTAL FILES TRACKED: `204`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
