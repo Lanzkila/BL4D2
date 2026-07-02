@@ -1,0 +1,22 @@
+"survivorversus"
+{
+	"base"				"coop"
+	"maxplayers"    		"4"
+	"hasdifficulty"			"1"
+	"singlechapter"			"0"
+	"playercontrolledzombies"	"0"
+	"hasroundlimit"			"0"
+
+	"DisplayTitle"			"Survivor Versus"
+	"Description"			"Fight against different set of survivors"
+	"ShortDescription"		"no needed"
+	"Author"			""
+	"Image"				"vgui/survivorversus"
+ 
+	convar 
+	{
+		hud_deathnotice_threats 1
+		z_tank_footstep_shake_amplitude 0
+		z_tank_footstep_shake_radius 1
+	}
+}

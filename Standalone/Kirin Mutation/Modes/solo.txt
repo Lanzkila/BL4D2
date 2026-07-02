@@ -1,0 +1,19 @@
+"solo"
+{
+	"base"		"coop"
+	"maxplayers"    "1"
+
+	"DisplayTitle"	"Sole Survivor"
+	"ShortDescription"	"Singeplayer Mutation."
+	"Description"	"Singeplayer Mutation, attempt try to blended with Last Man on Earth with Campaign mode."
+
+	"Image"		"maps/any"
+	"Author"	"s10055072"
+
+	convar
+	{
+		//Cvars go here
+		
+	}
+}
+

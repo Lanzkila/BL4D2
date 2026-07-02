@@ -1,0 +1,20 @@
+"rorev"
+{
+	"base"				"coop"
+	"maxplayers"    		"4"
+	"hasdifficulty"			"1"
+	"singlechapter"			"0"
+	"playercontrolledzombies"	"0"
+	"hasroundlimit"			"0"
+
+	"DisplayTitle"			"Rochelle's Revenge"
+	"Description"			"Since 2009, Rochelle has been tagged with being 'the worst Left 4 Dead character'. 100s of videos and mods are dedicated to wishing harm upon her. Even with The Last Stand update she has been unable to escape such title. And now...she's snapped. She used CEDA's experimental cloning technology and formed an army consisting only of herself. Her only goal is to make you feel exactly how she feels."
+	"ShortDescription"		"You shall become Sweet Lincoln's mullet."
+	"Author"			"ChimiChamo"
+	"Image"				"vgui/rorev"
+ 
+	convar 
+	{
+		hud_deathnotice_threats 1
+	}
+}

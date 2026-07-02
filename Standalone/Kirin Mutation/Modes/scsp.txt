@@ -1,0 +1,42 @@
+"scsp"
+{
+	"base"		"scavenge"
+	"maxplayers"    "1"
+	"playercontrolledzombies"	"1"
+	"singlechapter"		"1"
+	"hasroundlimit"		"1"
+	"DisplayTitle"	"Scavenge Single Player"
+	"ShortDescription"	"Play Scavenge mode on Single Player."
+	"Description"	"Play Scavenge mode on Single Player."
+
+	"Image"		"vgui/blog/scavenge"
+	"Author"	"Night Rhapsody"
+
+	convar
+	{
+		"sb_all_bot_game" 1
+		"allow_all_bot_survivor_team" 1
+		"vs_max_team_switches" 99
+		"z_scrimmage_creep_delay" 0
+		"z_scrimmage_creep_rate" 100
+		"z_spawn_safety_range" 200
+		"tongue_miss_delay" 3
+		"tongue_hit_delay" 15
+		"tongue_dropping_to_ground_time" 0.5
+		"tongue_los_forgiveness_time" 1.5
+		"tongue_no_progress_choke_early_delay" 1.0
+		"z_pounce_stumble_radius" 160
+		"z_pounce_damage_interrupt" 150
+		"z_hunter_limit" 2
+		"z_smoker_limit" 2
+		"z_max_stagger_duration" 0.9
+		"sv_alltalk" 0
+		"z_ghost_los_expected_progress" 2000
+		"tongue_choke_damage_amount" 5
+		"tongue_break_from_damage_amount" 300
+		"director_special_initial_spawn_delay_min" 2
+		"director_special_initial_spawn_delay_max" 10
+		//Cvars go here
+	}
+}
+
