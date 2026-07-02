@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `EMS/kirin crash/evericemod/super_tanks/general_setting.txt` (4.0K)
-- 🚀 `EMS/kirin crash/evericemod/super_tanks/tank_power_setting.txt` (8.0K)
-- 🚀 `EMS/kirin crash/evericemod/super_tanks/tank_setting.txt` (12K)
-- 🚀 `EMS/kirin crash/cncsuperweapons/modsetting.txt` (4.0K)
-- 🚀 `EMS/gnome turret/gnome turret.txt` (4.0K)
+- 🚀 `EMS/kirin crash/evericemod/super_tanks/custom_tanks/custom_tank_1.txt` (4.0K)
+- 🚀 `EMS/kirin crash/evericemod/super_tanks/custom_tanks/custom_tank_2.txt` (4.0K)
+- 🚀 `EMS/kirin crash/evericemod/super_tanks/custom_tanks/custom_tank_3.txt` (4.0K)
+- 🚀 `EMS/kirin crash/evericemod/super_tanks/custom_tanks/custom_tank_4.txt` (4.0K)
+- 🚀 `EMS/kirin crash/evericemod/super_tanks/custom_tanks/custom_tank_5.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `214`
+### 📊 TOTAL FILES TRACKED: `219`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
