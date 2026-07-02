@@ -42,16 +42,18 @@ jobs:
           
           # Fungsi Emoji
           get_emoji() {
-            if [[ $1 == *.smx ]]; then echo "🔌";
-            elif [[ $1 == *.sp ]]; then echo "📜";
-            elif [[ $1 == *.vpk ]]; then echo "📦";
-            elif [[ $1 == *.txt ]]; then echo "📝";
-            elif [[ $1 == *.nut ]]; then echo "🔩";
-            elif [[ $1 == *.cfg ]]; then echo "⚙️";
-            elif [[ $1 == *.bat ]]; then echo "🌀";
-            elif [[ $1 == *.zip ]] || [[ $1 == *.rar ]]; then echo "🗜️";
-            elif [[ $1 == *.vtf ]]; then echo "🖼️";
-            else echo "📄"; fi
+           if [[ $1 == *.smx ]]; then echo "🔌";
+           elif [[ $1 == *.sp ]]; then echo "📜";
+           elif [[ $1 == *.vpk ]]; then echo "📦";
+           elif [[ $1 == *.txt ]]; then echo "📝";
+           elif [[ $1 == *.nut ]]; then echo "🔩";
+           elif [[ $1 == *.cfg ]]; then echo "⚙️";
+           elif [[ $1 == *.bat ]]; then echo "🌀";
+           elif [[ $1 == *.zip ]] || [[ $1 == *.rar ]]; then echo "🗜️";
+           elif [[ $1 == *.vtf ]]; then echo "🖼️";
+           elif [[ $1 == *.vdf ]]; then echo "📑";
+           elif [[ $1 == *.inc ]]; then echo "🔗";
+           else echo "📄"; fi
           }
 
           # 2. RECENT UPDATES (5 Terakhir)
