@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `CFG/addonconfig.cfg` (4.0K)
+- 🚀 `CFG/config.cfg` (12K)
 - 🚀 `CFG/sourcemod/Autosaferoom.cfg` (4.0K)
 - 🚀 `CFG/sourcemod/DamageBoost.cfg` (4.0K)
 - 🚀 `CFG/sourcemod/Hellwitch_redo.cfg` (8.0K)
-- 🚀 `CFG/sourcemod/KirinTankRock.cfg` (4.0K)
-- 🚀 `CFG/sourcemod/basevotes.cfg` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `290`
+### 📊 TOTAL FILES TRACKED: `292`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
