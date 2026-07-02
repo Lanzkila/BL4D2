@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `02-07-2026 09:32`
+### 🕒 LAST UPDATE: `02-07-2026 09:34`
 </div>
 
 ---
@@ -12,13 +12,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `sourcemod/metamod.vdf` (4.0K)
-- 🚀 `sourcemod/translations/barricade.phrases.txt` (4.0K)
-- 🚀 `sourcemod/translations/flaregun.phrases.txt` (4.0K)
-- 🚀 `sourcemod/translations/grenades.phrases.txt` (4.0K)
-- 🚀 `sourcemod/translations/l4d_path_to_goal.phrases.txt` (4.0K)
+- 🚀 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4bots2/automation/coop/l4b_automation_map_default.nut` (4.0K)
+- 🚀 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4bots2/automation/coop/l4b_c10m1_caves.nut` (4.0K)
+- 🚀 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4bots2/automation/coop/l4b_c10m2_drainage.nut` (4.0K)
+- 🚀 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4bots2/automation/coop/l4b_c10m3_ranchhouse.nut` (4.0K)
+- 🚀 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4bots2/automation/coop/l4b_c10m4_mainstreet.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `370`
+### 📊 TOTAL FILES TRACKED: `428`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
