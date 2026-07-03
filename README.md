@@ -2,14 +2,14 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `03-07-2026 04:41`
+### 🕒 LAST UPDATE: `03-07-2026 23:47`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
-- 🔩 `Standalone/Kirin Pop/scripts/vscripts/glow.nut` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Pop/scripts/population.txt` (40K) _Updated 
+- 🔩 `Standalone/Kirin Pop/scripts/vscripts/glow.nut` (4.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
