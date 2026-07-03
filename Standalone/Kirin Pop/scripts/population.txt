@@ -546,7 +546,6 @@ defaulturban
    common_male_riot_l4d1 1
 }
 
-//------------------------------------------------------------------------
 police
 {
    common_male_tshirt_cargos 1
@@ -572,7 +571,6 @@ police
    common_male_riot_l4d1 1
 }
 
-//------------------------------------------------------------------------
 maintenance
 {
    common_male_tshirt_cargos 1
@@ -597,6 +595,8 @@ maintenance
    common_female_tshirt_skirt 1
    common_male_riot_l4d1 1
 }
+
+//C8 - No Mercy L4D1 Maps
 //------------------------------------------------------------------------
 hospitalgrounds
 {
@@ -623,7 +623,6 @@ hospitalgrounds
    common_male_riot_l4d1 1
 }
 
-//------------------------------------------------------------------------
 hospital
 {
    common_male_tshirt_cargos 1
@@ -649,7 +648,6 @@ hospital
    common_male_riot_l4d1 1
 }
 
-//------------------------------------------------------------------------
 hospitalconstruction
 {
    common_male_tshirt_cargos 1
@@ -675,6 +673,7 @@ hospitalconstruction
    common_male_riot_l4d1 1
 }
 
+// C11 - Dead Air L4D1 Maps
 //------------------------------------------------------------------------
 airport
 {
@@ -700,8 +699,7 @@ airport
    common_female_tshirt_skirt 1
    common_male_riot_l4d1 1
 }
-	
-//------------------------------------------------------------------------
+
 airportfinale
 {
    common_male_tshirt_cargos 1
@@ -1157,6 +1155,7 @@ port
   survivor_manager 0
 }
 
+// Special populations
 //------------------------------------------------------------------------
 
 zoo
@@ -1237,7 +1236,7 @@ new_special
 }
 
 //------------------------------------------------------------------------
-// River Populations and sub-populations - The Sacrifice
+// River Populations and sub-populations - C7 The Sacrifice
 //------------------------------------------------------------------------
 river
 {
