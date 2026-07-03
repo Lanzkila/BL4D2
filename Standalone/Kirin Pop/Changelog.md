@@ -6,3 +6,4 @@
 ## [3/7/2026] Update Baru
 
 - Ganti warna glow dan penambahan 5 populasi baru.
+- Buang semua garisan command dalam file population.
