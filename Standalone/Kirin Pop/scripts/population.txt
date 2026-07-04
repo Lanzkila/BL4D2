@@ -88,7 +88,7 @@ whisperingoaks
 	common_male_riot 1
 }
 
-// C3 - Swamp Fever
+// Campaign 3 - Swamp Fever
 //------------------------------------------------------------------------
 defaultswamp
 {
@@ -190,7 +190,7 @@ gatorpark
 	common_male_riot 1
 }
 
-// C4 - Hard Rain
+// Campaign 4 - Hard Rain
 //------------------------------------------------------------------------
 defaultmilltown
 {
@@ -392,7 +392,7 @@ defaultsugarmill_rain_mob
 	common_male_riot 1
 }
 
-//Adding CEDA for Campaign 5 - The Parish
+//Adding CEDA and Riot for Campaign 5 - The Parish
 //------------------------------------------------------------------------
 crescentcity
 {
@@ -987,9 +987,9 @@ church
   charger 15
   jockey  15
   spitter 15
+  tank 10
   witch   10
-  witch_bride 10
-  tank 5
+  witch_bride 5
 }
 
 //------------------------------------------------------------------------
