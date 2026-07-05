@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `05-07-2026 00:23`
+### 🕒 LAST UPDATE: `05-07-2026 12:24`
 </div>
 
 ---
@@ -14,13 +14,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `EMS/kirin crash/stronguncommon/Info.txt` (4.0K)
 - 🚀 `Standalone/Kirin Better/Scripts/weapon_vomitjar.txt` (4.0K)
 - 🚀 `Standalone/Kirin Better/Scripts/weapon_ammo_pack.txt` (4.0K)
 - 🚀 `Standalone/Kirin Better/Scripts/weapon_cola_bottles.txt` (4.0K)
 - 🚀 `Standalone/Kirin Better/Scripts/weapon_first_aid_kit.txt` (4.0K)
-- 🚀 `Standalone/Kirin Better/Scripts/weapon_gnome.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `468`
+### 📊 TOTAL FILES TRACKED: `469`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
