@@ -14,13 +14,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Admin System/Scripts/Vscripts/admin_system/entitygroups/admin_alarmcar_group.nut` (16K)
+- 🚀 `Standalone/Admin System/Scripts/Vscripts/admin_system/entitygroups/auto_autoshotgun_group.nut` (4.0K)
+- 🚀 `Standalone/Admin System/Scripts/Vscripts/admin_system/entitygroups/auto_hunting_rifle_group.nut` (4.0K)
+- 🚀 `Standalone/Admin System/Scripts/Vscripts/admin_system/entitygroups/auto_rifle_group.nut` (4.0K)
 - 🚀 `Standalone/Admin System/Scripts/Vscripts/admin_system/vslib.nut` (4.0K)
-- 🚀 `Standalone/Admin System/addoninfo.txt` (4.0K)
-- 🚀 `Standalone/Admin System/Scripts/Vscripts/admin_system.nut` (180K)
-- 🚀 `Standalone/Admin System/Scripts/Vscripts/director_base_addon.nut` (4.0K)
-- 🚀 `Standalone/Admin System/Scripts/Vscripts/scriptedmode_addon.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `476`
+### 📊 TOTAL FILES TRACKED: `480`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
