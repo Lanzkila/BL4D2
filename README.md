@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `07-07-2026 03:33`
+### 🕒 LAST UPDATE: `07-07-2026 03:35`
 </div>
 
 ---
@@ -22,6 +22,6 @@
 - 🚀 `Standalone/Lux's Survivor Legs script/scripts/vscripts/legacy_lux_anims.txt` (96K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `521`
+### 📊 TOTAL FILES TRACKED: `500`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
