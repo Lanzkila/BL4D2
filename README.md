@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `07-07-2026 00:25`
+### 🕒 LAST UPDATE: `07-07-2026 00:41`
 </div>
 
 ---
@@ -15,13 +15,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Lux's Survivor Legs script/scripts/vscripts/director_base_addon.nut` (4.0K)
+- 🚀 `Standalone/Lux's Survivor Legs script/scripts/vscripts/entlegs_scr.nut` (16K)
+- 🚀 `Standalone/Lux's Survivor Legs script/scripts/vscripts/legacy_lux_anims.txt` (96K)
+- 🚀 `Standalone/Lux's Survivor Legs script/scripts/vscripts/vscript_survivor_legs.nut` (40K)
 - 🚀 `Standalone/Ingame Menu/addoninfo.txt` (4.0K)
-- 🚀 `Standalone/Ingame Menu/materials/vgui/ingamemenu/arrow_left_small.vtf` (8.0K)
-- 🚀 `Standalone/Ingame Menu/materials/vgui/ingamemenu/campaignframe.vtf` (132K)
-- 🚀 `Standalone/Ingame Menu/materials/vgui/ingamemenu/digits.vtf` (24K)
-- 🚀 `Standalone/Ingame Menu/materials/vgui/ingamemenu/divider_urik.vtf` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `515`
+### 📊 TOTAL FILES TRACKED: `519`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
