@@ -1,0 +1,19 @@
+"AddonInfo"
+{
+addontitle									"InGame Menu"
+vpkname									"urik_ingamemenu"
+parsedate 1
+version_template				"$vpkdate$"
+addonDescription						"Urik InGame Menu + Timer"
+addonAuthor								"Urik, 众小鬼退散"
+addonAuthorSteamID					""
+addonVersion								"21.0216" 
+addonTagline								""
+addonSteamGroupName				""
+addonURL0								"https://steamcommunity.com/sharedfiles/filedetails/?id=1122605376"
+addonSteamAppID						550
+}
+//credits
+//Urik_Kane - creator
+//Rayman1103 - additional useful features
+//Windows 8 Vector icon pack by icons8 (iconspedia.com)
