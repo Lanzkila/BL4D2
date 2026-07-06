@@ -2,12 +2,13 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `07-07-2026 03:39`
+### 🕒 LAST UPDATE: `07-07-2026 03:56`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- ⚙️ `cfg/sourcemod/KirinBhop.cfg` (4.0K) _Updated 
 - 📝 `Standalone/Modern HUD/addoninfo.txt` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Pop/scripts/population.txt` (40K) _Updated 
 - 🔩 `Standalone/Kirin Pop/scripts/vscripts/glow.nut` (4.0K) _Updated 
