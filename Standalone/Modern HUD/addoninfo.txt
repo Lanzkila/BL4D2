@@ -1,0 +1,11 @@
+"AddonInfo"
+{
+     addonSteamAppID         550    
+     addontitle              "ESC扩展菜单+附加内容"
+     addonversion	           ""
+     addontagline            ""
+     addonauthor             ""
+     addonSteamGroupName     ""
+     addonauthorSteamID      ""
+     addonDescription        ""
+}
