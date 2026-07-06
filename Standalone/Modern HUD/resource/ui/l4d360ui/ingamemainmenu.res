@@ -278,7 +278,7 @@
 			"tall"					"15"
 			"visible"				"1"
 			"enabled"				"1"
-			"labelText"				"Dynamic Crosshair"
+			"labelText"				"DynaCrosshair"
 			"style"					"DefaultButton"
 			"ActivationType"		"1"
 			"OnlyActiveUser"		"1"
