@@ -1,0 +1,32 @@
+"unirain" // Name of the game mode and also the name of the vscript that will automatically load when a game mode is started, either via console or GUI.
+{
+	"base"				"coop" // Game mechanics are inherited from this mode. It can be coop/versus/survival/scavenge/realism or an other mutation. It can also be "none" for novel game modes.
+	"maxplayers"    		"4" // Set the number of players allowed. Allowed values are 1, 4 and 8.
+	"hasdifficulty"			"1" // Sets if difficulty is allowed and if it's displayed next to the mutation name in the lobby screen. (Optional/Partially inheritable)
+	"singlechapter"			"0" // Checks if there is only one level (Used in Survival/Scavenge). (Optional/Inheritable)
+	"playercontrolledzombies"	"0" // Allows/Disallows players to control infected. Setting it to 1 also changes the maximum number of specials to 4 and disables pills conversion.
+	"hasroundlimit"			"0" // Has rounds? (Optional/Inheritable)
+
+	// These settings control how the mode is displayed in the Mutations menu.
+	"DisplayTitle"			"Universal Downpour"
+	"Description"			"The rain has made its way to you, and it sure as hell isn't leaving."
+	"ShortDescription"		"I can't see a damn thing!"
+	"Author"			"ChimiChamo"
+	"Image"				"vgui/unirain" // Normally 512 x 256 pixels
+ 
+	// This is the part where cvars can be added to alter the game mode, this allows hidden cvars as well.
+	convar 
+	{ 
+			"fog_override" 1
+			"fog_enable" 1
+			"fog_startskybox" -10000
+			"fog_endskybox" -10000
+			"fog_enableskybox" 1
+			"fog_color" "20 25 25"        
+			"fog_start" 0
+			"fog_end" 1200
+			"fog_colorskybox" "20 25 25"     
+            "fog_maxdensity" 1      
+            "fog_maxdensityskybox" 1  			
+	}
+}
