@@ -2,12 +2,13 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `07-07-2026 03:56`
+### 🕒 LAST UPDATE: `07-07-2026 22:41`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📝 `EMS/kirin crash/cncsuperweapons/modsetting.txt` (4.0K) _Updated 
 - ⚙️ `cfg/sourcemod/KirinBhop.cfg` (4.0K) _Updated 
 - 📝 `Standalone/Modern HUD/addoninfo.txt` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Pop/scripts/population.txt` (40K) _Updated 
