@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `08-07-2026 17:53`
+### 🕒 LAST UPDATE: `08-07-2026 17:54`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Mutations/EMS Mutations/Dash.nut` (16K)
 - 🚀 `Mutations/Community Mutations/Confogl/scripts/modules.nut` (20K)
 - 🚀 `Mutations/Community Mutations/Confogl/scripts/utils.nut` (8.0K)
 - 🚀 `Mutations/Community Mutations/Confogl/scripts/globaltimers.nut` (4.0K)
 - 🚀 `Mutations/Community Mutations/Confogl/scripts/gamestate_model.nut` (8.0K)
-- 🚀 `Mutations/Community Mutations/Confogl/scripts/globals.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `581`
+### 📊 TOTAL FILES TRACKED: `582`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
