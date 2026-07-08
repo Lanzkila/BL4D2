@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `08-07-2026 18:14`
+### 🕒 LAST UPDATE: `08-07-2026 18:15`
 </div>
 
 ---
@@ -17,13 +17,10 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Cvar List/Abjad/A.txt` (4.0K)
-- 🚀 `Cvar List/Abjad/_.txt` (4.0K)
-- 🚀 `Cvar List/Notes.txt` (4.0K)
 - 🚀 `Mutations/Modes/gamemodes.txt` (16K)
 - 🚀 `Mutations/Modes/modename.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `591`
+### 📊 TOTAL FILES TRACKED: `588`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
