@@ -1,0 +1,42 @@
+============================================================
+SENARAI ARAHAN KONSOL L4D2 (BAHAGIAN 2)
+============================================================
+
+Pencapaian (Achievements)
+* achievement_debug: 0, "cheat", "rep", "cl" (Turn on achievement debug msgs)
+* achievement_disable: 0, "cheat", "rep", "cl" (Turn off achievements)
+* achievement_evaluate: cmd, "cl", "launcher" (Causes failable achievement to be evaluated)
+* achievement_mark_dirty: cmd, "cl", "launcher" (Mark achievement data as dirty)
+* achievement_notification_test: cmd, "cheat", "cl", "launcher" (Test the hud notification UI)
+* achievement_reset: cmd, "cl", "launcher" (Clears specified achievement)
+* achievement_reset_all: cmd, "cl", "launcher" (Clears all achievements)
+* achievement_status: cmd, "cl", "launcher" (Shows status of all achievement)
+* achievement_test_clan_count: cmd, "cl", "launcher" (Determines if specified # of teammates belong to the same clan)
+* achievement_test_friend_count: cmd, "cl", "launcher" (Counts the # of teammates on local player's friends list)
+* achievement_unlock: cmd, "cl", "launcher" (Unlocks achievement)
+* achievement_unlock_all: cmd, "cl", "launcher" (Unlocks all achievements)
+  [Catatan: Perintah ini memerlukan sv_cheats 0 dan bukan dalam non-dev mode]
+
+Adrenaline & Ammo
+* adrenaline_backpack_speedup: 0.5, "cheat", "rep", "cl" (Percent of backpack item use duration with Adrenaline)
+* adrenaline_duration: 15.0f, "cheat", "rep", "cl"
+* adrenaline_health_buffer: 25, "cheat", "rep", "cl"
+* adrenaline_revive_speedup: 0.5, "sv", "cheat" (Percent of revive duration with Adrenaline)
+* adrenaline_run_speed: 260, "cheat", "rep", "cl"
+* ammo_turret_tank_damage: 40, "rep", "cl", "launcher" (Turret damage per shot against tanks)
+
+AI & Debugging
+* ai_debug_los: 0, "sv", "cheat" (NPC Line-Of-Sight debug mode)
+* ai_talk_idle_enabled: 1, "sv", "cheat" (Set to 0 to disable TLK_IDLEs on survivors)
+* allow_all_bot_survivor_team: 0, "sv", "launcher" (Allow a survivor team of nothing but bots)
+* allow_weapon_fire_to_use: 0, "cheat", "rep", "cl" (Allows mouse1 as a use key)
+
+Lain-lain
+* addip: cmd (Add an IP address to the ban list)
+* air_density: cmd, "sv", "cheat" (Changes the density of air for drag computations)
+* alias: cmd (Alias a command)
+* anim_3wayblend: 1, "rep", "cl", "launcher" (Toggle 3-way animation blending)
+* askconnect_accept: cmd, "norecord" (Accept a redirect request by the server)
+* autosave: cmd (Autosave)
+* autosavedangerous: cmd (AutoSaveDangerous)
+* autosavedangerousissafe: cmd
