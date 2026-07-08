@@ -1,0 +1,3 @@
+https://developer.valvesoftware.com/wiki/L4D2_Level_Design/Custom_Finale / Custom Finale
+https://developer.valvesoftware.com/wiki/Left_4_Dead_2/Scripting/Decrypted_mutations / Decrypted mutations
+https://developer.valvesoftware.com/wiki/L4D2_Gamemodes.txt_File / gamemodes.txt (L4D2)
