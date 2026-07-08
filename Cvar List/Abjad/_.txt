@@ -1,0 +1,11 @@
+============================================================
+SENARAI ARAHAN KONSOL L4D2 (BAHAGIAN 1)
+============================================================
+
+* _autosave: cmd (Autosave)
+* _autosavedangerous: cmd (AutoSaveDangerous)
+* _bugreporter_restart: cmd (Restarts bug reporter .dll)
+* _fov: 0, "cl", "launcher" (Automates fov command to server)
+* _record: cmd, "norecord" (Record a demo incrementally)
+* _resetgamestats: cmd, "sv" (Erases current game stats and writes out a blank stats file)
+* _restart: cmd (Shutdown and restart the engine)
