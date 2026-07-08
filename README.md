@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `08-07-2026 17:59`
+### 🕒 LAST UPDATE: `08-07-2026 18:01`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Mutations/Modes/gamemodes.txt` (16K)
 - 🚀 `Mutations/Modes/modename.txt` (4.0K)
 - 🚀 `Mutations/EMS Mutations/TankRun.nut` (16K)
 - 🚀 `Mutations/EMS Mutations/GunBrain.nut` (24K)
 - 🚀 `Mutations/EMS Mutations/ShootZones.nut` (12K)
-- 🚀 `Mutations/EMS Mutations/Holdout.nut` (20K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `587`
+### 📊 TOTAL FILES TRACKED: `588`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
