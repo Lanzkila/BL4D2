@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `07-07-2026 22:44`
+### 🕒 LAST UPDATE: `08-07-2026 15:00`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Kirin Finale/addoninfo.txt` (4.0K)
 - 🚀 `cfg/sourcemod/Hellwitch_redo.cfg` (8.0K)
 - 🚀 `cfg/sourcemod/KirinBhop.cfg` (4.0K)
 - 🚀 `cfg/sourcemod/KirinTankRock.cfg` (4.0K)
 - 🚀 `cfg/sourcemod/holy_rest_area.cfg` (4.0K)
-- 🚀 `cfg/sourcemod/l4d2_flare_gun.cfg` (8.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `515`
+### 📊 TOTAL FILES TRACKED: `516`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
