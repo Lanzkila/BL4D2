@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `08-07-2026 16:13`
+### 🕒 LAST UPDATE: `08-07-2026 16:15`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Kirin Finale/scripts/vscripts/c3m4_plantation_finale.nut` (4.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c1m4_atrium_finale.nut` (8.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c1m4_delay.nut` (4.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c1m4_finale_wave_1.nut` (4.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c2m5_concert_finale.nut` (4.0K)
-- 🚀 `Standalone/Kirin Finale/scripts/vscripts/kirinfinale.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `521`
+### 📊 TOTAL FILES TRACKED: `522`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
