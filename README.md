@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Kirin Finale/scripts/vscripts/c6m3_port_finale.nut` (12K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c4m5_milltown_escape_finale.nut` (4.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c3m4_plantation_finale.nut` (4.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c1m4_atrium_finale.nut` (8.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c1m4_delay.nut` (4.0K)
-- 🚀 `Standalone/Kirin Finale/scripts/vscripts/c1m4_finale_wave_1.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `523`
+### 📊 TOTAL FILES TRACKED: `524`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
