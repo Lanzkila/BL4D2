@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `08-07-2026 17:29`
+### 🕒 LAST UPDATE: `08-07-2026 17:30`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Mutations/Valve Mutations/RocketDude/rd_decals.nut` (8.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_debug.nut` (4.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_damage_controll.nut` (4.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_custom_map_support.nut` (4.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/RocketDude.nut` (16K)
-- 🚀 `Mutations/Valve Mutations/Mutation20 - Healing Gnome.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `557`
+### 📊 TOTAL FILES TRACKED: `558`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
