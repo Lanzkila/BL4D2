@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `08-07-2026 17:40`
+### 🕒 LAST UPDATE: `08-07-2026 17:42`
 </div>
 
 ---
@@ -18,7 +18,6 @@
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
 - 🚀 `Mutations/Community Mutations/Community2 - Flu Season.txt` (4.0K)
-- 🚀 `Mutations/Community Mutations/Community1 - Special Delivery.txt` (8.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_utils.nut` (64K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_speedrun_mode.nut` (8.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_saferoom_timer.nut` (8.0K)
