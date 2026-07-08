@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Mutations/Valve Mutations/RocketDude/rd_detonation_analysis.nut` (4.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_decals.nut` (8.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_debug.nut` (4.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_damage_controll.nut` (4.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_custom_map_support.nut` (4.0K)
-- 🚀 `Mutations/Valve Mutations/RocketDude/RocketDude.nut` (16K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `558`
+### 📊 TOTAL FILES TRACKED: `559`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
