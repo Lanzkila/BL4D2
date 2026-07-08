@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Mutations/Valve Mutations/Mutation4 - Hard Eight.txt` (4.0K)
 - 🚀 `Mutations/Valve Mutations/Mutation3 - Bleed Out.txt` (4.0K)
 - 🚀 `Mutations/Valve Mutations/Mutation2 - Headshot!.txt` (4.0K)
 - 🚀 `Mutations/Valve Mutations/Mutation1 - Last Man on Earth.txt` (4.0K)
 - 🚀 `Mutations/Valve Mutations/L4d1.txt` (12K)
-- 🚀 `Standalone/Kirin Finale/scripts/vscripts/director_gauntlet.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `537`
+### 📊 TOTAL FILES TRACKED: `538`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
