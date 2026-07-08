@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `08-07-2026 16:17`
+### 🕒 LAST UPDATE: `08-07-2026 16:18`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Kirin Finale/scripts/vscripts/c8m5_rooftop_finale.nut` (4.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c7m3_port_finale.nut` (8.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c6m3_port_finale.nut` (12K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c4m5_milltown_escape_finale.nut` (4.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c3m4_plantation_finale.nut` (4.0K)
-- 🚀 `Standalone/Kirin Finale/scripts/vscripts/c1m4_atrium_finale.nut` (8.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `525`
+### 📊 TOTAL FILES TRACKED: `526`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
