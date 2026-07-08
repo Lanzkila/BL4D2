@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Kirin Finale/scripts/vscripts/director_gauntlet.nut` (4.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c14m2_lighthouse_finale.nut` (12K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c14m1_lighthouse_finale.nut` (4.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c12m5_cornfield_finale.nut` (4.0K)
 - 🚀 `Standalone/Kirin Finale/scripts/vscripts/c11m5_runway_finale.nut` (4.0K)
-- 🚀 `Standalone/Kirin Finale/scripts/vscripts/c10m5_houseboat_finale.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `532`
+### 📊 TOTAL FILES TRACKED: `533`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
