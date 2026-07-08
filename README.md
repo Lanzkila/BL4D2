@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Mutations/EMS Mutations/ShootZones.nut` (12K)
 - 🚀 `Mutations/EMS Mutations/Holdout.nut` (20K)
 - 🚀 `Mutations/EMS Mutations/Dash.nut` (16K)
 - 🚀 `Mutations/Community Mutations/Confogl/scripts/modules.nut` (20K)
 - 🚀 `Mutations/Community Mutations/Confogl/scripts/utils.nut` (8.0K)
-- 🚀 `Mutations/Community Mutations/Confogl/scripts/globaltimers.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `583`
+### 📊 TOTAL FILES TRACKED: `584`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
