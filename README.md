@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `08-07-2026 17:36`
+### 🕒 LAST UPDATE: `08-07-2026 17:37`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Mutations/Valve Mutations/RocketDude/rd_speedrun_mode.nut` (8.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_saferoom_timer.nut` (8.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_mode_description.nut` (4.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_melee_getter.nut` (4.0K)
 - 🚀 `Mutations/Valve Mutations/RocketDude/rd_meds.nut` (16K)
-- 🚀 `Mutations/Valve Mutations/RocketDude/rd_map_specifics.nut` (12K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `568`
+### 📊 TOTAL FILES TRACKED: `569`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
