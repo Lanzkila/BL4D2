@@ -89,7 +89,7 @@ WeaponData
 	"bucket"			"0"
 	"bucket_position"		"0"
 
-	"clip_size"			"100" // 12
+	"clip_size"			"14" // 12
 	
 	"primary_ammo"			"AMMO_TYPE_SHOTGUN"
 	"secondary_ammo"		"None"
