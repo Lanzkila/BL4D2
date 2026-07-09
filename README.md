@@ -8,11 +8,11 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📝 `Standalone/Kirin Better/Scripts/weapon_pumpshotgun.txt` (8.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_autoshotgun.txt` (8.0K) _Updated 
 - 🔩 `Standalone/Kirin Finale/scripts/vscripts/kirinfinale.nut` (4.0K) _Updated 
 - 🔌 `sourcemod/plugins/KirinMenu.smx` (68K) _Updated 
 - 🔌 `sourcemod/plugins/SpawnAlert.smx` (8.0K) _Updated 
-- 📝 `EMS/kirin crash/cncsuperweapons/modsetting.txt` (4.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
