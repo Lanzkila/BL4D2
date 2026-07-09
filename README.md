@@ -2,17 +2,17 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `09-07-2026 22:44`
+### 🕒 LAST UPDATE: `09-07-2026 22:45`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📝 `Standalone/Kirin Better/Scripts/weapon_shotgun_chrome.txt` (8.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_pumpshotgun.txt` (8.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_autoshotgun.txt` (8.0K) _Updated 
 - 🔩 `Standalone/Kirin Finale/scripts/vscripts/kirinfinale.nut` (4.0K) _Updated 
 - 🔌 `sourcemod/plugins/KirinMenu.smx` (68K) _Updated 
-- 🔌 `sourcemod/plugins/SpawnAlert.smx` (8.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
