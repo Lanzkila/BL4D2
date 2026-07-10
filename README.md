@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/SuTank/scripts/vscripts/ability_tank_core.nut` (16K)
+- 🚀 `Standalone/SuTank/scripts/vscripts/director_base_addon.nut` (4.0K)
+- 🚀 `Standalone/SuTank/scripts/vscripts/vslib.nut` (4.0K)
 - 🚀 `Standalone/SuTank/scripts/vscripts/ability_tank/at_earthquake.nut` (16K)
 - 🚀 `Standalone/SuTank/scripts/vscripts/ability_tank/at_slime.nut` (12K)
-- 🚀 `Standalone/SuTank/scripts/vscripts/ability_tank/at_stamp.nut` (24K)
-- 🚀 `Standalone/SuTank/scripts/vscripts/vslib/easylogic.nut` (172K)
-- 🚀 `Standalone/SuTank/scripts/vscripts/vslib/entity.nut` (140K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `603`
+### 📊 TOTAL FILES TRACKED: `606`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
