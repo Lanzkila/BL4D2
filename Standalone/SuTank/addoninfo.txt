@@ -1,0 +1,32 @@
+"AddonInfo"
+{
+    // MAKLUMAT ASAS
+    "addontitle"            "Kirin SuTank"
+    "addonversion"          "1.0"
+    "addonauthor"           "Kirin"
+    "addonDescription"      "Variasi kebolehan daripada tank. original creator by Raya"
+    "addonSteamAppID"       "550"
+
+    // JENIS KANDUNGAN (Set 1 jika ada folder berkaitan dalam VPK)
+    "addonContent_Script"         "1"    // Folder: scripts, vscripts, population
+    "addonContent_Skin"           "0"    // Folder: models, materials (untuk karakter/senjata)
+    "addonContent_Sound"          "0"    // Folder: sound
+    "addonContent_Music"          "0"    // Muzik latar belakang
+    "addonContent_Map"            "0"    // Folder: maps (untuk map baru)
+    "addonContent_Campaign"       "0"    // Jika ini adalah kempen penuh (.vpk misi)
+	"addonContent_Survival"       "0"
+	"addonContent_Versus"         "0"
+    "addonContent_Weapon"         "0"    // Jika ubah senjata
+    "addonContent_CommonInfected" "0"    // Jika ubah zombie biasa
+    "addonContent_BossInfected"   "1"    // Jika ubah Tank/Witch/Special Infected
+    "addonContent_Survivor"       "0"    // Jika ubah Survivor
+    "addonContent_Prop"           "0"    // Barang hiasan/objek statik
+
+    // TAG KATEGORI (Hanya untuk rujukan menu/Steam Workshop)
+    "addonTag_Population"   "0"
+    "addonTag_Script"       "1"
+    "addonTag_Weapon"       "0"
+    "addonTag_Infected"     "0"
+    "addonTag_Survivor"     "0"
+    "addonTag_Map"          "0"
+}
