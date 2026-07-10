@@ -3,7 +3,7 @@ if ("at_stamp" in getroottable())
 
 ::at_stamp <-
 {
-	ConfigPath = "ability_tank/stamp.txt"
+	ConfigPath = "kirin crash/ability_tank/stamp.txt"
 	TankCeilingHeight = 170
 	SurvivorCeilingHeight = 300
 	
