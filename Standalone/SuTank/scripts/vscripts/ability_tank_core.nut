@@ -16,7 +16,7 @@ local SetCoreSlot = function(key, value)
 }
 
 SetCoreSlot("Version", 20260705);
-SetCoreSlot("ConfigPath", "ability_tank/_loader.txt");
+SetCoreSlot("ConfigPath", "kirin crash/ability_tank/_loader.txt");
 SetCoreSlot("SettingDefs", [
 	{ key = "round_total_ability_tank_limit", value = -1, decimal = 0 },
 	{ key = "round_same_ability_tank_limit", value = 1, decimal = 0 },
