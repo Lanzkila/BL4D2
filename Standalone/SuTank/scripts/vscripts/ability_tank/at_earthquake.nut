@@ -3,7 +3,7 @@ if ("at_earthquake" in getroottable())
 
 ::at_earthquake <-
 {
-	ConfigPath = "ability_tank/earthquake.txt"
+	ConfigPath = "kirin crash/ability_tank/earthquake.txt"
 	SettingDefs =
 	[
 		{ key = "spawn_weight", value = 100, decimal = 0 },
