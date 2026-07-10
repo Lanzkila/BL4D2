@@ -2,17 +2,17 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `10-07-2026 19:30`
+### 🕒 LAST UPDATE: `11-07-2026 07:27`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔌 `sourcemod/plugins/KirinMenu.smx` (68K) _Updated 
 - 🔩 `Standalone/SuTank/scripts/vscripts/ability_tank_core.nut` (16K) _Updated 
 - 🔩 `Standalone/SuTank/scripts/vscripts/ability_tank/at_stamp.nut` (24K) _Updated 
 - 🔩 `Standalone/SuTank/scripts/vscripts/ability_tank/at_slime.nut` (12K) _Updated 
 - 🔩 `Standalone/SuTank/scripts/vscripts/ability_tank/at_earthquake.nut` (16K) _Updated 
-- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/incap.nut` (4.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
