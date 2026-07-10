@@ -3,7 +3,7 @@ if ("at_slime" in getroottable())
 
 ::at_slime <-
 {
-	ConfigPath = "ability_tank/slime.txt"
+	ConfigPath = "kirin crash/ability_tank/slime.txt"
 	SlimeColor = 9240652
 	RegularTankColor = 1
 	IsSplitting = false
