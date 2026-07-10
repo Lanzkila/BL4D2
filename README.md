@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/SuTank/addoninfo.txt` (4.0K)
 - 🚀 `Standalone/SuTank/scripts/vscripts/ability_tank/slot/slot01.nut` (4.0K)
 - 🚀 `Standalone/SuTank/scripts/vscripts/ability_tank/slot/slot02.nut` (4.0K)
 - 🚀 `Standalone/SuTank/scripts/vscripts/ability_tank/slot/slot03.nut` (4.0K)
 - 🚀 `Standalone/SuTank/scripts/vscripts/ability_tank_core.nut` (16K)
-- 🚀 `Standalone/SuTank/scripts/vscripts/director_base_addon.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `609`
+### 📊 TOTAL FILES TRACKED: `610`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
