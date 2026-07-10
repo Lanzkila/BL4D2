@@ -8,11 +8,11 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/SuTank/scripts/vscripts/ability_tank/at_slime.nut` (12K) _Updated 
 - 🔩 `Standalone/SuTank/scripts/vscripts/ability_tank/at_earthquake.nut` (16K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/incap.nut` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_shotgun_spas.txt` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_shotgun_chrome.txt` (8.0K) _Updated 
-- 📝 `Standalone/Kirin Better/Scripts/weapon_pumpshotgun.txt` (8.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
