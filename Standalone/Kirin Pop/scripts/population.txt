@@ -1184,8 +1184,8 @@ riverbank
 	common_male_jimmy 1
 	common_male_riot 1
 
-  survivor_biker_light	0
-  survivor_teenangst_light	0
+    survivor_biker_light 0
+    survivor_teenangst_light 0
 }
 
 riverbank_police
@@ -1312,9 +1312,9 @@ port
 	common_male_jimmy 1
 	common_male_riot 1
 
-  survivor_teenangst 0
-  survivor_biker 0
-  survivor_manager 0
+    survivor_teenangst 0
+    survivor_biker 0
+    survivor_manager 0
 }
 
 // Special populations
@@ -1714,34 +1714,5 @@ lighthouse_l4d1
     common_male_clown 1
     common_male_tankTop_jeans_rain 1
 }
-
-//-- Special populations --
-
-/*
-uncommons
-{
-   common_male_ceda
-   common_male_clown
-   common_male_fallen_survivor
-   common_male_jimmy
-   common_male_mud
-   common_male_riot
-   common_male_roadcrew
-   common_male_roadcrew_rain
-   common_male_parachutist
-}
-*/
-
-/*
-uncommons_l4d1
-{
-  common_male_ceda_l4d1
-  common_male_fallen_survivor_l4d1
-  common_male_mud_l4d1
-  common_male_riot_l4d1
-  common_male_roadcrew_l4d1
-  common_male_baggagehandler_02
-}
-*/
 	
 }
