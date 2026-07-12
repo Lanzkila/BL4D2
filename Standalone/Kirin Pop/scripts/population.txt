@@ -1236,7 +1236,7 @@ new_special
 }
 
 //------------------------------------------------------------------------
-// River Populations and sub-populations - C7 The Sacrifice
+// Campaign 7 - The Sacrifice
 //------------------------------------------------------------------------
 river
 {
@@ -1401,7 +1401,7 @@ hospital_test
 }
 
 //------------------------------------------------------------------------
-// Lighthouse Populations and sub-populations - Campaign 14
+// Campaign 14 - The Last Stand
 //------------------------------------------------------------------------
 junkyardrural_l4d1
 {
