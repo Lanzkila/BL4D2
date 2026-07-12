@@ -2,15 +2,15 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `13-07-2026 01:10`
+### 🕒 LAST UPDATE: `13-07-2026 06:46`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📝 `Standalone/Kirin Pop/scripts/population.txt` (40K) _Updated 
 - ⚙️ `cfg/sourcemod/l4d_barricade.cfg` (4.0K) _Updated 
 - ⚙️ `cfg/sourcemod/Hellwitch_redo.cfg` (8.0K) _Updated 
-- 📝 `Standalone/Kirin Pop/scripts/population.txt` (40K) _Updated 
 - 🔌 `sourcemod/plugins/KirinMenu.smx` (68K) _Updated 
 - 🔩 `Standalone/SuTank/scripts/vscripts/ability_tank_core.nut` (16K) _Updated 
 
