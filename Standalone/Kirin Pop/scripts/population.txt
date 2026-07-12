@@ -673,6 +673,114 @@ hospitalconstruction
    common_male_riot_l4d1 1
 }
 
+/*
+hospitalgrounds_l4d1
+{
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
+}
+*/
+
+/*
+hospital_l4d1
+{
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
+}
+*/
+
+/*
+hospitalconstruction_l4d1
+{
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
+}
+*/
+
+/*
+hospitalrooftop_l4d1
+{
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
+}
+*/
+
 // Campaign 11 - Dead Air L4D1 Maps
 //------------------------------------------------------------------------
 airport
@@ -723,7 +831,61 @@ airportfinale
    common_male_pilot 1
    common_female_tshirt_skirt 1
    common_male_riot_l4d1 1
-}	
+}
+
+/*
+airport_l4d1
+{
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
+}
+*/
+
+/*
+airportfinale_l4d1
+{
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
+}
+*/
 
 // Rural Populations and sub-populations
 //------------------------------------------------------------------------
@@ -1552,5 +1714,34 @@ lighthouse_l4d1
     common_male_clown 1
     common_male_tankTop_jeans_rain 1
 }
+
+//-- Special populations --
+
+/*
+uncommons
+{
+   common_male_ceda
+   common_male_clown
+   common_male_fallen_survivor
+   common_male_jimmy
+   common_male_mud
+   common_male_riot
+   common_male_roadcrew
+   common_male_roadcrew_rain
+   common_male_parachutist
+}
+*/
+
+/*
+uncommons_l4d1
+{
+  common_male_ceda_l4d1
+  common_male_fallen_survivor_l4d1
+  common_male_mud_l4d1
+  common_male_riot_l4d1
+  common_male_roadcrew_l4d1
+  common_male_baggagehandler_02
+}
+*/
 	
 }
