@@ -1,0 +1,41 @@
+name: Kirin Discord Live Tracker
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  discord-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Generate Discord Message
+        run: |
+          # Paste URL Discord kau kat sini terus
+          URL="https://discord.com/api/webhooks/1482793910261776399/jOW1SjJ9XNE_tPSgHmbpzmSEOdfvJKtcLceW175Lzit4PGfzPI3a5403WR8Fy6jVDe2G/github"
+
+          # 1. Cari fail
+          ADDED=$(git diff --diff-filter=A --name-only HEAD^ HEAD | head -n 5 | xargs -I{} echo "🚀 \`{}\`" | tr '\n' '\\n')
+          UPDATED=$(git diff --diff-filter=M --name-only HEAD^ HEAD | head -n 5 | xargs -I{} echo "⚙️ \`{}\`" | tr '\n' '\\n')
+
+          [ -z "$ADDED" ] && ADDED="None"
+          [ -z "$UPDATED" ] && UPDATED="None"
+
+          # 2. Hantar
+          curl -H "Content-Type: application/json" \
+               -X POST \
+               -d "{
+                 \"embeds\": [{
+                   \"title\": \"🧟 KIRIN ENGINE: ACTIVITY LOG\",
+                   \"description\": \"👤 **Author:** ${{ github.actor }}\\n📝 **Repo:** ${{ github.repository }}\\n💬 **Commit:** ${{ github.event.head_commit.message }}\",
+                   \"color\": 3066993,
+                   \"fields\": [
+                     { \"name\": \"⬆️ NEW UPLOADS\", \"value\": \"$ADDED\", \"inline\": false },
+                     { \"name\": \"🕒 RECENT UPDATES\", \"value\": \"$UPDATED\", \"inline\": false }
+                   ],
+                   \"footer\": { \"text\": \"System tracked by Kirin Engine ⚙️\" }
+                 }]
+               }" "$URL"
