@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `13-07-2026 07:37`
+### 🕒 LAST UPDATE: `13-07-2026 09:59`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Kirin Mutation/Modes/cvsp.txt` (4.0K)
 - 🚀 `EMS/kirin crash/ability_tank/_loader.txt` (4.0K)
 - 🚀 `EMS/kirin crash/ability_tank/earthquake.txt` (4.0K)
 - 🚀 `EMS/kirin crash/ability_tank/slime.txt` (4.0K)
 - 🚀 `EMS/kirin crash/ability_tank/stamp.txt` (4.0K)
-- 🚀 `Standalone/SuTank/addoninfo.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `614`
+### 📊 TOTAL FILES TRACKED: `615`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
