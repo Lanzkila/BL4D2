@@ -1,0 +1,21 @@
+"cvsp"
+{
+	"base"		"coop"
+	"maxplayers"    "1"
+	"playercontrolledzombies"	"1"
+	"DisplayTitle"	"Versus Campaign Single Player"
+	"ShortDescription"	"Play Versus Campaign mode on Single Player."
+	"Description"	"Play Campaign mode with survivor and infected."
+
+	"Image"		"maps/any"
+	"Author"	"Night Rhapsody"
+
+	convar
+	{
+		"sb_all_bot_game" 1
+		"allow_all_bot_survivor_team" 1
+		"vs_max_team_switches" 99
+		//Cvars go here
+	}
+}
+
