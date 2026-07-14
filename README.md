@@ -2,23 +2,23 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `14-07-2026 15:42`
+### 🕒 LAST UPDATE: `14-07-2026 15:51`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📝 `Standalone/Kirin Mutation/Modes/cvsp.txt` (12K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/spitter.nut` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Pop/scripts/population.txt` (44K) _Updated 
 - ⚙️ `cfg/sourcemod/l4d_barricade.cfg` (4.0K) _Updated 
 - ⚙️ `cfg/sourcemod/Hellwitch_redo.cfg` (8.0K) _Updated 
-- 🔌 `sourcemod/plugins/KirinMenu.smx` (68K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
 - 🚀 `Standalone/Kirin Mutation/Scripts/Vscripts/cvsp.nut` (4.0K)
-- 🚀 `Standalone/Kirin Mutation/Modes/cvsp.txt` (4.0K)
+- 🚀 `Standalone/Kirin Mutation/Modes/cvsp.txt` (12K)
 - 🚀 `EMS/kirin crash/ability_tank/_loader.txt` (4.0K)
 - 🚀 `EMS/kirin crash/ability_tank/earthquake.txt` (4.0K)
 - 🚀 `EMS/kirin crash/ability_tank/slime.txt` (4.0K)
