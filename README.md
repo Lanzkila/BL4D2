@@ -2,17 +2,17 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `14-07-2026 15:58`
+### 🕒 LAST UPDATE: `14-07-2026 16:04`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📝 `Standalone/Kirin Mutation/Modes/vsssp.txt` (12K) _Updated 
 - 📝 `Standalone/Kirin Mutation/Modes/scsp.txt` (12K) _Updated 
 - 📝 `Standalone/Kirin Mutation/Modes/cvsp.txt` (12K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/spitter.nut` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Pop/scripts/population.txt` (44K) _Updated 
-- ⚙️ `cfg/sourcemod/l4d_barricade.cfg` (4.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
