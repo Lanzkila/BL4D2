@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/traps/trap_car.inc` (20K)
+- 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/traps/trap_door.inc` (4.0K)
+- 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/traps/trap_tornado.inc` (12K)
+- 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/traps/traps.inc` (16K)
 - 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/grid/l4d2_grid_renderer.inc` (8.0K)
-- 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/grid/l4d2_grid_renderer_prop.inc` (24K)
-- 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/grid/spawner_grid.inc` (24K)
-- 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/l4d2_zombie_master.sp` (108K)
-- 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/l4d_path_to_goal.sp` (24K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `674`
+### 📊 TOTAL FILES TRACKED: `678`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
