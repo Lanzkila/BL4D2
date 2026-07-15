@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `14-07-2026 16:04`
+### 🕒 LAST UPDATE: `15-07-2026 22:26`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Zombie Master/scripts/update/game_sounds_custom_voice.txt` (4.0K)
 - 🚀 `Standalone/Kirin Mutation/Scripts/Vscripts/cvsp.nut` (4.0K)
 - 🚀 `Standalone/Kirin Mutation/Modes/cvsp.txt` (12K)
 - 🚀 `EMS/kirin crash/ability_tank/_loader.txt` (4.0K)
 - 🚀 `EMS/kirin crash/ability_tank/earthquake.txt` (4.0K)
-- 🚀 `EMS/kirin crash/ability_tank/slime.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `616`
+### 📊 TOTAL FILES TRACKED: `617`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
