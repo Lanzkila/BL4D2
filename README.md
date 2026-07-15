@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `15-07-2026 22:30`
+### 🕒 LAST UPDATE: `15-07-2026 22:31`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Zombie Master/materials/vgui/zm_gnome.vtf` (684K)
 - 🚀 `Standalone/Zombie Master/materials/models/grid/grid_cell.vtf` (4.0K)
 - 🚀 `Standalone/Zombie Master/cfg/l4d2_zombie_master/readme.txt` (4.0K)
 - 🚀 `Standalone/Zombie Master/cfg/l4d2_zombie_master/zm_boomer_master.cfg` (4.0K)
 - 🚀 `Standalone/Zombie Master/cfg/l4d2_zombie_master/zm_ceda.cfg` (4.0K)
-- 🚀 `Standalone/Zombie Master/cfg/l4d2_zombie_master/zm_chargers.cfg` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `637`
+### 📊 TOTAL FILES TRACKED: `638`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
