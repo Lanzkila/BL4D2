@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `15-07-2026 22:56`
+### 🕒 LAST UPDATE: `15-07-2026 22:57`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Zombie Master/addons/sourcemod/translations/fr/l4d2_zombie_master.phrases.txt` (12K)
 - 🚀 `Standalone/Zombie Master/addons/sourcemod/translations/et/l4d2_zombie_master.phrases.txt` (12K)
 - 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/traps/trap_car.inc` (20K)
 - 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/traps/trap_door.inc` (4.0K)
 - 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/traps/trap_tornado.inc` (12K)
-- 🚀 `Standalone/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/traps/traps.inc` (16K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `679`
+### 📊 TOTAL FILES TRACKED: `680`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
