@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `15-07-2026 22:42`
+### 🕒 LAST UPDATE: `15-07-2026 22:44`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Zombie Master/addons/sourcemod/gamedata/l4d2_zombie_master.txt` (16K)
+- 🚀 `Standalone/Zombie Master/addons/sourcemod/gamedata/l4d_path_to_goal.txt` (4.0K)
+- 🚀 `Standalone/Zombie Master/addons/sourcemod/gamedata/zm_pvs_force.txt` (4.0K)
 - 🚀 `Standalone/Zombie Master/addons/sourcemod/translations/l4d2_zombie_master.phrases.txt` (12K)
 - 🚀 `Standalone/Zombie Master/addons/sourcemod/translations/l4d_path_to_goal.phrases.txt` (4.0K)
-- 🚀 `Standalone/Zombie Master/scripts/vscripts/coop.nut` (4.0K)
-- 🚀 `Standalone/Zombie Master/scripts/vscripts/survival.nut` (4.0K)
-- 🚀 `Standalone/Zombie Master/materials/vgui/zm_gnome.vtf` (684K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `642`
+### 📊 TOTAL FILES TRACKED: `645`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
