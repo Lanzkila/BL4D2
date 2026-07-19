@@ -1,0 +1,4 @@
+!cfrifle / !cfsniper / !cfmg  - spawn at your position
+!cfmark <rifle|sniper|mg>      - save an AutoSpawn point here
+!cfmarkfinale <rifle|sniper|mg> - save a point for when the rescue vehicle arrives
+!cfhelp                         - full command list in chat
