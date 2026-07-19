@@ -1,0 +1,25 @@
+"deadend"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Dead End"
+	"ShortDescription"	"When you're dead, it's the end."
+	"Description"	"When you're dead, it's the end. (You can't respawn and there's no restarts)
+	
+	The internal name for this mutation is: deadend"
+
+	"Image"		"vgui/death"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		allow_all_bot_survivor_team 1
+		sb_all_bot_game 1
+		sv_permawipe 1
+		sv_rescue_disabled 1
+		z_tank_incapacitated_health 0
+	}
+}
+

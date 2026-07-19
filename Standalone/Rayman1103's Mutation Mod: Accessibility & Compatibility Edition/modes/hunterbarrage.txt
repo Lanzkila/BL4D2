@@ -1,0 +1,24 @@
+"hunterbarrage"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Hunter Barrage"
+	"ShortDescription"	"Flying hunters everywhere!"
+	"Description"	"Low gravity is enabled, so you may reach incredible heights. The same can be said for the pack of hunters that are jumping really high to get you. You also begin with a magnum.
+	
+	The internal name for this mutation is: hunterbarrage"
+
+	"Image"		"vgui/blog/hunting_party"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		sv_gravity 100
+		z_hunter_health 125
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+	}
+}
+

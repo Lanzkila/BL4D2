@@ -1,0 +1,22 @@
+"dirtnap"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Dirt Nap"
+	"ShortDescription"	"The swamp people are after you!"
+	"Description"	"Nothing but mudmen who crawl on all fours. Don't let too many hit you at once, else you won't be able to see much.
+	
+	The internal name for this mutation is: dirtnap"
+
+	"Image"		"vgui/uncommon"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		z_mob_spawn_max_size 35
+		z_mob_spawn_min_size 30
+	}
+}
+

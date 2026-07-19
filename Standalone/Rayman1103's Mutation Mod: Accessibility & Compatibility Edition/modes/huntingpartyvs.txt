@@ -1,0 +1,17 @@
+"huntingpartyvs"
+{
+	"base"		"versus"
+	"maxplayers"    "8"
+	"playercontrolledzombies"	"1"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Hunting Party (Versus)"
+	"ShortDescription"	"Only hunters in this versus game."
+	"Description"	"Nothing but hunters on the prowl. Bots may still spawn as any special infected class. This versus mutation is good practice for skeeting, deadstopping, and wall-jumping. Try to pin all 4 survivors simultaneously!
+	
+	The internal name for this mutation is: huntingpartyvs"
+
+	"Image"		"vgui/blog/hunting_party"
+	"Author"	"Rayman1103"
+}
+

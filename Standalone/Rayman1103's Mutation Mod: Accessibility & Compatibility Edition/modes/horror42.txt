@@ -1,0 +1,27 @@
+"horror42"
+{
+	"base"		"coop"
+	"maxplayers"    "2"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Horror 4 Two"
+	"ShortDescription"	"Horror for me, horror for you."
+	"Description"	"Horror for me, horror for you, let's try and survive through Horror 4 Two! In this mutation, you only have 2 survivors. Along with this, almost ALL guns are removed, and those that you find, have less reserve ammo. Now, to balance this, there is a lowered amount of Commons, and there can only be 1 Special Infected spawned at a time. Don't let the decrease in infected get you down, though, the tension in this mutation is guaranteed to snap your neck!
+	
+	The internal name for this mutation is: horror42"
+
+	"Image"		"vgui/2player"
+	"Author"	"SuperNerd000"
+
+	convar
+	{
+		sv_infected_police_tonfa_probability 0
+		sv_infected_riot_control_tonfa_probability 0
+		ammo_shotgun_max 30
+		ammo_grenadelauncher_max 5
+		//survivor_limit 2
+		director_no_survivor_bots 1
+		sv_pausable 1
+	}
+}
+

@@ -1,0 +1,22 @@
+"hordes"
+{
+	"base"		"survival"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Hordes"
+	"ShortDescription"	"No common infected in this survival game."
+	"Description"	"Hate how dramatically the difficulty of survival increases with the high amounts of special infected? Here's your solution!
+	
+	The internal name for this mutation is: hordes"
+
+	"Image"		"vgui/commons"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		survival_horde_stage_interval_decay 30
+		survival_tank_stage_interval 9999999999999999
+	}
+}
+

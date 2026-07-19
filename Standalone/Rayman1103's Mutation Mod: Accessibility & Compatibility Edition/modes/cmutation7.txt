@@ -1,0 +1,25 @@
+"cmutation7"
+{
+	"base"		"survival"
+	"maxplayers"    "1"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Last Survival On Earth"
+	"ShortDescription"	"The Last Stand of The Last Man on Earth."
+	"Description"	"No common infected left in the planet. Only special infected and tanks will be challenging you here. There's also plenty of health items for you to use!
+	
+	The internal name for this mutation is: cmutation7"
+
+	"Image"		"vgui/blog/last_man_on_earth"
+	"Author"	"dani1341"
+
+	convar
+	{
+		"z_jockey_ride_damage" 15
+		"z_pounce_damage" 10
+		"tongue_choke_damage_amount" 15
+		"tongue_drag_damage_amount" 15
+		sv_pausable 1
+	}
+}
+

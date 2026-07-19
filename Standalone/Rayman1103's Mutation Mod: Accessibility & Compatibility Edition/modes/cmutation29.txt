@@ -1,0 +1,16 @@
+"cmutation29"
+{
+	"base"		"survival"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Jimmy Gibbs Only!"
+	"ShortDescription"	"Ellis and Coach's best and worst nightmare."
+	"Description"	"Self-Explanatory. Only Jimmy Gibbs and his thousand evil clones attack you in this survival mutation.
+	
+	The internal name for this mutation is cmutation29"
+
+	"Image"		"vgui/uncommon"
+	"Author"	"dani1341"
+}
+

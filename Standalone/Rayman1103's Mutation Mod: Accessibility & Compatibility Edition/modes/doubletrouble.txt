@@ -1,0 +1,27 @@
+"doubletrouble"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Double Trouble"
+	"ShortDescription"	"They're splitting now."
+	"Description"	"The common infected ran away after they saw the most horrid thing ever: splitting special infected! When you kill a special, they will split into two more. Disgusting!
+	
+	The internal name for this mutation is: doubletrouble"
+
+	"Image"		"vgui/split"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+		pipe_bomb_initial_beep_interval 0.2
+		pipe_bomb_timer_duration 1
+		survivor_revive_health 100
+		z_tank_health 2000
+		z_tank_incapacitated_health 0
+	}
+}
+

@@ -1,0 +1,58 @@
+"gg_coop"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Gun Game (Co-op)"
+	"ShortDescription"	"Work your way towards the best gun!"
+	"Description"	"You will start off weak, but as you kill special infected, the better weapons you obtain!
+	
+	The internal name for this mutation is: gg_coop"
+
+	"Image"		"vgui/gungame"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		//ammo_assaultrifle_max -2
+		//ammo_autoshotgun_max -2
+		//ammo_grenadelauncher_max -2
+		//ammo_huntingrifle_max -2
+		//ammo_m60_max -2
+		//ammo_shotgun_max -2
+		//ammo_smg_max -2
+		//ammo_sniperrifle_max -2
+		//first_aid_heal_percent 1.0
+		//first_aid_kit_max_heal 100
+		//first_aid_kit_use_duration 2
+		//hud_deathnotice_threats 1
+		pipe_bomb_initial_beep_interval 0.2
+		pipe_bomb_timer_duration 1
+		//survivor_burn_factor_easy 0
+		//survivor_burn_factor_expert 0
+		//survivor_burn_factor_hard 0
+		//survivor_burn_factor_normal 0
+		//survivor_friendly_fire_factor_easy 0
+		//survivor_friendly_fire_factor_normal 0
+		//survivor_friendly_fire_factor_hard 0
+		//survivor_friendly_fire_factor_expert 0
+		//survivor_limp_health 1
+		//survivor_limp_walk_speed 210
+		//survivor_max_incapacitated_count 1
+		//survivor_revive_duration 3
+		survivor_revive_health 50
+		sv_infected_ceda_vomitjar_probability 0.0
+		sv_infected_police_tonfa_probability 0
+		sv_infected_riot_control_tonfa_probability 0.0
+		sv_infinite_ammo 1
+		//z_special_burn_dmg_scale 15
+		z_survivor_respawn_health 100
+		//z_tank_health 3000
+		z_tank_incapacitated_health 0
+		//z_witch_health 690
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+	}
+}
+

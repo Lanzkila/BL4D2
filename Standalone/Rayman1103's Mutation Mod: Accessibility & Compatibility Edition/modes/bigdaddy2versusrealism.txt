@@ -1,0 +1,66 @@
+"bigdaddy2versusrealism"
+{
+	"base"		"versus"
+	"maxplayers"    "8"
+	"playercontrolledzombies"	"1"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Big Daddy 2 (Versus Realism)"
+	"ShortDescription"	"You won't know where he's pounding your friend."
+	"Description"	"The Big Daddy has had enough and he believes the match isn't fair enough, so he removed all the sugarcoating such as glows. Keep an eye out for whoever he grabs! And don't forget about his fat minions.
+	
+	The internal name for this mutation is: bigdaddy2versusrealism"
+
+	"Image"		"vgui/bigdaddy2"
+	"Author"	"Tygerwoody|Rayman1103|CrazyMikeComics"
+
+	convar
+	{
+		sv_disable_glow_survivors 1
+		sv_disable_glow_faritems 1
+		sv_rescue_disabled 1
+		z_non_head_damage_factor_multiplier 0.5
+		z_head_damage_causes_wounds 1
+		z_use_next_difficulty_damage_factor 1
+		z_witch_always_kills 1
+		"director_special_initial_spawn_delay_min" 2
+		"director_special_initial_spawn_delay_max" 10
+		//z_exploding_inner_radius 0
+		//z_exploding_outer_radius 0
+		nb_vision_ignore_survivors 1
+		z_charge_duration 5
+		z_female_boomer_spawn_chance 0
+		z_vomit_interval 5
+		"z_charger_health" 99999
+		"z_charge_max_damage" 0
+		"spitter_pz_claw_dmg" 17
+		"z_spitter_health" 100
+		"z_spitter_speed" 475
+		"z_spit_interval" 10
+		"z_charge_start_speed" 100
+		"z_spit_latency" 1
+		"spitter_pz_claw_dmg" 15
+		"z_charger_pound_dmg" 8
+		"director_no_bosses" 1
+		z_mob_spawn_max_size 25
+		z_mob_spawn_min_size 20
+		z_mob_spawn_min_interval_easy 90
+		z_mob_spawn_min_interval_expert 90
+		z_mob_spawn_min_interval_hard 90
+		z_mob_spawn_min_interval_normal 90
+		z_mob_spawn_min_interval_easy 120
+		z_mob_spawn_min_interval_expert 120
+		z_mob_spawn_min_interval_hard 120
+		z_mob_spawn_min_interval_normal 120
+		z_mega_mob_spawn_max_interval 390
+		z_mega_mob_spawn_min_interval 390
+		z_speed 205
+		z_versus_boomer_limit 3
+		z_versus_charger_limit 1
+		z_versus_hunter_limit 0
+		z_versus_jockey_limit 0
+		z_versus_smoker_limit 0
+		z_versus_spitter_limit 0
+	}
+}
+

@@ -1,0 +1,31 @@
+"horror42mercenaries"
+{
+	"base"		"coop"
+	"maxplayers"    "2"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Horror 4 Two: Mercenaries"
+	"ShortDescription"	"Ammo shortage in this 2P game."
+	"Description"	"This follows the same premise as Horror 4 Two, except there's a wider gun selection! The downside, though, is that there's even less ammo now, so you will be switching weapons often.
+	
+	The internal name for this mutation is: horror42mercenaries"
+
+	"Image"		"vgui/low_ammo"
+	"Author"	"SuperNerd000"
+
+	convar
+	{
+		ammo_assaultrifle_max 50
+		ammo_autoshotgun_max 20
+		ammo_grenadelauncher_max 5
+		ammo_m60_max 100
+		ammo_shotgun_max 16
+		ammo_smg_max 50
+		ammo_sniperrifle_max 15
+		//survivor_limit 2
+		director_no_survivor_bots 1
+		sv_infected_police_tonfa_probability 0
+		sv_infected_riot_control_tonfa_probability 0
+	}
+}
+

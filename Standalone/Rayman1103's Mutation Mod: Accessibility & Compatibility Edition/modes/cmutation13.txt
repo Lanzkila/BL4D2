@@ -1,0 +1,30 @@
+"cmutation13"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"BeserkeRAGE"
+	"ShortDescription"	"Guns and flashlights are for cowards!"
+	"Description"	"You are a cocky individual who doesn't have firearms nor a flashlight, only a melee weapon and a strong variant of the adrenaline shot. There are lots and lots of zombies after you, don't let them take advantage of your lack of guns!
+	
+	The internal name for this mutation is: cmutation13"
+
+	"Image"		"vgui/melee"
+	"Author"	"dani1341"
+
+	convar
+	{
+		"sb_melee_approach_victim" 1
+		sv_infected_police_tonfa_probability 0
+		"sv_infected_riot_control_tonfa_probability" 0
+		"sv_infected_ceda_vomitjar_probability" 0
+		"adrenaline_duration" 3600
+		"adrenaline_run_speed" 300
+		"adrenaline_health_buffer" 0
+		"r_flashlightfov" 0
+		"sb_max_battlestation_range_from_human" 250
+		"sb_max_team_melee_weapons" 4
+	}
+}
+

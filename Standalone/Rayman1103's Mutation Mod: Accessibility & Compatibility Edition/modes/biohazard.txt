@@ -1,0 +1,22 @@
+"biohazard"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Biohazard"
+	"ShortDescription"	"CEDA Agents, no mollies and pipes, and no defibs."
+	"Description"	"All the common infected in this mutation are CEDA agents! They're also in bigger quantities, and there can be up to 5 special infected at once. There are also no grenades and no defibs, but there's plenty of health kits and bile jars to go around. Use them to deal with the higher infected population!
+	
+	This mutation was previously unused. The internal name for it is: biohazard"
+
+	"Image"		"vgui/virus"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		z_mob_spawn_max_size 40
+		z_mob_spawn_min_size 30
+	}
+}
+

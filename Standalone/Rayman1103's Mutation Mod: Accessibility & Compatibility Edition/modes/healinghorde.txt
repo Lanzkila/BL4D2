@@ -1,0 +1,45 @@
+"healinghorde"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Healing Horde"
+	"ShortDescription"	"Heal yourself with the blood of commons!"
+	"Description"	"You're bleeding out, and your only hope for survival is killing common infected and taking their blood. You better be killing them swiftly because you take high damage from their punches. You also have infinite ammo at your disposal.
+	
+	The internal name for this mutation is: healinghorde"
+
+	"Image"		"vgui/blog/bleed_out"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		allow_all_bot_survivor_team 1
+		director_panic_forever 1
+		hud_deathnotice_threats 1
+		sb_all_bot_game 1
+		survivor_friendly_fire_factor_easy 0
+		survivor_friendly_fire_factor_normal 0
+		survivor_friendly_fire_factor_hard 0
+		survivor_friendly_fire_factor_expert 0
+		survivor_limp_health 1
+		survivor_limp_walk_speed 210
+		survivor_revive_health 100
+		sv_infinite_primary_ammo 1
+		z_mob_spawn_max_size 20
+		z_mob_spawn_min_size 20
+		z_mob_spawn_max_interval_easy 2
+		z_mob_spawn_max_interval_expert 2
+		z_mob_spawn_max_interval_hard 2
+		z_mob_spawn_max_interval_normal 2
+		z_mob_spawn_min_interval_easy 1
+		z_mob_spawn_min_interval_expert 1
+		z_mob_spawn_min_interval_hard 1
+		z_mob_spawn_min_interval_normal 1
+		z_respawn_interval 0
+		z_survivor_respawn_health 100
+		z_tank_incapacitated_health 0
+	}
+}
+

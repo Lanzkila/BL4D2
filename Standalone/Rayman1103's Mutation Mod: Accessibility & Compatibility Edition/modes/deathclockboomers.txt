@@ -1,0 +1,47 @@
+"deathclockboomers"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Death Clock: Boomer Edition"
+	"ShortDescription"	"Reach the saferoom in time or die!"
+	"Description"	"You need to reach the next safehouse in under 5 minutes! Boomers will spawn, but they take 1 bullet to kill.
+	
+	The internal name for this mutation is: deathclockboomers"
+
+	"Image"		"vgui/blog/bleed_out_versus"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		adrenaline_duration 0.0f
+		adrenaline_health_buffer 50
+		adrenaline_revive_speedup 0.0
+		adrenaline_run_speed 210
+		boomer_exposed_time_tolerance 99
+		pipe_bomb_initial_beep_interval 0.2
+		pipe_bomb_timer_duration 1
+		survivor_friendly_fire_factor_easy 0
+		survivor_friendly_fire_factor_normal 0
+		survivor_friendly_fire_factor_hard 0
+		survivor_friendly_fire_factor_expert 0
+		survivor_incap_decay_rate 10
+		survivor_limp_health 1
+		survivor_limp_walk_speed 210
+		survivor_max_incapacitated_count 1 //0
+		//survivor_revive_duration 10
+		survivor_revive_health 100
+		sv_infinite_primary_ammo 1
+		z_allow_ai_to_use_abilities 0
+		z_exploding_health 1
+		z_exploding_shove_max 1
+		z_exploding_shove_min 1
+		z_exploding_speed 420
+		z_female_boomer_spawn_chance 50
+		z_survivor_respawn_health 100
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+	}
+}
+

@@ -1,0 +1,42 @@
+"acidtrip"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Acid Trip"
+	"ShortDescription"	"Go on a really trippy journey!"
+	"Description"	"In this mutation, Spitters are plentiful, and they spit really fast! You will essentially be playing 'The Floor Is Lava'. There's also some tanks, and no health kits and incapacitations.
+	
+	The internal name for this mutation is: acidtrip"
+
+	"Image"		"vgui/spitter"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		gas_can_use_duration 1
+		hud_deathnotice_threats 1
+		pain_pills_health_value 100
+		survivor_friendly_fire_factor_easy 0
+		survivor_friendly_fire_factor_normal 0
+		survivor_friendly_fire_factor_hard 0
+		survivor_friendly_fire_factor_expert 0
+		survivor_max_incapacitated_count 0
+		survivor_respawn_with_guns 2
+		sv_infinite_ammo 1
+		tank_burn_duration 120
+		tank_burn_duration_expert 120
+		tank_burn_duration_hard 120
+		z_spit_interval 1
+		z_spit_range 5000
+		z_spit_velocity 2000
+		z_spitter_health 500
+		z_spitter_speed 350
+		z_tank_health 1800
+		z_tank_incapacitated_health 0
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+	}
+}
+

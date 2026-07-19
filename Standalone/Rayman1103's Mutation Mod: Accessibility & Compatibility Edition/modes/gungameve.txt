@@ -1,0 +1,41 @@
+"gungameve"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Left 4 Gun Game: The Very End of You"
+	"ShortDescription"	"Weapons switch every 10 seconds."
+	"Description"	"Weapons will switch every 10 seconds! Rules of The Very End of You also apply here.
+	
+	The internal name for this mutation is: gungameve"
+
+	"Image"		"vgui/gungame"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		allow_all_bot_survivor_team 1
+		//director_no_death_check 1
+		//first_aid_kit_use_duration 3
+		pipe_bomb_initial_beep_interval 0.2
+		pipe_bomb_timer_duration 1
+		sb_all_bot_game 1
+		survivor_burn_factor_easy 0
+		survivor_burn_factor_expert 0
+		survivor_burn_factor_hard 0
+		survivor_burn_factor_normal 0
+		survivor_friendly_fire_factor_easy 0
+		survivor_friendly_fire_factor_normal 0
+		survivor_friendly_fire_factor_hard 0
+		survivor_friendly_fire_factor_expert 0
+		survivor_incap_decay_rate 10
+		survivor_respawn_with_guns -1
+		survivor_revive_health 25
+		sv_infinite_ammo 1
+		sv_permawipe 1
+		sv_rescue_disabled 1
+		z_tank_health 2500
+	}
+}
+
