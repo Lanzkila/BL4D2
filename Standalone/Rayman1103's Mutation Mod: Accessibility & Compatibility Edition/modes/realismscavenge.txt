@@ -1,0 +1,26 @@
+"realismscavenge"
+{
+	"base"		"scavenge"
+	"maxplayers"    "8"
+	"playercontrolledzombies"	"1"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Realism Scavenge"
+	"ShortDescription"	"Play Scavenge with Realism rules!"
+	"Description"	"Play Scavenge with Realism rules!
+	
+	The internal name for this mutation is: realismscavenge"
+
+	"Image"		"vgui/scavenge_realism"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		sv_disable_glow_survivors 1
+		sv_disable_glow_faritems 1			
+		z_non_head_damage_factor_multiplier 0.5
+		z_head_damage_causes_wounds 1
+		z_use_next_difficulty_damage_factor 1
+	}
+}
+

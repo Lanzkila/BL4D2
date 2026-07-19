@@ -1,0 +1,33 @@
+"scavengecoop"
+{
+	"base"		"scavenge"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Scavenge Co-op"
+	"ShortDescription"	"Play Scavenge as a Co-op experience!"
+	"Description"	"You have no enemies, only your friends in this scavenge match. No special infected appear, so this is good practice for learning the layouts of each scavenge map.
+	
+	The internal name for this mutation is: scavengecoop"
+
+	"Image"		"vgui/scavenge"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		z_common_limit 100
+		z_mega_mob_size 50
+		z_mob_spawn_max_size 50
+		z_mob_spawn_min_size 25
+		z_mob_spawn_max_interval_easy 25
+		z_mob_spawn_max_interval_expert 25
+		z_mob_spawn_max_interval_hard 25
+		z_mob_spawn_max_interval_normal 25
+		z_mob_spawn_min_interval_easy 25
+		z_mob_spawn_min_interval_expert 25
+		z_mob_spawn_min_interval_hard 25
+		z_mob_spawn_min_interval_normal 25
+		z_respawn_interval 0
+	}
+}
+

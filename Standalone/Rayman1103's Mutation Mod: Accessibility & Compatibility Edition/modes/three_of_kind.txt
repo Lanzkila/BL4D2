@@ -1,0 +1,32 @@
+"three_of_kind"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"3 of a Kind"
+	"ShortDescription"	"Fight up to 3 of the same kind of special infected!"
+	"Description"	"Each time a new chapter starts, 3 random special infected are chosen, and you fight up to 3 of each of those specials within that chapter. Pay attention to your enemy's roster!
+	
+	The internal name for this mutation is: three_of_kind"
+
+	"Image"		"vgui/blog/hard_eight"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		hud_deathnotice_threats 1
+		pipe_bomb_initial_beep_interval 0.4
+		pipe_bomb_timer_duration 1.5
+		survivor_friendly_fire_factor_easy 0
+		survivor_friendly_fire_factor_normal 0
+		survivor_friendly_fire_factor_hard 0
+		survivor_friendly_fire_factor_expert 0
+		tank_throw_min_interval 30
+		z_tank_incapacitated_health 0
+		z_witch_health 500
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+	}
+}
+

@@ -1,0 +1,16 @@
+"nucleargnome"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Nuclear Gnome"
+	"ShortDescription"	"The gnome is the only thing holding all of you together!"
+	"Description"	"If the gnome is not being held in this mutation, a 45 second timer will be enabled. If it reaches zero, your whole team gets wiped. Carry him at all times!
+	
+	The internal name for this mutation is: nucleargnome"
+
+	"Image"		"vgui/gnome_nuclear"
+	"Author"	"Rayman1103"
+}
+

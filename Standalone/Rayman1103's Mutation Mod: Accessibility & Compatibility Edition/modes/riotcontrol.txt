@@ -1,0 +1,41 @@
+"riotcontrol"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Riot Control"
+	"ShortDescription"	"Only Riot Police!"
+	"Description"	"All the common infected got armor, but still not Coach! Unleash your jealousness on the riot cops' backs.
+	
+	The internal name for this mutation is: riotcontrol"
+
+	"Image"		"vgui/uncommon"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		sv_infected_ceda_vomitjar_probability 0
+		sv_infected_police_tonfa_probability 0
+		sv_infected_riot_control_tonfa_probability 0
+		sv_infinite_primary_ammo 1
+		z_alert_range 9000
+		z_mob_spawn_max_size 60
+		z_mob_spawn_min_size 50
+		z_mob_spawn_max_interval_easy 30
+		z_mob_spawn_max_interval_expert 30
+		z_mob_spawn_max_interval_hard 30
+		z_mob_spawn_max_interval_normal 30
+		z_mob_spawn_min_interval_easy 30
+		z_mob_spawn_min_interval_expert 30
+		z_mob_spawn_min_interval_hard 30
+		z_mob_spawn_min_interval_normal 30
+		z_speed 350
+		survivor_friendly_fire_factor_easy 0
+		survivor_friendly_fire_factor_expert 0
+		survivor_friendly_fire_factor_hard 0
+		survivor_friendly_fire_factor_normal 0
+		survivor_respawn_with_guns 2
+	}
+}
+

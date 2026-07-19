@@ -1,0 +1,27 @@
+"left2die"
+{
+	"base"		"coop"
+	"maxplayers"    "2"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Left 2 Die"
+	"ShortDescription"	"You two are the last men on earth."
+	"Description"	"Much like 'Last Man on Earth' with two people. No common infected spawn, only specials. If pinned and incapped, you self-help yourself up and go black and white. Get incapped a second time, you die. Since there's two players instead of the usual one, another alteration is made: no health kits. Instead, there's plenty of defibs to go around...
+	
+	The internal name for this mutation is: left2die"
+
+	"Image"		"vgui/2player"
+	"Author"	"Rayman1103|CrazyMikeComics"
+
+	convar
+	{
+		z_jockey_ride_damage 15
+		z_pounce_damage 10
+		tongue_choke_damage_amount 15
+		tongue_drag_damage_amount 15
+		//survivor_limit 2
+		director_no_survivor_bots 1
+		sv_pausable 1
+	}
+}
+

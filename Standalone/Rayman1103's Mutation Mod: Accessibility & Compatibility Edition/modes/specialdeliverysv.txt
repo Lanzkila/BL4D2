@@ -1,0 +1,24 @@
+"specialdeliverysv"
+{
+	"base"		"survival"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Special Delivery (Survival)"
+	"ShortDescription"	"Play Special Delivery in Survival Mode!"
+	"Description"	"Play Special Delivery in Survival Mode!
+	
+	The internal name for this mutation is: specialdeliverysv"
+
+	"Image"		"vgui/blog/special_delivery"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		hud_deathnotice_threats 1
+		survival_special_spawn_interval 10
+		survival_special_stage_interval 10
+		z_boomer_gibs 1
+	}
+}
+

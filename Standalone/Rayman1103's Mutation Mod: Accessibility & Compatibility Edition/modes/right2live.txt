@@ -1,0 +1,23 @@
+"right2live"
+{
+	"base"		"coop"
+	"maxplayers"    "2"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Right 2 Live"
+	"ShortDescription"	"A balanced normal campaign experience for 2 players only."
+	"Description"	"Play a regular campaign that's balanced for 2 survivors. Special Infected don't appear as much.
+	
+	The internal name for this mutation is: right2live"
+
+	"Image"		"vgui/2player"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		//survivor_limit 2
+		director_no_survivor_bots 1
+		sv_pausable 1
+	}
+}
+

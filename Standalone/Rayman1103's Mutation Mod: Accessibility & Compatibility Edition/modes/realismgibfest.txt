@@ -1,0 +1,23 @@
+"realismgibfest"
+{
+	"base"		"realism"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Realism Gib Fest"
+	"ShortDescription"	"Slightly less mindless m60 gib fun."
+	"Description"	"Have fun destroying the infected with the big gun! However, keep an eye out for your teammates. Don't lose track of them.
+	
+	The internal name for this mutation is: realismgibfest"
+
+	"Image"		"vgui/blog/gib_fest"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		"sv_infinite_primary_ammo" 1
+		sv_infected_police_tonfa_probability 0
+		sv_infected_riot_control_tonfa_probability 0
+	}
+}
+

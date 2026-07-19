@@ -1,0 +1,16 @@
+"partyhard"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Party Hard"
+	"ShortDescription"	"Combines Hunting Party and Hard Eight."
+	"Description"	"Combines Hunting Party and Hard Eight.
+	
+	The internal name for this mutation is: partyhard"
+
+	"Image"		"vgui/blog/hunting_party"
+	"Author"	"Rayman1103"
+}
+

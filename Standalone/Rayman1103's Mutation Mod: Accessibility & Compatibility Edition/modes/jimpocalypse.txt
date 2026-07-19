@@ -1,0 +1,32 @@
+"jimpocalypse"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Jimpocalypse"
+	"ShortDescription"	"Only Jimmy Gibbs!"
+	"Description"	"Jimmy Gibbs and his army of evil clones are going to pursue you throughout an entire campaign. Are you ready? There's also some boomers running around. If you get covered it will be raining Jimmy Gibbs on you. All the clones are weak as they are very easy to kill.
+	
+	The internal name for this mutation is: jimpocalypse"
+
+	"Image"		"vgui/uncommon"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		sv_infinite_ammo 1
+		z_mob_spawn_max_size 60
+		z_mob_spawn_min_size 50
+		z_mob_spawn_max_interval_easy 40
+		z_mob_spawn_max_interval_expert 40
+		z_mob_spawn_max_interval_hard 40
+		z_mob_spawn_max_interval_normal 40
+		z_mob_spawn_min_interval_easy 40
+		z_mob_spawn_min_interval_expert 40
+		z_mob_spawn_min_interval_hard 40
+		z_mob_spawn_min_interval_normal 40
+		z_speed 350
+	}
+}
+

@@ -1,0 +1,38 @@
+"pvp"
+{
+	"base"		"pvp"
+	"maxplayers"    "4"
+	"hasdifficulty"		"1"
+	"hidden"	"1"
+
+	"DisplayTitle"	"Player Vs Player"
+	"ShortDescription"	"The survivors are fighting each other now!"
+	"Description"	"This is a simple pvp gamemode where your only goal is to kill each other!
+	
+	This mutation was previously unused in the pack. The internal name for it is: pvp"
+
+	"Image"		"vgui/pvp"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		ai_talk_idle_enabled 0
+		hud_targetid_name_height 999999
+		survivor_autolook_voc_delay 999999
+		survivor_burn_factor_easy 0.5
+		survivor_burn_factor_expert 0.5
+		survivor_burn_factor_hard 0.5
+		survivor_burn_factor_normal 0.5
+		survivor_friendly_fire_factor_easy 0.4
+		survivor_friendly_fire_factor_normal 0.4
+		survivor_friendly_fire_factor_hard 0.4
+		survivor_friendly_fire_factor_expert 0.4
+		sv_permawipe 0
+		vomitjar_duration_survivor 20
+		vomitjar_radius_survivors 350 //110
+		z_friendly_fire_forgiveness 0
+		z_special_burn_dmg_scale 0
+		z_spitter_health 100 //prevents immune Spitters when setting their health via Convars.SetValue()
+	}
+}
+

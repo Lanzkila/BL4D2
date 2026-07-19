@@ -1,0 +1,23 @@
+"many2"
+{
+	"base"		"coop"
+	"maxplayers"    "2"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Two Against Many"
+	"ShortDescription"	"2 friends against hordes of common infected."
+	"Description"	"You and a friend need to have some relaxing casual fun without needing to worry too much about anything? Play this one. Only the common infected will be threatening you.
+	
+	The internal name for this mutation is: many2"
+
+	"Image"		"vgui/commons"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		//survivor_limit 2
+		director_no_survivor_bots 1
+		sv_pausable 1
+	}
+}
+

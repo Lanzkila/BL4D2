@@ -1,0 +1,29 @@
+"suicideboombers"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Suicide Boombers"
+	"ShortDescription"	"Only Leakers in this match!"
+	"Description"	"Armed with only a melee, you are faced with continuous streams of boomers that want to explode on your face to deal damage (Leakers). The leakers are invincible, so you may aswell avoid them.
+	
+	The internal name for this mutation is: suicideboombers"
+
+	"Image"		"vgui/blog/gib_fest"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		boomer_exposed_time_tolerance 99.0
+		boomer_leaker_chance 100
+		sb_max_team_melee_weapons 4
+		z_exploding_speed 999
+		z_exploding_inner_radius 140
+		z_exploding_outer_radius 230
+		z_tank_health 1000
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+	}
+}
+

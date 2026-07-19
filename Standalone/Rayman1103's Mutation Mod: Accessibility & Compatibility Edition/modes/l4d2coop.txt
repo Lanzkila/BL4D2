@@ -1,0 +1,23 @@
+"l4d2coop"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"L4D2 Co-op"
+	"ShortDescription"	"Play Co-op new school!"
+	"Description"	"Play Co-op new school!
+	
+	The internal name for this mutation is: l4d2coop"
+
+	"Image"		"vgui/mutation_mod"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		z_female_boomer_spawn_chance 0
+		z_gun_swing_coop_max_penalty 999999999
+		z_gun_swing_coop_min_penalty 999999999
+	}
+}
+

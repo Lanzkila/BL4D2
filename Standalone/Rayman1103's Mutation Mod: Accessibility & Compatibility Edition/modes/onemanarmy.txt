@@ -1,0 +1,30 @@
+"onemanarmy"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"One Man Army"
+	"ShortDescription"	"Smokers and commons are gone, but everyone else is here."
+	"Description"	"Alone, you must fight hordes of special infected by yourself, without the fear of smokers grabbing you from a distance.
+	
+	The internal name for this mutation is: onemanarmy"
+
+	"Image"		"vgui/blog/last_man_on_earth"
+	"Author"	"SR69MMJC"
+
+	convar
+	{
+		z_tank_health 1
+		z_witch_health 1
+		z_difficulty Impossible
+		survivor_revive_health 45
+		//tongue_start_pull_delay 3
+		//tongue_break_from_damage_amount 1
+		//tongue_health 1
+		z_spit_latency 0.1
+		tongue_no_progress_choke_early_delay 3
+		sv_pausable 1
+	}
+}
+

@@ -1,0 +1,36 @@
+"tankbrawl"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Tank Brawl"
+	"ShortDescription"	"An even fight against multicolored tanks!"
+	"Description"	"You only have melee weapons, and you must use them against the hordes of multicolored tanks that are looking to crush you! Each tank has 1 HP, but they will split into 2 more when they die.
+	
+	The internal name for this mutation is: tankbrawl"
+
+	"Image"		"vgui/blog/tank_tank_tank"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		hud_deathnotice_threats 1
+		//sb_melee_approach_victim 1
+		survivor_allow_crawling 1
+		survivor_crawl_speed 75
+		survivor_friendly_fire_factor_easy 0
+		survivor_friendly_fire_factor_normal 0
+		survivor_friendly_fire_factor_hard 0
+		survivor_friendly_fire_factor_expert 0
+		z_tank_incapacitated_health 0
+		z_tank_speed 250
+		tank_throw_allow_range 999999
+		z_survivor_respawn_health 100
+		survivor_revive_duration 3
+		survivor_revive_health 100
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+	}
+}
+
