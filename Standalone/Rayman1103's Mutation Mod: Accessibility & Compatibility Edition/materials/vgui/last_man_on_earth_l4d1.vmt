@@ -1,0 +1,12 @@
+"UnlitGeneric"
+{
+	"$basetexture" "vgui\last_man_on_earth_l4d1"
+	"$translucent" 1
+	"$ignorez" 1
+	"$vertexcolor" 1
+	"$vertexalpha" 1
+	"$no_fullbright" 1
+	"$additive"		0
+
+	"$SHADERSRGBREAD360" 1
+}
