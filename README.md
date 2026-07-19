@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `19-07-2026 22:12`
+### 🕒 LAST UPDATE: `19-07-2026 22:14`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/models/player/fbi_assault/mp_eye_blue_ceda.vtf` (12K)
-- 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/models/player/fbi_assault/mp_eye_n_ceda.vtf` (68K)
-- 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/models/player/cdc_soldier/bo2_cdc_body_ceda.vtf` (1.4M)
-- 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/models/player/cdc_soldier/bo2_cdc_body_n_ceda.vtf` (4.1M)
-- 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/models/player/cdc_soldier/bo2_cdc_body_s_ceda.vtf` (132K)
+- 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/vgui/2player.vtf` (172K)
+- 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/vgui/big_gun.vtf` (172K)
+- 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/vgui/bigdaddy.vtf` (172K)
+- 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/vgui/bigdaddy2.vtf` (172K)
+- 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/vgui/bilebomb.vtf` (172K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `922`
+### 📊 TOTAL FILES TRACKED: `971`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
