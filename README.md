@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `19-07-2026 22:40`
+### 🕒 LAST UPDATE: `19-07-2026 23:17`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/cfg/cf_soldier_spawner.cfg` (4.0K)
 - 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/addoninfo.txt` (4.0K)
 - 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/scripts/vscripts/zsltuesday.nut` (8.0K)
 - 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/scripts/vscripts/zsltuesdaymn.nut` (4.0K)
 - 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/scripts/vscripts/zslwednesday.nut` (8.0K)
-- 🚀 `Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/scripts/vscripts/zslwednesdaymn.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1665`
+### 📊 TOTAL FILES TRACKED: `1666`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
