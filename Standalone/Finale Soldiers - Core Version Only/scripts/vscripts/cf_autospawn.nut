@@ -1,0 +1,945 @@
+//-----------------------------------------------------
+// Finale Soldiers AutoSpawn
+//-----------------------------------------------------
+// Plain-text, per-map spawn point list. Works on any map, not just Cold Front.
+// .txt, not .cfg - it has no special engine meaning here (that's only for
+// files under this addon's own cfg/ root, auto-exec'd at load), it's just
+// data read/written via FileToString/StringToFile. Every other addon under
+// ems/ on this machine uses .txt too (even ones with a "cfg" subfolder name),
+// so matching that instead of standing out as the one exception.
+// File: ems/finale_soldier/<mapname>.txt - one line per soldier:
+//   <type> <origin.x> <origin.y> <origin.z> <angles.x> <angles.y> <angles.z> [finale]
+// The trailing "finale" token is optional and marks a FinaleSpawn point (see below).
+// Lines starting with // are comments and are ignored.
+//
+// Workflow:
+//   !cfmark <rifle|sniper|mg>  - saves a point at your position straight to the .txt, immediately
+//   !cfmarkfinale <rifle|sniper|mg> - same, but tagged as a FinaleSpawn point (see below)
+//   !cfmarkremove              - removes the saved point nearest to you (must be within 100 units), and its spawned soldier if any
+//   !cfmarklist                - lists the .txt's current points
+//   !cfmarkclear                - wipes every saved point for this map
+//   !cfautospawn                - spawn every non-finale saved point right now (manual re-trigger)
+//   !cfautospawn off/on         - disable/enable AutoSpawn for the CURRENT map only (see below)
+//   !cffinalespawn               - manually trigger FinaleSpawn's saved points right now (for testing without the real event)
+//   !cffinalespawn off/on       - disable/enable FinaleSpawn for the CURRENT map only (see below)
+//   !cfinfo                     - shows AutoSpawn/FinaleSpawn on/off status and saved point counts for the CURRENT map
+//   !cfhelp                     - reprints this command list
+//
+// Both off/on toggles are mute switches, not deletes: saved marks are left
+// untouched on disk, so flipping back on respawns the same points with
+// nothing to re-mark or restore. They're separate switches (not one) because
+// a map's reinforcement squad doesn't always ride the FinaleSpawn path - Cold
+// Stream (c13m4_cutthroatcreek)'s default points have no "finale" tag (see
+// FINALE_DEFAULT_POINTS below) since that map's finale-vehicle trigger range
+// was too unreliable to gate on, so its reinforcements are plain AutoSpawn
+// points instead. Disabling reinforcements there means !cfautospawn off, not
+// !cffinalespawn off - check FINALE_DEFAULT_POINTS if unsure which a given
+// map uses.
+//
+// Both toggles read/write ONE shared config file: ems/finale_soldier/
+// campaign_config.txt, one line per map: "<mapname>=<word1>,<word2>", words
+// are "autospawn" and/or "finalespawn" (any order, comma-separated, no
+// spaces). A map's line is exhaustive - only the words present are enabled,
+// leaving a word out turns that feature off for that map. A map not listed
+// in the file at all defaults to BOTH enabled (today's behavior, unchanged).
+// An empty value ("c2m5_concert=") means both off. This file is meant to be
+// hand-edited directly (e.g. to configure every campaign at once without
+// loading into each map) as much as set via the in-game !cfautospawn/
+// !cffinalespawn off/on commands - both paths read and write the exact same
+// file, so they can never drift out of sync with each other. Lines starting
+// with // are comments and are ignored; a malformed line (missing "=", or an
+// unrecognized word) is skipped with a console debug warning naming the line
+// and the problem - it never blocks the rest of the file from loading. A
+// clean load also prints a one-line "N map(s) configured, 0 errors" summary.
+// All of this goes to the dedicated server console only (printl), never
+// player chat - deliberately unobtrusive, and safe on a cold map load before
+// any player has even connected yet.
+// The .txt is also read automatically on every map load AND every round
+// restart (OnGameEvent_round_start_post_nav - fires after real survivors
+// have settled, not the earlier round_start), so it autospawns with no
+// commands at all. You can hand-edit or delete lines directly in the .txt.
+//
+// FinaleSpawn (Feature 2): points saved with !cfmarkfinale are held back at
+// round start - they only spawn when the map's rescue vehicle/chopper becomes
+// ready to board (OnGameEvent_finale_vehicle_ready), simulating reinforcements
+// arriving for the extraction. They are removed again when the vehicle leaves
+// (OnGameEvent_finale_vehicle_leaving), simulating them boarding with the
+// survivors instead of standing there through the escape cutscene. These two
+// event names were confirmed live on 2026-07-11 - console still prints
+// "[CF AutoSpawn][DEBUG] ..." on every finale_* event for visibility.
+//
+// Some finales (Dark Carnival's stadium chopper) randomly pick between
+// multiple possible extraction points. Mark every possible spot with
+// !cfmarkfinale. For maps listed in FINALE_SIDE_DETECTORS, the real side is
+// detected exactly - by hooking the vanilla map's own logic_relay OnTrigger
+// output for each candidate side, verified against the map's own compiled
+// entity data, no guessing involved (see CHANGELOG for how Dark Carnival's
+// were verified). Every other map has only one real rescue spot, so every
+// !cfmarkfinale point just spawns immediately, the instant the vehicle is
+// ready - no proximity guessing, no waiting on anyone to get close first.
+// An earlier version used a survivor-proximity heuristic (closest mark to
+// the team wins, polling until confident) as a fallback for maps without an
+// exact detector, but that's no longer needed now that exact detection is
+// confirmed working, and it delayed the spawn if the team was scattered.
+
+if ( !( "cf_autospawn" in getroottable() ) )
+	::cf_autospawn <- null;
+
+::cf_autospawn =
+{
+	cache = {},
+	spawn_queue = [],
+	finale_spawned = false,
+	FINALE_CLUSTER_TOLERANCE = 1500,
+
+	// Exact per-map finale-side detection, for random-pick finales where the
+	// generic survivor-proximity guess can't fully disambiguate (see
+	// SpawnFinaleSaved). Only add a map here once its relay names/anchors are
+	// confirmed against the map's own compiled entity data (BSP entity lump),
+	// not guessed - see CHANGELOG for how Dark Carnival's were verified.
+	// relays: {side -> vanilla logic_relay targetname whose OnTrigger output
+	//   only actually fires for the side the map randomly picked}.
+	// anchors: {side -> a reference Vector on that side}, used only to decide
+	//   which of the user's own !cfmarkfinale points belong to the detected
+	//   side once it's known.
+	FINALE_SIDE_DETECTORS =
+	{
+		c2m5_concert =
+		{
+			relays = { left = "stadium_exit_left_relay", right = "stadium_exit_right_relay" }
+			anchors = { left = Vector( -1146.87, 2666.87, 48.0 ), right = Vector( -3418.0, 3008.0, -4.57 ) }
+		}
+	},
+	detected_finale_side = null,
+	side_detector_hooked = false,
+
+	// Shared between the load-time "Loaded" announce and !cfhelp, so the two
+	// can never drift out of sync with each other.
+	HELP_TEXT = "Commands: !cfmark <rifle|sniper|mg>, !cfmarkfinale <rifle|sniper|mg>, !cfmarklist, !cfmarkremove, !cfmarkclear, !cfautospawn, !cfautospawn off/on, !cffinalespawn, !cffinalespawn off/on, !cfammo, !cfwelcome, !cfinfo, !cfhelp.",
+
+	// Out-of-the-box FinaleSpawn points, one entry per known map, in the same
+	// plain-text line format as the live .txt ("type x y z px py pz finale").
+	// LoadMarks() writes one of these out to ems/finale_soldier/<map>.txt the
+	// FIRST time that file doesn't exist yet (fresh install, never marked
+	// before) so the addon has working FinaleSpawn reinforcements out of the
+	// box with zero setup. After that first write it's a normal .txt like any
+	// other - !cfmarkclear/!cfmarkremove/hand-edits all stick and are never
+	// overwritten, since this table is only ever consulted when the file is
+	// still missing. Sourced from "default finale spawns/<map>.txt" in the
+	// project root (2026-07-12).
+	FINALE_DEFAULT_POINTS =
+	{
+		c2m5_concert = "sniper -3567.26 2847.79 -68.3343 0 -10.7199 0 finale\nrifle -3538.6 3184.27 -82.6657 0 -109.059 0 finale\nmg -3626.98 3011.01 -38.4757 0 -1.03011 0 finale\nsniper -1244.99 2475.64 -29.5115 0 -24.276 0 finale\nrifle -982.89 2765.13 -38.6416 0 -108.866 0 finale\nmg -1022.49 2586.74 7.62234 0 -173.814 0 finale\n",
+		c8m5_rooftop = "mg 7503.66 8540.29 6056.03 0 179.366 0 finale\nrifle 7405.97 8778.42 6056.03 0 -154.279 0 finale\nsniper 7329.5 8519.31 6056.03 0 179.204 0 finale\n",
+		c3m4_plantation = "mg 1394.27 4185.79 -18.7675 0 -81.8338 0 finale\nrifle 1715.85 4195.84 -22.0232 0 -96.8577 0 finale\nsniper 1518.48 4214.42 -17.7674 0 -80.686 0 finale\n",
+		c4m5_milltown_escape = "sniper -7261.26 7599.62 128.031 0 -6.6904 0 finale\nrifle -7111.95 7440.64 115.094 0 -3.61318 0 finale\nmg -7114.16 7860.57 113.924 0 -5.77379 0 finale\n",
+		c5m5_bridge = "rifle 7615.23 3674.61 168.031 0 -13.3143 0 finale\nmg 7756 3580.23 176.031 0 -0.674292 0 finale\nsniper 7643.19 3370.33 176.031 0 2.01015 0 finale\n",
+		c10m5_houseboat = "mg 2824.21 -4967 -219.969 0 83.2466 0 finale\nrifle 2488.84 -4964.7 -219.969 0 91.7578 0 finale\nsniper 2873.27 -5204.19 -171.969 0 86.4241 0 finale\n",
+		c12m5_cornfield = "rifle 7221.51 632.825 199.046 0 157.263 0 finale\nsniper 7312.46 398.67 196.719 0 178.279 0 finale\nmg 7114.34 424 196.719 0 157.756 0 finale\n",
+		c13m4_cutthroatcreek = "rifle -1231.4 4687.45 468.031 0 -47.6639 0\nsniper -1230.63 4881.5 468.031 0 -29.6592 0\nmg -1096.03 5025.97 316.031 0 -86.4889 0\n",
+		c14m2_lighthouse = "mg -4814.27 4983.25 -93.6109 0 -7.37344 0 finale\nsniper -4837.86 5759.82 -92.9688 0 -44.0727 0 finale\nrifle -4200.81 5087.78 -91.786 0 -11.6604 0 finale\nmg -4507.79 5962.18 -44.9688 0 -57.6097 0 finale\n"
+	},
+
+	function MapName()
+	{
+		return Director.GetMapName();
+	},
+
+	function CfgPath( map )
+	{
+		return "finale_soldier/" + map + ".txt";
+	},
+
+	function CampaignConfigPath()
+	{
+		return "finale_soldier/campaign_config.txt";
+	},
+
+	// One shared, hand-editable file covering both AutoSpawn and FinaleSpawn,
+	// per map: "<mapname>=<word1>,<word2>", words are "autospawn"/
+	// "finalespawn". A map's line is exhaustive - a feature is enabled only
+	// if its word is present. A map not listed at all defaults to BOTH
+	// enabled (unchanged from stock behavior). Kept separate from the per-map
+	// .txt (which holds the actual soldier points) so toggling this never
+	// touches saved marks - flip a feature back on and the same points spawn
+	// again with nothing to re-mark or restore.
+	//
+	// Malformed lines (missing "=", unrecognized word) are skipped with a
+	// console warning naming the line/problem, never blocking the rest of
+	// the file - one typo shouldn't cost every other campaign its config. A
+	// clean load also prints a short "N map(s) configured, M error(s)"
+	// summary. Console only (printl), never player chat - this can run
+	// before any player has connected on a cold map load, and is meant to be
+	// unobtrusive either way.
+	//
+	// Always reads fresh from disk, deliberately no cache - this file is
+	// small and checked infrequently (round start, vehicle-ready event,
+	// manual commands), so there's no real cost to re-reading it every time,
+	// and doing so means a hand-edit made mid-session always takes effect
+	// immediately instead of waiting on a map restart. Matches how LoadMarks
+	// already always force-reloads at its real spawn call sites, for the
+	// same reason.
+	function LoadCampaignConfig()
+	{
+		local config = {};
+		local contents = FileToString( cf_autospawn.CampaignConfigPath() );
+
+		// First run ever: seed one explicit line per built-in default map
+		// ("autospawn,finalespawn" - today's implicit default, made
+		// visible), same one-time-write-then-never-again trick LoadMarks
+		// already uses for FINALE_DEFAULT_POINTS. Reusing that table's keys
+		// (instead of a separate hardcoded map list) keeps the two seed
+		// lists from drifting apart. Toggle commands (!cfautospawn/
+		// !cffinalespawn off/on) can only flip the map you're CURRENTLY
+		// standing on - this seed lets you hand-edit multiple maps' state
+		// at once from the file without having to travel to each one.
+		if ( contents == null )
+		{
+			local text = "";
+			foreach ( map, _ in cf_autospawn.FINALE_DEFAULT_POINTS )
+				text += map + "=autospawn,finalespawn\n";
+
+			StringToFile( cf_autospawn.CampaignConfigPath(), text );
+			contents = text;
+
+			printl( "[CF AutoSpawn][DEBUG] No campaign_config.txt found - seeded default (9 built-in maps, everything on) to ems/finale_soldier/campaign_config.txt." );
+		}
+
+		local totalMaps = 0;
+		local errorCount = 0;
+
+		if ( contents != null )
+		{
+			local lineNum = 0;
+			foreach ( rawLine in split( contents, "\n" ) )
+			{
+				lineNum++;
+				local line = rawLine.tolower();
+
+				if ( line.len() < 2 || line.slice( 0, 2 ) == "//" )
+					continue;
+
+				local parts = split( line, "=" );
+				if ( parts.len() < 1 || parts[0].len() == 0 )
+				{
+					printl( "[CF AutoSpawn][DEBUG] campaign_config.txt line " + lineNum + " (\"" + rawLine + "\") missing a map name/\"=\" - skipping." );
+					errorCount++;
+					continue;
+				}
+
+				local mapName = parts[0];
+				local valuePart = ( parts.len() > 1 ) ? parts[1] : "";
+				local features = {};
+
+				if ( valuePart.len() > 0 )
+				{
+					foreach ( word in split( valuePart, "," ) )
+					{
+						if ( word == "autospawn" || word == "finalespawn" )
+							features[ word ] <- true;
+						else if ( word.len() > 0 )
+						{
+							printl( "[CF AutoSpawn][DEBUG] campaign_config.txt line " + lineNum + ": unrecognized value \"" + word + "\" for map \"" + mapName + "\" - ignoring that value." );
+							errorCount++;
+						}
+					}
+				}
+
+				config[ mapName ] <- features;
+				totalMaps++;
+			}
+		}
+
+		printl( "[CF AutoSpawn][DEBUG] campaign_config.txt loaded: " + totalMaps + " map(s) configured, " + errorCount + " error(s)." );
+
+		return config;
+	},
+
+	function IsFeatureEnabledForMap( feature, map )
+	{
+		local config = cf_autospawn.LoadCampaignConfig();
+		if ( !( map in config ) )
+			return true;
+
+		return ( feature in config[ map ] );
+	},
+
+	function SetFeatureEnabledForMap( feature, map, enabled )
+	{
+		local config = cf_autospawn.LoadCampaignConfig();
+
+		local features;
+		if ( map in config )
+			features = config[ map ];
+		else
+			// Wasn't listed yet - expand the implicit "both enabled" default
+			// into an explicit line before applying this one change, so
+			// flipping one feature off doesn't silently also turn the other
+			// one off.
+			features = { autospawn = true, finalespawn = true };
+
+		if ( enabled )
+			features[ feature ] <- true;
+		else if ( feature in features )
+			delete features[ feature ];
+
+		config[ map ] <- features;
+
+		local text = "";
+		foreach ( m, feats in config )
+		{
+			local words = [];
+			foreach ( key, _ in feats )
+				words.append( key );
+
+			local wordList = "";
+			foreach ( i, word in words )
+				wordList += ( i > 0 ? "," : "" ) + word;
+
+			text += m + "=" + wordList + "\n";
+		}
+
+		StringToFile( cf_autospawn.CampaignConfigPath(), text );
+	},
+
+	function ParseLine( line )
+	{
+		if ( line.len() < 2 || line.slice( 0, 2 ) == "//" )
+			return null;
+
+		local parts = split( line, " " );
+		if ( parts.len() < 7 )
+			return null;
+
+		return {
+			type = cf_soldier_spawner.NormalizeType( parts[0] ),
+			origin = Vector( parts[1].tofloat(), parts[2].tofloat(), parts[3].tofloat() ),
+			angles = QAngle( parts[4].tofloat(), parts[5].tofloat(), parts[6].tofloat() ),
+			finale = ( parts.len() > 7 && parts[7] == "finale" )
+		};
+	},
+
+	function FormatLine( point )
+	{
+		local line = point.type + " " + point.origin.x + " " + point.origin.y + " " + point.origin.z
+			+ " " + point.angles.x + " " + point.angles.y + " " + point.angles.z;
+		if ( ( "finale" in point ) && point.finale )
+			line += " finale";
+		return line;
+	},
+
+	// Reads the .txt fresh from disk (so hand-edits are picked up) unless a
+	// cached copy already exists for this map and forceReload isn't set.
+	function LoadMarks( map, forceReload = false )
+	{
+		if ( !forceReload && ( map in cf_autospawn.cache ) )
+			return cf_autospawn.cache[ map ];
+
+		local points = [];
+		local contents = FileToString( cf_autospawn.CfgPath( map ) );
+		if ( contents == null && ( map in cf_autospawn.FINALE_DEFAULT_POINTS ) )
+		{
+			contents = cf_autospawn.FINALE_DEFAULT_POINTS[ map ];
+			StringToFile( cf_autospawn.CfgPath( map ), contents );
+			printl( "[CF AutoSpawn][DEBUG] No saved .txt found for " + map + " - seeded default FinaleSpawn points to ems/finale_soldier/" + map + ".txt." );
+		}
+
+		if ( contents != null )
+		{
+			foreach ( line in split( contents, "\n" ) )
+			{
+				local point = cf_autospawn.ParseLine( line );
+				if ( point != null )
+					points.append( point );
+			}
+		}
+
+		cf_autospawn.cache[ map ] <- points;
+		return points;
+	},
+
+	function SaveMarks( map, points )
+	{
+		local text = "";
+		foreach ( point in points )
+			text += cf_autospawn.FormatLine( point ) + "\n";
+
+		StringToFile( cf_autospawn.CfgPath( map ), text );
+		cf_autospawn.cache[ map ] <- points;
+	},
+
+	function Mark( owner, soldierType, finale = false )
+	{
+		if ( owner == null || !owner.IsSurvivor() || owner.IsDead() || owner.IsDying() )
+		{
+			cf_soldier_spawner.Print( "No living survivor found to mark from." );
+			return;
+		}
+
+		if ( !cf_soldier_spawner.IsValidTypeToken( soldierType ) )
+		{
+			cf_soldier_spawner.Print( "Invalid soldier type \"" + soldierType + "\". Use rifle, sniper, or mg." );
+			return;
+		}
+
+		local map = cf_autospawn.MapName();
+		local points = cf_autospawn.LoadMarks( map );
+		local point = {
+			type = cf_soldier_spawner.NormalizeType( soldierType ),
+			origin = owner.GetOrigin(),
+			angles = owner.GetAngles(),
+			finale = finale
+		};
+		points.append( point );
+		cf_autospawn.SaveMarks( map, points );
+
+		local label = finale ? " (FinaleSpawn)" : "";
+		cf_soldier_spawner.Print( "Saved " + point.type + " spawn #" + points.len() + label + " for " + map + " to ems/finale_soldier/" + map + ".txt." );
+	},
+
+	function ListMarks()
+	{
+		local map = cf_autospawn.MapName();
+		local points = cf_autospawn.LoadMarks( map, true );
+
+		local regularPoints = [];
+		local finalePoints = [];
+		foreach ( point in points )
+		{
+			if ( ( "finale" in point ) && point.finale )
+				finalePoints.append( point );
+			else
+				regularPoints.append( point );
+		}
+
+		cf_soldier_spawner.Print( "Saved points for " + map + ": " + points.len() + " total ("
+			+ regularPoints.len() + " AutoSpawn, " + finalePoints.len() + " FinaleSpawn)." );
+
+		printl( "-- AutoSpawn marks (" + regularPoints.len() + ") --" );
+		for ( local i = 0; i < regularPoints.len(); i++ )
+		{
+			local point = regularPoints[i];
+			printl( "  [" + i + "] " + point.type + " origin=" + point.origin + " angles=" + point.angles );
+		}
+
+		printl( "-- FinaleSpawn marks (" + finalePoints.len() + ") --" );
+		for ( local i = 0; i < finalePoints.len(); i++ )
+		{
+			local point = finalePoints[i];
+			printl( "  [" + i + "] " + point.type + " origin=" + point.origin + " angles=" + point.angles );
+		}
+	},
+
+	// Quick status check, distinct from ListMarks(): on/off + counts only, no
+	// per-point coordinate dump - ListMarks stays the tool for that.
+	function ShowInfo()
+	{
+		local map = cf_autospawn.MapName();
+		local autospawnOn = cf_autospawn.IsFeatureEnabledForMap( "autospawn", map );
+		local finalespawnOn = cf_autospawn.IsFeatureEnabledForMap( "finalespawn", map );
+
+		local points = cf_autospawn.LoadMarks( map, true );
+		local autoCount = 0;
+		local finaleCount = 0;
+		foreach ( point in points )
+		{
+			if ( ( "finale" in point ) && point.finale )
+				finaleCount++;
+			else
+				autoCount++;
+		}
+
+		cf_soldier_spawner.Print( "CF AutoSpawn info for " + map + ": AutoSpawn "
+			+ ( autospawnOn ? "ON" : "OFF" ) + " (" + autoCount + " point(s)), FinaleSpawn "
+			+ ( finalespawnOn ? "ON" : "OFF" ) + " (" + finaleCount + " point(s))." );
+	},
+
+	function ClearMarks()
+	{
+		local map = cf_autospawn.MapName();
+		cf_autospawn.SaveMarks( map, [] );
+		cf_soldier_spawner.Print( "Cleared every saved autospawn point for " + map + "." );
+	},
+
+	function RemoveNearestMark( owner, maxDistance = 500 )
+	{
+		if ( owner == null || !owner.IsSurvivor() )
+		{
+			cf_soldier_spawner.Print( "No living survivor found to remove a mark from." );
+			return;
+		}
+
+		local map = cf_autospawn.MapName();
+		local points = cf_autospawn.LoadMarks( map, true );
+		if ( points.len() == 0 )
+		{
+			cf_soldier_spawner.Print( "No saved points to remove." );
+			return;
+		}
+
+		local origin = owner.GetOrigin();
+		local nearestIndex = 0;
+		local nearestDistSqr = ( points[0].origin - origin ).LengthSqr();
+
+		for ( local i = 1; i < points.len(); i++ )
+		{
+			local distSqr = ( points[i].origin - origin ).LengthSqr();
+			if ( distSqr < nearestDistSqr )
+			{
+				nearestDistSqr = distSqr;
+				nearestIndex = i;
+			}
+		}
+
+		local maxDistanceSqr = maxDistance * maxDistance;
+		if ( nearestDistSqr > maxDistanceSqr )
+		{
+			local distance = sqrt( nearestDistSqr );
+			cf_soldier_spawner.Print( "Nearest saved point is " + distance.tointeger() + " units away - walk within " + maxDistance + " units of it to remove it." );
+			return;
+		}
+
+		local removed = points[ nearestIndex ];
+		points.remove( nearestIndex );
+		cf_autospawn.SaveMarks( map, points );
+
+		local distance = sqrt( nearestDistSqr );
+		local removedSource = ( ( "finale" in removed ) && removed.finale ) ? "finale" : "auto";
+		local soldierRemoved = cf_soldier_spawner.RemoveNearestSoldierAt( removed.origin, 40000, removedSource );
+
+		local message = "Removed " + removed.type + " mark #" + nearestIndex + " (" + distance.tointeger() + " units away)";
+		message += soldierRemoved ? " and its spawned soldier." : " (no spawned soldier was standing there).";
+		message += " " + points.len() + " point(s) left.";
+		cf_soldier_spawner.Print( message );
+	},
+
+	// On a truly fresh map load (not a restart), round_start_post_nav can
+	// still fire before any real survivor has actually connected/spawned in
+	// yet. cf_soldier_spawner.SpawnAtPosition needs a real survivor to stage
+	// the admin-method spawn against, so wait for one instead of firing on a
+	// blind fixed delay that worked for warm restarts but not a cold start.
+	function SpawnSavedWhenReady( attemptsLeft = 15 )
+	{
+		if ( cf_soldier_spawner.GetSpawnOwner() == null && attemptsLeft > 0 )
+		{
+			EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.SpawnSavedWhenReady(" + ( attemptsLeft - 1 ) + ")", 1.0 );
+			return;
+		}
+
+		cf_autospawn.SpawnSaved();
+	},
+
+	// Only spawns non-finale points - FinaleSpawn points are held back until
+	// the map's rescue vehicle is ready (see SpawnFinaleSaved below).
+	function SpawnSaved()
+	{
+		local map = cf_autospawn.MapName();
+
+		if ( !cf_autospawn.IsFeatureEnabledForMap( "autospawn", map ) )
+		{
+			printl( "[CF AutoSpawn][DEBUG] AutoSpawn disabled for " + map + " (campaign_config.txt) - skipping." );
+			return;
+		}
+
+		local points = cf_autospawn.LoadMarks( map, true );
+
+		local regularPoints = [];
+		foreach ( point in points )
+		{
+			if ( !( ( "finale" in point ) && point.finale ) )
+				regularPoints.append( point );
+		}
+
+		if ( regularPoints.len() == 0 )
+			return;
+
+		if ( cf_autospawn.spawn_queue.len() > 0 )
+		{
+			cf_soldier_spawner.Print( "AutoSpawn is already placing soldiers." );
+			return;
+		}
+
+		// Soldiers spawn one at a time (cf_soldier_spawner only allows a single
+		// spawn in flight), so queue the rest and drain it as spawn_busy clears.
+		cf_autospawn.spawn_queue = clone regularPoints;
+		printl( "[CF Finale Soldiers] AutoSpawn placing " + cf_autospawn.spawn_queue.len() + " saved soldier(s) for " + map + "..." );
+		cf_autospawn.ProcessSpawnQueue();
+	},
+
+	// Exact detection for maps listed in FINALE_SIDE_DETECTORS. Hooks the
+	// vanilla map's own OnTrigger output on each candidate side's logic_relay
+	// via ConnectOutput - only the side the map's own random-pick logic
+	// actually enabled will ever fire its relay, so whichever one calls back
+	// first IS the real answer, no guessing involved. Verified against Dark
+	// Carnival's own compiled entity data (BSP entity lump) - see CHANGELOG.
+	// Guarded by side_detector_hooked so a same-map restart (which does NOT
+	// recreate these entities or reset this VM) doesn't stack a second
+	// ConnectOutput onto the same relay.
+	function HookFinaleSideDetector()
+	{
+		if ( cf_autospawn.side_detector_hooked )
+			return;
+
+		local map = cf_autospawn.MapName();
+		if ( !( map in cf_autospawn.FINALE_SIDE_DETECTORS ) )
+			return;
+
+		cf_autospawn.side_detector_hooked = true;
+		local detector = cf_autospawn.FINALE_SIDE_DETECTORS[ map ];
+
+		foreach ( side, relayName in detector.relays )
+		{
+			local relay = Entities.FindByName( null, relayName );
+			if ( relay == null )
+			{
+				printl( "[CF AutoSpawn][DEBUG] FinaleSpawn side-detector: relay \"" + relayName + "\" not found on " + map + "." );
+				continue;
+			}
+
+			relay.ValidateScriptScope();
+			local scope = relay.GetScriptScope();
+			scope.cf_finale_relay_side <- side;
+			scope.CFOnFinaleSideRelay <- function()
+			{
+				cf_autospawn.detected_finale_side = this.cf_finale_relay_side;
+				printl( "[CF AutoSpawn][DEBUG] FinaleSpawn: exact side detected via relay - " + this.cf_finale_relay_side + "." );
+			};
+			relay.ConnectOutput( "OnTrigger", "CFOnFinaleSideRelay" );
+		}
+	},
+
+	function GatherPointsNear( points, anchor, toleranceUnits )
+	{
+		local toleranceSqr = toleranceUnits * toleranceUnits;
+		local result = [];
+		foreach ( point in points )
+		{
+			if ( ( point.origin - anchor ).LengthSqr() <= toleranceSqr )
+				result.append( point );
+		}
+		return result;
+	},
+
+	// FinaleSpawn (Feature 2): spawns only the !cfmarkfinale points, tagged
+	// source "finale" so they can be told apart from regular AutoSpawn/manual
+	// soldiers and swept away as a group once the vehicle leaves. Guarded by
+	// finale_spawned so a map that fires its vehicle-ready event more than
+	// once (e.g. a false-alarm chopper call) doesn't stack duplicate squads.
+	//
+	// Exact path: if this map has a known relay-based side detector, only
+	// spawn once the relay has actually told us which side - if it hasn't
+	// fired yet, don't guess, just wait for the real vehicle_ready/relay
+	// combination on a later call (there's no polling here; the relay is
+	// confirmed live to always fire at or before vehicle_ready, so this
+	// isn't expected to ever stay unset for long).
+	//
+	// Every other map has only one real rescue spot, so every saved point
+	// spawns immediately - no proximity guessing, no waiting for anyone to
+	// get close. An earlier version used a survivor-proximity heuristic
+	// (closest mark wins, poll until confident) as a fallback here, but with
+	// exact detection confirmed working, it was just adding a delay for no
+	// benefit - removed.
+	function SpawnFinaleSaved()
+	{
+		if ( cf_autospawn.finale_spawned )
+			return;
+
+		local map = cf_autospawn.MapName();
+
+		if ( !cf_autospawn.IsFeatureEnabledForMap( "finalespawn", map ) )
+		{
+			printl( "[CF AutoSpawn][DEBUG] FinaleSpawn disabled for " + map + " (campaign_config.txt) - skipping." );
+			return;
+		}
+
+		local points = cf_autospawn.LoadMarks( map, true );
+
+		local allFinalePoints = [];
+		foreach ( point in points )
+		{
+			if ( ( "finale" in point ) && point.finale )
+				allFinalePoints.append( point );
+		}
+
+		if ( allFinalePoints.len() == 0 )
+		{
+			printl( "[CF AutoSpawn][DEBUG] FinaleSpawn triggered but no !cfmarkfinale points saved for " + map + "." );
+			return;
+		}
+
+		local winningPoints = allFinalePoints;
+		local hasExactDetector = ( map in cf_autospawn.FINALE_SIDE_DETECTORS );
+		if ( hasExactDetector )
+		{
+			if ( cf_autospawn.detected_finale_side == null )
+			{
+				printl( "[CF AutoSpawn][DEBUG] FinaleSpawn: map has an exact side detector but no side has fired yet - not spawning." );
+				return;
+			}
+
+			local anchor = cf_autospawn.FINALE_SIDE_DETECTORS[ map ].anchors[ cf_autospawn.detected_finale_side ];
+			winningPoints = cf_autospawn.GatherPointsNear( allFinalePoints, anchor, cf_autospawn.FINALE_CLUSTER_TOLERANCE );
+
+			if ( winningPoints.len() == 0 )
+			{
+				printl( "[CF AutoSpawn][DEBUG] FinaleSpawn: exact side detected (" + cf_autospawn.detected_finale_side
+					+ ") but no !cfmarkfinale points are near its anchor - nothing to spawn." );
+				return;
+			}
+		}
+
+		cf_autospawn.finale_spawned = true;
+		foreach ( point in winningPoints )
+			cf_autospawn.spawn_queue.append( point );
+
+		printl( "[CF Finale Soldiers] FinaleSpawn: reinforcements arriving - placing " + winningPoints.len() + " soldier(s)." );
+		cf_autospawn.ProcessSpawnQueue();
+	},
+
+	// Removes every currently-spawned FinaleSpawn soldier as a group, simulating
+	// them boarding the rescue vehicle with the survivors instead of standing
+	// around through the escape cutscene.
+	function DespawnFinale()
+	{
+		cf_soldier_spawner.RemoveAllBySource( "finale" );
+		cf_autospawn.finale_spawned = false;
+	},
+
+	function ProcessSpawnQueue()
+	{
+		if ( cf_autospawn.spawn_queue.len() == 0 )
+		{
+			printl( "[CF Finale Soldiers] AutoSpawn finished placing saved soldiers." );
+			return;
+		}
+
+		if ( cf_soldier_spawner.spawn_busy )
+		{
+			EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.ProcessSpawnQueue()", 0.25 );
+			return;
+		}
+
+		local point = cf_autospawn.spawn_queue[0];
+		cf_autospawn.spawn_queue.remove( 0 );
+		local source = ( ( "finale" in point ) && point.finale ) ? "finale" : "auto";
+		cf_soldier_spawner.SpawnAtPosition( point.type, point.origin, point.angles, null, source );
+		EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.ProcessSpawnQueue()", 0.3 );
+	},
+
+	events =
+	{
+		function OnGameEvent_player_say( params )
+		{
+			if ( !( "userid" in params ) || !( "text" in params ) )
+				return;
+
+			local owner = GetPlayerFromUserID( params["userid"] );
+			local text = params["text"].tolower();
+			local parts = split( text, " " );
+			local cmd = parts[0];
+
+			switch ( cmd )
+			{
+			case "!cfmark":
+			case "/cfmark":
+				cf_autospawn.Mark( owner, parts.len() > 1 ? parts[1] : "rifle" );
+				break;
+			case "!cfmarkfinale":
+			case "/cfmarkfinale":
+				cf_autospawn.Mark( owner, parts.len() > 1 ? parts[1] : "rifle", true );
+				break;
+			case "!cfmarklist":
+			case "/cfmarklist":
+				cf_autospawn.ListMarks();
+				break;
+			case "!cfmarkclear":
+			case "/cfmarkclear":
+				cf_autospawn.ClearMarks();
+				break;
+			case "!cfmarkremove":
+			case "/cfmarkremove":
+				cf_autospawn.RemoveNearestMark( owner );
+				break;
+			case "!cfautospawn":
+			case "/cfautospawn":
+				if ( parts.len() > 1 && ( parts[1] == "off" || parts[1] == "disable" ) )
+				{
+					cf_autospawn.SetFeatureEnabledForMap( "autospawn", cf_autospawn.MapName(), false );
+					cf_soldier_spawner.Print( "AutoSpawn disabled for " + cf_autospawn.MapName() + " - saved points are untouched, this only mutes spawning." );
+				}
+				else if ( parts.len() > 1 && ( parts[1] == "on" || parts[1] == "enable" ) )
+				{
+					cf_autospawn.SetFeatureEnabledForMap( "autospawn", cf_autospawn.MapName(), true );
+					cf_soldier_spawner.Print( "AutoSpawn enabled for " + cf_autospawn.MapName() + "." );
+				}
+				else
+				{
+					cf_autospawn.SpawnSaved();
+				}
+				break;
+			case "!cffinalespawn":
+			case "/cffinalespawn":
+				if ( parts.len() > 1 && ( parts[1] == "off" || parts[1] == "disable" ) )
+				{
+					cf_autospawn.SetFeatureEnabledForMap( "finalespawn", cf_autospawn.MapName(), false );
+					cf_soldier_spawner.Print( "FinaleSpawn disabled for " + cf_autospawn.MapName() + " - saved points are untouched, this only mutes spawning." );
+				}
+				else if ( parts.len() > 1 && ( parts[1] == "on" || parts[1] == "enable" ) )
+				{
+					cf_autospawn.SetFeatureEnabledForMap( "finalespawn", cf_autospawn.MapName(), true );
+					cf_soldier_spawner.Print( "FinaleSpawn enabled for " + cf_autospawn.MapName() + "." );
+				}
+				else
+				{
+					// Manual test trigger - bypasses waiting for the real vehicle-ready
+					// event so FinaleSpawn points can be verified without reaching the
+					// actual finale.
+					cf_autospawn.finale_spawned = false;
+					cf_autospawn.SpawnFinaleSaved();
+				}
+				break;
+			case "!cfinfo":
+			case "/cfinfo":
+				cf_autospawn.ShowInfo();
+				break;
+			case "!cfhelp":
+			case "/cfhelp":
+				cf_soldier_spawner.Print( cf_autospawn.HELP_TEXT );
+				break;
+			}
+		},
+
+		// round_start_post_nav fires after the Director's nav-based round setup
+		// is done and the real survivors have settled - unlike plain round_start,
+		// which fires too early and races the real survivors' own initial
+		// player_spawn events. That race was silently stealing the character-slot
+		// match our spawner relies on, so the "soldier" ended up as a plain,
+		// unconfigured bot: default model, default AI wandering, not stationary.
+		// Fires on a fresh map load's first round AND every same-map restart
+		// (mp_restart_game / restart vote).
+		//
+		// This is the single, sole place any previously spawned soldier
+		// (manual, auto, or finale) actually gets killed and cleaned up -
+		// deliberately not at round_end, since a soldier vanishing the instant
+		// the team dies looks jarring. round_start_post_nav already reliably
+		// fires on every restart flavor (fresh map load and same-map restart
+		// alike), so one cleanup call here is enough; no round_end kill needed.
+		// The real bug that made FinaleSpawn's squad look like it "was already
+		// there" on restart was the old round_end handler only forgetting its
+		// spawned[] bookkeeping without ever killing the entities - the custom
+		// team 4 holdout bots aren't reliably removed by the engine's own
+		// restart, so they just kept standing there.
+		function OnGameEvent_round_start_post_nav( params )
+		{
+			printl( "[CF AutoSpawn][DEBUG] round_start_post_nav fired - calling CleanupAllSpawned()." );
+			cf_soldier_spawner.CleanupAllSpawned();
+			cf_autospawn.HookFinaleSideDetector();
+			cf_autospawn.spawn_queue = [];
+			cf_autospawn.finale_spawned = false;
+			cf_autospawn.SpawnSavedWhenReady();
+		},
+
+		// ProcessSpawnQueue drains cf_autospawn.spawn_queue one soldier at a
+		// time via a self-rescheduling EntFire (~0.3s apart) - if the team
+		// wipes mid-drain (e.g. 1 of 3 finale soldiers placed so far), that
+		// EntFire chain doesn't know the round just ended and keeps firing,
+		// spawning the rest of the squad during the death/fade-to-black
+		// window. cf_soldier_spawner's own round_end cleanup already ran by
+		// then, so those stragglers went uncleaned until the next restart's
+		// cleanup. Clearing the queue here stops the chain immediately -
+		// ProcessSpawnQueue's own len()==0 check makes its next scheduled
+		// call a no-op instead of spawning another straggler. (SpawnFinaleSaved
+		// itself no longer has a retry loop that could outlive a round
+		// transition - it decides instantly now - so there's nothing else to
+		// guard against here.)
+		function OnGameEvent_round_end( params )
+		{
+			cf_autospawn.spawn_queue = [];
+		},
+
+		// FinaleSpawn (Feature 2). Event names confirmed live 2026-07-11.
+		// Params are dumped in full here - if either event actually carries a
+		// usable location/entity field (the map's chosen chopper/boat, its
+		// door, etc.), that would replace the survivor-majority proximity
+		// heuristic in SpawnFinaleSaved with an exact match instead of a guess.
+		function OnGameEvent_finale_vehicle_ready( params )
+		{
+			printl( "[CF AutoSpawn][DEBUG] finale_vehicle_ready fired. params:" );
+			foreach ( key, value in params )
+				printl( "[CF AutoSpawn][DEBUG]   " + key + " = " + value );
+			cf_autospawn.SpawnFinaleSaved();
+		},
+
+		function OnGameEvent_finale_vehicle_leaving( params )
+		{
+			printl( "[CF AutoSpawn][DEBUG] finale_vehicle_leaving fired. params:" );
+			foreach ( key, value in params )
+				printl( "[CF AutoSpawn][DEBUG]   " + key + " = " + value );
+			cf_autospawn.DespawnFinale();
+		},
+
+		function OnGameEvent_finale_start( params )
+		{
+			printl( "[CF AutoSpawn][DEBUG] finale_start fired." );
+		},
+
+		function OnGameEvent_finale_win( params )
+		{
+			printl( "[CF AutoSpawn][DEBUG] finale_win fired." );
+		}
+	}
+}
+
+__CollectEventCallbacks( ::cf_autospawn.events, "OnGameEvent_", "GameEventCallbacks", RegisterScriptGameEventListener );
+
+if ( !( "CFMarkAutoSpawn" in getroottable() ) )
+	::CFMarkAutoSpawn <- null;
+::CFMarkAutoSpawn = function( soldierType = "rifle" )
+{
+	cf_autospawn.Mark( cf_soldier_spawner.GetSpawnOwner(), soldierType );
+}
+
+if ( !( "CFMarkFinaleSpawn" in getroottable() ) )
+	::CFMarkFinaleSpawn <- null;
+::CFMarkFinaleSpawn = function( soldierType = "rifle" )
+{
+	cf_autospawn.Mark( cf_soldier_spawner.GetSpawnOwner(), soldierType, true );
+}
+
+if ( !( "CFListAutoSpawn" in getroottable() ) )
+	::CFListAutoSpawn <- null;
+::CFListAutoSpawn = function()
+{
+	cf_autospawn.ListMarks();
+}
+
+if ( !( "CFClearAutoSpawn" in getroottable() ) )
+	::CFClearAutoSpawn <- null;
+::CFClearAutoSpawn = function()
+{
+	cf_autospawn.ClearMarks();
+}
+
+if ( !( "CFRemoveNearestAutoSpawn" in getroottable() ) )
+	::CFRemoveNearestAutoSpawn <- null;
+::CFRemoveNearestAutoSpawn = function()
+{
+	cf_autospawn.RemoveNearestMark( cf_soldier_spawner.GetSpawnOwner() );
+}
+
+if ( !( "CFRunAutoSpawn" in getroottable() ) )
+	::CFRunAutoSpawn <- null;
+::CFRunAutoSpawn = function()
+{
+	cf_autospawn.SpawnSaved();
+}
+
+if ( !( "CFRunFinaleSpawn" in getroottable() ) )
+	::CFRunFinaleSpawn <- null;
+::CFRunFinaleSpawn = function()
+{
+	cf_autospawn.finale_spawned = false;
+	cf_autospawn.SpawnFinaleSaved();
+}
+
+cf_soldier_spawner.LogBanner( "autospawn", "AutoSpawn loaded. " + cf_autospawn.HELP_TEXT );
