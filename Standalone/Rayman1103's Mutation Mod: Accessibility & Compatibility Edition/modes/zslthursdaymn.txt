@@ -1,0 +1,50 @@
+"zslthursdaymn"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"ZSL: Thursday Morning Claw Hammer!!"
+	"ShortDescription"	"It's Thursday Morning! Time to compete!"
+	"Description"	"Welcome to the Zombie Sports League! In this mutation, you have to beat your teammates in score. There are also a horde of Hunters and Chargers coming, don't get pinned! Also, you get automatically revived if you do get pinned and incapacitated.
+	
+	The internal name for this mutation is: zslthursdaymn"
+
+	"Image"		"vgui/zsl"
+	"Author"	"Rayman1103|ANG3Lskye"
+
+	convar
+	{
+		cl_glow_ability_b 1.0
+		cl_glow_ability_g 0.0
+		cl_glow_ability_r 1.0
+		sv_infinite_primary_ammo 1
+		survivor_friendly_fire_factor_easy 0
+		survivor_friendly_fire_factor_normal 0
+		survivor_friendly_fire_factor_hard 0
+		survivor_friendly_fire_factor_expert 0
+		//survivor_burn_factor_easy 0
+		//survivor_burn_factor_expert 0
+		//survivor_burn_factor_hard 0
+		//survivor_burn_factor_normal 0
+		survivor_limp_health 2
+		//survivor_limp_walk_speed 210
+		survivor_revive_health 100
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+		survivor_respawn_with_guns 2
+		sb_allow_leading 1
+		sb_separation_danger_max_range 999999
+		sb_separation_danger_min_range 999999
+		sb_separation_range 999999
+		sb_friend_immobilized_reaction_time_expert 999999
+		sb_friend_immobilized_reaction_time_hard 999999
+		sb_friend_immobilized_reaction_time_normal 999999
+		sb_friend_immobilized_reaction_time_vs 999999
+		z_charger_health 300
+		z_charge_max_damage 0
+		z_tank_health 3000
+		claw_range 50
+	}
+}
+

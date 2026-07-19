@@ -1,0 +1,16 @@
+"witchhunt"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Witch Hunt"
+	"ShortDescription"	"Witches Only!"
+	"Description"	"This campaign mutation features witches, ONLY witches! You will rapidly get tired of the sound of crying as you play.
+	
+	The internal name of this mutation is: witchhunt"
+
+	"Image"		"vgui/witch"
+	"Author"	"Rayman1103"
+}
+

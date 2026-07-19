@@ -1,0 +1,23 @@
+"virusfree"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"Virus Free"
+	"ShortDescription"	"Don't get infected, else if you go down, you die!"
+	"Description"	"Once incapacitated, you will be infected, which means your health will bleed out. Don't let it drain to 0, else you will die. The saferoom holds the cure in case you reach it while infected.
+	
+	The internal name for this mutation is: virusfree"
+
+	"Image"		"vgui/virus"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		z_tank_incapacitated_health 0
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+	}
+}
+

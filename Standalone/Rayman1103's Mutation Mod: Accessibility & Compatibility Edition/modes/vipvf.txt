@@ -1,0 +1,25 @@
+"vipvf"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"VIP Escort: Virus Free"
+	"ShortDescription"	"Protect the VIP at all cost!"
+	"Description"	"VIP mode, but with Virus Free rules.
+	
+	The internal name for this mutation is: vipvf"
+
+	"Image"		"vgui/vip"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		z_tank_incapacitated_health 0
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+		precache_all_survivors 1
+		sb_l4d1_survivor_behavior 0
+	}
+}
+

@@ -1,0 +1,63 @@
+"viptp"
+{
+	"base"		"coop"
+	"maxplayers"    "4"
+	"hidden"	"0"
+
+	"DisplayTitle"	"VIP Escort: Three Throws"
+	"ShortDescription"	"Protect the VIP at all cost!"
+	"Description"	"VIP mode, but with Three Throws rules.
+	
+	The internal name for this mutation is: viptp"
+
+	"Image"		"vgui/vip"
+	"Author"	"Rayman1103"
+
+	convar
+	{
+		//claw_range 0
+		pain_pills_health_value 100
+		pipe_bomb_initial_beep_interval 0.4
+		pipe_bomb_timer_duration 1.5
+		survivor_burn_factor_easy 0
+		survivor_burn_factor_expert 0
+		survivor_burn_factor_hard 0
+		survivor_burn_factor_normal 0
+		survivor_friendly_fire_factor_easy 0
+		survivor_friendly_fire_factor_expert 0
+		survivor_friendly_fire_factor_hard 0
+		survivor_friendly_fire_factor_normal 0
+		survivor_max_incapacitated_count 0
+		survivor_respawn_with_guns -1
+		survivor_revive_health 100
+		//sv_gravity 200
+		sv_infected_ceda_vomitjar_probability 0
+		sv_infected_police_tonfa_probability 0
+		sv_infected_riot_control_tonfa_probability 0
+		sv_infinite_ammo 1
+		tank_burn_duration 20
+		tank_burn_duration_expert 20
+		tank_burn_duration_hard 20
+		tongue_choke_damage_amount 4
+		tongue_hit_delay 60
+		vomitjar_duration_infected_bot 40
+		vomitjar_duration_infected_pz 40
+		vomitjar_radius 169
+		//z_charger_allow_shove 1
+		z_charger_health 150
+		z_gas_health 100
+		z_hunter_health 150
+		z_jockey_health 150
+		z_spit_interval 6
+		z_spitter_health 50
+		z_survivor_respawn_health 100
+		z_tank_health 5000
+		z_tank_throw_interval 800
+		z_witch_burn_time 6.9
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+		precache_all_survivors 1
+		sb_l4d1_survivor_behavior 0
+	}
+}
+
