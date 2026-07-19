@@ -1,0 +1,8 @@
+"AddonInfo"
+{
+	addonSteamAppID		"550"
+	addonTitle			"Finale Soldiers - Core"
+	addonVersion		"2.0.0"
+	addonAuthor			"DrStr4nge"
+	addonDescription	"Spawns stationary AI soldier bots (rifleman, marksman, machinegunner) with expert sentry combat AI to reinforce survivors. AutoSpawn lets you mark and save default per-map spawn points, FinaleSpawn holds a separate set of marks back until the finale's rescue vehicle arrives then clears them once it leaves, use !cfammo to toggle unlimited or finite ammo. REQUIRES 'Finale Soldiers - Default US Military Model' to also be subscribed and enabled - Core contains no soldier models of its own. For Cold Front's original look instead, subscribe to 'Finale Soldiers - Canadian Military Model' in place of the Default pack - enable only one Model Pack at a time. The load banner always logs to console so you can confirm it loaded; chat !cfwelcome reprints it in chat on demand. Chat !cfinfo for status/counts or !cfhelp for the full command list. FinaleSpawn feature is inspired by the Cold Front campaign by JAiZ and team - see CREDITS.txt."
+}
