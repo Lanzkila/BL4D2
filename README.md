@@ -2,17 +2,17 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `20-07-2026 12:54`
+### 🕒 LAST UPDATE: `20-07-2026 12:55`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔌 `sourcemod/plugins/l4d_path_to_goal.smx` (44K) _Updated 
 - 🔗 `sourcemod/scripting/include/l4d_path_to_goal.inc` (108K) _Updated 
 - 📝 `sourcemod/gamedata/l4d_path_to_goal.txt` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Mutation/Modes/vsssp.txt` (12K) _Updated 
 - 📝 `Standalone/Kirin Mutation/Modes/scsp.txt` (12K) _Updated 
-- 📝 `Standalone/Kirin Mutation/Modes/cvsp.txt` (12K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
