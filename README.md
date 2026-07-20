@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `20-07-2026 12:55`
+### 🕒 LAST UPDATE: `20-07-2026 15:57`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Batch/Compile.bat` (4.0K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/command.txt` (4.0K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/addoninfo.txt` (4.0K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/finale_soldiers_credits.txt` (4.0K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_autospawn.nut` (40K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier_spawner.nut` (68K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1672`
+### 📊 TOTAL FILES TRACKED: `1673`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
