@@ -1,0 +1,19 @@
+"InfectedConfig"
+{
+    "zb"
+    {
+        "mode"      "random_common"
+    }
+    "gsi"
+    {
+        "mode"      "gacha_si"
+    }
+    "gbo"
+    {
+        "mode"      "gacha_boss"
+    }
+    "gci"
+    {
+        "mode"      "gacha_ci"
+    }
+}
