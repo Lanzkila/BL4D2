@@ -1,0 +1,93 @@
+"InfectedConfig"
+{
+    "hu"
+    {
+        "target"    "hunter"
+        "is_model"  "0"
+    }
+    "hunter"
+    {
+        "target"    "hunter"
+        "is_model"  "0"
+    }
+    "sm"
+    {
+        "target"    "smoker"
+        "is_model"  "0"
+    }
+    "smoker"
+    {
+        "target"    "smoker"
+        "is_model"  "0"
+    }
+    "bo"
+    {
+        "target"    "boomer"
+        "is_model"  "0"
+    }
+    "boomer"
+    {
+        "target"    "boomer"
+        "is_model"  "0"
+    }
+    "ch"
+    {
+        "target"    "charger"
+        "is_model"  "0"
+    }
+    "charger"
+    {
+        "target"    "charger"
+        "is_model"  "0"
+    }
+    "jo"
+    {
+        "target"    "jockey"
+        "is_model"  "0"
+    }
+    "jockey"
+    {
+        "target"    "jockey"
+        "is_model"  "0"
+    }
+    "sp"
+    {
+        "target"    "spitter"
+        "is_model"  "0"
+    }
+    "spitter"
+    {
+        "target"    "spitter"
+        "is_model"  "0"
+    }
+    "ta"
+    {
+        "target"    "tank"
+        "is_model"  "0"
+    }
+    "tank"
+    {
+        "target"    "tank"
+        "is_model"  "0"
+    }
+    "wi"
+    {
+        "target"    "witch"
+        "is_model"  "0"
+    }
+    "witch"
+    {
+        "target"    "witch"
+        "is_model"  "0"
+    }
+    "wb"
+    {
+        "target"    "witch_bride"
+        "is_model"  "0"
+    }
+    "witch_bride"
+    {
+        "target"    "witch_bride"
+        "is_model"  "0"
+    }
+}
