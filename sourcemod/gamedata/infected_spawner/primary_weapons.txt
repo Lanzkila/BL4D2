@@ -1,0 +1,80 @@
+"WeaponConfig"
+{
+    // --- RIFLES ---
+    "ak"
+    {
+        "target"    "weapon_rifle_ak47"
+    }
+    "m16"
+    {
+        "target"    "weapon_rifle"
+    }
+    "scar"
+    {
+        "target"    "weapon_rifle_desert"
+    }
+    "sg"
+    {
+        "target"    "weapon_rifle_sg552"
+    }
+
+    // --- SHOTGUNS ---
+    "auto"
+    {
+        "target"    "weapon_autoshotgun"
+    }
+    "pump"
+    {
+        "target"    "weapon_pumpshotgun"
+    }
+    "chrome"
+    {
+        "target"    "weapon_shotgun_chrome"
+    }
+    "spas"
+    {
+        "target"    "weapon_shotgun_spas"
+    }
+
+    // --- SNIPERS ---
+    "scout"
+    {
+        "target"    "weapon_sniper_scout"
+    }
+    "awp"
+    {
+        "target"    "weapon_sniper_awp"
+    }
+    "hunting"
+    {
+        "target"    "weapon_hunting_rifle"
+    }
+    "military"
+    {
+        "target"    "weapon_sniper_military"
+    }
+
+    // --- SMG ---
+    "smg"
+    {
+        "target"    "weapon_smg"
+    }
+    "silenced"
+    {
+        "target"    "weapon_smg_silenced"
+    }
+    "mp5"
+    {
+        "target"    "weapon_smg_mp5"
+    }
+
+    // --- SPECIAL ---
+    "m60"
+    {
+        "target"    "weapon_rifle_m60"
+    }
+    "gl"
+    {
+        "target"    "weapon_grenade_launcher"
+    }
+}
