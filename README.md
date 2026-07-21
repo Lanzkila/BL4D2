@@ -8,11 +8,11 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔌 `sourcemod/plugins/KirinMenu.smx` (68K) _Updated 
 - 🌀 `Batch/Compile.bat` (8.0K) _Updated 
 - 🔌 `sourcemod/plugins/l4d_path_to_goal.smx` (44K) _Updated 
 - 🔗 `sourcemod/scripting/include/l4d_path_to_goal.inc` (108K) _Updated 
 - 📝 `sourcemod/gamedata/l4d_path_to_goal.txt` (4.0K) _Updated 
-- 📝 `Standalone/Kirin Mutation/Modes/vsssp.txt` (12K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
