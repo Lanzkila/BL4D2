@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Mutant Tank/addons/sourcemod/mutant_tanks_updater.txt` (24K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/translations/mutant_tanks_names.phrases.txt` (200K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/translations/mutant_tanks.phrases.txt` (100K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/translations/ru/mutant_tanks_names.phrases.txt` (312K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/translations/ru/mutant_tanks.phrases.txt` (132K)
-- 🚀 `Standalone/Mutant Tank/addons/sourcemod/translations/hu/mutant_tanks_names.phrases.txt` (224K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1694`
+### 📊 TOTAL FILES TRACKED: `1695`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
