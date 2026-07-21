@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `21-07-2026 08:53`
+### 🕒 LAST UPDATE: `21-07-2026 08:54`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Mutant Tank/addons/sourcemod/data/mutant_tanks/mutant_tanks_detours.cfg` (16K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/data/mutant_tanks/mutant_tanks.cfg` (316K)
 - 🚀 `Batch/Compile.bat` (8.0K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/command.txt` (4.0K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/addoninfo.txt` (4.0K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/finale_soldiers_credits.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1674`
+### 📊 TOTAL FILES TRACKED: `1675`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
