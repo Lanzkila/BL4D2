@@ -1,0 +1,89 @@
+"WeaponConfig"
+{
+    // --- PISTOLS ---
+    "pistol"
+    {
+        "target"    "weapon_pistol"
+    }
+    "deagle"
+    {
+        "target"    "weapon_pistol_magnum"
+    }
+
+    // --- MELEE ---
+    "saw"
+    {
+        "target"    "chainsaw"
+        "is_melee"  "1"
+    }
+    "pan"
+    {
+        "target"    "frying_pan"
+        "is_melee"  "1"
+    }
+    "katana"
+    {
+        "target"    "katana"
+        "is_melee"  "1"
+    }
+    "machete"
+    {
+        "target"    "machete"
+        "is_melee"  "1"
+    }
+    "axe"
+    {
+        "target"    "fireaxe"
+        "is_melee"  "1"
+    }
+    "crowbar"
+    {
+        "target"    "crowbar"
+        "is_melee"  "1"
+    }
+    "cbat"
+    {
+        "target"    "cricket_bat"
+        "is_melee"  "1"
+    }
+    "bat"
+    {
+        "target"    "baseball_bat"
+        "is_melee"  "1"
+    }
+    "golf"
+    {
+        "target"    "golfclub"
+        "is_melee"  "1"
+    }
+    "guitar"
+    {
+        "target"    "electric_guitar"
+        "is_melee"  "1"
+    }
+    "tonfa"
+    {
+        "target"    "tonfa"
+        "is_melee"  "1"
+    }
+    "knife"
+    {
+        "target"    "knife"
+        "is_melee"  "1"
+    }
+    "pitchfork"
+    {
+        "target"    "pitchfork"
+        "is_melee"  "1"
+    }
+    "shovel"
+    {
+        "target"    "shovel"
+        "is_melee"  "1"
+    }
+    "shield"
+    {
+        "target"    "riotshield"
+        "is_melee"  "1"
+    }
+}
