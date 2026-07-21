@@ -1,0 +1,38 @@
+"WeaponConfig"
+{
+    // --- UPGRADES ---
+    "incendiary_pack"
+    {
+        "target"    "weapon_upgradepack_incendiary"
+    }
+    "explosive_pack"
+    {
+        "target"    "weapon_upgradepack_explosive"
+    }
+    "incendiary"
+    {
+        "target"    "auto_incendiary"
+    }
+    "explosive"
+    {
+        "target"    "auto_explosive"
+    }
+    "laser_box"
+    {
+        "target"    "upgrade_laser_sight"
+    }
+    "laser"
+    {
+        "target"    "auto_laser"
+    }
+
+    // --- MISC / QUEST ITEMS ---
+    "gnome"
+    {
+        "target"    "gnome"
+    }
+    "cola"
+    {
+        "target"    "weapon_cola_bottles"
+    }
+}
