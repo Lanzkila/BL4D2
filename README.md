@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `21-07-2026 09:23`
+### 🕒 LAST UPDATE: `21-07-2026 09:24`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Mutant Tank/addons/sourcemod/scripting/include/mt_clone.inc` (4.0K)
+- 🚀 `Standalone/Mutant Tank/addons/sourcemod/scripting/include/mutant_tanks.inc` (140K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/plugins/mutant_tanks/mt_abilities.smx` (628K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/plugins/mutant_tanks/mt_abilities2.smx` (600K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/plugins/mutant_tanks/mutant_tanks.smx` (488K)
-- 🚀 `Standalone/Mutant Tank/addons/sourcemod/scripting/mutant_tanks/abilities2/mt_lag.sp` (72K)
-- 🚀 `Standalone/Mutant Tank/addons/sourcemod/scripting/mutant_tanks/abilities2/mt_laser.sp` (64K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1761`
+### 📊 TOTAL FILES TRACKED: `1763`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
