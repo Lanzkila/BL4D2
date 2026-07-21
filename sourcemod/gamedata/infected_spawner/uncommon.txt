@@ -1,0 +1,68 @@
+"InfectedConfig"
+{
+    "jimmy"
+    {
+        "target"    "common_male_jimmy"
+        "is_model"  "1"
+    }
+    "riot"
+    {
+        "target"    "common_male_riot"
+        "is_model"  "1"
+    }
+    "ceda"
+    {
+        "target"    "common_male_ceda"
+        "is_model"  "1"
+    }
+    "rc"
+    {
+        "target"    "common_male_roadcrew"
+        "is_model"  "1"
+    }
+    "clown"
+    {
+        "target"    "common_male_clown"
+        "is_model"  "1"
+    }
+    "mud"
+    {
+        "target"    "common_male_mud"
+        "is_model"  "1"
+    }
+    "fa"
+    {
+        "target"    "common_male_fallen_survivor"
+        "is_model"  "1"
+    }
+    "para"
+    {
+        "target"    "common_male_parachutist"
+        "is_model"  "1"
+    }
+    "fa1"
+    {
+        "target"    "common_male_fallen_survivor_l4d1"
+        "is_model"  "1"
+    }
+    "mu1"
+    {
+        "target"    "common_male_mud_l4d1"
+        "is_model"  "1"
+    }
+    "ce1"
+    {
+        "target"    "common_male_ceda_l4d1"
+        "is_model"  "1"
+    }
+    "rc1"
+    {
+        "target"    "common_male_roadcrew_l4d1"
+        "is_model"  "1"
+    }
+    "ri1"
+    {
+        "target"    "common_male_riot_l4d1"
+        "is_model"  "1"
+    }
+}
