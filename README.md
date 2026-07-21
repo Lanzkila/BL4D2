@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `22-07-2026 00:53`
+### 🕒 LAST UPDATE: `22-07-2026 00:54`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `sourcemod/gamedata/infected_spawner/primary_weapons.txt` (4.0K)
 - 🚀 `sourcemod/gamedata/infected_spawner/gacha.txt` (4.0K)
 - 🚀 `sourcemod/gamedata/infected_spawner/explosives_items.txt` (4.0K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/scripting/include/mt_clone.inc` (4.0K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/scripting/include/mutant_tanks.inc` (140K)
-- 🚀 `Standalone/Mutant Tank/addons/sourcemod/plugins/mutant_tanks/mt_abilities.smx` (628K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1765`
+### 📊 TOTAL FILES TRACKED: `1766`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
