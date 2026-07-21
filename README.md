@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `22-07-2026 00:54`
+### 🕒 LAST UPDATE: `22-07-2026 00:55`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `sourcemod/gamedata/infected_spawner/special.txt` (4.0K)
 - 🚀 `sourcemod/gamedata/infected_spawner/secondary_melee.txt` (4.0K)
 - 🚀 `sourcemod/gamedata/infected_spawner/primary_weapons.txt` (4.0K)
 - 🚀 `sourcemod/gamedata/infected_spawner/gacha.txt` (4.0K)
 - 🚀 `sourcemod/gamedata/infected_spawner/explosives_items.txt` (4.0K)
-- 🚀 `Standalone/Mutant Tank/addons/sourcemod/scripting/include/mt_clone.inc` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1767`
+### 📊 TOTAL FILES TRACKED: `1768`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
