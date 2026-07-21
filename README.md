@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Mutant Tank/addons/sourcemod/scripting/mutant_tanks/mt_abilities2.sp` (68K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/scripting/mutant_tanks/mt_abilities.sp` (68K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/gamedata/mutant_tanks.txt` (280K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/data/mutant_tanks/backup_config/format5/mutant_tanks.cfg` (168K)
 - 🚀 `Standalone/Mutant Tank/addons/sourcemod/data/mutant_tanks/backup_config/format4/mutant_tanks.cfg` (208K)
-- 🚀 `Standalone/Mutant Tank/addons/sourcemod/data/mutant_tanks/backup_config/format3/mutant_tanks.cfg` (264K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1684`
+### 📊 TOTAL FILES TRACKED: `1685`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
