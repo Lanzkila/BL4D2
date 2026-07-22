@@ -2,17 +2,17 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `22-07-2026 00:56`
+### 🕒 LAST UPDATE: `22-07-2026 15:06`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- ⚙️ `Standalone/Finale Soldiers - Core Version Only/cfg/cf_soldier_spawner.cfg` (4.0K) _Updated 
 - 🔌 `sourcemod/plugins/KirinMenu.smx` (68K) _Updated 
 - 🌀 `Batch/Compile.bat` (8.0K) _Updated 
 - 🔌 `sourcemod/plugins/l4d_path_to_goal.smx` (44K) _Updated 
 - 🔗 `sourcemod/scripting/include/l4d_path_to_goal.inc` (108K) _Updated 
-- 📝 `sourcemod/gamedata/l4d_path_to_goal.txt` (4.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
