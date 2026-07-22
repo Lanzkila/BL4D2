@@ -90,6 +90,8 @@ if ( !( "cf_autospawn" in getroottable() ) )
 	cache = {},
 	spawn_queue = [],
 	finale_spawned = false,
+	finale_despawn_pending = false,
+	finale_mortal_watch_active = false,
 	FINALE_CLUSTER_TOLERANCE = 1500,
 
 	// Exact per-map finale-side detection, for random-pick finales where the
@@ -115,7 +117,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 	// Shared between the load-time "Loaded" announce and !cfhelp, so the two
 	// can never drift out of sync with each other.
-	HELP_TEXT = "Commands: !cfmark <rifle|sniper|mg>, !cfmarkfinale <rifle|sniper|mg>, !cfmarklist, !cfmarkremove, !cfmarkclear, !cfautospawn, !cfautospawn off/on, !cffinalespawn, !cffinalespawn off/on, !cfammo, !cfwelcome, !cfinfo, !cfhelp.",
+	HELP_TEXT = "Commands: !cfmark <rifle|sniper|mg>, !cfmarkfinale <rifle|sniper|mg>, !cfmarklist, !cfmarkremove, !cfmarkclear, !cfautospawn, !cfautospawn off/on, !cffinalespawn, !cffinalespawn off/on, !cfshowmarks, !cfshowmarks off/on, !cfdelete, !cfammo, !cfmortal, !cfwelcome, !cfinfo, !cfhelp.",
 
 	// Out-of-the-box FinaleSpawn points, one entry per known map, in the same
 	// plain-text line format as the live .txt ("type x y z px py pz finale").
@@ -451,7 +453,9 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 		cf_soldier_spawner.Print( "CF AutoSpawn info for " + map + ": AutoSpawn "
 			+ ( autospawnOn ? "ON" : "OFF" ) + " (" + autoCount + " point(s)), FinaleSpawn "
-			+ ( finalespawnOn ? "ON" : "OFF" ) + " (" + finaleCount + " point(s))." );
+			+ ( finalespawnOn ? "ON" : "OFF" ) + " (" + finaleCount + " point(s)), Mortal "
+			+ ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + ", Unlimited ammo "
+			+ ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + "." );
 	},
 
 	function ClearMarks()
@@ -726,6 +730,116 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.ProcessSpawnQueue()", 0.3 );
 	},
 
+	// Vehicle leaving can race the one queue item already removed from
+	// spawn_queue but still inside the asynchronous soldier setup path. Sweep
+	// once immediately, then wait for that in-flight setup and sweep again.
+	function FinishFinaleDespawnWhenReady()
+	{
+		if ( !cf_autospawn.finale_despawn_pending )
+			return;
+
+		if ( cf_autospawn.spawn_queue.len() > 0 || cf_soldier_spawner.spawn_busy )
+		{
+			EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.FinishFinaleDespawnWhenReady()", 0.1 );
+			return;
+		}
+
+		cf_autospawn.finale_despawn_pending = false;
+		printl( "[CF Finale Soldiers][DEBUG] FinaleSpawn queue stopped - running final post-leaving sweep." );
+		cf_autospawn.DespawnFinale();
+	},
+
+	// v1.2.7.1 boarding watch. While mortal soldiers (team 2) are alive
+	// during the boarding window, the engine's own departure check can never
+	// pass - they count as unboarded survivors and are permanently stationary.
+	// This poll watches the REAL survivors instead: the moment every alive
+	// non-soldier team-2 survivor is inside the boarding trigger (or none
+	// are left alive - a wipe), it converts all live mortal soldiers to
+	// immortal team 4, taking them off the roster in the instant between
+	// "team ready to leave" and the engine's departure check. Until that
+	// moment the soldiers stay fully damageable and killable.
+	//
+	// Fallback: if the map's boarding trigger can't be identified
+	// (FindRescueTrigger returns null - unknown custom finale layouts,
+	// c2m5 before its side relay fires), convert immediately at the first
+	// poll tick. That degrades exactly to v1.2.7's live-tested behavior
+	// (invulnerable from vehicle-ready onward) instead of risking a
+	// permanently blocked escape.
+	//
+	// The self-rescheduling EntFire chain is safe across script reloads:
+	// a reload resets finale_mortal_watch_active to false, so a stale
+	// scheduled call self-terminates on its first check.
+	function StartMortalBoardingWatch()
+	{
+		if ( cf_autospawn.finale_mortal_watch_active )
+			return;
+
+		cf_autospawn.finale_mortal_watch_active = true;
+		printl( "[CF Finale Soldiers][DEBUG] boarding watch started - mortal soldiers stay damageable until the real survivors board." );
+		cf_autospawn.MortalBoardingWatchThink();
+	},
+
+	// The whole decision body is wrapped in try/catch: an uncaught script
+	// error here kills this function AND the EntFire reschedule at the
+	// bottom, permanently stopping the watch while mortal team-2 soldiers
+	// keep blocking the engine's departure check - a stuck escape. That is
+	// not hypothetical: the first live test of this watch died exactly that
+	// way ("the index 'GetBoundingMins' does not exist" - a method missing
+	// from L4D2's VScript API) and the chopper never left. On any error,
+	// fail safe: convert the mortal soldiers immediately (v1.2.7's
+	// live-proven behavior) instead of leaving the finale blocked.
+	function MortalBoardingWatchThink()
+	{
+		if ( !cf_autospawn.finale_mortal_watch_active )
+			return;
+
+		try
+		{
+			if ( !cf_soldier_spawner.HasLiveMortalSoldiers() )
+			{
+				// Nothing left to convert (none spawned mortal, or all died
+				// fighting). Keep polling anyway: the FinaleSpawn queue may
+				// still be creating mortal soldiers asynchronously right after
+				// vehicle-ready, and a converted-then-toggled state can't recur
+				// (conversion clears each soldier's cached flag permanently).
+				EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.MortalBoardingWatchThink()", 0.25 );
+				return;
+			}
+
+			local trigger = cf_soldier_spawner.FindRescueTrigger();
+			if ( trigger == null )
+			{
+				printl( "[CF Finale Soldiers][DEBUG] boarding watch: no rescue trigger identified on this map - converting mortal soldiers now (v1.2.7 fallback behavior)." );
+				cf_autospawn.finale_mortal_watch_active = false;
+				cf_soldier_spawner.ConvertLiveMortalSoldiers( "vehicle ready, trigger unknown - immediate fallback" );
+				return;
+			}
+
+			if ( cf_soldier_spawner.AreAllRealSurvivorsAboard( trigger ) )
+			{
+				cf_autospawn.finale_mortal_watch_active = false;
+				cf_soldier_spawner.ConvertLiveMortalSoldiers( "all real survivors aboard" );
+				return;
+			}
+		}
+		catch ( error )
+		{
+			printl( "[CF Finale Soldiers][DEBUG] boarding watch ERROR: " + error + " - converting mortal soldiers now so the escape can't be blocked." );
+			cf_autospawn.finale_mortal_watch_active = false;
+			try
+			{
+				cf_soldier_spawner.ConvertLiveMortalSoldiers( "boarding watch error - immediate fallback" );
+			}
+			catch ( innerError )
+			{
+				printl( "[CF Finale Soldiers][DEBUG] boarding watch: fallback conversion ALSO failed: " + innerError );
+			}
+			return;
+		}
+
+		EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.MortalBoardingWatchThink()", 0.25 );
+	},
+
 	events =
 	{
 		function OnGameEvent_player_say( params )
@@ -836,6 +950,8 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			cf_autospawn.HookFinaleSideDetector();
 			cf_autospawn.spawn_queue = [];
 			cf_autospawn.finale_spawned = false;
+			cf_autospawn.finale_despawn_pending = false;
+			cf_autospawn.finale_mortal_watch_active = false;
 			cf_autospawn.SpawnSavedWhenReady();
 		},
 
@@ -855,6 +971,8 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		function OnGameEvent_round_end( params )
 		{
 			cf_autospawn.spawn_queue = [];
+			cf_autospawn.finale_despawn_pending = false;
+			cf_autospawn.finale_mortal_watch_active = false;
 		},
 
 		// FinaleSpawn (Feature 2). Event names confirmed live 2026-07-11.
@@ -867,7 +985,15 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			printl( "[CF AutoSpawn][DEBUG] finale_vehicle_ready fired. params:" );
 			foreach ( key, value in params )
 				printl( "[CF AutoSpawn][DEBUG]   " + key + " = " + value );
+
+			// Spawn the finale squad (mortal if the toggle is on - v1.2.7.1),
+			// then start the boarding watch: mortal soldiers stay damageable
+			// through the whole boarding fight and only turn immortal once
+			// every real survivor is inside the boarding trigger, so the
+			// engine's departure check can pass. See StartMortalBoardingWatch.
+			cf_autospawn.finale_despawn_pending = false;
 			cf_autospawn.SpawnFinaleSaved();
+			cf_autospawn.StartMortalBoardingWatch();
 		},
 
 		function OnGameEvent_finale_vehicle_leaving( params )
@@ -875,7 +1001,11 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			printl( "[CF AutoSpawn][DEBUG] finale_vehicle_leaving fired. params:" );
 			foreach ( key, value in params )
 				printl( "[CF AutoSpawn][DEBUG]   " + key + " = " + value );
+			cf_autospawn.spawn_queue = [];
+			cf_autospawn.finale_mortal_watch_active = false;
+			cf_autospawn.finale_despawn_pending = true;
 			cf_autospawn.DespawnFinale();
+			cf_autospawn.FinishFinaleDespawnWhenReady();
 		},
 
 		function OnGameEvent_finale_start( params )
