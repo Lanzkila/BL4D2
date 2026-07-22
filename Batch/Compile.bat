@@ -16,14 +16,14 @@ set "ADDONS_DIR=D:\Steam\steamapps\common\Left 4 Dead 2\left4dead2\addons"
 if not exist "%COMPILED_DIR%" mkdir "%COMPILED_DIR%"
 
 :: =========================================================
-:: 2. INTEGRASI DRAG & DROP SYSTEM
+:: 2. INTEGRASI DRAG & DROP SYSTEM (MULTIPLE FILES SUPPORT)
 :: =========================================================
 
 if "%~1" neq "" (
-    :: A. JIKA DRAG FOLDER -> Pack ke VPK & Pindah ke addons
+    :: A. JIKA DRAG FOLDER (Satu Folder Sahaja) -> Pack ke VPK & Pindah ke addons
     if exist "%~1\" (
         echo ====================================
-        echo    PACKING FOLDER TO VPK
+        echo     PACKING FOLDER TO VPK
         echo ====================================
         echo Folder: %~nx1
         echo Output: %ADDONS_DIR%
@@ -40,39 +40,51 @@ if "%~1" neq "" (
         goto END
     )
 
-    :: B. JIKA DRAG FAIL .VPK -> Extract / Buka VPK ke Folder biasa
+    :: B. JIKA DRAG FAIL .VPK (MENYOKONG MULTIPLE FILES)
     if /i "%~x1"==".vpk" (
         echo ====================================
-        echo    UNPACKING VPK TO FOLDER
+        echo     UNPACKING MULTIPLE VPK FILES
         echo ====================================
-        echo VPK File: %~nx1
-        echo ------------------------------------
-
-        "%VPK_PATH%" "%~1"
-
-        if exist "%~dp1%~n1\" (
-            echo [BERJAYA] Folder '%~n1' berjaya diekstrak di sebelah fail VPK!
-        ) else (
-            echo [GAGAL] Ekstrak VPK tidak berjaya.
+        echo.
+        
+        :: Loop semua fail VPK yang didrag serentak
+        for %%F in (%*) do (
+            if /i "%%~xF"==".vpk" (
+                echo [PROSES] Extracting: %%~nxF...
+                "%VPK_PATH%" "%%~fF"
+                
+                if exist "%%~dpF%%~nF\" (
+                    echo  └─ [BERJAYA] Folder '%%~nF' diekstrak!
+                ) else (
+                    echo  └─ [GAGAL] Ekstrak %%~nxF tidak berjaya.
+                )
+                echo ------------------------------------
+            )
         )
         goto END
     )
 
-    :: C. JIKA DRAG FAIL .SP -> Compile ke SMX & Pindah ke compiled
+    :: C. JIKA DRAG FAIL .SP (MENYOKONG MULTIPLE FILES)
     if /i "%~x1"==".sp" (
         echo ====================================
-        echo    COMPILING SOURCEPAWN (.sp)
+        echo     COMPILING MULTIPLE SOURCEPAWN (.sp)
         echo ====================================
-        echo File: %~nx1
         echo Output: %COMPILED_DIR%
         echo ------------------------------------
 
-        "%SPCOMP_PATH%" "%~1" -o"%COMPILED_DIR%\%~n1.smx"
+        :: Loop semua fail SP yang didrag serentak
+        for %%F in (%*) do (
+            if /i "%%~xF"==".sp" (
+                echo [PROSES] Compiling: %%~nxF...
+                "%SPCOMP_PATH%" "%%~fF" -o"%COMPILED_DIR%\%%~nF.smx"
 
-        if !errorlevel! equ 0 (
-            echo [BERJAYA] %~n1.smx dah dihantar ke folder 'compiled'!
-        ) else (
-            echo [GAGAL] Ada error pada koding script.
+                if !errorlevel! equ 0 (
+                    echo  └─ [BERJAYA] %%~nF.smx dihantar ke 'compiled'!
+                ) else (
+                    echo  └─ [GAGAL] Ada error pada koding %%~nxF.
+                )
+                echo ------------------------------------
+            )
         )
         goto END
     )
@@ -86,7 +98,7 @@ if "%~1" neq "" (
 ::    (Berjalan secara automatik jika tiada barang didrag)
 :: =========================================================
 echo ===========================================
-echo    KIRIN SMART FILTER v2.2 (FIXED CYCLIC)
+echo     KIRIN SMART FILTER v2.2 (FIXED CYCLIC)
 echo ===========================================
 
 :: 3.1. TENTUKAN NAMA (Cari gambar dulu)
@@ -167,7 +179,7 @@ if exist "!build_dir!" (
     
     echo.
     echo ===========================================
-    echo    BERHASIL! Nama VPK sekarang: !FinalName!.vpk
+    echo     BERHASIL! Nama VPK sekarang: !FinalName!.vpk
     echo ===========================================
 )
 
