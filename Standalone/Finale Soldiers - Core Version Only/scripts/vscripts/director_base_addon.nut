@@ -17,3 +17,4 @@ case "cf_m5_highway":
 
 IncludeScript( "cf_soldier_spawner" );
 IncludeScript( "cf_autospawn" );
+IncludeScript( "cf_showmarks" );
