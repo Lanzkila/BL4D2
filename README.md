@@ -2,15 +2,15 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `22-07-2026 23:28`
+### 🕒 LAST UPDATE: `23-07-2026 09:27`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔌 `sourcemod/plugins/KirinMenu.smx` (68K) _Updated 
 - 🌀 `Batch/Compile.bat` (8.0K) _Updated 
 - 🔩 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/cbplus_i.nut` (8.0K) _Updated 
-- 🔌 `sourcemod/plugins/KirinMenu.smx` (68K) _Updated 
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/director_base_addon.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier_spawner.nut` (116K) _Updated 
 
