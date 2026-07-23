@@ -9,7 +9,7 @@ color 0a
 set "SPCOMP_PATH=D:\Steam\steamapps\common\Left 4 Dead 2\left4dead2\addons\sourcemod\scripting\spcomp.exe"
 set "VPK_PATH=D:\Steam\steamapps\common\Left 4 Dead 2\bin\vpk.exe"
 
-set "COMPILED_DIR=D:\Steam\steamapps\common\Left 4 Dead 2\left4dead2\addons\sourcemod\scripting\compiled"
+set "COMPILED_DIR=D:\Steam\steamapps\common\Left 4 Dead 2\left4dead2\addons\sourcemod\plugins"
 set "ADDONS_DIR=D:\Steam\steamapps\common\Left 4 Dead 2\left4dead2\addons"
 
 :: Auto-create folder 'compiled' jika belum wujud
