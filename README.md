@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `23-07-2026 19:55`
+### 🕒 LAST UPDATE: `23-07-2026 19:58`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `sourcemod/scripting/include/lux_library.inc` (64K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_showmarks.nut` (16K)
 - 🚀 `sourcemod/gamedata/infected_spawner/upgrades_misc.txt` (4.0K)
 - 🚀 `sourcemod/gamedata/infected_spawner/uncommon.txt` (4.0K)
 - 🚀 `sourcemod/gamedata/infected_spawner/special.txt` (4.0K)
-- 🚀 `sourcemod/gamedata/infected_spawner/secondary_melee.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1771`
+### 📊 TOTAL FILES TRACKED: `1772`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
