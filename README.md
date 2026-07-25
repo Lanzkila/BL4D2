@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Player Infection in Campaign/sourcemod version/addoninfo.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/sourcemod version/scripts/gamemodes.txt` (20K)
 - 🚀 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/director_base_addon.nut` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/infection.nut` (12K)
 - 🚀 `Standalone/Player Infection in Campaign/sourcemod version/modes/dash.txt` (4.0K)
-- 🚀 `Standalone/Player Infection in Campaign/sourcemod version/modes/gunbrain.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1798`
+### 📊 TOTAL FILES TRACKED: `1799`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
