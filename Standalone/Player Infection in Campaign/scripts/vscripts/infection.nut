@@ -109,17 +109,17 @@ function SetDifficultyCvars() {
 	local difficulty = Convars.GetStr("z_difficulty").tolower();
 
 	if (difficulty == "easy") {
-		Convars.SetValue("vs_tank_damage", 12);
-		Convars.SetValue("z_tank_health", 3000 / versus_mod);
+		// Convars.SetValue("vs_tank_damage", 12);
+		// Convars.SetValue("z_tank_health", 3000 / versus_mod);
 	} else if (difficulty == "normal") {
-		Convars.SetValue("vs_tank_damage", 24);
-		Convars.SetValue("z_tank_health", 4000 / versus_mod);
+		// Convars.SetValue("vs_tank_damage", 24);
+		// Convars.SetValue("z_tank_health", 4000 / versus_mod);
 	} else if (difficulty == "hard") {
-		Convars.SetValue("vs_tank_damage", 33);
-		Convars.SetValue("z_tank_health", 8000 / versus_mod);
+		// Convars.SetValue("vs_tank_damage", 33);
+		// Convars.SetValue("z_tank_health", 8000 / versus_mod);
 	} else if (difficulty == "impossible") {
-		Convars.SetValue("vs_tank_damage", 150);
-		Convars.SetValue("z_tank_health", 8000 / versus_mod);
+		// Convars.SetValue("vs_tank_damage", 150);
+		// Convars.SetValue("z_tank_health", 8000 / versus_mod);
 	}
 
 	printl("[Infection] Update difficulty convars to " + difficulty);
