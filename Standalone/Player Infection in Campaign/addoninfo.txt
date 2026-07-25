@@ -1,0 +1,8 @@
+"AddonInfo"
+{
+	addontitle	 "Player Infection in Campaign"
+	addonauthor     "boogameow"
+	addonversion	    	"1.0.0"
+        addonDescription "if you die, turn into an infected and hunt your teammates."
+	addonContent_Script              "1"
+}
