@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `25-07-2026 13:24`
+### 🕒 LAST UPDATE: `25-07-2026 13:25`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Player Infection in Campaign/modes/l4d1coop.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/modes/holdout.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/modes/gunbrain.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/modes/dash.txt` (4.0K)
 - 🚀 `sourcemod/scripting/include/lux_library.inc` (64K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_showmarks.nut` (16K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1775`
+### 📊 TOTAL FILES TRACKED: `1776`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
