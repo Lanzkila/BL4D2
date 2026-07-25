@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `26-07-2026 00:38`
+### 🕒 LAST UPDATE: `26-07-2026 00:39`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_vslib/shim.nut` (4.0K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_vslib/hud.nut` (20K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_textmenu.nut` (36K)
 - 🚀 `Standalone/Player Infection in Campaign/vpk/myl4d2addons_infectionv2_4p.vpk` (864K)
 - 🚀 `Standalone/Player Infection in Campaign/sourcemod version/vpk/myl4d2addons_infectionv2_8p.vpk` (1.0M)
-- 🚀 `Standalone/Player Infection in Campaign/sourcemod version/addoninfo.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1803`
+### 📊 TOTAL FILES TRACKED: `1804`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
