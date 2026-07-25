@@ -9,35 +9,18 @@
 //   survivor team (2) instead - shootable/killable like a normal survivor,
 //   but still locked to their marked spot by the same guard-think that
 //   already resists knockback/pins for immortal soldiers.
-// Chat commands: !cfrifle, !cfsniper, !cfmg, !cfremove, !cfammo, !cfmortal, !cfwelcome
+// Chat commands: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove, !cfammo, !cfmortal, !cfdebug off/on, !cfwelcome
 // !cfremove only clears these manually spawned soldiers - AutoSpawn's own
 // soldiers (cf_autospawn.nut) are removed separately with !cfmarkremove.
-// Console functions: CFSpawnRifle(), CFSpawnSniper(), CFSpawnMG(), CFRemoveSoldiers(), CFToggleUnlimitedAmmo(), CFToggleMortalSoldiers()
+// Console functions include CFSpawnRifle(), CFRemoveSoldiers(), CFToggleUnlimitedAmmo(), CFToggleMortalSoldiers(), and CFSetDebugLogs().
 
-// v2.0: the Core ships no soldier models of its own - a separately-shipped
-// Model Pack addon (e.g. "Finale Soldiers - Default US Military Model" or
-// "Finale Soldiers - Canadian Military Model") supplies the actual .mdl/
-// materials files. Only ONE Model Pack should be enabled at a time - they
-// intentionally share this same file path with each other (see below), so
-// switching your look is done by enabling a different Model Pack addon in
-// the L4D2 Add-ons list, not by an in-game command.
+// Core ships no soldier models of its own. A separately installed Model Pack
+// supplies the actual .mdl/material files. Enable exactly one Model Pack at a
+// time: each current pack intentionally overrides these same compiled paths.
 //
-// Path is "models/survivors/..." (not a "finale_soldiers"-namespaced path)
-// deliberately: these .mdl files were never recompiled from source (no
-// .qc/SMDs exist for them in this project), and a compiled .mdl's internal
-// name is baked in at compile time - Source's MDLCache resolves the
-// companion .vvd (vertex/mesh data) using that BAKED name, not the file's
-// actual location in the VPK. Relocating these to a new path once produced
-// "MDLCache: Failed load of .VVD data for survivors/soldier_rifle.mdl"
-// (confirmed live via console.log) - the model loaded, but silently had no
-// mesh, so the soldier's weapon and AI worked while its body rendered
-// invisible. This is why every Model Pack must keep using this exact path.
-//
-// (A named-pack, multi-Model-Pack-selector system exists as an experimental
-// v2.1 build for a future third-party pack that compiles its own model at
-// its own unique path - see that build's own note for why it's not this
-// line. Every pack that exists today is a same-path override of this exact
-// list and doesn't need it.)
+// These paths cannot be namespaced without recompiling the models from their
+// missing source assets: Source's MDLCache resolves each companion .vvd using
+// the internal name baked into the compiled .mdl.
 local CF_SOLDIER_MODELS = [
 	"models/survivors/survivor_namvet.mdl",
 	"models/survivors/survivor_teenangst.mdl",
@@ -48,13 +31,8 @@ local CF_SOLDIER_MODELS = [
 	"models/survivors/soldier_mg.mdl"
 ];
 
-// Wrapped in try/catch: PrecacheModel() on a path that doesn't exist in any
-// mounted VPK (e.g. no Model Pack addon is actually installed) can throw
-// rather than just log - this runs at script-load time, so an unguarded
-// throw here would silently abort the whole script before ::cf_soldier_spawner
-// and every chat command below it are even defined (same failure class as
-// the QAngle/Vector crash documented in vpk_mod_versioning - a runtime error
-// aborting a handler before it reaches the real logic further down).
+// A missing Model Pack can make PrecacheModel throw during script load.
+// Keep the command system alive and print a useful normal warning instead.
 foreach ( model in CF_SOLDIER_MODELS )
 {
 	try
@@ -64,7 +42,8 @@ foreach ( model in CF_SOLDIER_MODELS )
 	}
 	catch ( error )
 	{
-		printl( "[CF Finale Soldiers] Failed to precache " + model + " - is a Model Pack addon actually installed? Error: " + error );
+		printl( "[CF Finale Soldiers] Failed to precache " + model
+			+ " - is a Model Pack addon installed? Error: " + error );
 	}
 }
 
@@ -99,6 +78,23 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	spawn_extra_count = 0,
 	spawn_extra_done = 0,
 	spawned = [],
+	// Mortal soldiers are normal team-2 survivors while alive, so the engine
+	// rebuilds them with normal survivor presentation/loadout after a defib.
+	// Keep the soldier identity outside the entity's script scope while it is
+	// dead, keyed by the userid carried by both player_death and
+	// defibrillator_used.subject. This survives any scope/think reset performed
+	// by the native resurrection path.
+	dead_soldiers = {},
+	// Extra survivor bodies can fail the engine's native defibrillator target
+	// lookup before defibrillator_used ever fires. A dedicated, non-player
+	// thinker watches for a real defibrillator primary-attack aimed at one of
+	// the recorded bodies, then uses the addon's already-proven spawn pipeline
+	// to create the replacement soldier. Keeping the thinker off player
+	// entities avoids replacing any think function installed by another addon.
+	defib_fallback_thinker = null,
+	defib_fallback_holds = {},
+	pending_manual_defibs = {},
+	defib_fallback_range = 160,
 	pending_spawns = [],
 	setup_queue = {},
 	spawn_snapshots = {},
@@ -146,7 +142,27 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	direct_hidden_survivors = [],
 	direct_hidden_data = {},
 	floor_offset = 4,
+	// How much vertical clearance above a floor point counts as "enough to
+	// stand" - see NeedsCrouchAt. Comfortably below a normal standing hull
+	// and comfortably above a duck hull; not empirically tuned against this
+	// specific engine's exact hull heights, a starting point.
+	standing_clearance_required = 68,
+	// Standard Source engine in_buttons.h bits (IN_ATTACK = 1<<0,
+	// IN_DUCK = 1<<2), unchanged
+	// across every Source/L4D game - not something this codebase has
+	// verified empirically before, unlike most other engine assumptions in
+	// this file. Used for FinaleSpawn's vehicle-arrival auto-crouch (see
+	// GetVehicleAnchor's needsCrouch and SetupSoldier) via the SAME
+	// m_afButtonForced netprop VSLib's ForceButton()/UnforceButton() already
+	// use elsewhere on this server (admin_system's own vslib/player.nut) -
+	// live-test this specifically before trusting it.
+	IN_ATTACK = 1,
+	IN_DUCK = 4,
 	ammo_mode = "unlimited",
+	// Debug-tagged console tracing is hidden by default and persisted in
+	// settings.txt. Normal information, warnings, banners, and chat output do
+	// not pass through this gate. Use !cfdebug on/off to change it.
+	debug_enabled = false,
 	// When true, newly spawned soldiers are placed on the real survivor team
 	// (2) instead of the holdout team (4) - infected can see and damage them
 	// like any other survivor, health bar included. Read once at spawn time
@@ -154,6 +170,72 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// flag) so flipping this mid-round only affects soldiers spawned after
 	// the change, never soldiers already standing.
 	mortal_mode = false,
+	// Preemptive dodge for the engine's own bot-catchup teleport (see
+	// walkback_teleport_distance's comment - a mortal soldier is a real
+	// team-2 bot, and team-2 stragglers are the ones that mechanic warps).
+	// Team 4 is invisible to it (proven by every immortal build - team-4
+	// soldiers have never been yanked this way), so instead of only cleaning
+	// up after the engine teleports a mortal soldier, convert it to team 4
+	// BEFORE it drifts that far, then convert it back once safely close
+	// again. Two thresholds (suspend farther out than resume) so a soldier
+	// hovering right at one boundary doesn't flap team back and forth every
+	// tick - see the suspend/resume block in CFSoldierGuardThink.
+	//
+	// NOT calibrated against the engine's actual trigger distance - that
+	// distance isn't exposed or documented anywhere this project has found
+	// (only walkback_teleport_distance=1500 is known, and that's this
+	// addon's OWN "not real physics" cutoff for cleaning up after a jump
+	// already happened, not the engine's real trigger point). These are
+	// conservative starting guesses pending live tuning - if the soldier
+	// still gets caught by the engine teleport before suspending, lower
+	// mortal_distance_suspend; if it flickers team back and forth, widen the
+	// gap between the two values.
+	mortal_distance_suspend = 3000,
+	mortal_distance_resume = 2200,
+
+	// Temporary team-roster bypass for map progression. Mortal soldiers stay
+	// logically mortal in cf_soldier_mortal, but are placed on team 4 for a
+	// very short window while a real survivor uses a finale/button or while
+	// every real survivor is already inside an entire-team trigger_multiple/trigger_once.
+	// This prevents stationary soldiers elsewhere on the map from satisfying
+	// the engine's definition of an additional survivor who must also be
+	// present. The guard think restores team 2 automatically when the window
+	// expires. Incapacitated or actively pinned soldiers are deliberately not
+	// converted, matching the existing mortal safety rules.
+	progression_bypass_until = 0.0,
+	progression_bypass_reason = "",
+	// When the CURRENT reason started continuously re-arming (reset whenever
+	// the reason changes, or whenever a previous window is found to have
+	// already lapsed - see ArmProgressionBypass). Needed because the 0.1s
+	// poll in UpdateProgressionBypass re-arms every single tick for as long
+	// as its underlying condition holds true (a real survivor near/inside a
+	// progression object) - for a STATIONARY soldier that condition can
+	// never resolve on its own, so a player simply lingering near a radio/
+	// button/entire-team trigger after already using it kept pushing
+	// progression_bypass_until forward forever. Live-reported 2026-07-23 on
+	// The Parish bridge: pressed the radio and the bridge-lower control
+	// fine, but the soldier never reverted to mortal afterward unless the
+	// player physically walked far enough away to leave the area entirely
+	// (which then triggered the UNRELATED mortal_distance_suspend dodge
+	// instead - two different systems, easy to mistake for one).
+	progression_bypass_reason_since = 0.0,
+	// Hard ceiling on continuous re-arming for the SAME reason - see
+	// progression_bypass_reason_since's comment. Any legitimate button
+	// press/trigger-satisfy interaction resolves within a couple of
+	// seconds; there's no native "did the map's own check already succeed"
+	// signal available to check directly, so this trusts elapsed time
+	// instead. Deliberately longer than every individual grace duration
+	// below (0.35/0.6/0.75/1.5s) so a normal one-shot interaction is never
+	// cut short mid-window, just long enough to stop an indefinite lingering
+	// player from holding a soldier immortal forever.
+	progression_bypass_max_continuous = 3.0,
+	progression_scan_next = 0.0,
+	progression_hook_scan_next = 0.0,
+	progression_finale_started = false,
+	progression_vehicle_ready = false,
+	progression_finale_near_distance = 650,
+	progression_use_grace = 1.5,
+	progression_trigger_grace = 0.75,
 	banner_messages = {},
 	// How far a soldier may drift from its held spot before being corrected,
 	// and how long a drift beyond that must persist before the correction
@@ -168,29 +250,141 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	displacement_grace = 0.4,
 	// How much real progress (squared units) counts as "still making
 	// headway" per walk-back check, and how many consecutive checks of no
-	// real headway before giving up on the walk and teleporting home.
-	// Ported from the standalone line's v1.2.8.5: 8 ticks (~1.6s) was too
-	// impatient in practice - a soldier taking a longer real path (around a
-	// railing, through a doorway, down a flight of stairs) can go several
-	// seconds without shrinking its straight-line distance to post at all
-	// while still genuinely walking there, and got teleported mid-walk
-	// instead of allowed to arrive. Raised to give the bot's own pathing a
-	// fair chance before concluding it's actually stuck (fell somewhere
-	// unreachable - deep water, off a tall ledge with no way to climb back
-	// up, wedged on geometry) rather than just taking a while.
-	walkback_progress_margin = 20,
-	walkback_stall_ticks = 30,
+	// real headway before giving up on the walk and teleporting home. 8
+	// ticks (~1.6s) was too impatient in practice - a soldier taking a
+	// longer real path (around a railing, through a doorway, down a flight
+	// of stairs) can go several seconds without shrinking its straight-line
+	// distance to post at all while still genuinely walking there, and got
+	// teleported mid-walk instead of allowed to arrive. Raised to give the
+	// bot's own pathing a fair chance before concluding it's actually stuck
+	// (fell somewhere unreachable - deep water, off a tall ledge with no
+	// way to climb back up, wedged on geometry) rather than just taking a
+	// while.
+	//
+	// v1.2.1: raised again (30 ticks/~6s -> 45/~9s, margin 20 -> 30 units)
+	// per explicit user request for more patience before giving up and
+	// teleporting - same reasoning as the original increase above, just
+	// further in the same direction. NOT yet live-tested at this new value.
+	walkback_progress_margin = 30,
+	walkback_stall_ticks = 45,
+	// Shorter stall timeout for FinaleSpawn's initial vehicle-to-post walk
+	// ONLY (see cf_soldier_walkin_pending) - not the patient timeout used
+	// for ordinary combat-knockback recovery. Live-tested 2026-07-21: some
+	// maps have a jump-required gap between the vehicle and a soldier's post
+	// (Hard Rain milltown escape's boat) that a commanded bot won't cross,
+	// stalling until the existing teleport fallback saves it - the user
+	// confirmed even real survivors are known to teleport across this exact
+	// same gap, so a quicker teleport here matches the map's own behavior
+	// rather than fighting it. Deliberately kept shorter than
+	// walkback_stall_ticks (same ~60% ratio as before the v1.2.1 patience
+	// increase) - a shorter value there was already found (before this
+	// project's v1.2.1) to mistake a real, longer in-combat recovery route
+	// for being stuck, but the vehicle-to-post gap-jump case genuinely still
+	// needs a quicker bailout than ordinary combat recovery does.
+	walkback_stall_ticks_initial_walkin = 27,
+	// Any single displacement beyond this is never real in-game physics -
+	// Boomer explosion/Charger fling/Tank punch all stay within a few
+	// hundred units. Beyond it, something external (another addon's own
+	// info_l4d1_survivor_spawn hook, an engine bot-catchup teleport, etc.)
+	// yanked the soldier clear across the map - live-confirmed 2026-07-20 on
+	// Cold Stream, all 3 AutoSpawn soldiers silently relocated to the exact
+	// same distant point (the real team's own location) right after spawn,
+	// ~14000 units from their marks. Walking a "recovery" back over a
+	// distance like that is never the right look - see the teleport check
+	// in CFSoldierGuardThink's walk-back block. Set well above any realistic
+	// FinaleSpawn vehicle-to-mark walk-in distance too, so that legitimate
+	// new behavior isn't short-circuited by this safety net.
+	walkback_teleport_distance = 1500,
+	// Core v2.9.6: hard return teleports wait until native throw/fall physics
+	// have ended and the soldier has remained grounded for this settle window.
+	return_teleport_settle_time = 0.75,
+	// FL_ONGROUND can briefly coexist with landing or bounce velocity; keep
+	// treating that as airborne recovery until vertical motion is negligible.
+	return_teleport_vertical_speed = 16.0,
+	// v1.2.1: user-reported the walk-back/walk-in looked stutter-stepping -
+	// stop-and-go instead of a continuous walk like a real survivor bot.
+	// Root cause per this addon's own history (see the "issue the move
+	// order only once" revert further down this file): CFSoldierGuardThink
+	// re-issued CommandABot(BOT_CMD_MOVE) to the SAME destination on every
+	// single guard-think tick (~0.2s) while off-post - cf_npc_script.nut's
+	// own warning about BOT_CMD_MOVE flags exactly this as "a movement-goal
+	// tug-of-war with the bot's own pathing decisions," which reads as
+	// visible stutter: the bot's pathing gets restarted/recomputed 5x a
+	// second instead of being left to run to completion.
+	//
+	// Going all the way to "issue once and never again" was already tried
+	// and made things measurably worse, not better (live-tested 2026-07-21:
+	// soldiers stopped moving entirely partway through a walk on Hard Rain,
+	// and wandered off post instead of settling on Blood Harvest after a
+	// stall-teleport) - that's the one thing NOT to repeat here. This is a
+	// middle ground instead: keep re-issuing as a periodic safety net (so a
+	// silently-dropped order still gets refreshed and a genuinely stuck bot
+	// still hits the stall-teleport fallback below, both unchanged), just
+	// far less often - once per this interval instead of every tick - so
+	// the bot's own pathing gets a real, uninterrupted stretch to actually
+	// move smoothly between refreshes. Distance/stall sampling in the
+	// walk-back block still runs every guard-think tick regardless (that
+	// tracking is independent of how often the move ORDER itself gets
+	// resent), so this doesn't loosen the existing stuck-detection at all.
+	// NOT yet live-tested - the safe middle ground is a reasoned guess
+	// given this addon's own documented history in this exact spot, not a
+	// proven fix; if it still stutters or (worse) reintroduces the
+	// stops-moving-entirely failure mode, that's the first thing to check.
+	walkback_move_reissue_interval = 1.0,
 
+	// v1.2.9 experimental: mortal soldiers briefly leave their post to avoid
+	// real ground hazards and a Tank that is close or moving toward them.
+	// The dodge is deliberately burst-based: a MOVE command is released after
+	// a short hop so native gunfire can resume, then the existing walk-back
+	// state machine returns the soldier to cf_soldier_hold_origin. A cooldown
+	// permits another hop during a persistent pool/chase without trapping the
+	// bot in the continuous MOVE state that suppressed combat in the abandoned
+	// first hazard-dodge experiment.
+	// v1.3.0 keeps that proven cycle but preserves stationary Tank fire longer:
+	// unconditional dodge pressure begins at 300 units and approaching pressure
+	// is capped at 450. Acid keeps its horizontal radius but rejects pools more
+	// than 72 vertical units away, preventing cross-floor reactions.
+	// v1.3.1 narrows unconditional Tank pressure to 150 units, rejects Tanks more
+	// than 96 vertical units from the soldier, and presses real IN_ATTACK only
+	// during the 0.45-second Tank MOVE when native aim is already on the target.
+	// The approach-sensitive 450-unit scan and the proven acid/fire behavior stay.
+	hazard_fire_radius = 240,
+	hazard_acid_radius = 250,
+	hazard_acid_vertical_tolerance = 72,
+	hazard_environment_dodge_distance = 340,
+	hazard_tank_dodge_distance = 230,
+	hazard_dodge_cooldown = 2.0,
+	hazard_move_burst_duration = 0.70,
+	hazard_tank_dodge_cooldown = 3.5,
+	hazard_tank_move_burst_duration = 0.45,
+	tank_move_fire_min_dot = 0.86,
+	hazard_fire_event_memory = 1.5,
+	hazard_acid_event_memory = 3.0,
+	tank_chase_close_distance = 150,
+	tank_chase_scan_distance = 450,
+	tank_chase_vertical_tolerance = 96,
+	tank_chase_min_speed = 45,
+	tank_chase_min_dot = 0.35,
+	tank_chase_grace = 1.0,
+
+	// v1.2.8: every class (including Special/mg, per explicit user
+	// instruction 2026-07-24 extending its own earlier "hold" - see
+	// [[finale_soldiers_machinegunner_hold]]) now has a "weapons" pool
+	// instead of one fixed "weapon" string. A soldier either rolls randomly
+	// from its class's pool (chat commands, AutoSpawn/FinaleSpawn) or the
+	// player picks a specific one from the textmenu's per-class weapon
+	// submenu (see cf_textmenu.nut's spawn_rifle/spawn_marksman/
+	// spawn_shotgun/spawn_special menus and the "spawnweapon" command).
+	// clip/reserve come from WEAPON_AMMO (per-weapon, since ammo type
+	// differs within a class - see that table's own comment).
 	soldier_configs =
 	{
 		rifle =
 		{
 			character = 6,
-			name = "Rifleman",
+			name = "Rifle Class",
 			model = "models/survivors/soldier_rifle.mdl",
-			weapon = "weapon_rifle",
-			clip = 50,
-			reserve = 360,
+			weapons = [ "weapon_rifle", "weapon_rifle_ak47", "weapon_rifle_desert", "weapon_rifle_sg552" ],
 			combat_range = 3200,
 			assist_damage = 24.0,
 			assist_interval = 0.09
@@ -198,27 +392,166 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		sniper =
 		{
 			character = 5,
-			name = "Marksman",
+			name = "Marksman Class",
 			model = "models/survivors/soldier_sniper.mdl",
-			weapon = "weapon_sniper_military",
-			clip = 30,
-			reserve = 180,
+			// v1.2.8: 4 weapons per explicit user list/correction - Hunting
+			// Rifle, Military Sniper, Scout, AWP.
+			weapons = [ "weapon_hunting_rifle", "weapon_sniper_military", "weapon_sniper_scout", "weapon_sniper_awp" ],
 			combat_range = 5000,
 			assist_damage = 78.0,
 			assist_interval = 0.28
 		},
+		// New in v1.2.8. No dedicated model exists yet - reuses soldier_rifle.mdl
+		// per explicit user instruction until a real Shotgun Class model is made.
+		// L4D2 live-test fix (2026-07-25): character 9 is outside the native
+		// info_l4d1_survivor_spawn range. The L4D2 passing-style path timed out
+		// before player_spawn, while L4D1 worked because its admin path always
+		// overrides the request to character 4. Share Rifle Class's proven slot 6,
+		// matching the model already shared by these two classes. Soldier identity
+		// is stored separately in cf_soldier_type, and repeated Rifle spawns already
+		// prove that character slots do not need to be unique per soldier instance.
+		shotgun =
+		{
+			character = 6,
+			name = "Shotgun Class",
+			model = "models/survivors/soldier_rifle.mdl",
+			weapons = [ "weapon_pumpshotgun", "weapon_shotgun_chrome", "weapon_autoshotgun", "weapon_shotgun_spas" ],
+			// New tuning, no prior shotgun class to inherit from - short
+			// range/high burst, a first guess pending live-test feedback.
+			combat_range = 1800,
+			assist_damage = 45.0,
+			assist_interval = 0.15
+		},
 		mg =
 		{
 			character = 7,
-			name = "Machinegunner",
+			name = "Special Class",
 			model = "models/survivors/soldier_mg.mdl",
-			weapon = "weapon_rifle_m60",
-			clip = 150,
-			reserve = 0,
+			// v1.2.8: now pooled too (M60 + Grenade Launcher), per explicit
+			// user instruction - this supersedes the earlier "don't touch
+			// mg" hold, since the user is now the one directing the change.
+			// The M60-can't-reload-from-reserve quirk (HandleSoldierAmmo)
+			// is keyed off the literal weapon classname, not soldierType,
+			// so it correctly only applies when THIS pick is the M60, not
+			// when it's the grenade launcher.
+			weapons = [ "weapon_rifle_m60", "weapon_grenade_launcher" ],
 			combat_range = 2800,
 			assist_damage = 20.0,
 			assist_interval = 0.06
 		}
+	},
+
+	// v1.2.8: per-weapon clip/reserve for every classname referenced by any
+	// soldier_configs "weapons" pool above. Values are standard L4D2 default
+	// ammo per weapon classname - NOT re-verified against a local weapon
+	// script (none exists in this project), so this is the first thing to
+	// sanity-check live if a soldier's reload cadence looks wrong.
+	WEAPON_AMMO =
+	{
+		weapon_rifle = { clip = 30, reserve = 360 },
+		weapon_rifle_ak47 = { clip = 30, reserve = 360 },
+		weapon_rifle_desert = { clip = 30, reserve = 360 },
+		weapon_rifle_sg552 = { clip = 30, reserve = 360 },
+		weapon_hunting_rifle = { clip = 15, reserve = 90 },
+		weapon_sniper_military = { clip = 15, reserve = 90 },
+		weapon_sniper_scout = { clip = 10, reserve = 40 },
+		weapon_sniper_awp = { clip = 10, reserve = 30 },
+		weapon_pumpshotgun = { clip = 8, reserve = 32 },
+		weapon_shotgun_chrome = { clip = 8, reserve = 32 },
+		weapon_autoshotgun = { clip = 10, reserve = 40 },
+		weapon_shotgun_spas = { clip = 10, reserve = 40 },
+		weapon_rifle_m60 = { clip = 150, reserve = 0 },
+		// Break-action single-shot - clip is always 1, a handful of spare
+		// grenades carried in reserve.
+		weapon_grenade_launcher = { clip = 1, reserve = 6 }
+	},
+
+	// Picks the weapon a newly spawned soldier of this type will carry for
+	// its whole life (until death/revival - see RecordDeadSoldier/
+	// SpawnManualDefibReplacement/RestoreDefibrillatedSoldier, which all
+	// thread the ORIGINAL roll back through instead of calling this again).
+	// Every class has a "weapons" pool as of v1.2.8; the config.weapon
+	// fallback below is now unreachable in practice, kept only as a defensive
+	// no-op for a config that somehow lacks a pool.
+	function PickWeaponForType( soldierType, config )
+	{
+		if ( "weapons" in config && config.weapons.len() > 0 )
+			return config.weapons[ RandomInt( 0, config.weapons.len() - 1 ) ];
+		return config.weapon;
+	},
+
+	// Per-weapon clip/reserve, falling back to the class's own flat
+	// clip/reserve fields (mg's path) if the weapon isn't in WEAPON_AMMO.
+	function GetAmmoForWeapon( weaponName, config )
+	{
+		if ( weaponName != null && weaponName in cf_soldier_spawner.WEAPON_AMMO )
+			return cf_soldier_spawner.WEAPON_AMMO[ weaponName ];
+		return {
+			clip = ( "clip" in config ) ? config.clip : 30,
+			reserve = ( "reserve" in config ) ? config.reserve : 0
+		};
+	},
+
+	// Individual display names, independent of soldier type/role - request
+	// 2026-07-22: "instead of just Machinegunner, Rifleman, Marksman, have
+	// different random names instead... Sgt something or Cpl something."
+	// Picked once at spawn (PickSoldierDisplayName, called from SetupSoldier)
+	// and kept on the entity's own scope for its whole life, including
+	// across a defib revival (RecordDeadSoldier/ConfirmReplacementDefib
+	// already thread a saved display_name through that same path - reusing
+	// it here needs no changes there beyond what already reads scope).
+	// Collision-checked against every currently-alive AND currently-dead
+	// (awaiting revival) soldier - live-reported 2026-07-22 that a naive
+	// random pick produced a duplicate ("(1)Cpl. Nguyen" - the engine's own
+	// auto-dedup prefix, confirming two soldiers really did share a name).
+	// Pool is comfortably larger than the observed max roster (24 names vs
+	// 14 soldiers) so collision-avoidance should always have room, with a
+	// last-resort fallback to a plain random pick only if every single name
+	// is somehow already claimed.
+	soldier_display_names =
+	[
+		"Sgt. Miller", "Cpl. Johnson", "Pvt. Davis", "Sgt. Reyes", "Cpl. Bishop",
+		"Pvt. Coleman", "Sgt. Walsh", "Cpl. Ortiz", "Pvt. Grant", "Sgt. Hendricks",
+		"Cpl. Foster", "Pvt. Marsh", "Sgt. Doyle", "Cpl. Nguyen", "Pvt. Sullivan",
+		"Sgt. Ramirez", "Cpl. Blake", "Pvt. Chambers", "Sgt. Kowalski", "Cpl. Adams",
+		"Pvt. Reeves", "Sgt. Fletcher", "Cpl. Vance", "Pvt. Whitfield"
+	],
+
+	function PickSoldierDisplayName()
+	{
+		local pool = cf_soldier_spawner.soldier_display_names;
+		local used = {};
+
+		foreach ( soldier in cf_soldier_spawner.spawned )
+		{
+			if ( soldier == null || !soldier.IsValid() || !soldier.ValidateScriptScope() )
+				continue;
+			local scope = soldier.GetScriptScope();
+			if ( "cf_soldier_display_name" in scope )
+				used[ scope["cf_soldier_display_name"] ] <- true;
+		}
+
+		// Also avoid a corpse that's still lying around waiting on a
+		// possible revival - a fresh spawn claiming its name would collide
+		// the moment that corpse comes back.
+		foreach ( key, saved in cf_soldier_spawner.dead_soldiers )
+		{
+			if ( "display_name" in saved )
+				used[ saved.display_name ] <- true;
+		}
+
+		local candidates = [];
+		foreach ( name in pool )
+		{
+			if ( !( name in used ) )
+				candidates.append( name );
+		}
+
+		if ( candidates.len() > 0 )
+			return candidates[ RandomInt( 0, candidates.len() - 1 ) ];
+
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] PickSoldierDisplayName: every name in the pool is already in use - falling back to a random pick, a duplicate is possible this time." );
+		return pool[ RandomInt( 0, pool.len() - 1 ) ];
 	},
 
 	// Source's TextMsg user message (what ClientPrint sends) has a hard
@@ -254,6 +587,36 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			chunks.append( current );
 
 		return chunks;
+	},
+
+	// Single gate for every console line explicitly tagged DEBUG,
+	// ADMINDEBUG, GROUNDDEBUG, DEFIBDEBUG, DEBUGNEARBY, etc. Calls retain
+	// their original message and timing; only emission is conditional.
+	function DebugLog( message )
+	{
+		if ( cf_soldier_spawner.debug_enabled )
+			printl( message );
+	},
+
+	function SetDebugLogs( enabled )
+	{
+		cf_soldier_spawner.debug_enabled = enabled;
+		cf_soldier_spawner.SaveSettings();
+		cf_soldier_spawner.Print( enabled
+			? "Debug console logs: ON. Debug-tagged lines will be shown."
+			: "Debug console logs: OFF. Debug-tagged lines are hidden; normal information still displays." );
+	},
+
+	function ShowDebugLogStatus()
+	{
+		cf_soldier_spawner.Print( "Debug console logs are "
+			+ ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" )
+			+ ". Use !cfdebug on or !cfdebug off." );
+	},
+
+	function ToggleDebugLogs()
+	{
+		cf_soldier_spawner.SetDebugLogs( !cf_soldier_spawner.debug_enabled );
 	},
 
 	function Print( message )
@@ -368,14 +731,55 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 					local scope = soldier.GetScriptScope();
 					scope["cf_soldier_mortal_pending"] <- enabled;
 				}
-				printl( "[CF Finale Soldiers][DEBUG] ApplyMortalModeToLiveSoldiers: soldier entIndex=" + soldier.GetEntityIndex() + " is incapacitated - deferring to " + enabled + " once it's revived or dies." );
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] ApplyMortalModeToLiveSoldiers: soldier entIndex=" + soldier.GetEntityIndex() + " is incapacitated - deferring to " + enabled + " once it's revived or dies." );
 				return null;
 			}
 
 			if ( soldier.ValidateScriptScope() )
 			{
 				local scope = soldier.GetScriptScope();
-				scope["cf_soldier_mortal"] <- enabled;
+
+				// Turning mortal fully OFF always wins outright, and clears
+				// any stale distance-suspend flag - there's no "resume"
+				// left to auto-apply once the user explicitly wants this
+				// soldier immortal, regardless of distance.
+				if ( !enabled )
+				{
+					scope["cf_soldier_mortal"] <- false;
+					if ( "cf_soldier_distance_suspended" in scope )
+						delete scope["cf_soldier_distance_suspended"];
+				}
+				else
+				{
+					// Turning mortal back ON used to force
+					// cf_soldier_mortal true unconditionally here,
+					// completely ignoring mortal_distance_suspend/_resume -
+					// live-reported bug: a soldier already distance-
+					// suspended (far from the real team, team 4) went
+					// straight back to vulnerable team 2 on a plain
+					// !cfmortal off/on cycle, even while still just as far
+					// away. Re-check distance right here instead of
+					// trusting the enable flag blindly: if still beyond
+					// mortal_distance_suspend, stay immortal/team 4 and
+					// mark it distance-suspended so CFSoldierGuardThink's
+					// own resume check picks it up automatically once
+					// actually back in range - exactly like an untouched
+					// auto-suspend would behave.
+					local nearestSqr = cf_soldier_spawner.NearestRealSurvivorDistanceSqr( soldier );
+					local suspendSqr = cf_soldier_spawner.mortal_distance_suspend * cf_soldier_spawner.mortal_distance_suspend;
+					if ( nearestSqr != null && nearestSqr > suspendSqr )
+					{
+						scope["cf_soldier_mortal"] <- false;
+						scope["cf_soldier_distance_suspended"] <- true;
+					}
+					else
+					{
+						scope["cf_soldier_mortal"] <- true;
+						if ( "cf_soldier_distance_suspended" in scope )
+							scope["cf_soldier_distance_suspended"] <- false;
+					}
+				}
+
 				if ( "cf_soldier_mortal_pending" in scope )
 					delete scope["cf_soldier_mortal_pending"];
 			}
@@ -410,29 +814,40 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				skippedIncapCount++;
 		}
 
-		printl( "[CF Finale Soldiers][DEBUG] ApplyMortalModeToLiveSoldiers( " + enabled + " ): applied to " + appliedCount + ", skipped " + skippedIncapCount + " incapacitated." );
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] ApplyMortalModeToLiveSoldiers( " + enabled + " ): applied to " + appliedCount + ", skipped " + skippedIncapCount + " incapacitated." );
 	},
 
-	// Ported from the standalone line's v1.2.8.6 - see that line's own
-	// history for the full "why" (ems/finale_soldier/ folder reuse,
-	// write-on-first-read seed, "//"-comment convention). One shared
-	// settings.txt for both toggles this addon has (mortal mode, unlimited
-	// ammo), global not per-map - both are player preferences.
+	// Same ems/finale_soldier/ folder cf_autospawn.nut already uses for its
+	// own persisted state (campaign_config.txt) - one shared plain-text file
+	// for all global toggles (mortal mode, unlimited ammo, debug logs), plain
+	// "key=value" lines. Global (not per-map): both are player preferences,
+	// not per-campaign FinaleSpawn/AutoSpawn settings.
 	function SettingsPath()
 	{
 		return "finale_soldier/settings.txt";
 	},
 
+	// Reads persisted toggles so they survive a map change/restart, which
+	// re-executes this whole script and would otherwise reset them
+	// back to their hardcoded defaults (mortal off, ammo unlimited). A
+	// missing/malformed individual key falls back to that field's existing
+	// default. Missing file entirely (fresh install, never toggled) gets
+	// eagerly seeded with those same defaults right here - same
+	// write-on-first-read trick cf_autospawn.nut's LoadCampaignConfig()
+	// already uses for campaign_config.txt - so settings.txt (with its
+	// explanatory "//" comment) exists on disk from the very first addon
+	// load, not only after the first real toggle.
 	function LoadSettings()
 	{
-		local result = { mortal = false, ammo = "unlimited" };
+		local result = { mortal = false, ammo = "unlimited", debug = false };
 		local contents = FileToString( cf_soldier_spawner.SettingsPath() );
 		if ( contents == null )
 		{
 			cf_soldier_spawner.mortal_mode = result.mortal;
 			cf_soldier_spawner.ammo_mode = result.ammo;
+			cf_soldier_spawner.debug_enabled = result.debug;
 			cf_soldier_spawner.SaveSettings();
-			printl( "[CF Finale Soldiers][DEBUG] No settings.txt found - seeded default (mortal off, unlimited ammo on) to ems/finale_soldier/settings.txt." );
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] No settings.txt found - seeded default (mortal off, unlimited ammo on) to ems/finale_soldier/settings.txt." );
 			return result;
 		}
 
@@ -453,16 +868,29 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				result.mortal = ( value == "on" );
 			else if ( key == "unlimitedammo" )
 				result.ammo = ( value == "on" ) ? "unlimited" : "remove_on_empty";
+			else if ( key == "debuglogs" )
+				result.debug = ( value == "on" );
 		}
 
 		return result;
 	},
 
+	// Writes all current settings every time any one changes - simpler
+	// and safer than a read-modify-write on a 2-key file, and both values
+	// already live on this same table. The unlimitedammo line is preceded by
+	// a "//" comment explaining what "off" actually does in-game (a soldier
+	// disappearing, not just running dry) - not obvious from the key name
+	// alone to someone hand-editing the file. LoadSettings() already skips
+	// any line starting with "//", matching the comment convention every
+	// other .cfg/.txt file in this addon already uses (see cf_autospawn.nut's
+	// ParseLine).
 	function SaveSettings()
 	{
 		local text = "mortal=" + ( cf_soldier_spawner.mortal_mode ? "on" : "off" ) + "\n";
 		text += "// unlimitedammo off means a soldier disappears once its ammo is depleted, instead of staying disarmed\n";
 		text += "unlimitedammo=" + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "on" : "off" ) + "\n";
+		text += "// debuglogs controls only lines explicitly tagged DEBUG; normal information remains visible\n";
+		text += "debuglogs=" + ( cf_soldier_spawner.debug_enabled ? "on" : "off" ) + "\n";
 		StringToFile( cf_soldier_spawner.SettingsPath(), text );
 	},
 
@@ -492,6 +920,8 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			return "sniper";
 		if ( normalized == "machinegunner" || normalized == "gunner" || normalized == "m60" || normalized == "mg" )
 			return "mg";
+		if ( normalized == "shotgun" || normalized == "shotgunner" )
+			return "shotgun";
 		return "rifle";
 	},
 
@@ -508,7 +938,8 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		local normalized = soldierType.tolower();
 		return normalized == "rifle"
 			|| normalized == "sniper" || normalized == "marksman"
-			|| normalized == "mg" || normalized == "machinegunner" || normalized == "gunner" || normalized == "m60";
+			|| normalized == "mg" || normalized == "machinegunner" || normalized == "gunner" || normalized == "m60"
+			|| normalized == "shotgun" || normalized == "shotgunner";
 	},
 
 	function GetSpawnOwner()
@@ -676,18 +1107,96 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		}
 	},
 
+	// FinaleSpawn's vehicle-arrival crouch (Blood Harvest's low-clearance
+	// farmhouse truck, etc.) - a real upward trace from the floor at a given
+	// point, NOT a guess based on the boarding trigger's own bounding-box
+	// height. That earlier approach only worked when there actually was an
+	// auto-detected trigger to measure, so a hand-marked !cfmarkvehicle
+	// override (no trigger reference at all) had no way to know it needed
+	// crouching short of a manual tag on the mark command itself - live-
+	// tested 2026-07-21 and found not useful/intended by the user ("crouching
+	// should be automatic... they should crouch when they are on a vehicle
+	// that is not suitable for standing up"). A real trace works identically
+	// for BOTH an auto-detected trigger anchor and a hand-marked override,
+	// no per-map data or manual flag needed either way.
+	function NeedsCrouchAt( origin )
+	{
+		local clearanceTrace =
+		{
+			start = origin + Vector( 0, 0, 4 ),
+			end = origin + Vector( 0, 0, cf_soldier_spawner.standing_clearance_required ),
+			mask = 16387
+		};
+		TraceLine( clearanceTrace );
+
+		return ( "fraction" in clearanceTrace ) && clearanceTrace.fraction < 1.0;
+	},
+
+	// v1.2.2+defibdebug: user observed a defibbed soldier is sometimes
+	// slightly elevated - or noticeably higher, matching the "floats up the
+	// wall" seen in their screen recording - from the moment of revival,
+	// unlike a real survivor's own defib which always stands back up
+	// exactly on the ground. Theory: whatever position native ReviveByDefib
+	// (or, for the manual-fallback path, the corpse's own last position)
+	// leaves the entity at isn't always exactly ground-level, and nothing
+	// currently corrects that before the walk-back state machine (which
+	// assumes a normal, grounded starting point) takes over.
+	//
+	// This is DELIBERATELY NOT the old SnapOriginToGround (removed in
+	// v1.8.3, see GetForwardSpawnOrigin's own comment below) - that traced
+	// up to 512 units down from a never-before-verified point 120 units in
+	// front of the player, and live-testing found it could land on a LOWER,
+	// WRONG surface on complex geometry, locking a soldier's saved mark
+	// underground. This is a much narrower correction: max 56 units down
+	// from a position that's already roughly correct (an actual revival
+	// point, not a guessed one), matching a normal standing-hull-to-floor
+	// distance. If no floor is found that close, the original origin is
+	// returned untouched rather than guessing any further down.
+	function SnapDefibRevivalToGround( origin )
+	{
+		// Range history: 56 -> 200 -> 512 units, each widened after live-test
+		// evidence showed the previous range wasn't enough (console.log
+		// SLIDEDEBUG captures, 2026-07-23 - one real revival was observed
+		// ~95 units above true ground, 56 units only partially corrected
+		// it). Settled on 512 to exactly match GetForwardSpawnOrigin's own
+		// downward trace range below - that function verifies a fresh,
+		// unconfirmed spawn point (owner position + 120 units forward) the
+		// exact same way, and has never been reported as landing on a wrong
+		// surface for a normal admin spawn. This starts from an
+		// ALREADY-REAL revival position (not a guessed one), so matching
+		// that already-proven range here carries no more risk than it
+		// already carries there - it's the same trace this codebase
+		// already trusts, just applied to a second spawn scenario.
+		local groundTrace =
+		{
+			start = origin + Vector( 0, 0, 8 ),
+			end = origin - Vector( 0, 0, 512 ),
+			mask = 16387
+		};
+		TraceLine( groundTrace );
+
+		if ( "pos" in groundTrace )
+			return groundTrace.pos + Vector( 0, 0, cf_soldier_spawner.floor_offset );
+
+		return origin;
+	},
+
 	function GetForwardSpawnOrigin( owner )
 	{
 		local eyeAngles = owner.EyeAngles();
 		local forward = eyeAngles.Forward();
 		local desired = owner.GetOrigin() + forward * 120;
 
-		// Ported from the standalone line's v1.8.3 (which settled here after
-		// v1.8.0/v1.8.1 tried narrowing this mask and adding a ground-re-snap
-		// elsewhere - neither fixed the reported float, and the re-snap
-		// actively corrupted a FinaleSpawn origin on complex geometry
-		// elsewhere in MakeStationary). This trace itself never changed -
-		// the real fix is MakeStationary's onGround-gated movetype below.
+		// Reverted to the original single-trace form (mask 16387, matching
+		// the walkback-knockback-recovery experiment exactly). v1.8.0/v1.8.1
+		// experimented with narrowing this mask and adding a ground-re-snap
+		// safety net elsewhere - neither fixed the float, and the re-snap
+		// safety net (SnapOriginToGround, removed in v1.8.3) turned out to
+		// actively corrupt a perfectly good FinaleSpawn marked origin on
+		// complex rooftop geometry, locking a soldier's post underground.
+		// The real fix is MakeStationary's onGround-gated movetype (see
+		// there) - it doesn't need this trace to be any smarter than it
+		// already was.
 		local groundTrace =
 		{
 			start = desired + Vector( 0, 0, 96 ),
@@ -715,7 +1224,20 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				continue;
 
 			local character = NetProps.GetPropInt( player, "m_survivorCharacter" );
-			if ( character < 5 || character > 7 )
+			// v1.2.8 replaced a hardcoded 5-7 range with this dynamic set.
+			// Keep it dynamic even though Shotgun now shares Rifle's supported
+			// character 6: future classes and shared slots stay covered without
+			// another hand-maintained range.
+			local isOneOfOurs = false;
+			foreach ( typeKey, typeConfig in cf_soldier_spawner.soldier_configs )
+			{
+				if ( typeConfig.character == character )
+				{
+					isOneOfOurs = true;
+					break;
+				}
+			}
+			if ( !isOneOfOurs )
 				continue;
 
 			local entIndex = player.GetEntityIndex();
@@ -805,7 +1327,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 	function DebugLogAdminSpawnState( tag )
 	{
-		printl( "[CF Soldier Spawner][ADMINDEBUG] " + tag + " character4_freed=" + cf_soldier_spawner.character4_freed
+		cf_soldier_spawner.DebugLog( "[CF Soldier Spawner][ADMINDEBUG] " + tag + " character4_freed=" + cf_soldier_spawner.character4_freed
 			+ " character4_expected_holder=" + cf_soldier_spawner.character4_expected_holder
 			+ " survivorSet=" + Director.GetSurvivorSet() );
 		for ( local player; player = Entities.FindByClassname( player, "player" ); )
@@ -813,7 +1335,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			if ( !player.IsSurvivor() )
 				continue;
 
-			printl( "[CF Soldier Spawner][ADMINDEBUG] " + tag + " entIndex=" + player.GetEntityIndex()
+			cf_soldier_spawner.DebugLog( "[CF Soldier Spawner][ADMINDEBUG] " + tag + " entIndex=" + player.GetEntityIndex()
 				+ " isBot=" + IsPlayerABot( player ) + " character=" + NetProps.GetPropInt( player, "m_survivorCharacter" )
 				+ " isSpawnedSoldier=" + cf_soldier_spawner.IsSpawnedSoldier( player )
 				+ " userid=" + player.GetPlayerUserId() );
@@ -896,7 +1418,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 				if ( driftDetected )
 				{
-					printl( "[CF Finale Soldiers][DEBUG] PrepareAdminStyleExtraBotSpawn: character 4 drifted from its expected state (external interference) - re-running the vacate/claim logic." );
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] PrepareAdminStyleExtraBotSpawn: character 4 drifted from its expected state (external interference) - re-running the vacate/claim logic." );
 					cf_soldier_spawner.character4_freed = false;
 					cf_soldier_spawner.character4_classic_vacated = false;
 				}
@@ -919,14 +1441,15 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 						// restart reloads the whole VScript VM (character4_freed
 						// resets to false, wiping our memory of the earlier vacate)
 						// but does NOT reset the player's own m_survivorCharacter
-						// netprop, since their client entity isn't recreated - ported
-						// from the standalone line's live-confirmed 2026-07-21 fix
-						// (see that line's own history for the full ADMINDEBUG log
-						// evidence). Blindly parking them on 8 like a bot/NPC holder
-						// (the pre-fix code below) reproduced the exact
-						// hands-disappearing bug humanVacated's char-4 target (not 8)
-						// was chosen to avoid in the first place. Recognize this as
-						// ALREADY vacated instead - same expected_holder bookkeeping
+						// netprop, since their client entity isn't recreated - live-
+						// confirmed 2026-07-21 from an ADMINDEBUG log showing
+						// character=4 on a human immediately after a post-restart
+						// player_spawn, with character4_freed already back to false.
+						// Blindly parking them on 8 like a bot/NPC holder (the
+						// pre-fix code below) reproduced the exact hands-disappearing
+						// bug humanVacated's char-4 target (not 8) was chosen to
+						// avoid in the first place. Recognize this as ALREADY
+						// vacated instead - same expected_holder bookkeeping
 						// humanVacated itself would have produced, no netprop write
 						// needed since they're already exactly where it wants them.
 						if ( !IsPlayerABot( player ) )
@@ -971,34 +1494,107 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				// looking at the same player, exactly like the original
 				// baseline did before this function existed.
 				//
-				// Ported from the standalone line's v1.2.7.9 (2026-07-20),
-				// itself the end of a multi-attempt investigation (full trail in
-				// DEVLOG/CHANGELOG): humanVacated lands a human holding
-				// character 0 ON character 4 permanently, matching them AS this
-				// roster's Bill - reusing the pre-session "artificial-claim
-				// fallback" mechanism, proven hands/viewmodel-safe by a full
-				// 2026-07-19 live-test pass, rather than moving them off to
-				// character 8 (tried and rejected - caused a viewmodel hands
-				// bug, since only humans have first-person view to desync).
-				// botTransientBorrow: a bot holding character 0 gets a TRANSIENT
-				// claim onto character 4 (TrackTemporarySurvivorCharacter,
-				// restored ~0.25s later) rather than a permanent move - two
-				// permanent targets (4 and 8) were both tried and BOTH crashed
-				// admin_system.nut's third-party !kick command
-				// (GetSurvivorCharacter()>3 check) when that bot was later
-				// kicked, proving the crash trigger is any character value >3 on
-				// a bot, not specific to 4. Per explicit user decision,
-				// crash-safety was prioritized over the transient claim's known,
-				// accepted cosmetic tradeoff (the bot Bill may visibly snap its
-				// aim/position when a non-Bill human spawns a soldier - per
-				// DEVLOG's original 2026-07-12 finding, no claim duration avoids
-				// this, the reset fires synchronously off the netprop write
-				// itself, so this isn't chased further). Landing a HUMAN on
-				// character 4 does not carry the same crash risk:
-				// admin_system.nut's kick-crash check only runs in its
-				// steamid=="BOT" branch - a human target's real SteamID always
-				// takes the separate "kickid" branch, which never checks
-				// character.
+				// TRANSIENT, not permanent (re-applied 2026-07-20, 3rd attempt -
+				// SCOPE NARROWED from the first two same-day attempts). History:
+				// attempt 1 (this same transient/bot-only borrow) DID fix the
+				// confirmed crash-to-desktop cleanly, but was shipped alongside
+				// no coverage for "the human plays Bill directly" - that
+				// combination left character 4 empty and reproduced the
+				// pre-2026-07-19 camera-snap. Attempt 2 added a "borrow ANY other
+				// bot" fallback for that case, which correctly put a bot on
+				// character 4 (confirmed in the ADMINDEBUG log) but
+				// SpawnSurvivor(4) STILL refused to create anything, and the
+				// human STILL snapped - proving "who holds character 4" is not
+				// the actual mechanism when the human is on character 0, and
+				// attempt 2's theory was wrong. Both were reverted the same day
+				// per user decision, back to the original permanent-park design,
+				// to restore a known-working baseline while this was
+				// re-investigated properly instead of guessed at a third time.
+				//
+				// THIS ATTEMPT deliberately targets ONLY the confirmed,
+				// root-caused crash (a THIRD-PARTY addon's own !kick command,
+				// admin_system.nut's KickCmd, calls SetTeam() on any kicked bot
+				// with GetSurvivorCharacter() > 3, assuming it's a genuine
+				// classic-roster survivor - which trips the moment this function
+				// permanently parks a bot on character 4) - NOT the separate,
+				// still-unsolved "human plays Bill directly" case, which is
+				// intentionally left as a known, deferred limitation for this
+				// round rather than attempting another blind fix for it. Borrows
+				// the character-0 BOT (never the human - a bot has no camera to
+				// disturb, matching this file's own established finding
+				// elsewhere that bot-slot claims are invisible while human-slot
+				// claims are not) via the existing TrackTemporarySurvivorCharacter/
+				// ResetTemporarySurvivorCharacters pair already used below for the
+				// non-L4D1-survivorSet branch, restoring them back to character 0
+				// shortly after SpawnSurvivor fires - so a kick issued any real
+				// time later sees their normal character again, not 4.
+				// character4_freed is deliberately left false when this path is
+				// taken (see below) so it re-borrows fresh on every subsequent
+				// spawn this round, the same way PreparePassingStyleSpawn already
+				// does per-spawn for L4D2 sets - nothing is left behind for a
+				// one-shot flag to describe. If character 0 is held by a human
+				// (playing Bill directly), this deliberately does NOT borrow them
+				// and does NOT fall back to any other bot either - the mint fails
+				// exactly like the original baseline always did in that case,
+				// same known guard-message/no-spawn limitation as before, until
+				// that case is properly root-caused rather than guessed at again.
+				//
+				// admin_borrowed_bot / admin_spawn_safe (attempts 4-6, 2026-07-20,
+				// SUPERSEDED - kept as history, do not re-attempt what this
+				// describes). Attempt 4 recorded which bot got borrowed so
+				// SpawnAtPosition could re-stage the spawner at that bot's real
+				// position instead of the human's - reasoning that every failing
+				// attempt that day had staged at the human. Attempt 5 found that
+				// fix never even engaged (character4_freed permanently skips the
+				// whole block after spawn 1, so admin_borrowed_bot stayed null on
+				// every later spawn). Attempt 6 added a second, unconditional
+				// fallback that grabbed ANY bot purely for staging even when
+				// nobody was genuinely borrowed - and this made things WORSE:
+				// live-tested, the human was forcibly TELEPORTED to that bot's
+				// position, not just snapped. This proved staging position was
+				// never the real mechanism either - SpawnSurvivor(4), when NOBODY
+				// is genuinely holding character 4, reaches for the connected
+				// human directly (independent of m_survivorCharacter, independent
+				// of staging position) and forcibly relocates them to wherever
+				// the spawner was created. No script-side staging or
+				// character-slot trick can prevent this once that call fires with
+				// nobody real on character 4. The only safe fix left: never fire
+				// it at all in that state - see admin_spawn_safe below and
+				// SpawnAtPosition's pre-flight check.
+				// Character 0 on this server plays the exact same role the
+				// classic roster's character 4 plays (this server's own "Bill
+				// slot").
+				//
+				// humanVacated: human on character 0 -> land them ON character 4
+				// permanently (unchanged since v1.2.7.7 - proven hands-safe).
+				// Does not expose the kick-crash: admin_system.nut's KickCmd only
+				// checks GetSurvivorCharacter()>3 in its steamid=="BOT" branch; a
+				// human target's real SteamID always takes the separate "kickid"
+				// branch instead, which never checks character.
+				//
+				// botTransientBorrow: TRANSIENT again (2026-07-20, REVERTED from
+				// v1.2.7.8's permanent character-8 vacate, that version's
+				// "botVacated"). v1.2.7.8 tried the
+				// same permanent-vacate pattern used for the human, moving the
+				// bot to character 8 instead of 4 - reasoning that character 8
+				// has run in the classic vacate branch for months with zero
+				// crash reports. Live-tested 2026-07-20: it ALSO crashes on kick,
+				// identically to character 4. This proves the crash trigger is
+				// simply "any character value > 3 on a bot", not something
+				// specific to the number 4 - there is no unused number to hide
+				// behind (0-3 are all genuinely in use by this roster's real
+				// survivors). With every permanent target now confirmed unsafe,
+				// and per explicit user decision (crash-safety over the bot's
+				// cosmetic snap - this only affects a BOT's visible orientation,
+				// never a real player's experience, unlike the human case above
+				// which stays fully fixed), reverted to the transient
+				// claim-then-restore this session's crash fix originally used:
+				// TrackTemporarySurvivorCharacter(player,4), restored ~0.25s
+				// later. Known tradeoff, not a bug: the bot Bill may visibly
+				// snap its aim/position when a non-Bill human spawns a soldier -
+				// per DEVLOG's original 2026-07-12 finding, no claim duration
+				// avoids this (the reset fires synchronously off the netprop
+				// write itself), so this is accepted rather than chased further.
 				local humanVacated = false;
 				local botTransientBorrow = false;
 				if ( !vacated )
@@ -1273,6 +1869,444 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	{
 		return cf_soldier_spawner.GetVisibleAimPoint( observer, target ) != null;
 	},
+	// Returns the closest live entity for a real hazard classname. Dynamic
+	// Molotov/gascan fire uses inferno, while active Spitter pools use
+	// insect_swarm. Spatial detection fixes the old IsOnFire/FL_ONFIRE dead end:
+	// the soldier can react before (or without) being marked as burning. An
+	// optional vertical limit prevents a floor below from counting as nearby.
+	function FindNearestHazardEntity( origin, classname, radius, maxVerticalDelta = null )
+	{
+		local nearest = null;
+		local nearestSqr = radius * radius;
+		for ( local hazard; hazard = Entities.FindByClassnameWithin( hazard, classname, origin, radius ); )
+		{
+			if ( hazard == null || !hazard.IsValid() )
+				continue;
+
+			local hazardOrigin = hazard.GetOrigin();
+			if ( maxVerticalDelta != null )
+			{
+				local verticalDelta = hazardOrigin.z - origin.z;
+				if ( verticalDelta > maxVerticalDelta || verticalDelta < -maxVerticalDelta )
+					continue;
+			}
+
+			local distanceSqr = ( hazardOrigin - origin ).LengthSqr();
+			if ( nearest == null || distanceSqr < nearestSqr )
+			{
+				nearest = hazard;
+				nearestSqr = distanceSqr;
+			}
+		}
+		return nearest;
+	},
+
+	// A Tank merely existing somewhere nearby is not enough. Treat it as
+	// chasing this soldier when it is visible and either already in immediate
+	// punch pressure or moving substantially toward this soldier. Once acquired,
+	// retain that state briefly so tiny velocity/direction changes do not make
+	// the guard think alternate between Tank combat and return-to-post orders.
+	function FindChasingTank( soldier, scope, now )
+	{
+		if ( soldier == null || !soldier.IsValid() )
+			return null;
+
+		local origin = soldier.GetOrigin();
+		local closeSqr = cf_soldier_spawner.tank_chase_close_distance * cf_soldier_spawner.tank_chase_close_distance;
+		local scanSqr = cf_soldier_spawner.tank_chase_scan_distance * cf_soldier_spawner.tank_chase_scan_distance;
+		local best = null;
+		local bestSqr = scanSqr;
+
+		for ( local tank; tank = Entities.FindByClassname( tank, "player" ); )
+		{
+			if ( tank == null || !tank.IsValid() || tank.IsDead() || tank.IsDying() )
+				continue;
+			if ( NetProps.GetPropInt( tank, "m_iTeamNum" ) != 3 )
+				continue;
+
+			local isTank = false;
+			try { isTank = NetProps.GetPropInt( tank, "m_zombieClass" ) == 8; }
+			catch ( error ) { isTank = false; }
+			if ( !isTank )
+				continue;
+
+			local tankOrigin = tank.GetOrigin();
+			local verticalDelta = tankOrigin.z - origin.z;
+			if ( verticalDelta > cf_soldier_spawner.tank_chase_vertical_tolerance
+				|| verticalDelta < -cf_soldier_spawner.tank_chase_vertical_tolerance )
+				continue;
+
+			local toSoldier = origin - tankOrigin;
+			local distanceSqr = toSoldier.LengthSqr();
+			if ( distanceSqr > scanSqr || distanceSqr >= bestSqr )
+				continue;
+			if ( !cf_soldier_spawner.IsTargetVisible( soldier, tank ) )
+				continue;
+
+			local chasing = distanceSqr <= closeSqr;
+			if ( !chasing )
+			{
+				local velocity = Vector();
+				try { velocity = tank.GetVelocity(); }
+				catch ( error ) { velocity = Vector(); }
+
+				local flatSpeedSqr = velocity.x * velocity.x + velocity.y * velocity.y;
+				local flatDistanceSqr = toSoldier.x * toSoldier.x + toSoldier.y * toSoldier.y;
+				local minSpeedSqr = cf_soldier_spawner.tank_chase_min_speed * cf_soldier_spawner.tank_chase_min_speed;
+				if ( flatSpeedSqr >= minSpeedSqr && flatDistanceSqr > 1.0 )
+				{
+					local approachDot = ( velocity.x * toSoldier.x + velocity.y * toSoldier.y )
+						/ sqrt( flatSpeedSqr * flatDistanceSqr );
+					chasing = approachDot >= cf_soldier_spawner.tank_chase_min_dot;
+				}
+			}
+
+			if ( chasing )
+			{
+				best = { entity = tank, origin = tankOrigin, distanceSqr = distanceSqr };
+				bestSqr = distanceSqr;
+			}
+		}
+
+		if ( best != null )
+		{
+			scope.cf_soldier_tank_chase_target <- best.entity;
+			scope.cf_soldier_tank_chase_until <- now + cf_soldier_spawner.tank_chase_grace;
+			return best;
+		}
+
+		// The engine's Tank velocity changes sharply while it attacks, paths, or
+		// brushes geometry. Keep the same nearby Tank latched for one second so
+		// those normal fluctuations cannot cause combat/return command flapping.
+		local chaseUntil = ( "cf_soldier_tank_chase_until" in scope )
+			? scope.cf_soldier_tank_chase_until : 0.0;
+		local latchedTank = ( "cf_soldier_tank_chase_target" in scope )
+			? scope.cf_soldier_tank_chase_target : null;
+		if ( now < chaseUntil && latchedTank != null && latchedTank.IsValid()
+			&& !latchedTank.IsDead() && !latchedTank.IsDying() )
+		{
+			local stillTank = false;
+			try
+			{
+				stillTank = NetProps.GetPropInt( latchedTank, "m_iTeamNum" ) == 3
+					&& NetProps.GetPropInt( latchedTank, "m_zombieClass" ) == 8;
+			}
+			catch ( error ) { stillTank = false; }
+			if ( stillTank )
+			{
+				local tankOrigin = latchedTank.GetOrigin();
+				local verticalDelta = tankOrigin.z - origin.z;
+				if ( verticalDelta <= cf_soldier_spawner.tank_chase_vertical_tolerance
+					&& verticalDelta >= -cf_soldier_spawner.tank_chase_vertical_tolerance )
+				{
+					return { entity = latchedTank, origin = tankOrigin,
+						distanceSqr = ( tankOrigin - origin ).LengthSqr() };
+				}
+			}
+		}
+
+		scope.cf_soldier_tank_chase_target <- null;
+		scope.cf_soldier_tank_chase_until <- 0.0;
+		return best;
+	},
+
+	// Returns one currently actionable threat. Only logically-mortal soldiers
+	// need self-preservation; normal team-4 soldiers cannot be harmed or chased.
+	function EvaluateHazardThreat( soldier, scope )
+	{
+		if ( soldier == null || !soldier.IsValid() || soldier.IsDead() || soldier.IsDying() )
+			return null;
+		if ( !( "cf_soldier_mortal" in scope ) || !scope.cf_soldier_mortal )
+			return null;
+
+		local now = Time();
+		local origin = soldier.GetOrigin();
+		local fire = cf_soldier_spawner.FindNearestHazardEntity( origin, "inferno", cf_soldier_spawner.hazard_fire_radius );
+		local attachedFlame = cf_soldier_spawner.FindNearestHazardEntity( origin, "entityflame", cf_soldier_spawner.hazard_fire_radius * 0.5 );
+		if ( attachedFlame != null && ( fire == null
+			|| ( attachedFlame.GetOrigin() - origin ).LengthSqr() < ( fire.GetOrigin() - origin ).LengthSqr() ) )
+			fire = attachedFlame;
+
+		local fireStamped = ( "cf_soldier_fire_until" in scope ) && now < scope.cf_soldier_fire_until;
+		if ( fire != null || fireStamped )
+		{
+			return {
+				kind = "fire",
+				source = ( fire != null ) ? fire.GetOrigin() : null,
+				target = null
+			};
+		}
+
+		local acid = cf_soldier_spawner.FindNearestHazardEntity( origin, "insect_swarm",
+			cf_soldier_spawner.hazard_acid_radius, cf_soldier_spawner.hazard_acid_vertical_tolerance );
+		local acidStamped = ( "cf_soldier_acid_until" in scope ) && now < scope.cf_soldier_acid_until;
+		if ( acid != null || acidStamped )
+		{
+			return {
+				kind = "acid",
+				source = ( acid != null ) ? acid.GetOrigin() : null,
+				target = null
+			};
+		}
+
+		local tankThreat = cf_soldier_spawner.FindChasingTank( soldier, scope, now );
+		if ( tankThreat != null )
+		{
+			return {
+				kind = "tank",
+				source = tankThreat.origin,
+				target = tankThreat.entity
+			};
+		}
+
+		return null;
+	},
+
+	// Builds a ground-verified short escape path. Try the direct away vector
+	// first, then fan around obstacles instead of sending a bot into a wall or
+	// blindly over a ledge. Event-only fallbacks sidestep according to entity
+	// parity so a whole squad does not stack on one point.
+	function GetHazardDodgeDestination( soldier, sourceOrigin, distance )
+	{
+		local origin = soldier.GetOrigin();
+		local away = Vector();
+		if ( sourceOrigin != null )
+			away = origin - sourceOrigin;
+		else
+		{
+			local forward = soldier.EyeAngles().Forward();
+			away = ( soldier.GetEntityIndex() % 2 == 0 )
+				? Vector( -forward.y, forward.x, 0 )
+				: Vector( forward.y, -forward.x, 0 );
+		}
+
+		away.z = 0;
+		local flatLength = sqrt( away.x * away.x + away.y * away.y );
+		if ( flatLength < 1.0 )
+		{
+			local fallback = soldier.EyeAngles().Forward();
+			away = Vector( -fallback.x, -fallback.y, 0 );
+			flatLength = sqrt( away.x * away.x + away.y * away.y );
+		}
+		if ( flatLength < 1.0 )
+			return null;
+
+		away.x /= flatLength;
+		away.y /= flatLength;
+		local turns = [ 0.0, 35.0, -35.0, 70.0, -70.0, 110.0, -110.0, 180.0 ];
+		foreach ( degrees in turns )
+		{
+			local radians = degrees * 0.0174532925;
+			local cosine = cos( radians );
+			local sine = sin( radians );
+			local direction = Vector(
+				away.x * cosine - away.y * sine,
+				away.x * sine + away.y * cosine,
+				0 );
+			local desired = origin + direction * distance;
+			local groundTrace =
+			{
+				start = desired + Vector( 0, 0, 96 ),
+				end = desired - Vector( 0, 0, 160 ),
+				mask = 16387,
+				ignore = soldier
+			};
+			TraceLine( groundTrace );
+			if ( !( "pos" in groundTrace ) )
+				continue;
+
+			local destination = groundTrace.pos + Vector( 0, 0, cf_soldier_spawner.floor_offset );
+			local heightDelta = destination.z - origin.z;
+			if ( heightDelta > 72 || heightDelta < -96 )
+				continue;
+
+			local pathTrace =
+			{
+				start = origin + Vector( 0, 0, 36 ),
+				end = destination + Vector( 0, 0, 36 ),
+				mask = 16387,
+				ignore = soldier
+			};
+			TraceLine( pathTrace );
+			if ( ( "fraction" in pathTrace ) && pathTrace.fraction < 0.72 )
+				continue;
+
+			return destination;
+		}
+
+		return null;
+	},
+
+	function ReleaseTankMoveFire( soldier, scope )
+	{
+		local forced = ( "cf_soldier_tank_fire_forced" in scope ) && scope.cf_soldier_tank_fire_forced;
+		if ( !forced )
+			return;
+
+		if ( soldier != null && soldier.IsValid() )
+		{
+			try
+			{
+				local buttons = NetProps.GetPropInt( soldier, "m_afButtonForced" );
+				NetProps.SetPropInt( soldier, "m_afButtonForced", buttons & ~cf_soldier_spawner.IN_ATTACK );
+			}
+			catch ( error ) {}
+		}
+		scope.cf_soldier_tank_fire_forced <- false;
+	},
+
+	// Press the real weapon input during a Tank dodge only when native AI already
+	// has its eyes close to the visible Tank. This preserves real muzzle flash,
+	// ammo, reload, and weapon cadence without manually snapping aim left/right.
+	function FireTankWeaponWhileMoving( soldier, target, scope )
+	{
+		local shouldFire = false;
+		if ( soldier != null && soldier.IsValid() && cf_soldier_spawner.IsValidEnemyTarget( target ) )
+		{
+			local aimPoint = cf_soldier_spawner.GetVisibleAimPoint( soldier, target );
+			if ( aimPoint != null )
+			{
+				local direction = aimPoint - soldier.EyePosition();
+				local directionLengthSqr = direction.LengthSqr();
+				if ( directionLengthSqr > 1.0 )
+				{
+					local forward = soldier.EyeAngles().Forward();
+					local aimDot = ( forward.x * direction.x
+						+ forward.y * direction.y
+						+ forward.z * direction.z ) / sqrt( directionLengthSqr );
+					if ( aimDot >= cf_soldier_spawner.tank_move_fire_min_dot )
+					{
+						local weapon = soldier.GetActiveWeapon();
+						if ( weapon != null && weapon.IsValid() )
+						{
+							local clipAmmo = 0;
+							try { clipAmmo = NetProps.GetPropInt( weapon, "m_iClip1" ); }
+							catch ( error ) { clipAmmo = 0; }
+							shouldFire = clipAmmo > 0 && !cf_soldier_spawner.IsWeaponReloading( soldier, weapon );
+						}
+					}
+				}
+			}
+		}
+
+		if ( !shouldFire )
+		{
+			cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
+			return;
+		}
+
+		local alreadyForced = ( "cf_soldier_tank_fire_forced" in scope ) && scope.cf_soldier_tank_fire_forced;
+		if ( alreadyForced )
+			return;
+
+		try
+		{
+			local buttons = NetProps.GetPropInt( soldier, "m_afButtonForced" );
+			if ( ( buttons & cf_soldier_spawner.IN_ATTACK ) != 0 )
+				return;
+			scope.cf_soldier_tank_fire_forced <- true;
+			NetProps.SetPropInt( soldier, "m_afButtonForced", buttons | cf_soldier_spawner.IN_ATTACK );
+		}
+		catch ( error ) { scope.cf_soldier_tank_fire_forced <- false; }
+	},
+
+	function CancelHazardCommands( soldier, scope )
+	{
+		cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
+		local hadMove = ( "cf_soldier_hazard_move_active" in scope ) && scope.cf_soldier_hazard_move_active;
+		if ( hadMove )
+			CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
+
+		scope.cf_soldier_hazard_move_active <- false;
+		scope.cf_soldier_hazard_move_until <- 0.0;
+		scope.cf_soldier_hazard_destination <- null;
+	},
+
+	// Returns true while hazard behavior owns this tick. Environmental danger
+	// gets one short hop and then a neutral hold until it clears. A chasing Tank
+	// gets the same brief dodge; native survivor AI still owns target selection
+	// and aim, while real attack input is held only during that short Tank MOVE.
+	// This avoids the competing aim commands that caused left/right whipping.
+	// Once false is returned, normal
+	// return-to-post logic resumes with the return latch still set.
+	function HandleHazardBehavior( soldier, scope, threat, now )
+	{
+		local moving = ( "cf_soldier_hazard_move_active" in scope )
+			&& scope.cf_soldier_hazard_move_active
+			&& now < scope.cf_soldier_hazard_move_until;
+
+		if ( ( "cf_soldier_hazard_move_active" in scope ) && scope.cf_soldier_hazard_move_active && !moving )
+		{
+			cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
+			CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
+			scope.cf_soldier_hazard_move_active = false;
+			scope.cf_soldier_hazard_destination = null;
+		}
+
+		local nextDodge = ( "cf_soldier_hazard_next_dodge" in scope ) ? scope.cf_soldier_hazard_next_dodge : 0.0;
+		if ( threat != null && !moving && now >= nextDodge )
+		{
+			local isTankThreat = threat.kind == "tank";
+			local distance = ( threat.kind == "tank" )
+				? cf_soldier_spawner.hazard_tank_dodge_distance
+				: cf_soldier_spawner.hazard_environment_dodge_distance;
+			local moveDuration = isTankThreat
+				? cf_soldier_spawner.hazard_tank_move_burst_duration
+				: cf_soldier_spawner.hazard_move_burst_duration;
+			local dodgeCooldown = isTankThreat
+				? cf_soldier_spawner.hazard_tank_dodge_cooldown
+				: cf_soldier_spawner.hazard_dodge_cooldown;
+			local destination = cf_soldier_spawner.GetHazardDodgeDestination( soldier, threat.source, distance );
+			if ( destination != null )
+			{
+				// A Tank MOVE can replace the prior destination directly. Avoiding an
+				// extra RESET here preserves native aim/fire until the hop begins; the
+				// RESET when the burst expires still releases movement normally.
+				if ( !isTankThreat )
+					CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
+				CommandABot( { cmd = DirectorScript.BOT_CMD_MOVE, pos = destination, bot = soldier } );
+				scope.cf_soldier_hazard_move_active <- true;
+				scope.cf_soldier_hazard_move_until <- now + moveDuration;
+				scope.cf_soldier_hazard_destination <- destination;
+				scope.cf_soldier_hazard_next_dodge <- now + dodgeCooldown;
+				scope.cf_soldier_hazard_return_pending <- true;
+				scope.cf_soldier_was_returning = false;
+				scope.cf_soldier_return_last_distSqr = -1.0;
+				scope.cf_soldier_return_stall_ticks = 0;
+				moving = true;
+				printl( "[CF Finale Soldiers][HAZARD] entIndex=" + soldier.GetEntityIndex()
+					+ " dodging " + threat.kind + " to " + destination + "." );
+			}
+			else
+			{
+				// Retry soon, but do not run a costly ground fan every think tick.
+				scope.cf_soldier_hazard_next_dodge <- now + 0.5;
+			}
+		}
+
+		if ( moving )
+		{
+			if ( threat != null && threat.kind == "tank" )
+				cf_soldier_spawner.FireTankWeaponWhileMoving( soldier, threat.target, scope );
+			else
+				cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
+			return true;
+		}
+
+		cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
+
+		if ( threat != null )
+		{
+			scope.cf_soldier_return_last_distSqr = -1.0;
+			scope.cf_soldier_return_stall_ticks = 0;
+			// No BOT_CMD_ATTACK, manual eye-angle writes, or damage assist here.
+			// With the short MOVE released above, the survivor bot's native combat
+			// behavior gets an uninterrupted window to track and fire at the Tank.
+			return true;
+		}
+
+		return false;
+	},
 
 	function AddNearestCandidate( candidates, target, distanceSqr, limit = 16 )
 	{
@@ -1420,7 +2454,12 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		if ( aimPoint == null )
 			return;
 
-		local weapon = cf_soldier_spawner.FindSoldierWeapon( soldier, config );
+		// v1.2.8: rifle/sniper/shotgun now roll one of several weapons per
+		// spawn (see PickWeaponForType/soldier scope "cf_soldier_weapon") -
+		// use the ACTUAL weapon this instance was given, not config.weapon
+		// (which no longer exists on those three classes' configs at all).
+		local weaponName = ( "cf_soldier_weapon" in scope ) ? scope.cf_soldier_weapon : cf_soldier_spawner.PickWeaponForType( null, config );
+		local weapon = cf_soldier_spawner.FindSoldierWeapon( soldier, weaponName );
 		if ( weapon == null || !weapon.IsValid() )
 			return;
 		if ( cf_soldier_spawner.IsWeaponReloading( soldier, weapon ) )
@@ -1446,34 +2485,98 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		target.TakeDamage( damage, 2, soldier ); // DMG_BULLET
 	},
 
-	function PrepareWeapon( player, config )
+	// v1.2.8: takes the resolved weapon classname directly (the specific
+	// weapon THIS soldier instance was given) instead of re-deriving it from
+	// config.weapon, which no longer exists on pooled classes. Ammo comes
+	// from GetAmmoForWeapon (per-weapon), not config.clip/config.reserve.
+	function PrepareWeapon( player, weaponName, config )
 	{
 		local weapon = player.GetActiveWeapon();
 		if ( weapon == null || !weapon.IsValid() )
 			return;
 
-		if ( "clip" in config )
-			NetProps.SetPropInt( weapon, "m_iClip1", config.clip );
+		local ammo = cf_soldier_spawner.GetAmmoForWeapon( weaponName, config );
+		NetProps.SetPropInt( weapon, "m_iClip1", ammo.clip );
 
-		if ( "reserve" in config )
+		local ammoType = NetProps.GetPropInt( weapon, "m_iPrimaryAmmoType" );
+		if ( ammoType >= 0 )
+			NetProps.SetPropIntArray( player, "m_iAmmo", ammo.reserve, ammoType );
+
+		// Keep the exact entity handle as well as its classname. On death the
+		// engine may already have detached the weapon from m_hMyWeapons by the
+		// time player_death reaches VScript, but this handle still identifies
+		// only the weapon that belonged to this soldier.
+		if ( player.ValidateScriptScope() )
+			player.GetScriptScope().rawset( "cf_soldier_weapon_entity", weapon );
+	},
+
+	// Destroy inventory entities in place instead of calling DropItem first.
+	// DropItem creates a world pickup during native survivor conversion, which
+	// is the source of the loose pistols seen whenever soldiers are spawned.
+	function DestroySoldierInventoryWeapons( player )
+	{
+		if ( player == null || !player.IsValid() )
+			return;
+
+		if ( player.ValidateScriptScope() )
 		{
-			local ammoType = NetProps.GetPropInt( weapon, "m_iPrimaryAmmoType" );
-			if ( ammoType >= 0 )
-				NetProps.SetPropIntArray( player, "m_iAmmo", config.reserve, ammoType );
+			local scope = player.GetScriptScope();
+			if ( "cf_soldier_weapon_entity" in scope )
+			{
+				local trackedWeapon = scope["cf_soldier_weapon_entity"];
+				if ( trackedWeapon != null && trackedWeapon.IsValid() )
+					trackedWeapon.Kill();
+				delete scope["cf_soldier_weapon_entity"];
+			}
+		}
+
+		for ( local slot = 0; slot < 5; slot++ )
+		{
+			local heldWeapon = NetProps.GetPropEntityArray( player, "m_hMyWeapons", slot );
+			if ( heldWeapon != null && heldWeapon.IsValid() )
+				heldWeapon.Kill();
 		}
 	},
 
+	// player_death is global, so keep the destructive path behind the same
+	// bot-and-soldier identity boundary used everywhere else. Never scan by
+	// proximity or classname: that could remove a real survivor's deliberately
+	// dropped weapon or a normal map pickup near the corpse.
+	function DestroyDeadSoldierWeapons( player )
+	{
+		if ( player == null || !player.IsValid() || !IsPlayerABot( player )
+			|| !player.ValidateScriptScope() )
+			return;
 
-	function FindSoldierWeapon( player, config )
+		local scope = player.GetScriptScope();
+		if ( !( "cf_soldier_bot" in scope ) )
+			return;
+
+		cf_soldier_spawner.DestroySoldierInventoryWeapons( player );
+	},
+
+	// The defibrillator can return the bot with a normal survivor weapon (or
+	// no primary weapon at all). Clear every survivor inventory slot before
+	// restoring the one weapon belonging to this soldier instance; otherwise
+	// GiveItem can fail because the rebuilt survivor already occupies slot 0.
+	function RestoreSoldierWeapon( player, weaponName, config )
+	{
+		cf_soldier_spawner.DestroySoldierInventoryWeapons( player );
+		player.GiveItem( weaponName );
+		cf_soldier_spawner.PrepareWeapon( player, weaponName, config );
+	},
+
+
+	function FindSoldierWeapon( player, weaponName )
 	{
 		local activeWeapon = player.GetActiveWeapon();
-		if ( activeWeapon != null && activeWeapon.IsValid() && activeWeapon.GetClassname() == config.weapon )
+		if ( activeWeapon != null && activeWeapon.IsValid() && activeWeapon.GetClassname() == weaponName )
 			return activeWeapon;
 
 		for ( local slot = 0; slot < 5; slot++ )
 		{
 			local heldWeapon = NetProps.GetPropEntityArray( player, "m_hMyWeapons", slot );
-			if ( heldWeapon != null && heldWeapon.IsValid() && heldWeapon.GetClassname() == config.weapon )
+			if ( heldWeapon != null && heldWeapon.IsValid() && heldWeapon.GetClassname() == weaponName )
 				return heldWeapon;
 		}
 
@@ -1525,15 +2628,20 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			return true;
 
 		local config = cf_soldier_spawner.soldier_configs[ soldierType ];
-		local weapon = cf_soldier_spawner.FindSoldierWeapon( player, config );
+		// v1.2.8: the per-instance rolled weapon (see PickWeaponForType).
+		local weaponName = ( "cf_soldier_weapon" in scope ) ? scope["cf_soldier_weapon"] : cf_soldier_spawner.PickWeaponForType( soldierType, config );
+		local weapon = cf_soldier_spawner.FindSoldierWeapon( player, weaponName );
 		if ( weapon == null || !weapon.IsValid() )
 		{
-			if ( cf_soldier_spawner.ammo_mode == "unlimited" && soldierType == "mg" )
+			// Keyed off the literal weapon classname (not soldierType=="mg")
+			// since v1.2.8 - Special Class can now hold a grenade launcher
+			// instead of the M60, which doesn't have this quirk.
+			if ( cf_soldier_spawner.ammo_mode == "unlimited" && weaponName == "weapon_rifle_m60" )
 			{
 				// The M60 is discarded by L4D2 when empty because it cannot reload
 				// from reserve ammo. Give this MG soldier a fresh M60 instead.
-				player.GiveItem( config.weapon );
-				cf_soldier_spawner.PrepareWeapon( player, config );
+				player.GiveItem( weaponName );
+				cf_soldier_spawner.PrepareWeapon( player, weaponName, config );
 				scope["cf_soldier_missing_weapon_ticks"] = 0;
 				return true;
 			}
@@ -1559,20 +2667,21 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 		if ( cf_soldier_spawner.ammo_mode == "unlimited" )
 		{
-			local reserveTarget = config.reserve;
-			if ( reserveTarget < config.clip )
-				reserveTarget = config.clip * 4;
+			local ammo = cf_soldier_spawner.GetAmmoForWeapon( weaponName, config );
+			local reserveTarget = ammo.reserve;
+			if ( reserveTarget < ammo.clip )
+				reserveTarget = ammo.clip * 4;
 
 			if ( ammoType >= 0 && reserveAmmo < reserveTarget )
 				NetProps.SetPropIntArray( player, "m_iAmmo", reserveTarget, ammoType );
 
 			// L4D2's M60 cannot perform a normal reserve-ammo reload. Once its
 			// clip is depleted, replace only that MG soldier's M60 with a fresh one.
-			if ( config.weapon == "weapon_rifle_m60" && clipAmmo <= 0 )
+			if ( weaponName == "weapon_rifle_m60" && clipAmmo <= 0 )
 			{
 				weapon.Kill();
-				player.GiveItem( config.weapon );
-				cf_soldier_spawner.PrepareWeapon( player, config );
+				player.GiveItem( weaponName );
+				cf_soldier_spawner.PrepareWeapon( player, weaponName, config );
 			}
 
 			return true;
@@ -1621,6 +2730,45 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		NetProps.SetPropFloat( soldier, "m_flProgressBarDuration", 0 );
 	},
 
+	// Returns true only after the soldier has remained in a real standing state
+	// continuously for the configured settle window. This gates hard teleports,
+	// not ordinary BOT_CMD_MOVE walk-back: an airborne soldier is still allowed
+	// to fall naturally and, once landed, can walk home exactly as before.
+	function UpdateReturnTeleportReadiness( soldier, scope, now, isPinned )
+	{
+		if ( soldier == null || !soldier.IsValid() || scope == null )
+			return false;
+
+		if ( !( "cf_soldier_return_teleport_ready_since" in scope ) )
+			scope.cf_soldier_return_teleport_ready_since <- 0.0;
+
+		local onGround = ( NetProps.GetPropInt( soldier, "m_fFlags" ) & 1 ) != 0;
+		local velocity = NetProps.GetPropVector( soldier, "m_vecAbsVelocity" );
+		local verticalSpeed = velocity.z;
+		if ( verticalSpeed < 0.0 )
+			verticalSpeed = -verticalSpeed;
+
+		local standing = onGround
+			&& verticalSpeed <= cf_soldier_spawner.return_teleport_vertical_speed
+			&& !isPinned
+			&& !soldier.IsIncapacitated()
+			&& !soldier.IsHangingFromLedge();
+		if ( !standing )
+		{
+			scope.cf_soldier_return_teleport_ready_since = 0.0;
+			return false;
+		}
+
+		if ( scope.cf_soldier_return_teleport_ready_since <= 0.0 )
+		{
+			scope.cf_soldier_return_teleport_ready_since = now;
+			return false;
+		}
+
+		return now - scope.cf_soldier_return_teleport_ready_since
+			>= cf_soldier_spawner.return_teleport_settle_time;
+	},
+
 	// Guards the soldier's marked spawn spot instead of freezing it solid.
 	// Cold Front's own soldier_rifle/sniper/mg NPCs (cf_l4d1_bot_script.nut,
 	// the actual map's source for these same models) do NO manual
@@ -1632,37 +2780,144 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// and fighting its own attack/knockback state on top of that. This
 	// leaves combat to native AI entirely and only steps in for the one gap
 	// native AI won't cover on its own: pinned-survivor rescue priority.
-	function MakeStationary( player )
+	// postOrigin, if given, is the soldier's real intended post - used by
+	// FinaleSpawn's vehicle-arrival path (cf_autospawn.ProcessSpawnQueue),
+	// where the soldier is actually spawned at the rescue vehicle's boarding
+	// trigger and needs to walk to its marked point instead of starting
+	// there, AND by RestoreDefibrillatedSoldier (v1.2.2), where a revived
+	// soldier stands back up wherever it died and needs to walk back to its
+	// post instead of teleporting there directly. Passing null (every other
+	// caller) keeps the original behavior: hold right where the soldier
+	// already stands. The walk itself needs no new code -
+	// CFSoldierGuardThink's existing walk-back-to-post state machine (built
+	// for knockback recovery) already walks a soldier to
+	// cf_soldier_hold_origin via BOT_CMD_MOVE whenever it isn't there yet,
+	// with the same stall-detect teleport fallback if the route is blocked.
+	//
+	// patientStallTimeout: which stall-teleport timeout the walk uses once
+	// postOrigin is given (ignored when postOrigin is null). Defaults false
+	// (the short walkback_stall_ticks_initial_walkin timeout) to keep the
+	// vehicle-arrival caller's exact existing behavior - that shorter
+	// timeout exists specifically for a known jump-required gap between
+	// some maps' rescue vehicle and the marked post (Hard Rain's boat).
+	// RestoreDefibrillatedSoldier passes true instead: a defib-revival walk
+	// has no such known gap-jump problem, and per explicit user request
+	// (the same one behind v1.2.1's general patience increase) it should
+	// get the same patient walkback_stall_ticks timeout as ordinary
+	// combat-knockback recovery, not the shorter vehicle-specific one.
+	// deferThink: v1.2.2+defibdebug. When true, every scope field below is
+	// still set up exactly as normal (hold_origin, walkin_pending/patient,
+	// the CFSoldierGuardThink closure itself all exist) but the closure is
+	// NOT attached yet - the caller is responsible for calling
+	// AddThinkToEnt(player, "CFSoldierGuardThink") itself once ready. Needed
+	// because SLIDEDEBUG evidence showed the manual-defib-fallback path's
+	// fresh replacement bot was ALREADY being walked via BOT_CMD_MOVE (from
+	// its raw, sometimes-elevated spawn point) for at least one visible tick
+	// BEFORE StartReplacementGetUp ever got a chance to hide it and correct
+	// its position - the two are separated by a real scheduled delay
+	// (SetupSoldier's own spawn-queue processing, then a separately
+	// scheduled ConfirmReplacementDefib poll), unlike the synchronous same-
+	// tick MakeStationary->hide sequence used elsewhere, so the guard-think
+	// needs to start deactivated rather than relying on a same-tick detach.
+	function MakeStationary( player, postOrigin = null, patientStallTimeout = false, deferThink = false )
 	{
 		if ( !player.ValidateScriptScope() )
 			return;
 
 		CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = player } );
 
-		// Ported from the standalone line's v1.8.2/v1.8.3: no ground-re-snap
-		// here (v1.8.2 briefly added one, v1.8.3 removed it after it locked
-		// a soldier's post underground on complex geometry) - trust the
-		// origin as-is, same as the walkback-knockback-recovery reference.
+		// v1.8.2 added a ground-re-snap trace here (SnapOriginToGround) as a
+		// safety net against a float baked into the spawn origin. Live-tested
+		// v1.8.2-era build: on complex geometry (a rooftop finale spawn
+		// point) that re-snap trace found a LOWER surface than the real
+		// floor and locked the post 24 units underground - the soldier could
+		// never actually stand there, so it endlessly walked toward it,
+		// stalled, teleported down, got pushed back up by real ground
+		// collision, and repeated ("walking like crazy" on the same spot).
+		// Removed entirely: trust whatever origin the soldier already has
+		// (already ground-traced once by GetForwardSpawnOrigin for manual
+		// spawns, or a previously-verified real player position for a
+		// marked AutoSpawn/FinaleSpawn point) - the same as the proven
+		// walkback-knockback-recovery reference, which never re-snaps here
+		// either. MakeStationary's onGround-gated movetype below is what
+		// actually prevents the float now: it only freezes once gravity has
+		// settled the soldier for real, so a minor imprecision in the
+		// original origin gets corrected by physics instead of a trace.
+		local holdOrigin = ( postOrigin != null ) ? postOrigin : player.GetOrigin();
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GROUNDDEBUG] MakeStationary: entIndex=" + player.GetEntityIndex()
+			+ " holdOrigin=" + holdOrigin + ( ( postOrigin != null ) ? " (vehicle-arrival walk-in)" : "" ) );
+
 		local scope = player.GetScriptScope();
-		scope["cf_soldier_hold_origin"] <- player.GetOrigin();
+		scope["cf_soldier_hold_origin"] <- holdOrigin;
+		scope["cf_soldier_hold_angles"] <- player.GetAngles();
 		scope["cf_soldier_had_rescue_target"] <- false;
 		scope["cf_soldier_return_last_distSqr"] <- -1.0;
 		scope["cf_soldier_return_stall_ticks"] <- 0;
+		scope["cf_soldier_return_teleport_ready_since"] <- 0.0;
 		scope["cf_soldier_was_returning"] <- false;
+		scope["cf_soldier_last_move_issue_time"] <- 0.0;
 		scope["cf_soldier_ledge_first_seen"] <- 0.0;
 		scope["cf_soldier_ledge_rescue_attempted"] <- false;
+		scope["cf_soldier_fire_until"] <- 0.0;
+		scope["cf_soldier_acid_until"] <- 0.0;
+		scope["cf_soldier_hazard_next_dodge"] <- 0.0;
+		scope["cf_soldier_hazard_move_active"] <- false;
+		scope["cf_soldier_hazard_move_until"] <- 0.0;
+		scope["cf_soldier_hazard_destination"] <- null;
+		scope["cf_soldier_hazard_return_pending"] <- false;
+		scope["cf_soldier_tank_chase_target"] <- null;
+		scope["cf_soldier_tank_chase_until"] <- 0.0;
+		scope["cf_soldier_tank_fire_forced"] <- false;
+		// True for ANY walk-to-a-real-post (postOrigin given - vehicle
+		// arrival or a defib revival) until it first reaches its post - see
+		// this function's own header comment. Skips the ordinary combat-
+		// pause branch in CFSoldierGuardThink (a soldier that hasn't even
+		// reached its post yet shouldn't refuse to move until the map
+		// "calms down"), same for both callers. Cleared the first time
+		// atPost is true, so this never affects a later, ordinary knockback
+		// recovery.
+		scope["cf_soldier_walkin_pending"] <- ( postOrigin != null );
+		// Which stall-teleport timeout this specific walk-in uses once
+		// walkin_pending is true - see this function's own header comment
+		// on patientStallTimeout. Always set fresh here regardless of
+		// postOrigin, same as walkin_pending itself, so a stale value can
+		// never leak from a previous walk.
+		scope["cf_soldier_walkin_patient"] <- patientStallTimeout;
 		scope["CFSoldierGuardThink"] <- function()
 		{
 			// A mortal soldier can be taken over by a human. Detach immediately:
 			// none of the stationary movement/state machinery may touch a player.
 			if ( !IsPlayerABot( self ) )
 			{
-				printl( "[CF Finale Soldiers][DEBUG] Soldier bot was taken over by a human - detaching guard think." );
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] Soldier bot was taken over by a human - detaching guard think." );
 				AddThinkToEnt( self, null );
 				return -1;
 			}
 
 			local now = Time();
+
+			// FinaleSpawn's vehicle-arrival crouch (SetupSoldier's
+			// cf_soldier_forced_duck) is only meant to prevent visual clipping
+			// at the exact spawn instant (a low-clearance vehicle like Blood
+			// Harvest's farmhouse truck), matching a real survivor's brief
+			// duck-to-exit - NOT to be held for the whole walk to post.
+			// Originally released at the atPost branch below (arrival at the
+			// final mark), which meant the soldier duck-walked the ENTIRE
+			// vehicle-to-post distance the whole way there - live-tested
+			// 2026-07-21 and found to visibly struggle navigating out of
+			// Blood Harvest specifically (the one map with crouch active),
+			// consistent with Source's own significantly reduced duck move
+			// speed fighting the walk-back state machine's pathing. Released
+			// here instead, unconditionally on the very first guard-think
+			// tick after spawn (before the walk to post even begins) - a
+			// clean split between "don't clip into the vehicle at the
+			// instant of spawning" and "walk normally afterward."
+			if ( ( "cf_soldier_forced_duck" in this ) && this.cf_soldier_forced_duck )
+			{
+				NetProps.SetPropInt( self, "m_afButtonForced",
+					NetProps.GetPropInt( self, "m_afButtonForced" ) & ~cf_soldier_spawner.IN_DUCK );
+				this.cf_soldier_forced_duck = false;
+			}
 
 			// A soldier is still IsSurvivor()==true under the hood, so it can
 			// trigger the native "grab a ledge and hang" state just like a real
@@ -1687,16 +2942,17 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			// resume guarding anyway rather than getting stuck here forever.
 			if ( self.IsHangingFromLedge() )
 			{
+				this.cf_soldier_return_teleport_ready_since = 0.0;
 				if ( this.cf_soldier_ledge_first_seen <= 0.0 )
 				{
 					this.cf_soldier_ledge_first_seen = now;
 					this.cf_soldier_ledge_rescue_attempted = false;
-					printl( "[CF Finale Soldiers][DEBUG] Soldier entered ledge-hang state." );
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] Soldier entered ledge-hang state." );
 				}
 
 				if ( !this.cf_soldier_ledge_rescue_attempted && ( now - this.cf_soldier_ledge_first_seen >= 2.0 ) )
 				{
-					printl( "[CF Finale Soldiers][DEBUG] Soldier self-rescuing from ledge-hang via ReviveFromIncap()." );
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] Soldier self-rescuing from ledge-hang via ReviveFromIncap()." );
 					// Unlink any real player who happened to be mid pull-up
 					// on this soldier BEFORE forcing the state change, so
 					// their own weapon-switch doesn't get stuck (see
@@ -1707,7 +2963,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				}
 				else if ( this.cf_soldier_ledge_rescue_attempted && ( now - this.cf_soldier_ledge_first_seen >= 5.0 ) )
 				{
-					printl( "[CF Finale Soldiers][DEBUG] ReviveFromIncap did not clear the hang flag - resuming guard anyway." );
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] ReviveFromIncap did not clear the hang flag - resuming guard anyway." );
 					this.cf_soldier_ledge_first_seen = 0.0;
 					this.cf_soldier_ledge_rescue_attempted = false;
 					this.cf_soldier_hold_origin = self.GetOrigin();
@@ -1725,7 +2981,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				// Hang resolved cleanly - either ReviveFromIncap() actually worked this
 				// time, or a real teammate finished a natural pull-up before we ever
 				// had to self-rescue.
-				printl( "[CF Finale Soldiers][DEBUG] Soldier exited ledge-hang state (resolved cleanly)." );
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] Soldier exited ledge-hang state (resolved cleanly)." );
 				this.cf_soldier_ledge_first_seen = 0.0;
 				this.cf_soldier_ledge_rescue_attempted = false;
 				this.cf_soldier_hold_origin = self.GetOrigin();
@@ -1735,46 +2991,55 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 			// If a Hunter/Smoker/Jockey/Charger is actively pinning THIS
 			// soldier (not another survivor), let it happen exactly like it
-			// would for a real survivor - no fighting it. Ported from the
-			// standalone line's v1.2.8.4: previously this hard-froze the
-			// soldier back to its post every 0.05s DURING the pin itself,
-			// which visibly fought the attacker's own carry animation (a
-			// stutter/rubber-band "displacement" effect reported for
-			// Charger charges). Now the pin is left completely alone while
-			// active (movetype gate below forces MOVETYPE_WALK for it, same
-			// as any other off-post state, so there's nothing stopping the
-			// native carry/drag from moving the entity); once the pin ends,
-			// the soldier is simply off-post and the walk-back-to-post
-			// state machine picks it up and walks it home the same way - no
-			// separate recovery code needed. This also means Jockey rides
-			// now drag the soldier like a real survivor instead of staying
-			// frozen in place - an accepted side effect of unifying the
-			// recovery path.
+			// would for a real survivor - no fighting it. Previous versions
+			// hard-froze the soldier back to its post every 0.05s DURING
+			// the pin itself, which visibly fought the attacker's own carry
+			// animation (a stutter/rubber-band "displacement" effect - the
+			// user specifically reported this for Charger charges). Now the
+			// pin is left completely alone while active (movetype gate
+			// below forces MOVETYPE_WALK for it, same as any other
+			// off-post state, so there's nothing stopping the native
+			// carry/drag from moving the entity); once the pin ends, the
+			// soldier is simply off-post and the existing walk-back-to-post
+			// state machine (built for knockback recovery) picks it up and
+			// walks it home the same way - no separate recovery code
+			// needed. This also means Jockey rides now drag the soldier
+			// like a real survivor instead of staying frozen in place -
+			// an accepted side effect of unifying the recovery path.
 			local isPinned = cf_soldier_spawner.GetPinnedAttacker( self ) != null;
+			local hazardThreat = cf_soldier_spawner.EvaluateHazardThreat( self, this );
+			local hazardMovePending = ( "cf_soldier_hazard_move_active" in this )
+				&& this.cf_soldier_hazard_move_active && now < this.cf_soldier_hazard_move_until;
+			if ( !hazardMovePending )
+				cf_soldier_spawner.ReleaseTankMoveFire( self, this );
+			local hazardNeedsMovement = hazardThreat != null || hazardMovePending;
 
 			// Movement lock, re-decided every tick instead of forced
-			// permanently. Ported from the standalone line's v1.8.2 (in turn
-			// ported from the walkback-knockback-recovery experiment,
-			// confirmed live by the user: "the moment I spawn a soldier it
-			// stays on the ground"). The old permanent MOVETYPE_NONE forced
-			// the instant a soldier spawned, before gravity ever got a
-			// chance to settle it onto the real floor - baking in any float
-			// in the computed spawn origin forever, and forcing every later
-			// correction to be a hard teleport since nothing could ever fall
-			// further under MOVETYPE_NONE. Now: only freeze solid
-			// (MOVETYPE_NONE) once the soldier is ACTUALLY resting on the
-			// ground (native FL_ONGROUND), already at its post, AND not
-			// currently pinned - gravity gets to do its job first. Any
-			// other tick (still falling, mid-knockback, being pinned,
-			// walking back to post) runs MOVETYPE_WALK so there's something
-			// for gravity/pathing/the native pin-carry to actually act on.
-			// Cold Front's own soldiers fight fine under either movetype
-			// while grounded, so this doesn't affect combat.
+			// permanently. v1.2.8.0/v1.2.8.1 forced MOVETYPE_NONE
+			// unconditionally the instant a soldier spawned, before gravity
+			// ever got a chance to settle it onto the real floor - baking
+			// in any float in the computed spawn origin forever, and
+			// forcing every later correction to be a hard teleport since
+			// nothing could ever fall further under MOVETYPE_NONE.
+			// Live-tested by the user: this still floated. Ported from the
+			// walkback-knockback-recovery experiment instead (separately
+			// confirmed live by the user - "the moment I spawn a soldier it
+			// stays on the ground"): only freeze solid (MOVETYPE_NONE) once
+			// the soldier is ACTUALLY resting on the ground (native
+			// FL_ONGROUND), already at its post, AND not currently pinned -
+			// gravity gets to do its job first, every tick, exactly like a
+			// normal player falling to a landing spot. Any other tick
+			// (still falling, mid-knockback, being pinned, walking back to
+			// post) runs MOVETYPE_WALK so there's something for
+			// gravity/pathing/the native pin-carry to actually act on. Cold
+			// Front's own soldiers fight fine under either movetype while
+			// grounded, so this doesn't affect combat.
 			local onGround = ( NetProps.GetPropInt( self, "m_fFlags" ) & 1 ) != 0;
 			local atPost = ( "cf_soldier_hold_origin" in this )
 				&& ( ( self.GetOrigin() - this.cf_soldier_hold_origin ).LengthSqr()
 					<= ( cf_soldier_spawner.displacement_tolerance * cf_soldier_spawner.displacement_tolerance ) );
-			local desiredMoveType = ( onGround && atPost && !isPinned ) ? 0 : 2;
+			local canTeleportHome = cf_soldier_spawner.UpdateReturnTeleportReadiness( self, this, now, isPinned );
+			local desiredMoveType = ( onGround && atPost && !isPinned && !hazardNeedsMovement ) ? 0 : 2;
 			if ( NetProps.GetPropInt( self, "m_MoveType" ) != desiredMoveType )
 				NetProps.SetPropInt( self, "m_MoveType", desiredMoveType );
 
@@ -1811,12 +3076,152 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			// below then acts on the now-current value in the same tick.
 			if ( ( "cf_soldier_mortal_pending" in this ) && !self.IsIncapacitated() )
 			{
-				this.cf_soldier_mortal <- this.cf_soldier_mortal_pending;
+				// Same distance-suspend guard as ApplyMortalModeToLiveSoldiers,
+				// applied here too - a pending target of "true" resolving
+				// blindly would have the identical bug: a soldier that went
+				// down while already distance-suspended (far from the real
+				// team) would come back up vulnerable the instant it's
+				// revived, regardless of still being far away.
+				if ( this.cf_soldier_mortal_pending )
+				{
+					local nearestSqr = cf_soldier_spawner.NearestRealSurvivorDistanceSqr( self );
+					local suspendSqr = cf_soldier_spawner.mortal_distance_suspend * cf_soldier_spawner.mortal_distance_suspend;
+					if ( nearestSqr != null && nearestSqr > suspendSqr )
+					{
+						this.cf_soldier_mortal <- false;
+						this.cf_soldier_distance_suspended <- true;
+					}
+					else
+					{
+						this.cf_soldier_mortal <- true;
+						this.cf_soldier_distance_suspended <- false;
+					}
+				}
+				else
+				{
+					this.cf_soldier_mortal <- false;
+					if ( "cf_soldier_distance_suspended" in this )
+						delete this["cf_soldier_distance_suspended"];
+				}
 				delete this["cf_soldier_mortal_pending"];
-				printl( "[CF Finale Soldiers][DEBUG] CFSoldierGuardThink: resolved deferred mortal toggle for entIndex=" + self.GetEntityIndex() + " to " + this.cf_soldier_mortal + "." );
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CFSoldierGuardThink: resolved deferred mortal toggle for entIndex=" + self.GetEntityIndex() + " to " + this.cf_soldier_mortal + "." );
 			}
 
-			local desiredTeam = ( ( "cf_soldier_mortal" in this ) && this.cf_soldier_mortal ) ? 2 : 4;
+			// A standing mortal soldier is a real, conscious team-2 survivor
+			// to the engine - if every actual real survivor is down
+			// (incapacitated or dead), this soldier alone keeps the engine
+			// thinking someone's still up, blocking whatever native logic
+			// depends on the whole team being down (same class of problem
+			// already solved for the finale boarding check, see
+			// AreAllRealSurvivorsAboard/ConvertLiveMortalSoldiers). Convert
+			// in place the instant that happens, same way ConvertLiveMortal-
+			// Soldiers does it, so the desiredTeam calc right below picks up
+			// team 4 this same tick. Only fires for a soldier that is itself
+			// still up (!self.IsIncapacitated()) - if this soldier is ALSO
+			// down, the whole team (soldier included) is genuinely wiped and
+			// native death/wipe handling already covers that case on its own.
+			if ( ( "cf_soldier_mortal" in this ) && this.cf_soldier_mortal && !self.IsIncapacitated()
+				&& cf_soldier_spawner.AreAllRealSurvivorsDownOrDead() )
+			{
+				this.cf_soldier_mortal <- false;
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CFSoldierGuardThink: entIndex=" + self.GetEntityIndex()
+					+ " converted to immortal team 4 - every real survivor is incapacitated or dead, this soldier alone was blocking native round resolution." );
+			}
+
+			// Preemptive mortal_distance_suspend/_resume dodge - see that
+			// field's own comment. Independent of the all-real-survivors-down
+			// conversion just above: that one is a PERMANENT one-way flip
+			// (roster/wipe reasons), this one is a temporary, reversible
+			// toggle purely to stay ahead of the engine's own catchup-
+			// teleport, and only acts on a soldier that wasn't already
+			// converted for a different reason (cf_soldier_mortal already
+			// false skips the suspend branch below on its own). Skipped
+			// entirely while this soldier is itself incapacitated - same
+			// reasoning as the mortal_pending defer above, converting a
+			// downed mortal soldier to team 4 would strand it.
+			//
+			// Also skipped entirely while isPinned (a visible Hunter/Smoker/
+			// Jockey/Charger is actively pinning this soldier right now) -
+			// live-reported: a soldier being ridden by a Jockey that then
+			// crossed mortal_distance_suspend got converted to immortal
+			// team 4 MID-PIN, making it unkillable for the rest of that
+			// attack (the Jockey rider could never finish it off). A pin in
+			// progress means a real attacker already has its hooks in this
+			// soldier - converting away from mortal there breaks that fight
+			// outright, the same way the walk-back logic further below
+			// already refuses to touch a pinned soldier for the identical
+			// reason.
+			//
+			// Perf 2026-07-24: NearestRealSurvivorDistanceSqr() scans every
+			// player on the map - its result is only ever read by the two
+			// branches below, both of which require either an already-mortal
+			// soldier (suspend branch) or an already-distance-suspended one
+			// (resume branch). A soldier that is neither (the common case -
+			// Mortal Soldiers off, or a soldier already permanently converted
+			// team 4 by one of the round-resolution/boarding fixes above) can
+			// never take either branch, so the scan was pure waste for it
+			// every single guard tick. Gated on the same two flags the
+			// branches below already check, so behavior is unchanged - only
+			// the wasted scan for an ineligible soldier is skipped.
+			local eligibleForDistanceDodge = ( ( "cf_soldier_mortal" in this ) && this.cf_soldier_mortal )
+				|| ( ( "cf_soldier_distance_suspended" in this ) && this.cf_soldier_distance_suspended );
+			// Core v2.9.6: distance suspension may prevent native bot catch-up
+			// only while the soldier is grounded and settled. If a protected
+			// soldier is punched, flung, or falls, restore its saved mortal state
+			// before impact so team 4 cannot swallow legitimate fall damage. Once
+			// it lands and passes the same 0.75-second standing gate used by hard
+			// return teleports, distance protection can resume automatically.
+			local airborneDistanceSuspended = !canTeleportHome
+				&& ( "cf_soldier_distance_suspended" in this )
+				&& this.cf_soldier_distance_suspended
+				&& !self.IsIncapacitated() && !isPinned;
+			if ( airborneDistanceSuspended )
+			{
+				this.cf_soldier_mortal <- true;
+				this.cf_soldier_distance_suspended <- false;
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CFSoldierGuardThink: entIndex=" + self.GetEntityIndex()
+					+ " airborne while distance-suspended - restored mortal team 2 until grounded and settled." );
+			}
+
+			if ( !self.IsIncapacitated() && !isPinned && eligibleForDistanceDodge )
+			{
+				local nearestSqr = cf_soldier_spawner.NearestRealSurvivorDistanceSqr( self );
+				if ( nearestSqr != null )
+				{
+					local suspendSqr = cf_soldier_spawner.mortal_distance_suspend * cf_soldier_spawner.mortal_distance_suspend;
+					local resumeSqr = cf_soldier_spawner.mortal_distance_resume * cf_soldier_spawner.mortal_distance_resume;
+
+					if ( ( "cf_soldier_mortal" in this ) && this.cf_soldier_mortal
+						&& !( ( "cf_soldier_distance_suspended" in this ) && this.cf_soldier_distance_suspended )
+						&& nearestSqr > suspendSqr && canTeleportHome )
+					{
+						this.cf_soldier_mortal <- false;
+						this.cf_soldier_distance_suspended <- true;
+						cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CFSoldierGuardThink: entIndex=" + self.GetEntityIndex()
+							+ " distance-suspended mortal (" + sqrt( nearestSqr ).tointeger()
+							+ " units from nearest real survivor) - converted to team 4 to dodge the engine's catchup teleport." );
+					}
+					else if ( ( "cf_soldier_distance_suspended" in this ) && this.cf_soldier_distance_suspended
+						&& nearestSqr < resumeSqr )
+					{
+						this.cf_soldier_mortal <- true;
+						this.cf_soldier_distance_suspended <- false;
+						cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CFSoldierGuardThink: entIndex=" + self.GetEntityIndex()
+							+ " back within range (" + sqrt( nearestSqr ).tointeger()
+							+ " units) - restored to mortal team 2." );
+					}
+				}
+			}
+
+			// Mortal mode remains the soldier's saved/logical state. Progression
+			// bypass only overrides the actual team for a short window, then this
+			// same calculation restores team 2 automatically. Never team-change a
+			// downed or actively pinned soldier (same safety rule as the existing
+			// mortal toggle and distance-suspend paths).
+			cf_soldier_spawner.UpdateProgressionBypass();
+			local progressionBypass = cf_soldier_spawner.IsProgressionBypassActive()
+				&& !self.IsIncapacitated() && !isPinned;
+			local desiredTeam = ( ( "cf_soldier_mortal" in this ) && this.cf_soldier_mortal && !progressionBypass ) ? 2 : 4;
 			if ( NetProps.GetPropInt( self, "m_iTeamNum" ) != desiredTeam )
 			{
 				NetProps.SetPropInt( self, "m_iTeamNum", desiredTeam );
@@ -1830,6 +3235,34 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			if ( !( soldierType in cf_soldier_spawner.soldier_configs ) )
 				soldierType = "rifle";
 			local combatConfig = cf_soldier_spawner.soldier_configs[ soldierType ];
+			// Pins/incapacitation own locomotion completely. Release any hazard
+			// command instead of letting a stale MOVE or ATTACK fight that state.
+			if ( isPinned )
+			{
+				cf_soldier_spawner.CancelHazardCommands( self, this );
+				if ( this.cf_soldier_had_rescue_target )
+				{
+					CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = self } );
+					this.cf_soldier_had_rescue_target = false;
+				}
+				this.cf_soldier_return_last_distSqr = -1.0;
+				this.cf_soldier_return_stall_ticks = 0;
+				return 0.05;
+			}
+
+			if ( self.IsIncapacitated() )
+			{
+				cf_soldier_spawner.CancelHazardCommands( self, this );
+				this.cf_soldier_return_last_distSqr = -1.0;
+				this.cf_soldier_return_stall_ticks = 0;
+				return 0.1;
+			}
+
+			// Hazard avoidance outranks rescue targeting while the soldier is in
+			// immediate danger. Native survivor AI handles all Tank aiming and fire
+			// between the handler's short dodge bursts.
+			if ( cf_soldier_spawner.HandleHazardBehavior( self, this, hazardThreat, now ) )
+				return 0.05;
 
 			// A visible Hunter, Smoker, Jockey, or Charger currently pinning any
 			// survivor is the one thing native AI won't prioritize on its own -
@@ -1858,38 +3291,24 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			if ( !( "cf_soldier_hold_origin" in this ) )
 				return 0.25;
 
-			// While actively pinned, don't try to walk back yet - the native
-			// carry/drag is in full control of the soldier's position right
-			// now, and issuing a BOT_CMD_MOVE order at the same time would
-			// just fight it pointlessly. Reset the stall tracker here too,
-			// so the walk-back that starts the instant the pin ends begins
-			// fresh instead of possibly reading as already-stalled from
-			// distance changes that happened during the drag.
-			if ( isPinned )
-			{
-				this.cf_soldier_return_last_distSqr = -1.0;
-				this.cf_soldier_return_stall_ticks = 0;
-				return 0.05;
-			}
 
-			// Return-to-post, ported from the standalone line's v1.8.2 (in
-			// turn ported from the walkback-knockback-recovery experiment)
-			// in place of the old hard-teleport displacement correction +
-			// separate leash nudge (both removed - this single state
-			// machine replaces them). Once already at post, just release
-			// any leftover move order so native combat AI stays free to
-			// fight. Otherwise, as long as nothing is actively engaging the
-			// soldier (reads the engine's own m_hasVisibleThreats, never
-			// interrupts a real firefight), walk it back with a real
-			// BOT_CMD_MOVE order instead of teleporting - this is what
-			// makes a Boomer explosion/Charger fling/Tank punch recovery
-			// look like a walk-back instead of a pop. Only falls back to a
-			// hard teleport if that walk genuinely stalls (fell somewhere
-			// unreachable - deep water, off a tall ledge with no way to
-			// climb back up, wedged on geometry) for about 6s, so a soldier
-			// is never left stranded off-post forever, but a normal longer
-			// route (stairs, around a railing) isn't mistaken for being
-			// stuck.
+			// Return-to-post, ported from the walkback-knockback-recovery
+			// experiment in place of the old hard-teleport displacement
+			// correction + separate leash nudge (both removed - this single
+			// state machine replaces them). Once already at post, just
+			// release any leftover move order so native combat AI stays
+			// free to fight. Otherwise, as long as nothing is actively
+			// engaging the soldier (reads the engine's own
+			// m_hasVisibleThreats, never interrupts a real firefight), walk
+			// it back with a real BOT_CMD_MOVE order instead of teleporting -
+			// this is what makes a Boomer explosion/Charger fling/Tank punch
+			// recovery look like a walk-back instead of a pop. Only falls
+			// back to a hard teleport if that walk genuinely stalls (fell
+			// somewhere unreachable - deep water, off a tall ledge with no
+			// way to climb back up, wedged on geometry) for about 6s, so a
+			// soldier is never left stranded off-post forever, but a normal
+			// longer route (stairs, around a railing) isn't mistaken for
+			// being stuck.
 			if ( atPost )
 			{
 				if ( this.cf_soldier_was_returning )
@@ -1899,10 +3318,40 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				}
 				this.cf_soldier_return_last_distSqr = -1.0;
 				this.cf_soldier_return_stall_ticks = 0;
+				this.cf_soldier_hazard_return_pending = false;
+
+				// The initial vehicle-to-post walk is over the moment the
+				// soldier is confirmed at post - any FUTURE displacement
+				// (real combat knockback) uses the ordinary, more patient
+				// stall timeout, never the fast walk-in one.
+				if ( ( "cf_soldier_walkin_pending" in this ) && this.cf_soldier_walkin_pending )
+					this.cf_soldier_walkin_pending = false;
+
 				return 0.25;
 			}
 
-			if ( NetProps.GetPropInt( self, "m_hasVisibleThreats" ) )
+			// This pause-for-combat branch was written for ordinary
+			// knockback recovery (a soldier already settled at its post,
+			// flung a few feet by a Boomer/Charger/etc.) - pausing there is
+			// harmless since the return trip is short and letting native AI
+			// fight first without a fight-vs-walk tug-of-war looks natural.
+			// It does NOT belong on the FinaleSpawn vehicle-to-post walk-in
+			// (cf_soldier_walkin_pending) - live-tested 2026-07-21 with the
+			// director on (a real finale, infected constantly around):
+			// soldiers never made progress toward their post at all, only
+			// resuming "once it calmed down," effectively never during an
+			// actual firefight. Native combat AI keeps fighting regardless
+			// of a move order in flight (this addon's whole design already
+			// leaves aiming/shooting entirely to native AI - see this
+			// function's own top-level comments), so skipping this pause
+			// during the initial walk-in just means the soldier marches to
+			// its post WHILE defending itself, instead of refusing to move
+			// until the map settles down - matching the user's explicit
+			// intent for how these soldiers are meant to behave.
+			local walkingIn = ( "cf_soldier_walkin_pending" in this ) && this.cf_soldier_walkin_pending;
+			local hazardReturn = ( "cf_soldier_hazard_return_pending" in this ) && this.cf_soldier_hazard_return_pending;
+			local prioritizeReturn = walkingIn || hazardReturn;
+			if ( NetProps.GetPropInt( self, "m_hasVisibleThreats" ) && !prioritizeReturn )
 			{
 				if ( this.cf_soldier_was_returning )
 				{
@@ -1915,15 +3364,21 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			}
 
 			local distSqr = ( self.GetOrigin() - this.cf_soldier_hold_origin ).LengthSqr();
-			local marginSqr = cf_soldier_spawner.walkback_progress_margin * cf_soldier_spawner.walkback_progress_margin;
-			if ( this.cf_soldier_return_last_distSqr >= 0 && distSqr >= this.cf_soldier_return_last_distSqr - marginSqr )
-				this.cf_soldier_return_stall_ticks++;
-			else
-				this.cf_soldier_return_stall_ticks = 0;
-			this.cf_soldier_return_last_distSqr = distSqr;
 
-			if ( this.cf_soldier_return_stall_ticks >= cf_soldier_spawner.walkback_stall_ticks )
+			// A jump this large can't be real combat knockback - see
+			// walkback_teleport_distance's own comment. Skip the walk
+			// attempt entirely and go straight home instead of trying to
+			// path a multi-thousand-unit "recovery."
+			local teleportThresholdSqr = cf_soldier_spawner.walkback_teleport_distance * cf_soldier_spawner.walkback_teleport_distance;
+			// Never interrupt a Tank/Charger launch or a long fall. Once the
+			// soldier lands and remains standing for 0.75s, this fallback becomes
+			// eligible again and still prevents genuine cross-map stranding.
+			if ( distSqr > teleportThresholdSqr && canTeleportHome )
 			{
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GROUNDDEBUG] entIndex=" + self.GetEntityIndex()
+					+ " displaced " + sqrt( distSqr ).tointeger() + " units (beyond " + cf_soldier_spawner.walkback_teleport_distance
+					+ ") - teleporting home instantly instead of walking: currentOrigin=" + self.GetOrigin()
+					+ " -> holdOrigin=" + this.cf_soldier_hold_origin );
 				self.SetOrigin( this.cf_soldier_hold_origin );
 				NetProps.SetPropVector( self, "m_vecAbsVelocity", Vector() );
 				self.SetVelocity( Vector( 0, 0, 0 ) );
@@ -1934,12 +3389,180 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				return 0.2;
 			}
 
+			local marginSqr = cf_soldier_spawner.walkback_progress_margin * cf_soldier_spawner.walkback_progress_margin;
+			if ( this.cf_soldier_return_last_distSqr >= 0 && distSqr >= this.cf_soldier_return_last_distSqr - marginSqr )
+				this.cf_soldier_return_stall_ticks++;
+			else
+				this.cf_soldier_return_stall_ticks = 0;
+			this.cf_soldier_return_last_distSqr = distSqr;
+
+			local isWalkingIn = ( "cf_soldier_walkin_pending" in this ) && this.cf_soldier_walkin_pending;
+			local isPatientWalkIn = isWalkingIn && ( "cf_soldier_walkin_patient" in this ) && this.cf_soldier_walkin_patient;
+
+			local stallTicksThreshold = ( isWalkingIn && !isPatientWalkIn )
+				? cf_soldier_spawner.walkback_stall_ticks_initial_walkin
+				: cf_soldier_spawner.walkback_stall_ticks;
+			// A matured stall counter is only permission to teleport after native
+			// physics and recovery have also reached a stable standing state.
+			if ( this.cf_soldier_return_stall_ticks >= stallTicksThreshold && canTeleportHome )
+			{
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GROUNDDEBUG] entIndex=" + self.GetEntityIndex()
+					+ " walk-back STALLED, teleporting: currentOrigin=" + self.GetOrigin()
+					+ " -> holdOrigin=" + this.cf_soldier_hold_origin );
+				self.SetOrigin( this.cf_soldier_hold_origin );
+				NetProps.SetPropVector( self, "m_vecAbsVelocity", Vector() );
+				self.SetVelocity( Vector( 0, 0, 0 ) );
+				CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = self } );
+				this.cf_soldier_was_returning = false;
+				this.cf_soldier_return_last_distSqr = -1.0;
+				this.cf_soldier_return_stall_ticks = 0;
+				return 0.2;
+			}
+
+			// REVERTED 2026-07-21, same session: the "issue the move order
+			// only once" change above was live-tested and made things
+			// worse, not better - soldiers now stopped moving entirely
+			// partway through a walk (Hard Rain milltown escape) and, after
+			// arriving via a stall-teleport, wandered off their post
+			// instead of settling (Blood Harvest). The theory that a fresh
+			// move order every tick was cancelling in-progress jumps did not
+			// hold up - whatever native behavior (combat AI reacting to
+			// infected, a partially-consumed move order, etc.) can divert a
+			// soldier mid-walk, continuously re-affirming the destination
+			// every tick was actually load-bearing for keeping it committed
+			// to walking at all, not the cause of the jump problem. Back to
+			// re-issuing CommandABot(BOT_CMD_MOVE) every tick while off-post,
+			// exactly as before this session's change - the jump-across-a-
+			// gap issue (Hard Rain's boat) remains unsolved, not a regression
+			// to chase again with this same theory.
+			if ( !this.cf_soldier_was_returning )
+			{
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GROUNDDEBUG] entIndex=" + self.GetEntityIndex()
+					+ " walk-back STARTED: currentOrigin=" + self.GetOrigin()
+					+ " -> holdOrigin=" + this.cf_soldier_hold_origin );
+			}
+
+			// v1.2.1: user-reported stutter-stepping (stop-and-go instead of
+			// a continuous walk) - see walkback_move_reissue_interval's own
+			// comment for the full reasoning. Still always issues on the
+			// very first tick of a walk-back (this.cf_soldier_was_returning
+			// still false here), matching the every-tick behavior's own
+			// "load-bearing for keeping it committed to walking at all"
+			// finding above - only the REPEAT re-issues while already
+			// walking are throttled, never the initial one.
+			local shouldIssueMove = !this.cf_soldier_was_returning
+				|| ( now - this.cf_soldier_last_move_issue_time ) >= cf_soldier_spawner.walkback_move_reissue_interval;
+
 			this.cf_soldier_was_returning = true;
-			CommandABot( { cmd = DirectorScript.BOT_CMD_MOVE, pos = this.cf_soldier_hold_origin, bot = self } );
+			if ( shouldIssueMove )
+			{
+				CommandABot( { cmd = DirectorScript.BOT_CMD_MOVE, pos = this.cf_soldier_hold_origin, bot = self } );
+				this.cf_soldier_last_move_issue_time = now;
+			}
 			return 0.2;
 		}
 
-		AddThinkToEnt( player, "CFSoldierGuardThink" );
+		if ( !deferThink )
+			AddThinkToEnt( player, "CFSoldierGuardThink" );
+	},
+
+	// The overhead survivor label is driven by survivor-character presentation,
+	// independently of whether the player model itself is drawable. Clear that
+	// identity during the same bot-only conversion window as EF_NODRAW. Keep the
+	// current team untouched: team transitions can initialize unwanted survivor
+	// AI behavior, and are not needed to remove the Bill/Francis/Zoey/Louis label.
+	function SuppressSpawnedBotNameplate( player, spawnData )
+	{
+		if ( player == null || !player.IsValid() || !IsPlayerABot( player ) || spawnData == null )
+			return;
+		if ( !player.ValidateScriptScope() )
+			return;
+
+		local scope = player.GetScriptScope();
+		if ( "cf_soldier_spawn_previous_character" in scope )
+			return;
+
+		scope.rawset( "cf_soldier_spawn_previous_character",
+			NetProps.GetPropInt( player, "m_survivorCharacter" ) );
+		scope.rawset( "cf_soldier_spawn_previous_glow",
+			NetProps.GetPropInt( player, "m_bSurvivorGlowEnabled" ) );
+		NetProps.SetPropInt( player, "m_survivorCharacter", 8 );
+		NetProps.SetPropInt( player, "m_bSurvivorGlowEnabled", 0 );
+	},
+
+	// Core v2.9.5 / standalone v1.3.2 stable: info_l4d1_survivor_spawn creates a stock
+	// Bill/Francis/Zoey/Louis bot before SetupSoldier can apply the soldier
+	// model, name, weapon, team, and position. Hide only that newly confirmed
+	// BOT during the existing ~0.1-second setup window so clients never render
+	// the conversion identity. EF_NODRAW is intentionally short-lived here on
+	// a brand-new entity; it is not the old multi-second defib-animation hiding
+	// technique that discarded useful interpolation history.
+	function ConcealSpawnedBot( player, spawnData )
+	{
+		if ( player == null || !player.IsValid() || !IsPlayerABot( player ) || spawnData == null )
+			return;
+		if ( !player.ValidateScriptScope() )
+			return;
+
+		local EF_NODRAW = 32;
+		local effects = NetProps.GetPropInt( player, "m_fEffects" );
+		local scope = player.GetScriptScope();
+		scope.rawset( "cf_soldier_spawn_conceal_id", spawnData.id );
+		scope.rawset( "cf_soldier_spawn_added_nodraw", ( effects & EF_NODRAW ) == 0 );
+		cf_soldier_spawner.SuppressSpawnedBotNameplate( player, spawnData );
+		if ( ( effects & EF_NODRAW ) == 0 )
+			NetProps.SetPropInt( player, "m_fEffects", effects | EF_NODRAW );
+
+		// Setup normally reveals at ~0.1s. This independent guard makes an
+		// interrupted queue/setup self-healing instead of leaving an invisible
+		// survivor entity behind indefinitely.
+		EntFire( "worldspawn", "RunScriptCode",
+			"cf_soldier_spawner.RevealSpawnedBotByUserId(" + player.GetPlayerUserId()
+			+ "," + spawnData.id + ")", 0.5 );
+	},
+
+	function RevealSpawnedBot( player, spawnId = null, restorePresentation = false )
+	{
+		if ( player == null || !player.IsValid() || !player.ValidateScriptScope() )
+			return;
+
+		local scope = player.GetScriptScope();
+		if ( !( "cf_soldier_spawn_conceal_id" in scope ) )
+			return;
+		if ( spawnId != null && scope["cf_soldier_spawn_conceal_id"] != spawnId )
+			return;
+
+		// Normal setup has already finalized character 8/glow 0, so it only
+		// clears the saved values. Failure paths opt in to restoring the native
+		// survivor presentation before making the entity visible again.
+		if ( restorePresentation )
+		{
+			if ( "cf_soldier_spawn_previous_character" in scope )
+				NetProps.SetPropInt( player, "m_survivorCharacter", scope["cf_soldier_spawn_previous_character"] );
+			if ( "cf_soldier_spawn_previous_glow" in scope )
+				NetProps.SetPropInt( player, "m_bSurvivorGlowEnabled", scope["cf_soldier_spawn_previous_glow"] );
+		}
+
+		if ( ( "cf_soldier_spawn_added_nodraw" in scope )
+			&& scope["cf_soldier_spawn_added_nodraw"] )
+		{
+			local EF_NODRAW = 32;
+			local effects = NetProps.GetPropInt( player, "m_fEffects" );
+			NetProps.SetPropInt( player, "m_fEffects", effects & ~EF_NODRAW );
+		}
+
+		delete scope["cf_soldier_spawn_conceal_id"];
+		if ( "cf_soldier_spawn_added_nodraw" in scope )
+			delete scope["cf_soldier_spawn_added_nodraw"];
+		if ( "cf_soldier_spawn_previous_character" in scope )
+			delete scope["cf_soldier_spawn_previous_character"];
+		if ( "cf_soldier_spawn_previous_glow" in scope )
+			delete scope["cf_soldier_spawn_previous_glow"];
+	},
+
+	function RevealSpawnedBotByUserId( userid, spawnId )
+	{
+		cf_soldier_spawner.RevealSpawnedBot( GetPlayerFromUserID( userid ), spawnId, true );
 	},
 
 	function SetupQueuedSoldier( userid )
@@ -1959,8 +3582,10 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	function SetupSoldier( userid, spawnData )
 	{
 		local player = GetPlayerFromUserID( userid );
-		if ( player == null || !player.IsSurvivor() )
+		if ( player == null || !player.IsValid() || !player.IsSurvivor() )
 		{
+			if ( player != null && player.IsValid() )
+				cf_soldier_spawner.RevealSpawnedBot( player, spawnData.id, true );
 			local failedKey = spawnData.id.tostring();
 			if ( failedKey in cf_soldier_spawner.spawn_snapshots )
 				delete cf_soldier_spawner.spawn_snapshots[ failedKey ];
@@ -1973,6 +3598,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		// survivor entity, restore it and cancel this spawn instead.
 		if ( !IsPlayerABot( player ) )
 		{
+			cf_soldier_spawner.RevealSpawnedBot( player, spawnData.id, true );
 			cf_soldier_spawner.RestorePreSpawnPlayer( userid, spawnData, player );
 			local humanGuardKey = spawnData.id.tostring();
 			if ( humanGuardKey in cf_soldier_spawner.spawn_snapshots )
@@ -2012,10 +3638,19 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 		NetProps.SetPropInt( player, "m_bSurvivorGlowEnabled", 0 );
 		NetProps.SetPropInt( player, "m_survivorCharacter", 8 );
-		SetFakeClientConVarValue( player, "name", config.name );
+		local displayName = cf_soldier_spawner.PickSoldierDisplayName();
+		SetFakeClientConVarValue( player, "name", displayName );
 		player.SetContext( "who", "Unknown", -1 );
 		player.SetModel( config.model );
 		player.__KeyValueFromString( "targetname", "cf_spawned_" + soldierType + "_" + spawnData.id );
+		// v1.2.8: roll (or reuse, for a defib-revival replacement that must
+		// keep its original weapon - see SpawnAtPosition's forcedWeapon param
+		// and RecordDeadSoldier/SpawnManualDefibReplacement/
+		// RestoreDefibrillatedSoldier) the specific weapon this instance
+		// carries for its whole life.
+		local pickedWeapon = ( ( "weapon" in spawnData ) && spawnData.weapon != null )
+			? spawnData.weapon
+			: cf_soldier_spawner.PickWeaponForType( soldierType, config );
 		if ( player.ValidateScriptScope() )
 		{
 			local scope = player.GetScriptScope();
@@ -2023,21 +3658,35 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			scope["cf_soldier_mortal"] <- isMortal;
 			scope["cf_soldier_type"] <- soldierType;
 			scope["cf_soldier_source"] <- spawnSource;
+			scope["cf_soldier_display_name"] <- displayName;
+			scope["cf_soldier_weapon"] <- pickedWeapon;
 			scope["cf_soldier_missing_weapon_ticks"] <- 0;
 			scope["cf_soldier_removing"] <- false;
 			scope["cf_soldier_next_assist_shot"] <- 0.0;
 		}
 
-		local activeWeapon = player.GetActiveWeapon();
-		if ( activeWeapon != null && activeWeapon.IsValid() )
-		{
-			player.DropItem( activeWeapon.GetClassname() );
-			activeWeapon.Kill();
-		}
+		cf_soldier_spawner.DestroySoldierInventoryWeapons( player );
+		player.GiveItem( pickedWeapon );
+		cf_soldier_spawner.PrepareWeapon( player, pickedWeapon, config );
+		local postOrigin = ( "postOrigin" in spawnData ) ? spawnData.postOrigin : null;
+		local patientWalkIn = ( "patientWalkIn" in spawnData ) ? spawnData.patientWalkIn : false;
+		local deferThink = ( "deferThink" in spawnData ) ? spawnData.deferThink : false;
+		cf_soldier_spawner.MakeStationary( player, postOrigin, patientWalkIn, deferThink );
 
-		player.GiveItem( config.weapon );
-		cf_soldier_spawner.PrepareWeapon( player, config );
-		cf_soldier_spawner.MakeStationary( player );
+		// FinaleSpawn's vehicle-arrival crouch: some rescue vehicles (Blood
+		// Harvest's farm truck) have low clearance that even real survivors
+		// auto-crouch to fit under. Force the same duck posture for the
+		// brief window the soldier stands at/near the vehicle - released
+		// automatically once it reaches its real post, see
+		// CFSoldierGuardThink's atPost branch. Only ever set alongside
+		// postOrigin (the vehicle-arrival path); plain AutoSpawn/manual
+		// spawns never set spawnData.crouch.
+		if ( ( "crouch" in spawnData ) && spawnData.crouch && player.ValidateScriptScope() )
+		{
+			NetProps.SetPropInt( player, "m_afButtonForced",
+				NetProps.GetPropInt( player, "m_afButtonForced" ) | cf_soldier_spawner.IN_DUCK );
+			player.GetScriptScope().cf_soldier_forced_duck <- true;
+		}
 
 		if ( cf_soldier_spawner.spawned.find( player ) == null )
 			cf_soldier_spawner.spawned.append( player );
@@ -2046,15 +3695,43 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		// engine relocation without changing normal survivor movement.
 		cf_soldier_spawner.RestoreAccidentallyTeleportedSurvivors( spawnData );
 
+		// Reveal only after the soldier model, identity, position, loadout, and
+		// stationary guard are all ready. The stock survivor never contributes a
+		// rendered frame during the native-to-soldier conversion.
+		cf_soldier_spawner.RevealSpawnedBot( player, spawnData.id );
+
 		local spawnKey = spawnData.id.tostring();
 		if ( spawnKey in cf_soldier_spawner.spawn_snapshots )
 			delete cf_soldier_spawner.spawn_snapshots[ spawnKey ];
 
 		cf_soldier_spawner.spawn_busy = false;
-		printl( "[CF Finale Soldiers] Spawned soldier bot: " + config.name + "." );
+		printl( "[CF Finale Soldiers] Spawned soldier bot: " + displayName + " (" + config.name + ")." );
 	},
 
-	function SpawnAtPosition( soldierType, origin, angles, owner = null, source = "manual" )
+	// postOrigin: if given, the soldier physically spawns at origin/angles
+	// (e.g. the finale rescue vehicle's boarding spot, or - v1.2.2 - a
+	// manual-defib replacement's actual death location) but its real post is
+	// postOrigin - it walks there via the existing walk-back-to-post state
+	// machine (see MakeStationary). null (default, every non-FinaleSpawn,
+	// non-defib-revival caller) means "spawn and hold right here," unchanged
+	// from before.
+	// crouch: forces a duck posture while at origin, released on arrival at
+	// postOrigin - for a low-clearance vehicle spot (see GetVehicleAnchor).
+	// patientWalkIn: which stall-teleport timeout the postOrigin walk uses -
+	// see MakeStationary's own comment. false (default) keeps the vehicle-
+	// arrival caller's existing short timeout; the manual-defib-replacement
+	// path (v1.2.2) passes true for the same patient timeout the native
+	// defib-revival path uses.
+	// deferThink: see MakeStationary's own comment - true for the manual-
+	// defib-replacement path (v1.2.2+defibdebug), so it doesn't start
+	// walking from its raw spawn point before StartReplacementGetUp gets a
+	// chance to hide and correct it.
+	// forcedWeapon (v1.2.8): null (default) lets SetupSoldier roll a fresh
+	// weapon from the type's pool. A defib-revival replacement passes the
+	// original soldier's saved weapon here instead, so it keeps the SAME
+	// weapon it originally rolled rather than re-rolling on every death -
+	// see SpawnManualDefibReplacement.
+	function SpawnAtPosition( soldierType, origin, angles, owner = null, source = "manual", postOrigin = null, crouch = false, patientWalkIn = false, deferThink = false, forcedWeapon = null )
 	{
 		if ( cf_soldier_spawner.spawn_busy )
 		{
@@ -2078,7 +3755,12 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			character = config.character,
 			origin = origin,
 			angles = angles,
-			source = source
+			source = source,
+			postOrigin = postOrigin,
+			crouch = crouch,
+			patientWalkIn = patientWalkIn,
+			deferThink = deferThink,
+			weapon = forcedWeapon
 		};
 
 		cf_soldier_spawner.pending_spawns.append( spawnData );
@@ -2169,7 +3851,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		}
 
 		if ( spawnMethod == "admin" )
-			printl( "[CF Soldier Spawner][ADMINDEBUG] 3_firing_spawnsurvivor requestedCharacter=" + spawnCharacter
+			cf_soldier_spawner.DebugLog( "[CF Soldier Spawner][ADMINDEBUG] 3_firing_spawnsurvivor requestedCharacter=" + spawnCharacter
 				+ " spawnerOrigin=" + spawnerOrigin + " spawnerAngles=" + spawnerAngles );
 		DoEntFire( "!self", "SpawnSurvivor", "", 0, null, spawner );
 		DoEntFire( "!self", "Kill", "", 0.1, null, spawner );
@@ -2178,7 +3860,11 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.ExpireSpawn(" + spawnData.id + ")", 2.0 );
 	},
 
-	function SpawnFromOwner( owner, soldierType = "rifle" )
+	// forcedWeapon (v1.2.8): null (default) rolls a random weapon from the
+	// type's pool, same as before. A specific weapon classname spawns that
+	// exact weapon instead - used by the textmenu's per-class weapon-choice
+	// submenus (see cf_textmenu.nut's "spawnweapon" command).
+	function SpawnFromOwner( owner, soldierType = "rifle", forcedWeapon = null )
 	{
 		if ( owner == null || !owner.IsSurvivor() || owner.IsDead() || owner.IsDying() )
 		{
@@ -2186,12 +3872,12 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			return;
 		}
 
-		cf_soldier_spawner.SpawnAtPosition( soldierType, cf_soldier_spawner.GetForwardSpawnOrigin( owner ), owner.GetAngles(), owner );
+		cf_soldier_spawner.SpawnAtPosition( soldierType, cf_soldier_spawner.GetForwardSpawnOrigin( owner ), owner.GetAngles(), owner, "manual", null, false, false, false, forcedWeapon );
 	},
 
-	function Spawn( soldierType = "rifle" )
+	function Spawn( soldierType = "rifle", forcedWeapon = null )
 	{
-		cf_soldier_spawner.SpawnFromOwner( cf_soldier_spawner.GetSpawnOwner(), soldierType );
+		cf_soldier_spawner.SpawnFromOwner( cf_soldier_spawner.GetSpawnOwner(), soldierType, forcedWeapon );
 	},
 
 	function CleanupSoldier( soldier )
@@ -2204,9 +3890,11 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		// move, rename, re-team, or kill a real player.
 		if ( !IsPlayerABot( soldier ) )
 		{
-			printl( "[CF Finale Soldiers][DEBUG] CleanupSoldier refused a human-controlled entity." );
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CleanupSoldier refused a human-controlled entity." );
 			return;
 		}
+
+		cf_soldier_spawner.DestroySoldierInventoryWeapons( soldier );
 
 		// Defensive: a soldier can be force-removed (mark removal, ammo
 		// depletion, round cleanup) while a real player happens to be mid
@@ -2245,6 +3933,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		if ( soldier.ValidateScriptScope() )
 		{
 			local scope = soldier.GetScriptScope();
+			cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
 			if ( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] )
 				scope["cf_soldier_mortal"] = false;
 		}
@@ -2303,7 +3992,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		return "manual";
 	},
 
-	// !cfremove: only clears manually spawned soldiers (!cfrifle/!cfsniper/!cfmg).
+	// !cfremove: only clears manually spawned soldiers (!cfrifle/!cfsniper/!cfmg/!cfshotgun).
 	// Autospawned soldiers are left alone - remove those with !cfmarkremove instead.
 	function RemoveAll()
 	{
@@ -2365,7 +4054,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				local scope = soldier.GetScriptScope();
 				if ( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] )
 				{
-					printl( "[CF Finale Soldiers][DEBUG] RemoveAllBySource: leaving dead mortal soldier entIndex=" + soldier.GetEntityIndex() + " untouched (corpse deletion mid-finale is unsafe)." );
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] RemoveAllBySource: leaving dead mortal soldier entIndex=" + soldier.GetEntityIndex() + " untouched (corpse deletion mid-finale is unsafe)." );
 					cf_soldier_spawner.spawned.remove( i );
 					continue;
 				}
@@ -2395,13 +4084,13 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// entity itself and survives a script reload even though this table does not.
 	function CleanupAllSpawned()
 	{
-		printl( "[CF Finale Soldiers][DEBUG] CleanupAllSpawned: " + cf_soldier_spawner.spawned.len() + " tracked entry(ies)." );
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CleanupAllSpawned: " + cf_soldier_spawner.spawned.len() + " tracked entry(ies)." );
 
 		for ( local i = cf_soldier_spawner.spawned.len() - 1; i >= 0; i-- )
 		{
 			local soldier = cf_soldier_spawner.spawned[i];
 			local valid = ( soldier != null && soldier.IsValid() );
-			printl( "[CF Finale Soldiers][DEBUG]   [" + i + "] valid=" + valid
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG]   [" + i + "] valid=" + valid
 				+ ( valid ? ( " entIndex=" + soldier.GetEntityIndex() + " origin=" + soldier.GetOrigin() ) : "" ) );
 
 			if ( valid )
@@ -2424,7 +4113,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		}
 
 		if ( orphanCount > 0 )
-			printl( "[CF Finale Soldiers][DEBUG] CleanupAllSpawned: also found " + orphanCount + " orphaned soldier(s) via entity script scope (survived a script reload)." );
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CleanupAllSpawned: also found " + orphanCount + " orphaned soldier(s) via entity script scope (survived a script reload)." );
 
 		cf_soldier_spawner.ResetSpawnState();
 		// Genuine round boundary (called from cf_autospawn.nut's
@@ -2558,6 +4247,605 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			&& p.z >= mins.z - pad && p.z <= maxs.z + pad;
 	},
 
+	// Diagnostic-only, kept around from the earlier trigger-based progression
+	// investigation - still useful for eyeballing exactly what's nearby (and,
+	// for trigger_multiple, its m_iEntireTeam/m_bAllowIncapTouch flags and who's
+	// standing inside) when a new map's progression gate needs identifying.
+	// func_button/prop_dynamic (real point entities) are distance-filtered;
+	// trigger_multiple is reported map-wide since its GetOrigin() is commonly
+	// (0,0,0) for a brush entity regardless of where the brush actually sits.
+	function DebugNearbyTriggers( owner )
+	{
+		if ( owner == null || !owner.IsValid() )
+			return;
+		if ( !cf_soldier_spawner.debug_enabled )
+		{
+			cf_soldier_spawner.Print( "Debug logs are OFF. Use !cfdebug on before !cfdebugnearby." );
+			return;
+		}
+
+		local origin = owner.GetOrigin();
+		local RANGE = 800;
+		local rangeSqr = RANGE * RANGE;
+		local found = 0;
+
+		foreach ( classname in [ "func_button", "prop_dynamic" ] )
+		{
+			for ( local ent; ent = Entities.FindByClassname( ent, classname ); )
+			{
+				try
+				{
+					if ( ent == null || !ent.IsValid() )
+						continue;
+					if ( ( ent.GetOrigin() - origin ).LengthSqr() > rangeSqr )
+						continue;
+
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUGNEARBY] classname=" + classname + " name=\"" + ent.GetName() + "\" origin=" + ent.GetOrigin() );
+					found++;
+				}
+				catch ( error )
+				{
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUGNEARBY] error inspecting a " + classname + ": " + error );
+				}
+			}
+		}
+
+		for ( local trigger; trigger = Entities.FindByClassname( trigger, "trigger_multiple" ); )
+		{
+			try
+			{
+				if ( trigger == null || !trigger.IsValid() )
+					continue;
+
+				local entireTeam = -1;
+				local allowIncapTouch = -1;
+				try
+				{
+					entireTeam = NetProps.GetPropInt( trigger, "m_iEntireTeam" );
+					allowIncapTouch = NetProps.GetPropInt( trigger, "m_bAllowIncapTouch" );
+				}
+				catch ( propError ) {}
+
+				local ownerInside = false;
+				try
+				{
+					ownerInside = cf_soldier_spawner.IsInsideTriggerBounds( trigger, owner, 24 );
+				}
+				catch ( boundsError ) {}
+
+				local soldiersInside = 0;
+				local soldiersOutside = 0;
+				foreach ( soldier in cf_soldier_spawner.spawned )
+				{
+					if ( soldier == null || !soldier.IsValid() || soldier.IsDead() )
+						continue;
+					try
+					{
+						if ( cf_soldier_spawner.IsInsideTriggerBounds( trigger, soldier, 24 ) )
+							soldiersInside++;
+						else
+							soldiersOutside++;
+					}
+					catch ( soldierBoundsError ) {}
+				}
+
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUGNEARBY] classname=trigger_multiple name=\"" + trigger.GetName()
+					+ "\" origin=" + trigger.GetOrigin() + " m_iEntireTeam=" + entireTeam + " m_bAllowIncapTouch=" + allowIncapTouch
+					+ " callerInside=" + ownerInside + " liveSoldiersInside=" + soldiersInside + " liveSoldiersOutside=" + soldiersOutside );
+				found++;
+			}
+			catch ( error )
+			{
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUGNEARBY] error inspecting a trigger_multiple: " + error );
+			}
+		}
+
+		cf_soldier_spawner.Print( "cfdebugnearby: logged " + found + " func_button/prop_dynamic (within " + RANGE + " units) + trigger_multiple (map-wide) entities to console." );
+	},
+
+	// True only for actual, CONSCIOUS survivor players/bots, never one of
+	// this addon's stationary soldiers. Kept separate from IsSurvivor()
+	// because team-4 soldiers still report as survivor entities under the
+	// hood. Also excludes an incapacitated survivor, same as dead - applied
+	// here for consistency with the identical fix in AreAllRealSurvivorsAboard
+	// (same underlying native m_iEntireTeam mechanic): user-confirmed live
+	// that vanilla L4D2 does not wait for an incapacitated straggler to
+	// board/die before a whole-team check passes, and an incapacitated
+	// survivor can't press a button or walk through a gate anyway, so
+	// excluding them here can't wrongly skip a genuinely progression-
+	// relevant conscious survivor.
+	function IsRealProgressionSurvivor( player )
+	{
+		if ( player == null || !player.IsValid() || player.IsDead() || player.IsIncapacitated() )
+			return false;
+		if ( NetProps.GetPropInt( player, "m_iTeamNum" ) != 2 )
+			return false;
+		if ( player.ValidateScriptScope() && ( "cf_soldier_bot" in player.GetScriptScope() ) )
+			return false;
+		return true;
+	},
+
+	function ResetProgressionBypass()
+	{
+		cf_soldier_spawner.progression_bypass_until = 0.0;
+		cf_soldier_spawner.progression_bypass_reason = "";
+		cf_soldier_spawner.progression_bypass_reason_since = 0.0;
+		cf_soldier_spawner.progression_scan_next = 0.0;
+		cf_soldier_spawner.progression_hook_scan_next = 0.0;
+		cf_soldier_spawner.progression_finale_started = false;
+		cf_soldier_spawner.progression_vehicle_ready = false;
+	},
+
+	function IsProgressionBypassActive()
+	{
+		return cf_soldier_spawner.mortal_mode
+			&& Time() < cf_soldier_spawner.progression_bypass_until;
+	},
+
+	// Apply the temporary team-4 state immediately instead of waiting for each
+	// soldier's next guard tick. The per-soldier cf_soldier_mortal flag is NOT
+	// changed, so normal team 2 vulnerability returns automatically afterward.
+	function ApplyProgressionBypassTeamNow()
+	{
+		for ( local soldier; soldier = Entities.FindByClassname( soldier, "player" ); )
+		{
+			if ( soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier ) || soldier.IsDead() )
+				continue;
+			if ( !soldier.ValidateScriptScope() )
+				continue;
+
+			local scope = soldier.GetScriptScope();
+			if ( !( "cf_soldier_bot" in scope ) )
+				continue;
+			if ( !( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] ) )
+				continue;
+
+			// Preserve the existing safety behavior: team-changing a downed soldier
+			// can strand it, and changing teams during an active pin makes the
+			// attacker unable to finish the fight naturally.
+			if ( soldier.IsIncapacitated() || cf_soldier_spawner.GetPinnedAttacker( soldier ) != null )
+				continue;
+
+			NetProps.SetPropInt( soldier, "m_iTeamNum", 4 );
+			NetProps.SetPropInt( soldier, "m_iInitialTeamNum", 4 );
+		}
+	},
+
+	function ArmProgressionBypass( reason, duration )
+	{
+		if ( !cf_soldier_spawner.mortal_mode || !cf_soldier_spawner.HasLiveMortalSoldiers() )
+			return false;
+
+		local now = Time();
+		local wasActive = now < cf_soldier_spawner.progression_bypass_until;
+
+		// A genuinely NEW reason always starts a fresh continuous-arm timer.
+		// A same-reason recurrence only counts as "new" if the gap since
+		// the window last expired is itself bigger than the whole cap -
+		// i.e. a real, much-later re-occurrence (player left and came back),
+		// not the same lingering presence. Deliberately does NOT reset just
+		// because wasActive is momentarily false: live-confirmed 2026-07-23
+		// this was the actual bug - a short-lived reason (the 0.35s finale-
+		// radio-proximity grace) is close enough to this addon's own
+		// 0.1-0.25s poll interval that ordinary scheduling jitter can let
+		// the window lapse by a hair between polls, which read as "a brand
+		// new occurrence" every single time and reset the cap timer before
+		// it could ever reach 3 seconds - the cap never actually engaged for
+		// that specific reason, exactly the one seen repeating indefinitely
+		// in a live console.log.
+		if ( cf_soldier_spawner.progression_bypass_reason != reason
+			|| ( !wasActive && ( now - cf_soldier_spawner.progression_bypass_until ) > cf_soldier_spawner.progression_bypass_max_continuous ) )
+			cf_soldier_spawner.progression_bypass_reason_since = now;
+
+		// Hard ceiling: once the SAME reason has been continuously re-
+		// arming for longer than any legitimate interaction should ever
+		// take, stop granting further extensions and let the window lapse
+		// on its own - a player lingering near an already-used radio/
+		// button/entire-team trigger should not keep a mortal soldier
+		// permanently immortal. This only blocks NEW extensions; a window
+		// already granted still runs out normally rather than being cut
+		// short mid-flight.
+		if ( now - cf_soldier_spawner.progression_bypass_reason_since > cf_soldier_spawner.progression_bypass_max_continuous )
+			return false;
+
+		local newUntil = now + duration;
+		if ( newUntil > cf_soldier_spawner.progression_bypass_until )
+			cf_soldier_spawner.progression_bypass_until = newUntil;
+
+		if ( !wasActive || cf_soldier_spawner.progression_bypass_reason != reason )
+		{
+			cf_soldier_spawner.progression_bypass_reason = reason;
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] progression bypass active: " + reason
+				+ " - eligible mortal soldiers temporarily moved to team 4." );
+		}
+
+		cf_soldier_spawner.ApplyProgressionBypassTeamNow();
+		return true;
+	},
+
+	function GetProgressionEntityName( entity )
+	{
+		if ( entity == null || !entity.IsValid() )
+			return "";
+		try
+		{
+			return NetProps.GetPropString( entity, "m_iName" ).tolower();
+		}
+		catch ( error ) {}
+		return "";
+	},
+
+	// Direct button/finale classes are always considered progression uses.
+	// Generic props/doors are included only when their targetname strongly
+	// suggests a map event, avoiding immortality flicker on ordinary pickups.
+	function IsLikelyProgressionUseEntity( entity, classnameHint = null )
+	{
+		local classname = classnameHint;
+		if ( classname == null || classname == "" )
+		{
+			if ( entity == null || !entity.IsValid() )
+				return false;
+			classname = entity.GetClassname();
+		}
+		classname = classname.tolower();
+
+		if ( classname == "trigger_finale"
+			|| classname == "func_button"
+			|| classname == "func_button_timed"
+			|| classname == "point_script_use_target"
+			|| classname == "momentary_rot_button" )
+			return true;
+
+		local name = cf_soldier_spawner.GetProgressionEntityName( entity );
+		if ( name == "" )
+			return false;
+
+		local possibleMapControl = classname == "prop_dynamic"
+			|| classname == "prop_dynamic_override"
+			|| classname == "prop_physics"
+			|| classname == "prop_door_rotating"
+			|| classname == "func_door"
+			|| classname == "func_door_rotating"
+			|| classname == "func_movelinear";
+		if ( !possibleMapControl )
+			return false;
+
+		local keywords = [
+			"radio", "finale", "button", "switch", "lever", "gate",
+			"bridge", "door", "lift", "elevator", "generator", "crane",
+			"event", "panic", "escape", "rescue"
+		];
+		foreach ( keyword in keywords )
+		{
+			if ( name.find( keyword ) != null )
+				return true;
+		}
+		return false;
+	},
+
+	function HandleProgressionUseEvent( params, isActualUse )
+	{
+		if ( !( "targetid" in params ) )
+			return;
+
+		if ( isActualUse && ( "userid" in params ) )
+		{
+			local user = GetPlayerFromUserID( params["userid"] );
+			if ( !cf_soldier_spawner.IsRealProgressionSurvivor( user ) )
+				return;
+		}
+
+		local target = null;
+		try { target = EntIndexToHScript( params["targetid"] ); }
+		catch ( error ) { return; }
+		if ( target == null || !target.IsValid() )
+			return;
+
+		local classname = ( "classname" in params ) ? params["classname"] : target.GetClassname();
+		if ( !cf_soldier_spawner.IsLikelyProgressionUseEntity( target, classname ) )
+			return;
+
+		// Once the finale has already started, using its radio/props should not
+		// make the soldiers immortal during the actual holdout fight.
+		if ( cf_soldier_spawner.progression_finale_started && classname.tolower() == "trigger_finale" )
+			return;
+
+		local label = isActualUse ? "survivor used " : "survivor targeted ";
+		cf_soldier_spawner.ArmProgressionBypass(
+			label + classname,
+			isActualUse ? cf_soldier_spawner.progression_use_grace : 0.6 );
+
+		// An ACTUAL +use on a trigger_finale IS the finale starting - latch
+		// that here as a fallback for the OnGameEvent_finale_start signal.
+		// Live-confirmed 2026-07-23 on The Parish bridge (c5m5, a gauntlet
+		// finale): the native finale_start game event never fired (console
+		// showed "Initiating Gauntlet" and the escape genuinely began, yet
+		// the "real survivor near finale radio" proximity pre-arm kept
+		// flooding indefinitely afterward), so progression_finale_started
+		// stayed false and the pre-arm never shut off. Because the soldier
+		// spawns in the safehouse right next to the radio, "near the
+		// soldier" == "near the radio" == perpetual re-arming, which the
+		// continuous-arm cap then turned into a visible immortal/mortal
+		// flicker every few seconds. This latch stops the proximity pre-arm
+		// (gated behind !progression_finale_started in UpdateProgressionBypass)
+		// the moment the finale is actually triggered - the arming above
+		// still fired for THIS use, so triggering itself is never blocked;
+		// only the post-trigger perpetual re-arm is. Deliberately keyed on a
+		// real +use (isActualUse), not the mere aim-hint use_target, so
+		// merely looking at the radio can't prematurely disable the pre-arm.
+		if ( isActualUse && classname.tolower() == "trigger_finale" )
+		{
+			cf_soldier_spawner.progression_finale_started = true;
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] progression: trigger_finale used - latching finale-started (native finale_start may not fire on gauntlet finales); radio-proximity pre-arm now disabled." );
+		}
+	},
+
+	function IsAnyRealSurvivorNearFinaleRadio()
+	{
+		local maxSqr = cf_soldier_spawner.progression_finale_near_distance
+			* cf_soldier_spawner.progression_finale_near_distance;
+
+		for ( local finale; finale = Entities.FindByClassname( finale, "trigger_finale" ); )
+		{
+			for ( local player; player = Entities.FindByClassname( player, "player" ); )
+			{
+				if ( !cf_soldier_spawner.IsRealProgressionSurvivor( player ) )
+					continue;
+				if ( ( player.GetOrigin() - finale.GetOrigin() ).LengthSqr() <= maxSqr )
+					return true;
+			}
+		}
+		return false;
+	},
+
+	function AreAllRealSurvivorsInsideProgressionTrigger( trigger )
+	{
+		local foundRealSurvivor = false;
+		for ( local player; player = Entities.FindByClassname( player, "player" ); )
+		{
+			if ( !cf_soldier_spawner.IsRealProgressionSurvivor( player ) )
+				continue;
+
+			foundRealSurvivor = true;
+			if ( !cf_soldier_spawner.IsInsideTriggerBounds( trigger, player, 24 ) )
+				return false;
+		}
+		return foundRealSurvivor;
+	},
+
+	function HasEligibleMortalSoldierOutsideTrigger( trigger )
+	{
+		for ( local soldier; soldier = Entities.FindByClassname( soldier, "player" ); )
+		{
+			if ( soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier ) || soldier.IsDead() )
+				continue;
+			if ( !soldier.ValidateScriptScope() )
+				continue;
+
+			local scope = soldier.GetScriptScope();
+			if ( !( "cf_soldier_bot" in scope ) )
+				continue;
+			if ( !( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] ) )
+				continue;
+			if ( soldier.IsIncapacitated() || cf_soldier_spawner.GetPinnedAttacker( soldier ) != null )
+				continue;
+
+			if ( !cf_soldier_spawner.IsInsideTriggerBounds( trigger, soldier, 24 ) )
+				return true;
+		}
+		return false;
+	},
+
+	// 2026-07-24: info_changelevel added, live-reported bug. Everything
+	// above this point (round resolution, finale boarding, generic
+	// trigger_multiple/trigger_once gates - radios, bridges, gates) only
+	// ever covered the FINALE side of progression. The much more common
+	// case - an ordinary END-OF-CHAPTER safe room, not a finale - was never
+	// touched at all: user-reported that with Mortal Soldiers on and a
+	// soldier still alive, reaching an ordinary safehouse and closing the
+	// door does not advance to the next map. Root cause confirmed against
+	// Valve's own mapping docs: an ordinary chapter transition is NOT built
+	// on trigger_multiple/trigger_once at all - it's a completely separate
+	// entity classname, info_changelevel, and the native engine check is
+	// "every survivor standing inside this brush, checkpoint door closed."
+	// A stationary mortal soldier (locked to its post by MakeStationary,
+	// same reason it can never walk into the finale rescue vehicle either)
+	// permanently fails that native "every survivor inside" check the exact
+	// same way an unconverted mortal soldier permanently failed the finale
+	// boarding check before that fix existed - except every one of this
+	// addon's existing progression scans only ever looked at
+	// trigger_multiple/trigger_once, so info_changelevel was silently
+	// invisible to all of them until now.
+	//
+	// info_changelevel has no m_iEntireTeam property to gate on (unlike the
+	// generic trigger_multiple/trigger_once case) - by definition every
+	// info_changelevel on the map already IS a whole-team requirement, so it
+	// is scanned unconditionally instead (requiresEntireTeamFlag = false).
+	// m_bDisabled is also skipped for it below for the same reason true of
+	// m_iEntireTeam: not meaningfully applicable to this classname, and a
+	// failed property read must never silently exclude it the way it
+	// correctly does for an ordinary optional trigger.
+	function FindBlockingEntireTeamTrigger()
+	{
+		// Finale rescue boarding already has its own safer permanent conversion
+		// path in cf_autospawn. Never compete with it once the vehicle is ready.
+		if ( cf_soldier_spawner.progression_vehicle_ready )
+			return null;
+
+		local triggerClasses = [
+			{ classname = "trigger_multiple", requiresEntireTeamFlag = true },
+			{ classname = "trigger_once", requiresEntireTeamFlag = true },
+			{ classname = "info_changelevel", requiresEntireTeamFlag = false }
+		];
+		foreach ( entry in triggerClasses )
+		{
+			for ( local trigger; trigger = Entities.FindByClassname( trigger, entry.classname ); )
+			{
+				if ( entry.requiresEntireTeamFlag )
+				{
+					try
+					{
+						if ( NetProps.GetPropInt( trigger, "m_iEntireTeam" ) != 2 )
+							continue;
+					}
+					catch ( error )
+					{
+						continue;
+					}
+
+					// m_bDisabled is not exposed consistently on every trigger build.
+					// Treat a missing prop as unknown/enabled instead of discarding every
+					// otherwise-valid trigger from the generic fallback.
+					try
+					{
+						if ( NetProps.GetPropInt( trigger, "m_bDisabled" ) != 0 )
+							continue;
+					}
+					catch ( error ) {}
+				}
+
+				if ( !cf_soldier_spawner.AreAllRealSurvivorsInsideProgressionTrigger( trigger ) )
+					continue;
+				if ( !cf_soldier_spawner.HasEligibleMortalSoldierOutsideTrigger( trigger ) )
+					continue;
+				return trigger;
+			}
+		}
+		return null;
+	},
+
+
+	// Hook the earliest practical map-I/O signal for entire-team volumes. When
+	// the last real survivor enters, OnStartTouch is normally processed before
+	// the map consumes OnEntireTeamStartTouch. Moving eligible soldiers to team
+	// 4 inside this callback gives the native check the correct roster in that
+	// same interaction. The polling fallback below remains for already-touching
+	// players, unusual output order, and dynamically enabled triggers.
+	//
+	// info_changelevel included here too, same reasoning and same
+	// requiresEntireTeamFlag=false gating as FindBlockingEntireTeamTrigger's
+	// own comment above - if OnStartTouch turns out unsupported on this
+	// classname the hook attempt is harmless (ConnectOutput just never
+	// fires), and the 0.1s poll in FindBlockingEntireTeamTrigger already
+	// covers it regardless, same fallback relationship as every other
+	// trigger class here.
+	function HookProgressionEntireTeamTriggers()
+	{
+		local triggerClasses = [
+			{ classname = "trigger_multiple", requiresEntireTeamFlag = true },
+			{ classname = "trigger_once", requiresEntireTeamFlag = true },
+			{ classname = "info_changelevel", requiresEntireTeamFlag = false }
+		];
+		foreach ( entry in triggerClasses )
+		{
+			for ( local trigger; trigger = Entities.FindByClassname( trigger, entry.classname ); )
+			{
+				if ( entry.requiresEntireTeamFlag )
+				{
+					try
+					{
+						if ( NetProps.GetPropInt( trigger, "m_iEntireTeam" ) != 2 )
+							continue;
+					}
+					catch ( error )
+					{
+						continue;
+					}
+				}
+
+				if ( !trigger.ValidateScriptScope() )
+					continue;
+				local scope = trigger.GetScriptScope();
+				if ( ( "cf_progression_entireteam_hooked" in scope )
+					&& scope["cf_progression_entireteam_hooked"] )
+					continue;
+
+				scope["CFProgressionEntireTeamStartTouch"] <- function()
+				{
+					try
+					{
+						if ( cf_soldier_spawner.progression_vehicle_ready )
+							return;
+						if ( !cf_soldier_spawner.AreAllRealSurvivorsInsideProgressionTrigger( self ) )
+							return;
+						if ( !cf_soldier_spawner.HasEligibleMortalSoldierOutsideTrigger( self ) )
+							return;
+
+						cf_soldier_spawner.ArmProgressionBypass(
+							"entire-team trigger OnStartTouch",
+							cf_soldier_spawner.progression_trigger_grace );
+					}
+					catch ( error )
+					{
+						cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] progression OnStartTouch hook error: " + error );
+					}
+				}
+				trigger.ConnectOutput( "OnStartTouch", "CFProgressionEntireTeamStartTouch" );
+				scope["cf_progression_entireteam_hooked"] <- true;
+			}
+		}
+	},
+
+	// Called from every soldier guard, but globally throttled so the map scan
+	// runs only once per 0.1 seconds regardless of soldier count.
+	function UpdateProgressionBypass()
+	{
+		if ( !cf_soldier_spawner.mortal_mode )
+		{
+			cf_soldier_spawner.progression_bypass_until = 0.0;
+			return;
+		}
+
+		local now = Time();
+		if ( now >= cf_soldier_spawner.progression_hook_scan_next )
+		{
+			cf_soldier_spawner.progression_hook_scan_next = now + 5.0;
+			cf_soldier_spawner.HookProgressionEntireTeamTriggers();
+		}
+		if ( now < cf_soldier_spawner.progression_scan_next )
+			return;
+		cf_soldier_spawner.progression_scan_next = now + 0.1;
+
+		// Pre-arm before the instant +USE check. This is what makes a normal
+		// finale radio reliable even if player_use itself arrives too late in the
+		// same frame: approaching the trigger_finale has already removed the
+		// stationary soldiers from the survivor roster.
+		if ( !cf_soldier_spawner.progression_finale_started
+			&& !cf_soldier_spawner.progression_vehicle_ready
+			&& cf_soldier_spawner.IsAnyRealSurvivorNearFinaleRadio() )
+		{
+			cf_soldier_spawner.ArmProgressionBypass( "real survivor near finale radio", 0.35 );
+		}
+
+		local trigger = cf_soldier_spawner.FindBlockingEntireTeamTrigger();
+		if ( trigger == null )
+			return;
+
+		if ( !cf_soldier_spawner.ArmProgressionBypass(
+			"all real survivors inside entire-team trigger",
+			cf_soldier_spawner.progression_trigger_grace ) )
+			return;
+
+		// REMOVED 2026-07-23, live-crash: this called EntFireByHandle() to
+		// force the trigger to re-test for currently-touching entities right
+		// after the team-4 writes above, in case changing the roster while
+		// everyone's already standing inside doesn't synthesize a fresh touch
+		// edge on its own. EntFireByHandle is not a valid global function on
+		// this L4D2 VScript build ("the index 'EntFireByHandle' does not
+		// exist") - live-confirmed crashing repeatedly during L4D1 campaign
+		// radio calls specifically (the entire-team trigger_multiple path,
+		// not the func_button path L4D2 maps use), aborting the WHOLE guard-
+		// think tick early every time it fired (every ~0.1s poll for as long
+		// as the blocking condition held) - the likely real cause of the
+		// separately-reported audio stutter after triggering a finale, not
+		// just console spam. This was always a minor edge-case nicety, not
+		// core functionality - the OnStartTouch hook plus the repeated
+		// ArmProgressionBypass calls already happening every poll while the
+		// condition holds still cover the common case. Removed outright
+		// rather than gambling on another unconfirmed API for a marginal
+		// benefit.
+	},
+
 	// True while at least one alive mortal soldier exists anywhere - the
 	// entity-scope scan (not just spawned[]) for the usual script-reload
 	// reason: restarts wipe spawned[] but not real player entities.
@@ -2582,15 +4870,28 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		return false;
 	},
 
-	// True once every alive REAL survivor (team 2, not one of our soldiers)
-	// is inside the boarding trigger. An incapped survivor outside the
-	// trigger keeps this false - mirroring the engine, which also waits for
-	// an incapped straggler to either get rescued or bleed out before the
-	// vehicle can leave (m_bAllowIncapTouch is 0 on these triggers). If NO
-	// real survivor is left alive at all this returns true as well: the
-	// round is a wipe either way, and converting the soldiers to team 4
-	// then means a lone mortal soldier can't hold the failed-finale state
-	// open after the actual team is gone.
+	// True once every CONSCIOUS real survivor (team 2, not one of our
+	// soldiers) is inside the boarding trigger. Live-corrected 2026-07-23:
+	// this used to also require an incapacitated survivor to be inside the
+	// trigger (or dead) before returning true, on the assumption that the
+	// native engine itself waits for an incapacitated straggler the same
+	// way it waits for a conscious one - user-confirmed live that vanilla
+	// L4D2 does NOT wait for this: the vehicle can leave and abandon a
+	// live-but-incapacitated straggler left behind, no death required. That
+	// assumption being wrong was the actual bug behind a live-reported
+	// stuck finale: with a mortal soldier alive and standing, and one real
+	// teammate incapacitated and left behind, the vehicle correctly ignores
+	// the incapacitated teammate (matching real engine behavior) but still
+	// waits on the mortal soldier, since the engine can't tell it apart
+	// from a real survivor - and this function was refusing to convert the
+	// soldier to team 4 until the ALREADY-IGNORED straggler either boarded
+	// or died, needlessly prolonging the exact block this whole system
+	// exists to remove. Now an incapacitated real survivor is treated the
+	// same as a dead one - skipped outright, never required to be inside
+	// the trigger. If NO real survivor is left conscious/alive at all this
+	// still returns true as well: the round is a wipe either way, and
+	// converting the soldiers to team 4 then means a lone mortal soldier
+	// can't hold the failed-finale state open after the actual team is gone.
 	function AreAllRealSurvivorsAboard( trigger )
 	{
 		for ( local player; player = Entities.FindByClassname( player, "player" ); )
@@ -2599,7 +4900,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				continue;
 			if ( NetProps.GetPropInt( player, "m_iTeamNum" ) != 2 )
 				continue;
-			if ( player.IsDead() )
+			if ( player.IsDead() || player.IsIncapacitated() )
 				continue;
 			if ( player.ValidateScriptScope() && ( "cf_soldier_bot" in player.GetScriptScope() ) )
 				continue;
@@ -2608,9 +4909,68 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				return false;
 		}
 
-		// No alive real survivor outside the trigger - either everyone
-		// boarded, or nobody's left alive (wipe); convert in both cases.
+		// No conscious real survivor outside the trigger - either everyone
+		// boarded, everyone left alive is incapacitated, or nobody's left
+		// alive (wipe); convert in every case.
 		return true;
+	},
+
+	// True once every real team-2 survivor (not one of our soldiers) is
+	// either incapacitated or dead - including the case where none are alive
+	// at all (a wipe). Same headcount problem as AreAllRealSurvivorsAboard
+	// above, applied to the whole-round "is the team down" case instead of
+	// just the finale boarding check: a mortal soldier left alive and
+	// standing counts as a conscious team-2 survivor to the engine, which
+	// blocks whatever native logic depends on "is anyone still up" (e.g. the
+	// round never resolving to a wipe) for as long as that soldier keeps
+	// fighting. This only reads state - CFSoldierGuardThink is what actually
+	// converts a soldier once this returns true.
+	function AreAllRealSurvivorsDownOrDead()
+	{
+		for ( local player; player = Entities.FindByClassname( player, "player" ); )
+		{
+			if ( player == null || !player.IsValid() )
+				continue;
+			if ( NetProps.GetPropInt( player, "m_iTeamNum" ) != 2 )
+				continue;
+			if ( player.ValidateScriptScope() && ( "cf_soldier_bot" in player.GetScriptScope() ) )
+				continue;
+
+			if ( player.IsDead() )
+				continue;
+			if ( !player.IsIncapacitated() )
+				return false;
+		}
+
+		return true;
+	},
+
+	// Squared distance from `soldier` to the nearest alive real survivor
+	// (team 2, not one of our own soldiers) - null if none exist (a wipe),
+	// since there's no real-team reference point to measure against then.
+	// Used only for the mortal_distance_suspend/_resume dodge below - unlike
+	// AreAllRealSurvivorsDownOrDead this deliberately does NOT exclude
+	// incapacitated survivors, since a downed-but-alive teammate is still a
+	// real position the engine's catchup mechanic cares about.
+	function NearestRealSurvivorDistanceSqr( soldier )
+	{
+		local best = null;
+		for ( local player; player = Entities.FindByClassname( player, "player" ); )
+		{
+			if ( player == null || !player.IsValid() )
+				continue;
+			if ( NetProps.GetPropInt( player, "m_iTeamNum" ) != 2 )
+				continue;
+			if ( player.ValidateScriptScope() && ( "cf_soldier_bot" in player.GetScriptScope() ) )
+				continue;
+			if ( player.IsDead() )
+				continue;
+
+			local d = ( player.GetOrigin() - soldier.GetOrigin() ).LengthSqr();
+			if ( best == null || d < best )
+				best = d;
+		}
+		return best;
 	},
 
 	// A mortal soldier (team 2) is a real survivor, so one still alive at
@@ -2662,7 +5022,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// spawned[]. Scanning spawned[] alone would silently miss it here.
 	function ConvertLiveMortalSoldiers( reason )
 	{
-		printl( "[CF Finale Soldiers][DEBUG] converting live mortal soldiers back to immortal team 4 (" + reason + ")." );
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] converting live mortal soldiers back to immortal team 4 (" + reason + ")." );
 		local convertedCount = 0;
 
 		local ConvertMortalSoldier = function( soldier )
@@ -2672,7 +5032,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 			if ( soldier.IsDead() )
 			{
-				printl( "[CF Finale Soldiers][DEBUG]   mortal soldier entIndex=" + soldier.GetEntityIndex()
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG]   mortal soldier entIndex=" + soldier.GetEntityIndex()
 					+ " is already dead - leaving it untouched (a real team-2 death resolves its roster slot on its own)." );
 				return false;
 			}
@@ -2684,7 +5044,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			scope["cf_soldier_mortal"] <- false;
 			NetProps.SetPropInt( soldier, "m_iTeamNum", 4 );
 			NetProps.SetPropInt( soldier, "m_iInitialTeamNum", 4 );
-			printl( "[CF Finale Soldiers][DEBUG]   converted mortal soldier entIndex=" + soldier.GetEntityIndex()
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG]   converted mortal soldier entIndex=" + soldier.GetEntityIndex()
 				+ " to team 4 - off the boarding roster, keeps fighting until the normal sweep." );
 			return true;
 		}
@@ -2722,18 +5082,928 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				convertedCount++;
 		}
 
-		printl( "[CF Finale Soldiers][DEBUG] converted " + convertedCount + " live mortal soldier(s) to team 4." );
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] converted " + convertedCount + " live mortal soldier(s) to team 4." );
+	},
+
+	// Capture everything the native defibrillator path does not preserve. The
+	// hold transform is the soldier's assigned post, not its death/corpse
+	// location, so a revived soldier returns to the same mark even if it was
+	// killed while displaced by a pin or knockback.
+	function RecordDeadSoldier( userid )
+	{
+		local soldier = GetPlayerFromUserID( userid );
+		if ( soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier ) || !soldier.ValidateScriptScope() )
+			return;
+
+		local scope = soldier.GetScriptScope();
+		if ( !( "cf_soldier_bot" in scope ) )
+			return;
+		if ( !( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] ) )
+			return;
+
+		local soldierType = ( "cf_soldier_type" in scope ) ? scope["cf_soldier_type"] : "rifle";
+		if ( !( soldierType in cf_soldier_spawner.soldier_configs ) )
+			soldierType = "rifle";
+
+		local key = userid.tostring();
+		if ( key in cf_soldier_spawner.dead_soldiers )
+			delete cf_soldier_spawner.dead_soldiers[ key ];
+
+		cf_soldier_spawner.dead_soldiers[ key ] <-
+		{
+			soldier_type = soldierType,
+			// GetPlayerName() reads the entity's real underlying player name,
+			// not the SetFakeClientConVarValue override SetupSoldier applies -
+			// confirmed unreliable (live-reported 2026-07-22: "it always says
+			// rifleman no matter who died"). Each soldier's own random
+			// display name (Sgt./Cpl./Pvt. + surname, see
+			// soldier_display_names/PickSoldierDisplayName) is cached on the
+			// scope at spawn specifically so it survives a death/revival
+			// cycle intact instead of being re-rolled - fall back to the
+			// type's role name only for a soldier that somehow predates this
+			// scope key (e.g. a build without it still running mid-round).
+			display_name = ( "cf_soldier_display_name" in scope ) ? scope["cf_soldier_display_name"] : cf_soldier_spawner.soldier_configs[ soldierType ].name,
+			source = ( "cf_soldier_source" in scope ) ? scope["cf_soldier_source"] : "manual",
+			origin = ( "cf_soldier_hold_origin" in scope ) ? scope["cf_soldier_hold_origin"] : soldier.GetOrigin(),
+			angles = ( "cf_soldier_hold_angles" in scope ) ? scope["cf_soldier_hold_angles"] : soldier.GetAngles(),
+			death_origin = soldier.GetOrigin(),
+			// v1.2.8: same persistence pattern as display_name above - a
+			// revived soldier must keep the SAME weapon it originally
+			// rolled, not re-roll on every revival.
+			weapon = ( "cf_soldier_weapon" in scope ) ? scope["cf_soldier_weapon"] : cf_soldier_spawner.PickWeaponForType( soldierType, cf_soldier_spawner.soldier_configs[ soldierType ] )
+		};
+
+		// Confirmed live 2026-07-22: this DOES control the native "Your
+		// Target: X" prompt shown while aiming a defibrillator at this
+		// corpse. Kept generic ("Soldier") here specifically for the aim
+		// prompt only - saved.display_name above still independently tracks
+		// the real type-specific name (Rifleman/Marksman/Machinegunner) for
+		// everything else (chat messages, the revived replacement's actual
+		// name), so this does not affect that.
+		SetFakeClientConVarValue( soldier, "name", "Soldier" );
+
+		// A dead player entity must not keep running the stationary guard. Apart
+		// from doing pointless work, that think can move/re-team the backing
+		// entity while the corpse and native death-model state are settling.
+		AddThinkToEnt( soldier, null );
+		cf_soldier_spawner.EnsureDefibFallbackThinker();
+
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] recorded dead mortal soldier userid=" + userid
+			+ " type=" + soldierType + " for possible defibrillator restoration." );
+	},
+
+	// Returns a lower-is-better score when the recorded death position is
+	// both close enough to use a defibrillator on and inside a forgiving aim
+	// cone. The corpse lies near the floor, so score its torso rather than its
+	// exact origin; this matches where a player naturally points the paddles.
+	function ScoreManualDefibTarget( reviver, saved )
+	{
+		local deathOrigin = ( "death_origin" in saved ) ? saved.death_origin : saved.origin;
+		local center = deathOrigin + Vector( 0, 0, 24 );
+		local eyeOrigin = reviver.EyePosition();
+		local toBody = center - eyeOrigin;
+		local maxRange = cf_soldier_spawner.defib_fallback_range;
+		if ( toBody.LengthSqr() > maxRange * maxRange )
+			return null;
+
+		local forward = reviver.EyeAngles().Forward();
+		local along = toBody.x * forward.x + toBody.y * forward.y + toBody.z * forward.z;
+		if ( along < 0 )
+			return null;
+
+		local perpendicular = toBody - forward * along;
+		local tolerance = 40.0 + along * 0.25;
+		local perpendicularDistance = perpendicular.Length();
+		if ( perpendicularDistance > tolerance )
+			return null;
+
+		return perpendicularDistance / tolerance + toBody.Length() / maxRange;
+	},
+
+	function FindManualDefibTarget( reviver )
+	{
+		local bestKey = null;
+		local bestScore = null;
+
+		foreach ( key, saved in cf_soldier_spawner.dead_soldiers )
+		{
+			if ( key in cf_soldier_spawner.pending_manual_defibs )
+				continue;
+			if ( ( "native_defib_started" in saved ) && saved.native_defib_started )
+				continue;
+
+			local soldier = GetPlayerFromUserID( key.tointeger() );
+			if ( soldier == null || !soldier.IsValid() || !( soldier.IsDead() || soldier.IsDying() ) )
+				continue;
+
+			local score = cf_soldier_spawner.ScoreManualDefibTarget( reviver, saved );
+			if ( score != null && ( bestScore == null || score < bestScore ) )
+			{
+				bestScore = score;
+				bestKey = key;
+			}
+		}
+
+		return bestKey;
+	},
+
+	// FindManualDefibTarget's tight aim-cone scoring is right for deciding
+	// which corpse a hold should LOCK ONTO in the first place, but re-running
+	// that same precision check every 0.05s tick for the whole
+	// defibrillator_use_duration hold (~3s) means ordinary aim wobble can
+	// silently cancel an in-progress hold with no feedback - live-reported
+	// 2026-07-22 as "sometimes doesn't work, have to defib 2x or 3x." Native
+	// L4D2's own revive/defib doesn't require perfect stillness for its whole
+	// duration either. Used to CONTINUE (and to confirm at completion) an
+	// already-locked hold instead: same target, still dead, still in range -
+	// no aim-cone re-check.
+	function IsManualDefibHoldStillValid( reviver, targetKey )
+	{
+		if ( !( targetKey in cf_soldier_spawner.dead_soldiers ) )
+			return false;
+		if ( targetKey in cf_soldier_spawner.pending_manual_defibs )
+			return false;
+
+		local saved = cf_soldier_spawner.dead_soldiers[ targetKey ];
+		if ( ( "native_defib_started" in saved ) && saved.native_defib_started )
+			return false;
+
+		local soldier = GetPlayerFromUserID( targetKey.tointeger() );
+		if ( soldier == null || !soldier.IsValid() || !( soldier.IsDead() || soldier.IsDying() ) )
+			return false;
+
+		local deathOrigin = ( "death_origin" in saved ) ? saved.death_origin : saved.origin;
+		local maxRange = cf_soldier_spawner.defib_fallback_range;
+		return ( reviver.EyePosition() - deathOrigin ).LengthSqr() <= ( maxRange * maxRange );
+	},
+
+	function RemoveRecordedSoldierDeathModel( saved )
+	{
+		local deathOrigin = ( "death_origin" in saved ) ? saved.death_origin : saved.origin;
+		local nearest = null;
+		local nearestDistance = null;
+
+		for ( local body; body = Entities.FindByClassname( body, "survivor_death_model" ); )
+		{
+			if ( NetProps.GetPropInt( body, "m_nCharacterType" ) != 8 )
+				continue;
+
+			local distance = ( body.GetOrigin() - deathOrigin ).LengthSqr();
+			if ( nearestDistance == null || distance < nearestDistance )
+			{
+				nearest = body;
+				nearestDistance = distance;
+			}
+		}
+
+		if ( nearest != null && nearest.IsValid()
+			&& nearestDistance <= cf_soldier_spawner.defib_fallback_range * cf_soldier_spawner.defib_fallback_range )
+			nearest.Kill();
+	},
+
+	function ConsumeManualDefibrillator( reviver, weapon )
+	{
+		if ( reviver == null || !reviver.IsValid() || weapon == null || !weapon.IsValid() )
+			return;
+
+		reviver.DropItem( weapon.GetClassname() );
+		if ( weapon.IsValid() )
+			weapon.Kill();
+	},
+
+	// Native defib body selection and direct ReviveByDefib both fail for this
+	// duplicated extra-bot entity. DefibFallbackThink first requires the real
+	// primary attack to remain held for defibrillator_use_duration, allowing
+	// the engine's normal progress bar and weapon animation to finish. Only
+	// then do we recreate the soldier through the proven spawn pipeline.
+	function ManualDefibSoldier( reviver, key, heldWeapon = null )
+	{
+		if ( !( key in cf_soldier_spawner.dead_soldiers ) )
+			return false;
+		if ( key in cf_soldier_spawner.pending_manual_defibs )
+			return false;
+		if ( cf_soldier_spawner.spawn_busy )
+			return false;
+		if ( reviver == null || !reviver.IsValid() )
+			return false;
+
+		local soldier = GetPlayerFromUserID( key.tointeger() );
+		if ( soldier == null || !soldier.IsValid() || !( soldier.IsDead() || soldier.IsDying() ) || !IsPlayerABot( soldier ) )
+			return false;
+
+		local weapon = heldWeapon;
+		if ( weapon == null || !weapon.IsValid() )
+		{
+			local activeWeapon = reviver.GetActiveWeapon();
+			if ( activeWeapon != null && activeWeapon.IsValid()
+				&& activeWeapon.GetClassname() == "weapon_defibrillator" )
+				weapon = activeWeapon;
+			else
+				weapon = null; // The engine may have consumed it exactly at completion.
+		}
+		else if ( weapon.GetClassname() != "weapon_defibrillator" )
+			return false;
+
+		// Free the old dead entity's player slot BEFORE requesting a new one.
+		// Live-confirmed 2026-07-22: spawning the replacement while the old
+		// corpse still occupies a connected-player slot fails outright
+		// ("cannot create a soldier anymore") once the server is already at
+		// its maxplayers cap (e.g. 14 soldiers + 4 survivors on maxplayers
+		// 18) - there's no headroom for a 15th slot to exist even briefly.
+		// CleanupSoldier is the same, long-proven removal path this addon has
+		// always used to actually free a slot (team-4 teleport + delayed
+		// Kill) - safe to call on an already-dead entity too, since the
+		// crash class documented on CleanupSoldier's own comment is
+		// specifically about a still-ALIVE team-2 entity taking damage
+		// during its teleport window, which doesn't apply here (soldier is
+		// already confirmed dead above). Its own 0.1s Kill delay is why the
+		// actual spawn is deferred to SpawnManualDefibReplacement below
+		// instead of firing immediately in the same tick.
+		// Captured BEFORE CleanupSoldier, which teleports the corpse to team
+		// 4 as part of freeing its slot (see that call's own comment) - this
+		// is the soldier's real death location, used below (v1.2.2) so the
+		// replacement spawns here and walks back to its post instead of
+		// popping into existence already standing there.
+		local deathOrigin = soldier.GetOrigin();
+		local deathAngles = soldier.GetAngles();
+
+		local oldIndex = cf_soldier_spawner.spawned.find( soldier );
+		if ( oldIndex != null )
+			cf_soldier_spawner.spawned.remove( oldIndex );
+		cf_soldier_spawner.CleanupSoldier( soldier );
+
+		cf_soldier_spawner.pending_manual_defibs[ key ] <-
+		{
+			spawn_id = null,
+			soldier_type = null,
+			display_name = null,
+			reviver_userid = reviver.GetPlayerUserId(),
+			weapon = weapon,
+			death_origin = deathOrigin,
+			death_angles = deathAngles
+		};
+		EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.SpawnManualDefibReplacement(\"" + key + "\")", 0.2 );
+		return true;
+	},
+
+	// Runs once the old corpse's slot has genuinely had time to free (see
+	// ManualDefibSoldier's own comment on the 0.2s delay vs CleanupSoldier's
+	// 0.1s Kill) - only now is it safe to request the replacement.
+	function SpawnManualDefibReplacement( key )
+	{
+		if ( !( key in cf_soldier_spawner.pending_manual_defibs ) )
+			return;
+		if ( !( key in cf_soldier_spawner.dead_soldiers ) )
+		{
+			delete cf_soldier_spawner.pending_manual_defibs[ key ];
+			return;
+		}
+
+		local pending = cf_soldier_spawner.pending_manual_defibs[ key ];
+		local saved = cf_soldier_spawner.dead_soldiers[ key ];
+		local reviver = GetPlayerFromUserID( pending.reviver_userid );
+		if ( reviver == null || !reviver.IsValid() )
+		{
+			delete cf_soldier_spawner.pending_manual_defibs[ key ];
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] manual defib replacement cancelled - reviver disconnected before the old slot finished freeing." );
+			return;
+		}
+
+		local config = cf_soldier_spawner.soldier_configs[ cf_soldier_spawner.NormalizeType( saved.soldier_type ) ];
+		local displayName = ( "display_name" in saved ) ? saved.display_name : config.name;
+
+		// v1.2.2: spawn at the real death location (captured by
+		// ManualDefibSoldier before the old corpse was cleaned up) and walk
+		// to the actual post (saved.origin) via postOrigin, same as the
+		// native defib-revival path - instead of spawning already standing
+		// on the post directly. Falls back to saved.origin itself if the
+		// death location was somehow never captured, matching the old
+		// direct-spawn behavior exactly in that edge case.
+		// v1.2.2+defibdebug: verify-then-create, matching how every OTHER
+		// spawn in this file already works (GetForwardSpawnOrigin ground-
+		// traces a fresh point BEFORE ever spawning a soldier there - a
+		// normal !cfrifle admin spawn has never shown this bug because of
+		// exactly that). death_origin is the one spawn point in this whole
+		// file that was never verified before being used to place an
+		// entity - corrected here, before SpawnAtPosition, instead of only
+		// after the fact in StartReplacementGetUp (kept below too, as a
+		// defensive second check, but this is the real fix: the entity
+		// should never exist at an unverified position even briefly).
+		local rawSpawnOrigin = ( "death_origin" in pending ) ? pending.death_origin : saved.origin;
+		local spawnOrigin = cf_soldier_spawner.SnapDefibRevivalToGround( rawSpawnOrigin );
+		local spawnAngles = ( "death_angles" in pending ) ? pending.death_angles : saved.angles;
+
+		local beforeSpawnId = cf_soldier_spawner.spawn_count;
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] old slot freed for userid=" + key + "; spawning the replacement soldier." );
+		// v1.2.8: pass the original saved.weapon through as forcedWeapon so
+		// this replacement keeps the exact weapon it originally rolled
+		// instead of re-rolling from the pool on every revival.
+		cf_soldier_spawner.SpawnAtPosition( saved.soldier_type, spawnOrigin, spawnAngles, reviver, saved.source, saved.origin, false, true, true, ( "weapon" in saved ) ? saved.weapon : null );
+		local spawnId = cf_soldier_spawner.spawn_count;
+		if ( spawnId <= beforeSpawnId )
+		{
+			delete cf_soldier_spawner.pending_manual_defibs[ key ];
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] manual defib replacement spawn call did not queue - aborting." );
+			return;
+		}
+
+		pending.spawn_id = spawnId;
+		pending.soldier_type = cf_soldier_spawner.NormalizeType( saved.soldier_type );
+		pending.display_name = displayName;
+		EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.ConfirmReplacementDefib(" + key + ")", 0.1 );
+	},
+
+	// A live survivor's animation state machine immediately overrides a direct
+	// SetSequence call. Freeze the replacement while a non-solid visual
+	// surrogate plays the bundled Defib_Revive sequence, then reveal the live
+	// bot with a freshly deployed weapon when that sequence finishes.
+	//
+	// v1.2.3 experimental: the live bot used to be hidden by adding EF_NODRAW
+	// to m_fEffects. The captured failing walk proved its authoritative
+	// sequence/cycle, velocity, movetype, and grounded state were all healthy;
+	// only the client's rendered pose was frozen. Source removes non-visible
+	// entities from its interpolation path, so parking the live player under
+	// EF_NODRAW for the whole surrogate animation discarded the client history
+	// its later walk/climb presentation needed. Hide it with zero-alpha
+	// TransColor instead: it remains a visible/interpolated client entity while
+	// the surrogate is shown, but contributes no pixels. Preserve and restore
+	// its exact prior render mode/color so this handoff has no lasting state.
+	function StartReplacementGetUp( player )
+	{
+		if ( player == null || !player.IsValid() || !IsPlayerABot( player )
+			|| player.IsDead() || player.IsDying() || !player.ValidateScriptScope() )
+			return;
+
+		AddThinkToEnt( player, null );
+		CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = player } );
+		local sequence = player.LookupSequence( "Defib_Revive" );
+		if ( sequence < 0 )
+		{
+			cf_soldier_spawner.FinishReplacementGetUp( player.GetPlayerUserId() );
+			return;
+		}
+
+		local duration = player.GetSequenceDuration( sequence );
+		if ( duration < 0.25 || duration > 5.0 )
+			duration = 2.0;
+
+		local userid = player.GetPlayerUserId();
+		// v1.2.2+defibdebug: same ground-snap as the native path - see
+		// SnapDefibRevivalToGround's own comment. This replacement bot just
+		// spawned at the corpse's own death location
+		// (SpawnManualDefibReplacement), which can be slightly elevated the
+		// same way a native revival can be.
+		local rawGetUpOrigin = player.GetOrigin();
+		local getUpOrigin = cf_soldier_spawner.SnapDefibRevivalToGround( rawGetUpOrigin );
+		player.SetOrigin( getUpOrigin );
+		local getUpAngles = player.GetAngles();
+		local visual = SpawnEntityFromTable( "prop_dynamic_override", {
+			targetname = "cf_soldier_defib_getup_" + userid,
+			origin = getUpOrigin.ToKVString(),
+			angles = getUpAngles.ToKVString(),
+			model = player.GetModelName(),
+			DefaultAnim = "Defib_Revive",
+			solid = 0,
+			spawnflags = ( 1 << 7 )
+		} );
+		if ( visual == null || !visual.IsValid() )
+		{
+			cf_soldier_spawner.FinishReplacementGetUp( userid );
+			return;
+		}
+
+		local scope = player.GetScriptScope();
+		scope.rawset( "cf_soldier_defib_getup_visual", visual );
+		scope.rawset( "cf_soldier_defib_getup_origin", getUpOrigin );
+		scope.rawset( "cf_soldier_defib_getup_angles", getUpAngles );
+		scope.rawset( "cf_soldier_defib_previous_render_mode", NetProps.GetPropInt( player, "m_nRenderMode" ) );
+		scope.rawset( "cf_soldier_defib_previous_render_color", NetProps.GetPropInt( player, "m_clrRender" ) );
+		scope.rawset( "CFDefibGetUpWaitThink", function()
+		{
+			if ( self == null || !self.IsValid() || self.IsDead() || self.IsDying() )
+				return -1;
+
+			self.SetOrigin( this.cf_soldier_defib_getup_origin );
+			self.SetAngles( this.cf_soldier_defib_getup_angles );
+			NetProps.SetPropVector( self, "m_vecAbsVelocity", Vector() );
+			self.SetVelocity( Vector( 0, 0, 0 ) );
+			return 0.05;
+		} );
+
+		player.__KeyValueFromInt( "rendermode", 1 ); // kRenderTransColor
+		player.__KeyValueFromString( "rendercolor", "0 0 0 0" );
+		cf_soldier_spawner.DestroySoldierInventoryWeapons( player );
+
+		AddThinkToEnt( player, "CFDefibGetUpWaitThink" );
+		DoEntFire( "!self", "SetAnimation", "Defib_Revive", 0.0, null, visual );
+		DoEntFire( "!self", "Kill", "", duration + 0.5, null, visual );
+		EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.FinishReplacementGetUp(" + userid + ")", duration );
+	},
+
+	function FinishReplacementGetUp( userid )
+	{
+		local player = GetPlayerFromUserID( userid );
+		if ( player == null || !player.IsValid() || !IsPlayerABot( player )
+			|| player.IsDead() || player.IsDying() )
+			return;
+
+		AddThinkToEnt( player, null );
+		local soldierType = "rifle";
+		local weaponName = null;
+		if ( player.ValidateScriptScope() )
+		{
+			local scope = player.GetScriptScope();
+			if ( "cf_soldier_type" in scope )
+				soldierType = cf_soldier_spawner.NormalizeType( scope["cf_soldier_type"] );
+			// v1.2.8: SetupSoldier already rolled/reused the correct weapon
+			// for this replacement (via SpawnAtPosition's forcedWeapon, fed
+			// from saved.weapon) - read it back instead of re-deriving from
+			// config.weapon, which no longer exists on pooled classes.
+			if ( "cf_soldier_weapon" in scope )
+				weaponName = scope["cf_soldier_weapon"];
+			if ( "cf_soldier_defib_getup_visual" in scope )
+			{
+				local visual = scope["cf_soldier_defib_getup_visual"];
+				if ( visual != null && visual.IsValid() )
+					visual.Kill();
+			}
+			if ( "cf_soldier_defib_previous_render_color" in scope )
+				NetProps.SetPropInt( player, "m_clrRender", scope["cf_soldier_defib_previous_render_color"] );
+			if ( "cf_soldier_defib_previous_render_mode" in scope )
+				NetProps.SetPropInt( player, "m_nRenderMode", scope["cf_soldier_defib_previous_render_mode"] );
+			local slots = [
+				"cf_soldier_defib_getup_origin", "cf_soldier_defib_getup_angles",
+				"cf_soldier_defib_getup_visual",
+				"cf_soldier_defib_previous_render_mode", "cf_soldier_defib_previous_render_color",
+				"CFDefibGetUpWaitThink"
+			];
+			foreach ( slotName in slots )
+			{
+				if ( slotName in scope )
+					delete scope[ slotName ];
+			}
+		}
+
+		local config = cf_soldier_spawner.soldier_configs[ soldierType ];
+		if ( weaponName == null )
+			weaponName = cf_soldier_spawner.PickWeaponForType( soldierType, config );
+		cf_soldier_spawner.RestoreSoldierWeapon( player, weaponName, config );
+		player.SwitchToItem( weaponName );
+
+		// v1.2.2: used to call MakeStationary(player) here with no
+		// postOrigin - harmless back when this soldier always spawned
+		// already standing on its post (nothing to walk to), but now that
+		// SpawnManualDefibReplacement spawns it at the real death location
+		// with postOrigin set, re-running MakeStationary bare here would
+		// silently re-anchor cf_soldier_hold_origin to wherever the get-up
+		// animation happened to freeze it (the death location) and discard
+		// the walk-in state entirely - the soldier would just stand there
+		// forever instead of ever walking to post. That original
+		// MakeStationary call (from SetupSoldier, at spawn time) already set
+		// up everything correctly and is still intact in scope - detaching
+		// its think (line ~3615 above) doesn't clear the closure itself, so
+		// simply re-attaching it by name resumes the exact same, still-
+		// correct walk-back-to-post state instead of re-initializing it.
+		AddThinkToEnt( player, "CFSoldierGuardThink" );
+	},
+	function ConfirmReplacementDefib( userid, attempt = 0 )
+	{
+		local key = userid.tostring();
+		if ( !( key in cf_soldier_spawner.pending_manual_defibs ) )
+			return;
+		if ( !( key in cf_soldier_spawner.dead_soldiers ) )
+		{
+			delete cf_soldier_spawner.pending_manual_defibs[ key ];
+			return;
+		}
+
+		local pending = cf_soldier_spawner.pending_manual_defibs[ key ];
+		local saved = cf_soldier_spawner.dead_soldiers[ key ];
+		local replacementName = "cf_spawned_" + pending.soldier_type + "_" + pending.spawn_id;
+		local replacement = Entities.FindByName( null, replacementName );
+		if ( replacement != null && replacement.IsValid() && IsPlayerABot( replacement )
+			&& !replacement.IsDead() && !replacement.IsDying() )
+		{
+			local oldSoldier = GetPlayerFromUserID( userid );
+			if ( oldSoldier != null && oldSoldier.IsValid() && !IsPlayerABot( oldSoldier ) )
+			{
+				local replacementIndex = cf_soldier_spawner.spawned.find( replacement );
+				if ( replacementIndex != null )
+					cf_soldier_spawner.spawned.remove( replacementIndex );
+				cf_soldier_spawner.CleanupSoldier( replacement );
+				delete cf_soldier_spawner.pending_manual_defibs[ key ];
+				delete cf_soldier_spawner.dead_soldiers[ key ];
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] replacement defib cancelled because the dead soldier is now human-controlled." );
+				return;
+			}
+
+			local reviver = GetPlayerFromUserID( pending.reviver_userid );
+			cf_soldier_spawner.ConsumeManualDefibrillator( reviver, pending.weapon );
+			cf_soldier_spawner.RemoveRecordedSoldierDeathModel( saved );
+
+			if ( oldSoldier != null && oldSoldier.IsValid() && IsPlayerABot( oldSoldier ) )
+			{
+				local oldIndex = cf_soldier_spawner.spawned.find( oldSoldier );
+				if ( oldIndex != null )
+					cf_soldier_spawner.spawned.remove( oldIndex );
+				cf_soldier_spawner.CleanupSoldier( oldSoldier );
+			}
+			// CleanupSoldier synchronously releases the old client's name before
+			// its delayed removal, so the replacement can now inherit it exactly.
+			SetFakeClientConVarValue( replacement, "name", pending.display_name );
+			// The replacement's own SetupSoldier call already rolled and cached a
+			// FRESH random name on its scope before this override - sync that
+			// slot to match what's actually being shown, so a second death/
+			// revival of this same soldier keeps its original inherited name
+			// instead of drifting back to that discarded fresh roll.
+			if ( replacement.ValidateScriptScope() )
+				replacement.GetScriptScope().rawset( "cf_soldier_display_name", pending.display_name );
+
+			delete cf_soldier_spawner.pending_manual_defibs[ key ];
+			delete cf_soldier_spawner.dead_soldiers[ key ];
+			local config = cf_soldier_spawner.soldier_configs[ pending.soldier_type ];
+			cf_soldier_spawner.StartReplacementGetUp( replacement );
+			printl( "[CF Finale Soldiers] Defibrillated soldier restored: " + pending.display_name + " (" + config.name + ")." );
+			return;
+		}
+
+		if ( attempt < 30 )
+		{
+			EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.ConfirmReplacementDefib(" + userid + ", " + ( attempt + 1 ) + ")", 0.1 );
+			return;
+		}
+
+		delete cf_soldier_spawner.pending_manual_defibs[ key ];
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] replacement defib spawn timed out; the defibrillator and body were left untouched." );
+	},
+
+	function DefibFallbackThink()
+	{
+		// Perf 2026-07-24: this thinker is created once on the first soldier
+		// death and NEVER detached (EnsureDefibFallbackThinker has no matching
+		// stop/remove), so before this fix it scanned every player + read
+		// button/weapon state 20x/sec (0.05s tick) for the rest of the map,
+		// even for the common case of zero corpses and zero in-progress
+		// holds - e.g. a soldier died once early, got revived, and no one
+		// ever dies again for the rest of the round. Nothing below this
+		// point does anything unless at least one corpse or one in-progress
+		// hold exists, so skip the whole scan and fall back to a slower,
+		// harmless idle tick instead - resumes full 0.05s precision the
+		// instant either collection is non-empty again.
+		if ( cf_soldier_spawner.dead_soldiers.len() == 0 && cf_soldier_spawner.defib_fallback_holds.len() == 0 )
+			return 0.25;
+
+		for ( local reviver; reviver = Entities.FindByClassname( reviver, "player" ); )
+		{
+			local userid = reviver.GetPlayerUserId();
+			local pressKey = userid.tostring();
+			if ( reviver == null || !reviver.IsValid() || !reviver.IsSurvivor()
+				|| reviver.IsDead() || reviver.IsDying() || reviver.IsIncapacitated() )
+			{
+				if ( pressKey in cf_soldier_spawner.defib_fallback_holds )
+					delete cf_soldier_spawner.defib_fallback_holds[ pressKey ];
+				continue;
+			}
+
+			local pressed = ( reviver.GetButtonMask() & 1 ) != 0; // IN_ATTACK
+			local weapon = reviver.GetActiveWeapon();
+			local targetKey = cf_soldier_spawner.FindManualDefibTarget( reviver );
+
+			if ( pressKey in cf_soldier_spawner.defib_fallback_holds )
+			{
+				local hold = cf_soldier_spawner.defib_fallback_holds[ pressKey ];
+				local duration = Convars.GetFloat( "defibrillator_use_duration" );
+				if ( duration <= 0.0 )
+					duration = 3.0;
+
+				if ( Time() - hold.started_at >= duration )
+				{
+					delete cf_soldier_spawner.defib_fallback_holds[ pressKey ];
+					local weaponStillHeld = weapon != null && weapon.IsValid()
+						&& weapon.GetClassname() == "weapon_defibrillator";
+					// A valid held weapon requires IN_ATTACK to still be down. If
+					// the engine consumed it exactly at completion, allow the saved
+					// handle to be null and avoid charging a second item. Uses the
+					// loose in-range check (not FindManualDefibTarget's tight
+					// aim-cone) so a hold that's been dead-on for the whole duration
+					// doesn't fail right at the finish line over minor aim drift on
+					// this last tick specifically.
+					local stillValid = cf_soldier_spawner.IsManualDefibHoldStillValid( reviver, hold.target_key );
+					// DIAGNOSTIC 2026-07-22 (temporary): live-reported "sometimes 1
+					// defib works, sometimes needs 2" - weaponStillHeld==false here
+					// means the NATIVE engine already consumed this defibrillator's
+					// charge on its own at hold-completion, independent of whatever
+					// our manual system does next. Logging every completion
+					// unconditionally to see exactly which combination is occurring
+					// when a defib gets "wasted."
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold completed for target=" + hold.target_key
+						+ " reviver=" + reviver.GetPlayerUserId()
+						+ " pressed=" + pressed + " weaponStillHeld=" + weaponStillHeld
+						+ " stillValid=" + stillValid );
+					if ( stillValid && ( pressed || !weaponStillHeld ) )
+					{
+						local revived = cf_soldier_spawner.ManualDefibSoldier( reviver, hold.target_key, hold.weapon );
+						cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] ManualDefibSoldier returned " + revived
+							+ ( weaponStillHeld ? "" : " (native engine had already consumed the defib charge before this call)" ) );
+					}
+					else
+					{
+						cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold completed but did NOT attempt revival - stillValid=" + stillValid + " pressed=" + pressed + " weaponStillHeld=" + weaponStillHeld );
+					}
+					continue;
+				}
+
+				// Mid-hold: only precise aim is required to START a hold
+				// (targetKey above still uses FindManualDefibTarget's tight
+				// cone) - continuing one just needs the same target to still be
+				// a valid, in-range corpse, not pixel-perfect aim maintained for
+				// the full ~3s duration. See IsManualDefibHoldStillValid's own
+				// comment for why the stricter check was cancelling holds on
+				// ordinary aim wobble.
+				//
+				// Dropped the `weapon != hold.weapon` exact-entity-reference
+				// check too - live-confirmed 2026-07-22 (console.log:
+				// "sameWeapon=false" while pressed=true and stillValid=true)
+				// that GetActiveWeapon() can return a different weapon
+				// REFERENCE for what's still functionally the same held
+				// defibrillator (plausible with several corpses' worth of
+				// dropped items nearby causing a pickup/reindex), cancelling
+				// an otherwise-valid hold the player never actually released.
+				// "Still holding a defibrillator" is now sufficient to
+				// continue, same leniency already applied to aim/range above.
+				if ( !pressed || weapon == null || !weapon.IsValid()
+					|| weapon.GetClassname() != "weapon_defibrillator"
+					|| !cf_soldier_spawner.IsManualDefibHoldStillValid( reviver, hold.target_key ) )
+				{
+					// DIAGNOSTIC 2026-07-22 (temporary): a hold cancelled here means
+					// the player has to re-hold with the SAME still-equipped
+					// defibrillator (no item consumed yet) - distinct from a
+					// completed-but-failed hold at the block above, which DOES
+					// consume/waste an item. Logging which specific condition
+					// broke it to see if this path is still firing despite the
+					// looser IsManualDefibHoldStillValid check.
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold CANCELLED mid-progress for target=" + hold.target_key
+						+ " reviver=" + reviver.GetPlayerUserId()
+						+ " pressed=" + pressed
+						+ " weaponValid=" + ( weapon != null && weapon.IsValid() )
+						+ " sameWeapon=" + ( weapon == hold.weapon )
+						+ " stillValid=" + cf_soldier_spawner.IsManualDefibHoldStillValid( reviver, hold.target_key ) );
+					delete cf_soldier_spawner.defib_fallback_holds[ pressKey ];
+				}
+				continue;
+			}
+
+			if ( pressed && weapon != null && weapon.IsValid()
+				&& weapon.GetClassname() == "weapon_defibrillator" && targetKey != null )
+			{
+				cf_soldier_spawner.defib_fallback_holds[ pressKey ] <-
+				{
+					target_key = targetKey,
+					started_at = Time(),
+					weapon = weapon
+				};
+			}
+		}
+
+		return 0.05;
+	},
+
+	function EnsureDefibFallbackThinker()
+	{
+		local thinker = cf_soldier_spawner.defib_fallback_thinker;
+		if ( thinker == null || !thinker.IsValid() )
+			thinker = Entities.FindByName( null, "cf_soldier_defib_fallback_thinker" );
+		if ( thinker == null || !thinker.IsValid() )
+			thinker = SpawnEntityFromTable( "info_target", { targetname = "cf_soldier_defib_fallback_thinker" } );
+		if ( thinker == null || !thinker.IsValid() || !thinker.ValidateScriptScope() )
+		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] could not create defibrillator fallback thinker." );
+			return;
+		}
+
+		cf_soldier_spawner.defib_fallback_thinker = thinker;
+		local scope = thinker.GetScriptScope();
+		scope.rawset( "CFDefibFallbackThink", function()
+		{
+			return cf_soldier_spawner.DefibFallbackThink();
+		} );
+		AddThinkToEnt( thinker, "CFDefibFallbackThink" );
+	},
+
+	// defibrillator_used fires at the resurrection boundary. Run after a short
+	// delay so the engine finishes rebuilding the survivor first, then reapply
+	// every piece of soldier state that native resurrection resets: identity,
+	// team, assigned post, model, weapon, tracking, and guard think.
+	function RestoreDefibrillatedSoldier( userid, attempt = 0 )
+	{
+		local key = userid.tostring();
+		if ( !( key in cf_soldier_spawner.dead_soldiers ) )
+			return;
+
+		local player = GetPlayerFromUserID( userid );
+		if ( player == null || !player.IsValid() || player.IsDead() || player.IsDying() || !player.IsSurvivor() )
+		{
+			if ( attempt < 5 )
+				EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.RestoreDefibrillatedSoldier(" + userid + ", " + ( attempt + 1 ) + ")", 0.1 );
+			else
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] defibrillator restoration timed out for userid=" + userid + "." );
+			return;
+		}
+
+		// A mortal soldier can be taken over by a human while dead. Never apply
+		// bot-only model, inventory, movement, or team changes to a real player.
+		if ( !IsPlayerABot( player ) )
+		{
+			delete cf_soldier_spawner.dead_soldiers[ key ];
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] refused defibrillator restoration for human-controlled userid=" + userid + "." );
+			return;
+		}
+
+		local saved = cf_soldier_spawner.dead_soldiers[ key ];
+		local soldierType = cf_soldier_spawner.NormalizeType( saved.soldier_type );
+		local config = cf_soldier_spawner.soldier_configs[ soldierType ];
+		// v1.2.8: reuse the originally-rolled weapon (see RecordDeadSoldier)
+		// instead of re-rolling on every native-defib revival.
+		local weaponName = ( "weapon" in saved ) ? saved.weapon : cf_soldier_spawner.PickWeaponForType( soldierType, config );
+		local isMortal = cf_soldier_spawner.mortal_mode;
+		local desiredTeam = isMortal ? 2 : 4;
+
+		NetProps.SetPropInt( player, "m_iTeamNum", desiredTeam );
+		NetProps.SetPropInt( player, "m_iInitialTeamNum", desiredTeam );
+		NetProps.SetPropInt( player, "m_bSurvivorGlowEnabled", 0 );
+		NetProps.SetPropInt( player, "m_survivorCharacter", 8 );
+		// Always restores directly to the soldier's real post (never the
+		// vehicle - see RecordDeadSoldier's comment), so any forced-crouch
+		// left over from a vehicle-arrival walk-in that was still in
+		// progress when this soldier died, or forced Tank-fire input from a
+		// dodge interrupted by death, must never survive onto the revived one.
+		// Cleared unconditionally here (not just the scope flags below) since
+		// ReviveByDefib may preserve the underlying entity/NetProps across the
+		// revival, not just its script scope.
+		NetProps.SetPropInt( player, "m_afButtonForced",
+			NetProps.GetPropInt( player, "m_afButtonForced" ) & ~( cf_soldier_spawner.IN_DUCK | cf_soldier_spawner.IN_ATTACK ) );
+		// v1.2.2+defibdebug: correct a slightly-elevated revival position
+		// down onto real ground before anything else runs - see
+		// SnapDefibRevivalToGround's own comment for why this is a narrow,
+		// safe correction and not the old removed SnapOriginToGround.
+		{
+			local groundedOrigin = cf_soldier_spawner.SnapDefibRevivalToGround( player.GetOrigin() );
+			player.SetOrigin( groundedOrigin );
+		}
+		// v1.2.2: no longer teleports to saved.origin (the post) here -
+		// native ReviveByDefib already stands the player back up wherever
+		// its corpse actually was (same as a real survivor revival), and
+		// MakeStationary below is now given saved.origin as postOrigin so
+		// it walks back to post via the existing walk-back-to-post state
+		// machine instead of popping there directly. Velocity is still
+		// zeroed since any residual death/ragdoll physics shouldn't carry
+		// into the walk.
+		NetProps.SetPropVector( player, "m_vecAbsVelocity", Vector() );
+		player.SetVelocity( Vector( 0, 0, 0 ) );
+		local displayName = ( "display_name" in saved ) ? saved.display_name : config.name;
+		SetFakeClientConVarValue( player, "name", displayName );
+		player.SetContext( "who", "Unknown", -1 );
+		player.SetModel( config.model );
+		player.__KeyValueFromString( "targetname", "cf_spawned_" + soldierType + "_defib_" + userid );
+
+		if ( player.ValidateScriptScope() )
+		{
+			local scope = player.GetScriptScope();
+			// ReviveByDefib may preserve the old entity scope instead of replacing
+			// it. rawset safely handles both cases; clear the old guard-only slots
+			// before MakeStationary creates its fresh post/think state below.
+			scope.rawset( "cf_soldier_bot", true );
+			scope.rawset( "cf_soldier_mortal", isMortal );
+			scope.rawset( "cf_soldier_type", soldierType );
+			scope.rawset( "cf_soldier_source", saved.source );
+			scope.rawset( "cf_soldier_display_name", displayName );
+			scope.rawset( "cf_soldier_weapon", weaponName );
+			scope.rawset( "cf_soldier_missing_weapon_ticks", 0 );
+			scope.rawset( "cf_soldier_removing", false );
+			scope.rawset( "cf_soldier_next_assist_shot", 0.0 );
+
+			local oldGuardSlots = [
+				"cf_soldier_hold_origin",
+				"cf_soldier_hold_angles",
+				"cf_soldier_had_rescue_target",
+				"cf_soldier_return_last_distSqr",
+				"cf_soldier_return_stall_ticks",
+				"cf_soldier_return_teleport_ready_since",
+				"cf_soldier_was_returning",
+				"cf_soldier_last_move_issue_time",
+				"cf_soldier_ledge_first_seen",
+				"cf_soldier_ledge_rescue_attempted",
+				// cf_soldier_walkin_pending/patient are always reset fresh by
+				// MakeStationary below regardless (it's called with a real
+				// postOrigin now - v1.2.2 - so a stale leftover value here
+				// would get overwritten immediately either way). Still
+				// listed for defensive consistency with the rest of this
+				// list. cf_soldier_forced_duck is different: it's only ever
+				// set/cleared by SetupSoldier/CFSoldierGuardThink, never by
+				// MakeStationary itself, so it genuinely needs this explicit
+				// stale-scope cleanup in case ReviveByDefib preserved the old
+				// entity scope with it still true (see the m_afButtonForced
+				// clear above for the matching NetProp-level cleanup).
+				"cf_soldier_walkin_pending",
+				"cf_soldier_walkin_patient",
+				"cf_soldier_tank_fire_forced",
+				"cf_soldier_forced_duck",
+				"CFSoldierGuardThink"
+			];
+			foreach ( slotName in oldGuardSlots )
+			{
+				if ( slotName in scope )
+					delete scope[ slotName ];
+			}
+		}
+
+		cf_soldier_spawner.RestoreSoldierWeapon( player, weaponName, config );
+		// true (patientWalkIn) - see MakeStationary's own comment on why a
+		// defib-revival walk gets the patient timeout, not the shorter one
+		// tuned for the vehicle-arrival gap-jump case.
+		cf_soldier_spawner.MakeStationary( player, saved.origin, true );
+		if ( cf_soldier_spawner.spawned.find( player ) == null )
+			cf_soldier_spawner.spawned.append( player );
+
+		delete cf_soldier_spawner.dead_soldiers[ key ];
+		printl( "[CF Finale Soldiers] Defibrillated soldier restored: " + displayName + " (" + config.name + ")." );
 	},
 
 	events =
 	{
+		function OnGameEvent_entered_spit( params )
+		{
+			if ( !( "userid" in params ) )
+				return;
+
+			local soldier = GetPlayerFromUserID( params["userid"] );
+			if ( soldier == null || !cf_soldier_spawner.IsSpawnedSoldier( soldier ) || !soldier.ValidateScriptScope() )
+				return;
+
+			// Guard the event with the same floor-aware pool check used by guard
+			// think. If the engine ever reports entered_spit through thin stacked
+			// geometry, it must not bypass the vertical filter and move a soldier
+			// standing safely on the floor above.
+			local acid = cf_soldier_spawner.FindNearestHazardEntity( soldier.GetOrigin(), "insect_swarm",
+				cf_soldier_spawner.hazard_acid_radius, cf_soldier_spawner.hazard_acid_vertical_tolerance );
+			if ( acid == null )
+				return;
+
+			// The live-proven event extends the window on genuine same-floor re-entry.
+			soldier.GetScriptScope().rawset( "cf_soldier_acid_until",
+				Time() + cf_soldier_spawner.hazard_acid_event_memory );
+		},
+
+		function OnGameEvent_player_hurt( params )
+		{
+			if ( !( "userid" in params ) || !( "weapon" in params ) )
+				return;
+
+			local weapon = params["weapon"].tostring().tolower();
+			if ( weapon != "inferno" && weapon != "entityflame"
+				&& weapon != "env_fire" && weapon != "molotov" && weapon != "molotov_projectile" )
+				return;
+
+			local soldier = GetPlayerFromUserID( params["userid"] );
+			if ( soldier == null || !cf_soldier_spawner.IsSpawnedSoldier( soldier ) || !soldier.ValidateScriptScope() )
+				return;
+
+			// player_hurt's weapon value identifies real fire damage. This catches
+			// fire sources whose helper entity is absent or has a misleading origin.
+			soldier.GetScriptScope().rawset( "cf_soldier_fire_until",
+				Time() + cf_soldier_spawner.hazard_fire_event_memory );
+		},
+		function OnGameEvent_player_death( params )
+		{
+			if ( "userid" in params )
+			{
+				local player = GetPlayerFromUserID( params["userid"] );
+				cf_soldier_spawner.RecordDeadSoldier( params["userid"] );
+				cf_soldier_spawner.DestroyDeadSoldierWeapons( player );
+			}
+		},
+
+		function OnGameEvent_defibrillator_used( params )
+		{
+			if ( !( "subject" in params ) )
+				return;
+
+			local subject = params["subject"];
+			local subjectKey = subject.tostring();
+			if ( subjectKey in cf_soldier_spawner.dead_soldiers )
+			{
+				cf_soldier_spawner.dead_soldiers[ subjectKey ].rawset( "native_defib_started", true );
+				EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.RestoreDefibrillatedSoldier(" + subject + ")", 0.1 );
+			}
+		},
+
 		function OnGameEvent_player_spawn( params )
 		{
 			CFEnsureVSLibNotifications();
 			if ( "userid" in params )
 			{
 				local dbgPlayer = GetPlayerFromUserID( params["userid"] );
-				printl( "[CF Soldier Spawner][ADMINDEBUG] player_spawn fired userid=" + params["userid"]
+				cf_soldier_spawner.DebugLog( "[CF Soldier Spawner][ADMINDEBUG] player_spawn fired userid=" + params["userid"]
 					+ " allow_npc_spawn=" + cf_soldier_spawner.allow_npc_spawn
 					+ " pending_spawns=" + cf_soldier_spawner.pending_spawns.len()
 					+ " playerFound=" + ( dbgPlayer != null )
@@ -2769,6 +6039,12 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			local expectedCharacter = ( spawnData.method == "admin" ) ? 4 : spawnData.character;
 			if ( character != expectedCharacter )
 				return;
+
+			// This is now proven to be the newly-created entity for our pending
+			// request. Conceal bots before admin relocation or the delayed setup;
+			// never hide a human if another addon/engine path reused one.
+			if ( IsPlayerABot( player ) )
+				cf_soldier_spawner.ConcealSpawnedBot( player, spawnData );
 
 			cf_soldier_spawner.pending_spawns.remove( 0 );
 			if ( cf_soldier_spawner.spawn_extra_count > 0 )
@@ -2807,6 +6083,47 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.SetupQueuedSoldier(" + params["userid"] + ")", 0.1 );
 		},
 
+
+		// use_target is the pre-use hint (often fires while the survivor is merely
+		// aiming at a usable radio/button), while player_use confirms the actual
+		// +USE press. Listening to both gives instant controls a pre-armed roster
+		// bypass and still covers custom use entities that provide no proximity
+		// opportunity.
+		function OnGameEvent_use_target( params )
+		{
+			cf_soldier_spawner.HandleProgressionUseEvent( params, false );
+		},
+
+		function OnGameEvent_player_use( params )
+		{
+			cf_soldier_spawner.HandleProgressionUseEvent( params, true );
+		},
+
+		function OnGameEvent_finale_start( params )
+		{
+			cf_soldier_spawner.progression_finale_started = true;
+			cf_soldier_spawner.progression_bypass_until = 0.0;
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] progression bypass: finale started - radio proximity bypass disabled, mortal combat resumes." );
+		},
+
+		function OnGameEvent_finale_vehicle_ready( params )
+		{
+			cf_soldier_spawner.progression_vehicle_ready = true;
+			cf_soldier_spawner.progression_bypass_until = 0.0;
+		},
+
+		function OnGameEvent_finale_vehicle_leaving( params )
+		{
+			cf_soldier_spawner.progression_bypass_until = 0.0;
+		},
+
+		function OnGameEvent_round_start_post_nav( params )
+		{
+			cf_soldier_spawner.ResetProgressionBypass();
+			cf_soldier_spawner.HookProgressionEntireTeamTriggers();
+			EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.HookProgressionEntireTeamTriggers()", 0.2 );
+		},
+
 		function OnGameEvent_player_say( params )
 		{
 			if ( !( "userid" in params ) || !( "text" in params ) )
@@ -2814,9 +6131,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 			local owner = GetPlayerFromUserID( params["userid"] );
 			local text = params["text"].tolower();
-			local parts = split( text, " " );
-			local cmd = parts[0];
-			switch ( cmd )
+			switch ( text )
 			{
 			case "!cfrifle":
 			case "/cfrifle":
@@ -2830,6 +6145,10 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			case "/cfmg":
 				cf_soldier_spawner.SpawnFromOwner( owner, "mg" );
 				break;
+			case "!cfshotgun":
+			case "/cfshotgun":
+				cf_soldier_spawner.SpawnFromOwner( owner, "shotgun" );
+				break;
 			case "!cfremove":
 			case "/cfremove":
 				cf_soldier_spawner.RemoveAll();
@@ -2842,9 +6161,29 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			case "/cfmortal":
 				cf_soldier_spawner.ToggleMortalMode();
 				break;
+			case "!cfdebug":
+			case "/cfdebug":
+				cf_soldier_spawner.ShowDebugLogStatus();
+				break;
+			case "!cfdebug on":
+			case "/cfdebug on":
+			case "!cfdebug show":
+			case "/cfdebug show":
+				cf_soldier_spawner.SetDebugLogs( true );
+				break;
+			case "!cfdebug off":
+			case "/cfdebug off":
+			case "!cfdebug hide":
+			case "/cfdebug hide":
+				cf_soldier_spawner.SetDebugLogs( false );
+				break;
 			case "!cfwelcome":
 			case "/cfwelcome":
 				cf_soldier_spawner.ShowWelcomeMessage();
+				break;
+			case "!cfdebugnearby":
+			case "/cfdebugnearby":
+				cf_soldier_spawner.DebugNearbyTriggers( owner );
 				break;
 			}
 		},
@@ -2864,12 +6203,16 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		// still mid-flight when the round ended, so it doesn't get stuck busy.
 		function OnGameEvent_round_end( params )
 		{
+			cf_soldier_spawner.ResetProgressionBypass();
 			cf_soldier_spawner.ResetSpawnState();
 			// Genuine round boundary - safe to let character 4 be re-evaluated
 			// for the new round.
 			cf_soldier_spawner.character4_freed = false;
 			cf_soldier_spawner.character4_expected_holder = null;
 			cf_soldier_spawner.character4_classic_vacated = false;
+			cf_soldier_spawner.dead_soldiers = {};
+			cf_soldier_spawner.defib_fallback_holds = {};
+			cf_soldier_spawner.pending_manual_defibs = {};
 		}
 	}
 }
@@ -2900,6 +6243,13 @@ if ( !( "CFSpawnMG" in getroottable() ) )
 ::CFSpawnMG = function()
 {
 	cf_soldier_spawner.Spawn( "mg" );
+}
+
+if ( !( "CFSpawnShotgun" in getroottable() ) )
+	::CFSpawnShotgun <- null;
+::CFSpawnShotgun = function()
+{
+	cf_soldier_spawner.Spawn( "shotgun" );
 }
 
 if ( !( "CFRemoveSoldiers" in getroottable() ) )
@@ -2937,14 +6287,42 @@ if ( !( "CFSetMortalSoldiers" in getroottable() ) )
 	cf_soldier_spawner.SetMortalMode( enabled );
 }
 
+if ( !( "CFSetDebugLogs" in getroottable() ) )
+	::CFSetDebugLogs <- null;
+::CFSetDebugLogs = function( enabled = true )
+{
+	cf_soldier_spawner.SetDebugLogs( enabled );
+}
+
+if ( !( "CFToggleDebugLogs" in getroottable() ) )
+	::CFToggleDebugLogs <- null;
+::CFToggleDebugLogs = function()
+{
+	cf_soldier_spawner.ToggleDebugLogs();
+}
+
+if ( !( "CFShowDebugLogStatus" in getroottable() ) )
+	::CFShowDebugLogStatus <- null;
+::CFShowDebugLogStatus = function()
+{
+	cf_soldier_spawner.ShowDebugLogStatus();
+}
+
 __CollectEventCallbacks( ::cf_soldier_spawner.events, "OnGameEvent_", "GameEventCallbacks", RegisterScriptGameEventListener );
 
 // Restores the last saved !cfmortal / !cfammo toggles for this fresh script
-// load (new map, restart) - ported from the standalone line's v1.2.8.6, see
-// that line's own history for the full "why" (silent in chat on restore,
-// only visible in console via the banner below).
+// load (new map, restart). Sets the fields directly rather than going
+// through SetMortalMode()/SetAmmoMode() - there are no soldiers spawned yet
+// to apply mortal mode to, re-writing the file with the same values it was
+// just read from would be a pointless disk write on every single map load,
+// AND SetMortalMode()/SetAmmoMode() both chat-announce via Print() - a
+// restore on load must stay silent in chat, only ever visible in console via
+// the load banner below (LogBanner -> printl only). Chat only ever hears
+// about the current state when a player actually types !cfmortal/!cfammo
+// (or !cfwelcome replays the console banner on request).
 local savedSettings = cf_soldier_spawner.LoadSettings();
 cf_soldier_spawner.mortal_mode = savedSettings.mortal;
 cf_soldier_spawner.ammo_mode = savedSettings.ammo;
+cf_soldier_spawner.debug_enabled = savedSettings.debug;
 
-cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers loaded: stationary rifleman, marksman, and machinegunner bots that fight off infected. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfremove. Soldier appearance comes from a separately installed Model Pack - enable exactly one (Default US Military or Canadian Military) in the Add-ons list." );
+cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers Core 2.9.6 stable loaded: hard return-to-post teleports wait until a thrown or falling soldier has landed and remained standing for 0.75 seconds, and mortal distance protection yields while airborne so real fall damage still applies before protection can resume after landing; spawn model conversion stays hidden, native sidearms are removed without drops, and soldier weapons disappear on death; mortal soldiers ignore cross-floor Tanks, dodge only very close or short-range approaching same-ground Tanks, and fire real weapons while moving before returning to post. stationary Rifle, Marksman, Shotgun, and Special Class bots that fight off infected. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Debug logs are " + ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" ) + " (saved); use !cfdebug on/off. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove. Soldier appearance comes from a separately installed Model Pack - enable exactly one in the Add-ons list." );
