@@ -13,8 +13,8 @@
 // Lines starting with // are comments and are ignored.
 //
 // Workflow:
-//   !cfmark <rifle|sniper|mg>  - saves a point at your position straight to the .txt, immediately
-//   !cfmarkfinale <rifle|sniper|mg> - same, but tagged as a FinaleSpawn point (see below)
+//   !cfmark <rifle|sniper|mg|shotgun>  - saves a point at your position straight to the .txt, immediately
+//   !cfmarkfinale <rifle|sniper|mg|shotgun> - same, but tagged as a FinaleSpawn point (see below)
 //   !cfmarkremove              - removes the saved point nearest to you (must be within 100 units), and its spawned soldier if any
 //   !cfmarklist                - lists the .txt's current points
 //   !cfmarkclear                - wipes every saved point for this map
@@ -23,6 +23,7 @@
 //   !cffinalespawn               - manually trigger FinaleSpawn's saved points right now (for testing without the real event)
 //   !cffinalespawn off/on       - disable/enable FinaleSpawn for the CURRENT map only (see below)
 //   !cfinfo                     - shows AutoSpawn/FinaleSpawn on/off status and saved point counts for the CURRENT map
+//   !cfdebug off/on             - hide/show debug-tagged console traces (normal information stays visible)
 //   !cfhelp                     - reprints this command list
 //
 // Both off/on toggles are mute switches, not deletes: saved marks are left
@@ -89,6 +90,13 @@ if ( !( "cf_autospawn" in getroottable() ) )
 {
 	cache = {},
 	spawn_queue = [],
+
+	// Perf 2026-07-24: see LoadCampaignConfig's own comment - a short TTL
+	// cache, not a permanent one, so a disk hand-edit still shows up within
+	// about a second instead of needing a map restart.
+	campaign_config_cache = null,
+	campaign_config_cache_time = 0.0,
+	CAMPAIGN_CONFIG_CACHE_TTL = 1.0,
 	finale_spawned = false,
 	finale_despawn_pending = false,
 	finale_mortal_watch_active = false,
@@ -117,7 +125,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 	// Shared between the load-time "Loaded" announce and !cfhelp, so the two
 	// can never drift out of sync with each other.
-	HELP_TEXT = "Commands: !cfmark <rifle|sniper|mg>, !cfmarkfinale <rifle|sniper|mg>, !cfmarklist, !cfmarkremove, !cfmarkclear, !cfautospawn, !cfautospawn off/on, !cffinalespawn, !cffinalespawn off/on, !cfshowmarks, !cfshowmarks off/on, !cfdelete, !cfammo, !cfmortal, !cfwelcome, !cfinfo, !cfhelp.",
+	HELP_TEXT = "Commands: !cfmark <rifle|sniper|mg|shotgun>, !cfmarkfinale <rifle|sniper|mg|shotgun>, !cfmarklist, !cfmarkremove, !cfmarkclear, !cfmarkvehicle, !cfmarkvehicleclear, !cfautospawn, !cfautospawn off/on, !cffinalespawn, !cffinalespawn off/on, !cfshowmarks, !cfshowmarks off/on, !cfdelete, !cfammo, !cfmortal, !cfdebug off/on, !cfmenu, !cfwelcome, !cfinfo, !cfhelp.",
 
 	// Out-of-the-box FinaleSpawn points, one entry per known map, in the same
 	// plain-text line format as the live .txt ("type x y z px py pz finale").
@@ -140,6 +148,28 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		c12m5_cornfield = "rifle 7221.51 632.825 199.046 0 157.263 0 finale\nsniper 7312.46 398.67 196.719 0 178.279 0 finale\nmg 7114.34 424 196.719 0 157.756 0 finale\n",
 		c13m4_cutthroatcreek = "rifle -1231.4 4687.45 468.031 0 -47.6639 0\nsniper -1230.63 4881.5 468.031 0 -29.6592 0\nmg -1096.03 5025.97 316.031 0 -86.4889 0\n",
 		c14m2_lighthouse = "mg -4814.27 4983.25 -93.6109 0 -7.37344 0 finale\nsniper -4837.86 5759.82 -92.9688 0 -44.0727 0 finale\nrifle -4200.81 5087.78 -91.786 0 -11.6604 0 finale\nmg -4507.79 5962.18 -44.9688 0 -57.6097 0 finale\n"
+	},
+
+	// Default hand-placed FinaleSpawn vehicle-arrival anchors (see
+	// LoadVehicleAnchorOverrides below and GetVehicleAnchor's own comment)
+	// for the specific maps this addon's own history already found the
+	// generic boarding-trigger-floor auto-detection imperfect on: Cold
+	// Stream's cornfield finale, The Parish's bridge convoy (a soldier could
+	// get trapped somewhere its BOT_CMD_MOVE walk couldn't escape), and Hard
+	// Rain's milltown escape boat (overlaps the soldier with the hull).
+	// Deliberately only these 3 maps, not every finale - every other map's
+	// generic detection is already working fine, and a hand-placed anchor
+	// here is a targeted fix for a confirmed problem, not a blanket
+	// override. Sourced from "default finale spawns/vehicle_anchors.txt" in
+	// the project root. Same one-time seed-on-first-load pattern
+	// LoadCampaignConfig already uses for campaign_config.txt - see
+	// LoadVehicleAnchorOverrides for where this gets written to the real
+	// file.
+	DEFAULT_VEHICLE_ANCHORS =
+	{
+		c12m5_cornfield = "7297.55 524.715 250.124 0 -152.401 0",
+		c5m5_bridge = "7460.58 3638.3 201.98 0 -69.171 0",
+		c4m5_milltown_escape = "-7274.1 7689.97 142.031 0 2.20898 0"
 	},
 
 	function MapName()
@@ -174,15 +204,28 @@ if ( !( "cf_autospawn" in getroottable() ) )
 	// before any player has connected on a cold map load, and is meant to be
 	// unobtrusive either way.
 	//
-	// Always reads fresh from disk, deliberately no cache - this file is
-	// small and checked infrequently (round start, vehicle-ready event,
-	// manual commands), so there's no real cost to re-reading it every time,
-	// and doing so means a hand-edit made mid-session always takes effect
-	// immediately instead of waiting on a map restart. Matches how LoadMarks
-	// already always force-reloads at its real spawn call sites, for the
-	// same reason.
+	// Perf 2026-07-24: this was originally documented as deliberately
+	// uncached ("small and checked infrequently - round start, vehicle-ready
+	// event, manual commands"), written before !cfmenu's live dynamic labels
+	// (GetDynamicLabel, cf_textmenu.nut) existed - those call
+	// IsFeatureEnabledForMap() (below), which called this, on EVERY HUD
+	// redraw while the AutoSpawn/FinaleSpawn Toggle menu is open, turning
+	// "infrequent" into "as fast as VSLib redraws the HUD," a real
+	// FileToString + full re-parse + printl on every single frame that
+	// happens. Short TTL cache instead of the two extremes (permanent cache
+	// vs. no cache): CAMPAIGN_CONFIG_CACHE_TTL (1s) is far below "checked
+	// infrequently" so a hand-edit still lands within about a second, but
+	// comfortably eats an open menu's redraw rate. A live !cfautospawn/
+	// !cffinalespawn off/on toggle (SetFeatureEnabledForMap) updates the
+	// cache immediately itself rather than waiting out the TTL, so a
+	// player's own command still feels instant.
 	function LoadCampaignConfig()
 	{
+		local now = Time();
+		if ( cf_autospawn.campaign_config_cache != null
+			&& ( now - cf_autospawn.campaign_config_cache_time ) < cf_autospawn.CAMPAIGN_CONFIG_CACHE_TTL )
+			return cf_autospawn.campaign_config_cache;
+
 		local config = {};
 		local contents = FileToString( cf_autospawn.CampaignConfigPath() );
 
@@ -204,7 +247,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			StringToFile( cf_autospawn.CampaignConfigPath(), text );
 			contents = text;
 
-			printl( "[CF AutoSpawn][DEBUG] No campaign_config.txt found - seeded default (9 built-in maps, everything on) to ems/finale_soldier/campaign_config.txt." );
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] No campaign_config.txt found - seeded default (9 built-in maps, everything on) to ems/finale_soldier/campaign_config.txt." );
 		}
 
 		local totalMaps = 0;
@@ -224,7 +267,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 				local parts = split( line, "=" );
 				if ( parts.len() < 1 || parts[0].len() == 0 )
 				{
-					printl( "[CF AutoSpawn][DEBUG] campaign_config.txt line " + lineNum + " (\"" + rawLine + "\") missing a map name/\"=\" - skipping." );
+					cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] campaign_config.txt line " + lineNum + " (\"" + rawLine + "\") missing a map name/\"=\" - skipping." );
 					errorCount++;
 					continue;
 				}
@@ -241,7 +284,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 							features[ word ] <- true;
 						else if ( word.len() > 0 )
 						{
-							printl( "[CF AutoSpawn][DEBUG] campaign_config.txt line " + lineNum + ": unrecognized value \"" + word + "\" for map \"" + mapName + "\" - ignoring that value." );
+							cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] campaign_config.txt line " + lineNum + ": unrecognized value \"" + word + "\" for map \"" + mapName + "\" - ignoring that value." );
 							errorCount++;
 						}
 					}
@@ -252,8 +295,10 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			}
 		}
 
-		printl( "[CF AutoSpawn][DEBUG] campaign_config.txt loaded: " + totalMaps + " map(s) configured, " + errorCount + " error(s)." );
+		cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] campaign_config.txt loaded: " + totalMaps + " map(s) configured, " + errorCount + " error(s)." );
 
+		cf_autospawn.campaign_config_cache <- config;
+		cf_autospawn.campaign_config_cache_time <- now;
 		return config;
 	},
 
@@ -302,8 +347,22 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		}
 
 		StringToFile( cf_autospawn.CampaignConfigPath(), text );
+
+		// Refresh the cache immediately with the value just written, instead
+		// of waiting out CAMPAIGN_CONFIG_CACHE_TTL - a player's own toggle
+		// command should never feel delayed by the perf cache above it.
+		cf_autospawn.campaign_config_cache <- config;
+		cf_autospawn.campaign_config_cache_time <- Time();
 	},
 
+	// v1.2.8: marks can now optionally save a specific weapon choice, not
+	// just class - a "weapon" token was inserted before "finale" in the
+	// line format: "type x y z ax ay az [weapon] [finale]". Backward
+	// compatible with every pre-v1.2.8 saved file (and the FINALE_DEFAULT_
+	// POINTS seed blobs, never rewritten to the new format): the literal
+	// token "finale" at index 7 is unambiguous - a real weapon classname
+	// never equals that string - so an old-format line with no weapon field
+	// at all still parses exactly as before (weapon stays null = random).
 	function ParseLine( line )
 	{
 		if ( line.len() < 2 || line.slice( 0, 2 ) == "//" )
@@ -313,11 +372,32 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		if ( parts.len() < 7 )
 			return null;
 
+		local weapon = null;
+		local finale = false;
+		if ( parts.len() > 7 )
+		{
+			if ( parts[7] == "finale" )
+			{
+				// Old-format line: no weapon field, just the finale flag.
+				finale = true;
+			}
+			else
+			{
+				// New-format line: parts[7] is the weapon choice ("random"
+				// is stored explicitly by FormatLine below, but is treated
+				// identically to "not present" here - both mean null/random).
+				weapon = ( parts[7] == "random" ) ? null : parts[7];
+				if ( parts.len() > 8 && parts[8] == "finale" )
+					finale = true;
+			}
+		}
+
 		return {
 			type = cf_soldier_spawner.NormalizeType( parts[0] ),
 			origin = Vector( parts[1].tofloat(), parts[2].tofloat(), parts[3].tofloat() ),
 			angles = QAngle( parts[4].tofloat(), parts[5].tofloat(), parts[6].tofloat() ),
-			finale = ( parts.len() > 7 && parts[7] == "finale" )
+			finale = finale,
+			weapon = weapon
 		};
 	},
 
@@ -325,6 +405,10 @@ if ( !( "cf_autospawn" in getroottable() ) )
 	{
 		local line = point.type + " " + point.origin.x + " " + point.origin.y + " " + point.origin.z
 			+ " " + point.angles.x + " " + point.angles.y + " " + point.angles.z;
+		// Always written going forward (even "random") so a re-saved file
+		// never needs the old ambiguous no-weapon-field form again - see
+		// ParseLine's comment for why old files without it still work fine.
+		line += " " + ( ( ( "weapon" in point ) && point.weapon != null ) ? point.weapon : "random" );
 		if ( ( "finale" in point ) && point.finale )
 			line += " finale";
 		return line;
@@ -343,7 +427,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		{
 			contents = cf_autospawn.FINALE_DEFAULT_POINTS[ map ];
 			StringToFile( cf_autospawn.CfgPath( map ), contents );
-			printl( "[CF AutoSpawn][DEBUG] No saved .txt found for " + map + " - seeded default FinaleSpawn points to ems/finale_soldier/" + map + ".txt." );
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] No saved .txt found for " + map + " - seeded default FinaleSpawn points to ems/finale_soldier/" + map + ".txt." );
 		}
 
 		if ( contents != null )
@@ -370,7 +454,170 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		cf_autospawn.cache[ map ] <- points;
 	},
 
-	function Mark( owner, soldierType, finale = false )
+	function VehicleAnchorCfgPath()
+	{
+		return "finale_soldier/vehicle_anchors.txt";
+	},
+
+	// Per-map hand-tuned override for FinaleSpawn's vehicle-arrival anchor
+	// (see GetVehicleAnchor). The generic boarding-trigger-floor detection
+	// works well on most maps but is real-world confirmed imperfect on
+	// others - Hard Rain's milltown escape boat overlaps the soldier with
+	// the hull, The Parish's bridge convoy sometimes traps one soldier
+	// somewhere its BOT_CMD_MOVE walk can't escape (live-tested 2026-07-21).
+	// This table lets a map get an exact, hand-placed anchor instead
+	// (!cfmarkvehicle) without needing per-map code - the same "mark a spot,
+	// save it to a plain-text file" pattern this whole addon already uses
+	// for soldier spawn points, just for the vehicle-arrival spot instead.
+	// Also the answer for custom maps: a custom finale's rescue vehicle
+	// won't have a hand-verified detector or necessarily a clean generic
+	// trigger match either - marking it directly always works regardless.
+	//
+	// One line per key: "<key> x y z px py pz". key is the plain map name,
+	// or "<map>:<side>" for a multi-spot finale - see
+	// CurrentVehicleAnchorKey(). Whether soldiers crouch here is decided
+	// automatically at spawn time by a real clearance trace (see
+	// cf_soldier_spawner.NeedsCrouchAt), not stored per mark - a manual
+	// crouch tag was tried and live-tested 2026-07-21 as not what the user
+	// wanted ("crouching should be automatic... when they are on a vehicle
+	// that is not suitable for standing up"), removed in favor of the trace.
+	//
+	// Always reads fresh from disk, no cache - same reasoning as
+	// LoadCampaignConfig (small file, checked only at FinaleSpawn trigger
+	// time, a hand-edit or a fresh !cfmarkvehicle should take effect
+	// immediately without a map restart).
+	//
+	// FIRST time this file doesn't exist yet (fresh install, nobody has ever
+	// !cfmarkvehicle'd anything): seed DEFAULT_VEHICLE_ANCHORS to the real
+	// file immediately, same one-time-write-then-never-again trick
+	// LoadCampaignConfig already uses for campaign_config.txt - so Cold
+	// Stream/The Parish/Hard Rain get a working hand-placed anchor out of
+	// the box with zero setup, visible and hand-editable on disk from the
+	// very first load, not just an in-memory fallback. After that first
+	// write it's a normal .txt like any other - !cfmarkvehicle/
+	// !cfmarkvehicleclear/hand-edits all stick and are never overwritten,
+	// since this table is only ever consulted when the file is still
+	// missing.
+	function LoadVehicleAnchorOverrides()
+	{
+		local overrides = {};
+		local contents = FileToString( cf_autospawn.VehicleAnchorCfgPath() );
+
+		if ( contents == null )
+		{
+			local text = "";
+			foreach ( map, line in cf_autospawn.DEFAULT_VEHICLE_ANCHORS )
+				text += map + " " + line + "\n";
+
+			StringToFile( cf_autospawn.VehicleAnchorCfgPath(), text );
+			contents = text;
+
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] No vehicle_anchors.txt found - seeded default hand-placed anchors (Cold Stream, The Parish, Hard Rain) to ems/finale_soldier/vehicle_anchors.txt." );
+		}
+
+		foreach ( rawLine in split( contents, "\n" ) )
+		{
+			if ( rawLine.len() < 2 || rawLine.slice( 0, 2 ) == "//" )
+				continue;
+
+			local parts = split( rawLine, " " );
+			if ( parts.len() < 7 )
+				continue;
+
+			overrides[ parts[0] ] <-
+			{
+				origin = Vector( parts[1].tofloat(), parts[2].tofloat(), parts[3].tofloat() ),
+				angles = QAngle( parts[4].tofloat(), parts[5].tofloat(), parts[6].tofloat() )
+			};
+		}
+
+		return overrides;
+	},
+
+	function SaveVehicleAnchorOverrides( overrides )
+	{
+		local text = "";
+		foreach ( key, entry in overrides )
+		{
+			text += key + " " + entry.origin.x + " " + entry.origin.y + " " + entry.origin.z
+				+ " " + entry.angles.x + " " + entry.angles.y + " " + entry.angles.z + "\n";
+		}
+		StringToFile( cf_autospawn.VehicleAnchorCfgPath(), text );
+	},
+
+	// The override table's key is the plain map name for a normal
+	// single-spot finale, or "<map>:<side>" for a map listed in
+	// FINALE_SIDE_DETECTORS (Dark Carnival's random left/right chopper,
+	// etc.) - a single map-wide override can't be correct on a map with
+	// more than one real rescue spot, the SAME reason FINALE_SIDE_DETECTORS
+	// itself exists instead of one anchor Vector per map.
+	//
+	// Returns null when the current map has multiple possible spots and the
+	// real one hasn't actually fired yet (cf_autospawn.detected_finale_side
+	// still null) - there's no way to know which side a mark taken right
+	// now would even belong to, so callers must refuse to mark/clear in
+	// that state rather than silently guessing wrong.
+	function CurrentVehicleAnchorKey()
+	{
+		local map = cf_autospawn.MapName();
+		if ( !( map in cf_autospawn.FINALE_SIDE_DETECTORS ) )
+			return map;
+
+		if ( cf_autospawn.detected_finale_side == null )
+			return null;
+
+		return map + ":" + cf_autospawn.detected_finale_side;
+	},
+
+	function MarkVehicleAnchor( owner )
+	{
+		if ( owner == null || !owner.IsSurvivor() || owner.IsDead() || owner.IsDying() )
+		{
+			cf_soldier_spawner.Print( "No living survivor found to mark from." );
+			return;
+		}
+
+		local key = cf_autospawn.CurrentVehicleAnchorKey();
+		if ( key == null )
+		{
+			cf_soldier_spawner.Print( "This map has multiple possible rescue spots and the real one hasn't been detected yet - mark once the vehicle has actually arrived, not before." );
+			return;
+		}
+
+		local overrides = cf_autospawn.LoadVehicleAnchorOverrides();
+		overrides[ key ] <- { origin = owner.GetOrigin(), angles = owner.GetAngles() };
+		cf_autospawn.SaveVehicleAnchorOverrides( overrides );
+
+		cf_soldier_spawner.Print( "Saved a FinaleSpawn vehicle-arrival anchor for " + key
+			+ " - soldiers will now spawn exactly here instead of the auto-detected boarding trigger. Crouching (if needed) is detected automatically, nothing to specify." );
+	},
+
+	function ClearVehicleAnchor()
+	{
+		local key = cf_autospawn.CurrentVehicleAnchorKey();
+		if ( key == null )
+		{
+			cf_soldier_spawner.Print( "This map has multiple possible rescue spots and the real one hasn't been detected yet - nothing to clear until the vehicle has actually arrived." );
+			return;
+		}
+
+		local overrides = cf_autospawn.LoadVehicleAnchorOverrides();
+		if ( !( key in overrides ) )
+		{
+			cf_soldier_spawner.Print( "No vehicle-arrival anchor override saved for " + key + " - already using auto-detection." );
+			return;
+		}
+
+		delete overrides[ key ];
+		cf_autospawn.SaveVehicleAnchorOverrides( overrides );
+		cf_soldier_spawner.Print( "Cleared the vehicle-arrival anchor override for " + key + " - back to auto-detection." );
+	},
+
+	// forcedWeapon (v1.2.8): null (default) saves the mark as random, same
+	// as before. A specific weapon classname saves that exact choice -
+	// used by the textmenu's per-class weapon-choice mark submenus (see
+	// cf_textmenu.nut's "markweapon"/"markweaponfinale" commands).
+	function Mark( owner, soldierType, finale = false, forcedWeapon = null )
 	{
 		if ( owner == null || !owner.IsSurvivor() || owner.IsDead() || owner.IsDying() )
 		{
@@ -380,7 +627,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 		if ( !cf_soldier_spawner.IsValidTypeToken( soldierType ) )
 		{
-			cf_soldier_spawner.Print( "Invalid soldier type \"" + soldierType + "\". Use rifle, sniper, or mg." );
+			cf_soldier_spawner.Print( "Invalid soldier type \"" + soldierType + "\". Use rifle, sniper, mg, or shotgun." );
 			return;
 		}
 
@@ -390,7 +637,8 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			type = cf_soldier_spawner.NormalizeType( soldierType ),
 			origin = owner.GetOrigin(),
 			angles = owner.GetAngles(),
-			finale = finale
+			finale = finale,
+			weapon = forcedWeapon
 		};
 		points.append( point );
 		cf_autospawn.SaveMarks( map, points );
@@ -451,9 +699,28 @@ if ( !( "cf_autospawn" in getroottable() ) )
 				autoCount++;
 		}
 
+		local vehicleAnchorKey = cf_autospawn.CurrentVehicleAnchorKey();
+		local vehicleOverrides = cf_autospawn.LoadVehicleAnchorOverrides();
+		local vehicleAnchorText;
+		if ( vehicleAnchorKey == null )
+			vehicleAnchorText = "side not detected yet";
+		else
+		{
+			local isMarked = ( vehicleAnchorKey in vehicleOverrides );
+			// Crouch is always live-computed (a real clearance trace, see
+			// NeedsCrouchAt), never stored per mark - shown here for
+			// visibility only, not read from the override file.
+			local anchor = cf_autospawn.GetVehicleAnchor();
+			local crouchNote = ( anchor != null && anchor.needsCrouch ) ? " (crouching)" : "";
+			vehicleAnchorText = isMarked
+				? ( "marked" + crouchNote + " (" + vehicleAnchorKey + ")" )
+				: ( "auto-detected" + crouchNote );
+		}
+
 		cf_soldier_spawner.Print( "CF AutoSpawn info for " + map + ": AutoSpawn "
 			+ ( autospawnOn ? "ON" : "OFF" ) + " (" + autoCount + " point(s)), FinaleSpawn "
-			+ ( finalespawnOn ? "ON" : "OFF" ) + " (" + finaleCount + " point(s)), Mortal "
+			+ ( finalespawnOn ? "ON" : "OFF" ) + " (" + finaleCount + " point(s)), vehicle anchor "
+			+ vehicleAnchorText + ", Mortal "
 			+ ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + ", Unlimited ammo "
 			+ ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + "." );
 	},
@@ -541,7 +808,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 		if ( !cf_autospawn.IsFeatureEnabledForMap( "autospawn", map ) )
 		{
-			printl( "[CF AutoSpawn][DEBUG] AutoSpawn disabled for " + map + " (campaign_config.txt) - skipping." );
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] AutoSpawn disabled for " + map + " (campaign_config.txt) - skipping." );
 			return;
 		}
 
@@ -596,7 +863,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			local relay = Entities.FindByName( null, relayName );
 			if ( relay == null )
 			{
-				printl( "[CF AutoSpawn][DEBUG] FinaleSpawn side-detector: relay \"" + relayName + "\" not found on " + map + "." );
+				cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] FinaleSpawn side-detector: relay \"" + relayName + "\" not found on " + map + "." );
 				continue;
 			}
 
@@ -606,7 +873,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			scope.CFOnFinaleSideRelay <- function()
 			{
 				cf_autospawn.detected_finale_side = this.cf_finale_relay_side;
-				printl( "[CF AutoSpawn][DEBUG] FinaleSpawn: exact side detected via relay - " + this.cf_finale_relay_side + "." );
+				cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] FinaleSpawn: exact side detected via relay - " + this.cf_finale_relay_side + "." );
 			};
 			relay.ConnectOutput( "OnTrigger", "CFOnFinaleSideRelay" );
 		}
@@ -652,7 +919,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 		if ( !cf_autospawn.IsFeatureEnabledForMap( "finalespawn", map ) )
 		{
-			printl( "[CF AutoSpawn][DEBUG] FinaleSpawn disabled for " + map + " (campaign_config.txt) - skipping." );
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] FinaleSpawn disabled for " + map + " (campaign_config.txt) - skipping." );
 			return;
 		}
 
@@ -667,7 +934,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 		if ( allFinalePoints.len() == 0 )
 		{
-			printl( "[CF AutoSpawn][DEBUG] FinaleSpawn triggered but no !cfmarkfinale points saved for " + map + "." );
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] FinaleSpawn triggered but no !cfmarkfinale points saved for " + map + "." );
 			return;
 		}
 
@@ -677,7 +944,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		{
 			if ( cf_autospawn.detected_finale_side == null )
 			{
-				printl( "[CF AutoSpawn][DEBUG] FinaleSpawn: map has an exact side detector but no side has fired yet - not spawning." );
+				cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] FinaleSpawn: map has an exact side detector but no side has fired yet - not spawning." );
 				return;
 			}
 
@@ -686,7 +953,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 			if ( winningPoints.len() == 0 )
 			{
-				printl( "[CF AutoSpawn][DEBUG] FinaleSpawn: exact side detected (" + cf_autospawn.detected_finale_side
+				cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] FinaleSpawn: exact side detected (" + cf_autospawn.detected_finale_side
 					+ ") but no !cfmarkfinale points are near its anchor - nothing to spawn." );
 				return;
 			}
@@ -709,6 +976,79 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		cf_autospawn.finale_spawned = false;
 	},
 
+	// FinaleSpawn's "arriving with the vehicle" anchor. Returns
+	// { origin = Vector, needsCrouch = bool } or null if no anchor can be
+	// determined - callers must fall back to spawning directly at the
+	// marked point in that case rather than guessing a location.
+	//
+	// Checks a per-map hand-tuned override first (!cfmarkvehicle - see
+	// LoadVehicleAnchorOverrides), for maps where the generic detection
+	// below is known imperfect (Hard Rain, The Parish - live-tested
+	// 2026-07-21) or for any custom map, whose rescue vehicle this addon
+	// has never seen and can't safely generic-detect. Falls back to
+	// cf_soldier_spawner.FindRescueTrigger() (the same boarding-trigger
+	// lookup the mortal-soldier boarding watch already relies on) when no
+	// override is saved.
+	function GetVehicleAnchor()
+	{
+		// CurrentVehicleAnchorKey() returning null here (multi-spot map,
+		// side not detected yet) just means "no override to check" - fall
+		// straight through to generic detection below, same as any map with
+		// no override saved at all. SpawnFinaleSaved's own detector gate
+		// already refuses to queue anything for a multi-spot map before its
+		// side fires, so in practice this function is never even called in
+		// that state - this is a defensive fallback, not the normal path.
+		local key = cf_autospawn.CurrentVehicleAnchorKey();
+		if ( key != null )
+		{
+			local overrides = cf_autospawn.LoadVehicleAnchorOverrides();
+			if ( key in overrides )
+			{
+				local entry = overrides[ key ];
+				return { origin = entry.origin, needsCrouch = cf_soldier_spawner.NeedsCrouchAt( entry.origin ) };
+			}
+		}
+
+		local trigger = cf_soldier_spawner.FindRescueTrigger();
+		if ( trigger == null )
+			return null;
+
+		// trigger.GetOrigin() is the boarding trigger volume's own CENTER,
+		// not the floor - on a hovering vehicle (chopper) that center sits
+		// roughly mid-cabin height, spawning a soldier waist/chest-deep in
+		// the vehicle's model. A ground-snap trace (v1.2.8.7's first attempt)
+		// overshot the other way: whenever the vehicle model itself has
+		// solid collision, the downward trace hits the ROOF before it ever
+		// reaches real ground, landing soldiers standing on top of the
+		// vehicle instead of inside/beside it.
+		//
+		// Use the trigger's own floor instead - no trace at all. The
+		// boarding trigger's bottom bound IS the exact spot a real
+		// survivor's feet touch when boarding (that's what the trigger's
+		// touch check is built around), so it's the one reference guaranteed
+		// to match "where survivors go in" on any vehicle shape without
+		// needing to know anything about that vehicle's specific geometry.
+		// Real-world result varies by map though (Hard Rain's boat overlaps
+		// vs. Swamp Fever's boat working cleanly, both via this exact same
+		// generic formula) - that variance is what the override above is
+		// for.
+		local origin = trigger.GetOrigin();
+		local mins = origin + NetProps.GetPropVector( trigger, "m_Collision.m_vecMins" );
+		local anchorOrigin = Vector( origin.x, origin.y, mins.z + cf_soldier_spawner.floor_offset );
+
+		// Low-clearance vehicle (Blood Harvest's farmhouse-finale truck,
+		// live-tested 2026-07-21 - real survivors auto-crouch to board it
+		// too): a real upward trace from the anchor floor, not a guess from
+		// the trigger's own bounding-box height (tried first, worked for the
+		// auto-detected case but had no equivalent for a hand-marked
+		// !cfmarkvehicle override with no trigger to measure - replaced with
+		// this trace so both paths get the same automatic, no-manual-flag
+		// behavior, see NeedsCrouchAt).
+		local needsCrouch = cf_soldier_spawner.NeedsCrouchAt( anchorOrigin );
+
+		return { origin = anchorOrigin, needsCrouch = needsCrouch };
+	},
+
 	function ProcessSpawnQueue()
 	{
 		if ( cf_autospawn.spawn_queue.len() == 0 )
@@ -725,8 +1065,33 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 		local point = cf_autospawn.spawn_queue[0];
 		cf_autospawn.spawn_queue.remove( 0 );
-		local source = ( ( "finale" in point ) && point.finale ) ? "finale" : "auto";
-		cf_soldier_spawner.SpawnAtPosition( point.type, point.origin, point.angles, null, source );
+		local isFinale = ( "finale" in point ) && point.finale;
+		local source = isFinale ? "finale" : "auto";
+
+		// FinaleSpawn reinforcements arrive WITH the rescue vehicle: spawn at
+		// its boarding trigger and walk to the marked point, instead of
+		// appearing directly on the mark. Plain AutoSpawn points are
+		// untouched - only the vehicle-tied FinaleSpawn path makes sense to
+		// route through the vehicle's actual arrival spot. Falls back to the
+		// original direct-spawn behavior if the vehicle's trigger can't be
+		// identified on this map.
+		// v1.2.8: pass the mark's saved weapon choice (null = random, same
+		// as before if this mark predates the weapon-choice feature or was
+		// saved as "Random") straight through as SpawnAtPosition's
+		// forcedWeapon - the same mechanism already used for defib-revival
+		// weapon persistence and the manual-spawn weapon-choice menu.
+		local markedWeapon = ( "weapon" in point ) ? point.weapon : null;
+		local vehicleAnchor = isFinale ? cf_autospawn.GetVehicleAnchor() : null;
+		if ( vehicleAnchor != null )
+		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] FinaleSpawn: spawning " + point.type + " at vehicle anchor " + vehicleAnchor.origin
+				+ ( vehicleAnchor.needsCrouch ? " (crouching)" : "" ) + ", walking to post " + point.origin + "." );
+			cf_soldier_spawner.SpawnAtPosition( point.type, vehicleAnchor.origin, point.angles, null, source, point.origin, vehicleAnchor.needsCrouch, false, false, markedWeapon );
+		}
+		else
+		{
+			cf_soldier_spawner.SpawnAtPosition( point.type, point.origin, point.angles, null, source, null, false, false, false, markedWeapon );
+		}
 		EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.ProcessSpawnQueue()", 0.3 );
 	},
 
@@ -745,7 +1110,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		}
 
 		cf_autospawn.finale_despawn_pending = false;
-		printl( "[CF Finale Soldiers][DEBUG] FinaleSpawn queue stopped - running final post-leaving sweep." );
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] FinaleSpawn queue stopped - running final post-leaving sweep." );
 		cf_autospawn.DespawnFinale();
 	},
 
@@ -775,7 +1140,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			return;
 
 		cf_autospawn.finale_mortal_watch_active = true;
-		printl( "[CF Finale Soldiers][DEBUG] boarding watch started - mortal soldiers stay damageable until the real survivors board." );
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] boarding watch started - mortal soldiers stay damageable until the real survivors board." );
 		cf_autospawn.MortalBoardingWatchThink();
 	},
 
@@ -809,7 +1174,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			local trigger = cf_soldier_spawner.FindRescueTrigger();
 			if ( trigger == null )
 			{
-				printl( "[CF Finale Soldiers][DEBUG] boarding watch: no rescue trigger identified on this map - converting mortal soldiers now (v1.2.7 fallback behavior)." );
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] boarding watch: no rescue trigger identified on this map - converting mortal soldiers now (v1.2.7 fallback behavior)." );
 				cf_autospawn.finale_mortal_watch_active = false;
 				cf_soldier_spawner.ConvertLiveMortalSoldiers( "vehicle ready, trigger unknown - immediate fallback" );
 				return;
@@ -824,7 +1189,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		}
 		catch ( error )
 		{
-			printl( "[CF Finale Soldiers][DEBUG] boarding watch ERROR: " + error + " - converting mortal soldiers now so the escape can't be blocked." );
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] boarding watch ERROR: " + error + " - converting mortal soldiers now so the escape can't be blocked." );
 			cf_autospawn.finale_mortal_watch_active = false;
 			try
 			{
@@ -832,7 +1197,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			}
 			catch ( innerError )
 			{
-				printl( "[CF Finale Soldiers][DEBUG] boarding watch: fallback conversion ALSO failed: " + innerError );
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] boarding watch: fallback conversion ALSO failed: " + innerError );
 			}
 			return;
 		}
@@ -873,6 +1238,14 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			case "!cfmarkremove":
 			case "/cfmarkremove":
 				cf_autospawn.RemoveNearestMark( owner );
+				break;
+			case "!cfmarkvehicle":
+			case "/cfmarkvehicle":
+				cf_autospawn.MarkVehicleAnchor( owner );
+				break;
+			case "!cfmarkvehicleclear":
+			case "/cfmarkvehicleclear":
+				cf_autospawn.ClearVehicleAnchor();
 				break;
 			case "!cfautospawn":
 			case "/cfautospawn":
@@ -945,7 +1318,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		// restart, so they just kept standing there.
 		function OnGameEvent_round_start_post_nav( params )
 		{
-			printl( "[CF AutoSpawn][DEBUG] round_start_post_nav fired - calling CleanupAllSpawned()." );
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] round_start_post_nav fired - calling CleanupAllSpawned()." );
 			cf_soldier_spawner.CleanupAllSpawned();
 			cf_autospawn.HookFinaleSideDetector();
 			cf_autospawn.spawn_queue = [];
@@ -982,9 +1355,9 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		// heuristic in SpawnFinaleSaved with an exact match instead of a guess.
 		function OnGameEvent_finale_vehicle_ready( params )
 		{
-			printl( "[CF AutoSpawn][DEBUG] finale_vehicle_ready fired. params:" );
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] finale_vehicle_ready fired. params:" );
 			foreach ( key, value in params )
-				printl( "[CF AutoSpawn][DEBUG]   " + key + " = " + value );
+				cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG]   " + key + " = " + value );
 
 			// Spawn the finale squad (mortal if the toggle is on - v1.2.7.1),
 			// then start the boarding watch: mortal soldiers stay damageable
@@ -998,9 +1371,9 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 		function OnGameEvent_finale_vehicle_leaving( params )
 		{
-			printl( "[CF AutoSpawn][DEBUG] finale_vehicle_leaving fired. params:" );
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] finale_vehicle_leaving fired. params:" );
 			foreach ( key, value in params )
-				printl( "[CF AutoSpawn][DEBUG]   " + key + " = " + value );
+				cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG]   " + key + " = " + value );
 			cf_autospawn.spawn_queue = [];
 			cf_autospawn.finale_mortal_watch_active = false;
 			cf_autospawn.finale_despawn_pending = true;
@@ -1010,12 +1383,12 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 		function OnGameEvent_finale_start( params )
 		{
-			printl( "[CF AutoSpawn][DEBUG] finale_start fired." );
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] finale_start fired." );
 		},
 
 		function OnGameEvent_finale_win( params )
 		{
-			printl( "[CF AutoSpawn][DEBUG] finale_win fired." );
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] finale_win fired." );
 		}
 	}
 }
@@ -1070,6 +1443,20 @@ if ( !( "CFRunFinaleSpawn" in getroottable() ) )
 {
 	cf_autospawn.finale_spawned = false;
 	cf_autospawn.SpawnFinaleSaved();
+}
+
+if ( !( "CFMarkVehicleAnchor" in getroottable() ) )
+	::CFMarkVehicleAnchor <- null;
+::CFMarkVehicleAnchor = function()
+{
+	cf_autospawn.MarkVehicleAnchor( cf_soldier_spawner.GetSpawnOwner() );
+}
+
+if ( !( "CFClearVehicleAnchor" in getroottable() ) )
+	::CFClearVehicleAnchor <- null;
+::CFClearVehicleAnchor = function()
+{
+	cf_autospawn.ClearVehicleAnchor();
 }
 
 cf_soldier_spawner.LogBanner( "autospawn", "AutoSpawn loaded. " + cf_autospawn.HELP_TEXT );
