@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Player Infection in Campaign/modes/rocketdude.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/modes/l4d1vs.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/modes/l4d1survival.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/modes/l4d1coop.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/modes/holdout.txt` (4.0K)
-- 🚀 `Standalone/Player Infection in Campaign/modes/gunbrain.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1778`
+### 📊 TOTAL FILES TRACKED: `1779`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
