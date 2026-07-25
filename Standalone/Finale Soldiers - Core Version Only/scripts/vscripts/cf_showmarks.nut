@@ -67,6 +67,13 @@ if ( !( "cf_showmarks" in getroottable() ) )
 	COLOR_AUTOSPAWN = [ 0, 255, 0 ],
 	COLOR_FINALESPAWN = [ 255, 120, 0 ],
 	COLOR_MANUALSPAWN = [ 60, 160, 255 ],
+	// Walk-from-Vehicle Spawn line only (cf_autospawn.GetVehicleAnchor
+	// doesn't exist on the plain Stationary Spawn baseline) - the spot
+	// FinaleSpawn soldiers actually spawn at before walking to their post,
+	// either !cfmarkvehicle's saved override or the auto-detected boarding
+	// trigger floor. Distinct color so it's never confused with a real
+	// soldier spawn point.
+	COLOR_VEHICLE = [ 255, 255, 0 ],
 
 	// !cfdelete aim tuning. AIM_BASE_TOLERANCE is the perpendicular-distance
 	// radius (units) counted as "aimed at" right next to the player;
@@ -118,7 +125,7 @@ if ( !( "cf_showmarks" in getroottable() ) )
 			if ( !cf_showmarks.text_warned )
 			{
 				cf_showmarks.text_warned = true;
-				printl( "[CF ShowMarks][DEBUG] DebugDrawText not available on this engine build (" + error + ") - showing boxes only, no floating labels." );
+				cf_soldier_spawner.DebugLog( "[CF ShowMarks][DEBUG] DebugDrawText not available on this engine build (" + error + ") - showing boxes only, no floating labels." );
 			}
 		}
 	},
@@ -165,10 +172,28 @@ if ( !( "cf_showmarks" in getroottable() ) )
 
 				cf_showmarks.DrawMark( soldier.GetOrigin(), cf_showmarks.COLOR_MANUALSPAWN, "ManualSpawn (" + soldierType + ")" );
 			}
+
+			// Walk-from-Vehicle Spawn line only - GetVehicleAnchor doesn't
+			// exist on the plain Stationary Spawn baseline, so this checks
+			// for it first and skips cleanly (not an error) if absent,
+			// keeping this file portable across both.
+			if ( "GetVehicleAnchor" in cf_autospawn )
+			{
+				local vehicleAnchor = cf_autospawn.GetVehicleAnchor();
+				if ( vehicleAnchor != null )
+				{
+					local key = cf_autospawn.CurrentVehicleAnchorKey();
+					local overrides = cf_autospawn.LoadVehicleAnchorOverrides();
+					local isMarked = ( key != null ) && ( key in overrides );
+					local label = "VehicleAnchor" + ( vehicleAnchor.needsCrouch ? " (crouch)" : "" )
+						+ ( isMarked ? " (marked)" : " (auto-detected)" );
+					cf_showmarks.DrawMark( vehicleAnchor.origin, cf_showmarks.COLOR_VEHICLE, label );
+				}
+			}
 		}
 		catch ( error )
 		{
-			printl( "[CF ShowMarks][DEBUG] Tick ERROR: " + error );
+			cf_soldier_spawner.DebugLog( "[CF ShowMarks][DEBUG] Tick ERROR: " + error );
 		}
 
 		EntFire( "worldspawn", "RunScriptCode", "cf_showmarks.Tick()", cf_showmarks.TICK_INTERVAL );
@@ -270,6 +295,21 @@ if ( !( "cf_showmarks" in getroottable() ) )
 			}
 		}
 
+		// Walk-from-Vehicle Spawn line only - see the same guard in Tick().
+		if ( "GetVehicleAnchor" in cf_autospawn )
+		{
+			local vehicleAnchor = cf_autospawn.GetVehicleAnchor();
+			if ( vehicleAnchor != null )
+			{
+				local score = cf_showmarks.ScoreAimCandidate( eyeOrigin, forward, cf_showmarks.BoxCenter( vehicleAnchor.origin ) );
+				if ( score != null && ( bestScore == null || score < bestScore ) )
+				{
+					bestScore = score;
+					best = { kind = "vehicle" };
+				}
+			}
+		}
+
 		return best;
 	},
 
@@ -285,6 +325,16 @@ if ( !( "cf_showmarks" in getroottable() ) )
 		if ( target == null )
 		{
 			cf_soldier_spawner.Print( "Nothing in view close enough to delete - aim more directly at a box (turn on !cfshowmarks first if it's off)." );
+			return;
+		}
+
+		if ( target.kind == "vehicle" )
+		{
+			// ClearVehicleAnchor already prints its own correct message
+			// either way (removes a marked override, or reports there was
+			// none / already auto-detected) - no extra messaging needed
+			// here.
+			cf_autospawn.ClearVehicleAnchor();
 			return;
 		}
 
