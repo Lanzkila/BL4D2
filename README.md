@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `25-07-2026 13:43`
+### 🕒 LAST UPDATE: `25-07-2026 13:45`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Player Infection in Campaign/sourcemod version/vpk/myl4d2addons_infectionv2_8p.vpk` (1.0M)
 - 🚀 `Standalone/Player Infection in Campaign/sourcemod version/addoninfo.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/sourcemod version/scripts/gamemodes.txt` (20K)
 - 🚀 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/director_base_addon.nut` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/infection.nut` (12K)
-- 🚀 `Standalone/Player Infection in Campaign/sourcemod version/modes/dash.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1799`
+### 📊 TOTAL FILES TRACKED: `1800`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
