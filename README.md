@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `25-07-2026 13:31`
+### 🕒 LAST UPDATE: `25-07-2026 13:32`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Player Infection in Campaign/addoninfo.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/scripts/vscripts/infection.nut` (12K)
 - 🚀 `Standalone/Player Infection in Campaign/scripts/vscripts/director_base_addon.nut` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/scripts/gamemodes.txt` (16K)
 - 🚀 `Standalone/Player Infection in Campaign/modes/tankrun.txt` (4.0K)
-- 🚀 `Standalone/Player Infection in Campaign/modes/shootzones.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1784`
+### 📊 TOTAL FILES TRACKED: `1785`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
