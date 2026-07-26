@@ -125,7 +125,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 	// Shared between the load-time "Loaded" announce and !cfhelp, so the two
 	// can never drift out of sync with each other.
-	HELP_TEXT = "Commands: !cfmark <rifle|sniper|mg|shotgun>, !cfmarkfinale <rifle|sniper|mg|shotgun>, !cfmarklist, !cfmarkremove, !cfmarkclear, !cfmarkvehicle, !cfmarkvehicleclear, !cfautospawn, !cfautospawn off/on, !cffinalespawn, !cffinalespawn off/on, !cfshowmarks, !cfshowmarks off/on, !cfdelete, !cfammo, !cfmortal, !cfdebug off/on, !cfmenu, !cfwelcome, !cfinfo, !cfhelp.",
+	HELP_TEXT = "Access: local server host or configured Admin System admins only. Commands: !cfmark <rifle|sniper|mg|shotgun>, !cfmarkfinale <rifle|sniper|mg|shotgun>, !cfmarklist, !cfmarkremove, !cfmarkclear, !cfmarkvehicle, !cfmarkvehicleclear, !cfautospawn, !cfautospawn off/on, !cffinalespawn, !cffinalespawn off/on, !cfshowmarks, !cfshowmarks off/on, !cfdelete, !cfammo, !cfmortal, !cfdebug off/on, !cfmenu, !cfnumpad, !cfwelcome, !cfinfo, !cfhelp.",
 
 	// Out-of-the-box FinaleSpawn points, one entry per known map, in the same
 	// plain-text line format as the live .txt ("type x y z px py pz finale").
@@ -1205,6 +1205,38 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.MortalBoardingWatchThink()", 0.25 );
 	},
 
+	function IsChatCommand( cmd )
+	{
+		switch ( cmd )
+		{
+		case "!cfmark":
+		case "/cfmark":
+		case "!cfmarkfinale":
+		case "/cfmarkfinale":
+		case "!cfmarklist":
+		case "/cfmarklist":
+		case "!cfmarkclear":
+		case "/cfmarkclear":
+		case "!cfmarkremove":
+		case "/cfmarkremove":
+		case "!cfmarkvehicle":
+		case "/cfmarkvehicle":
+		case "!cfmarkvehicleclear":
+		case "/cfmarkvehicleclear":
+		case "!cfautospawn":
+		case "/cfautospawn":
+		case "!cffinalespawn":
+		case "/cffinalespawn":
+		case "!cfinfo":
+		case "/cfinfo":
+		case "!cfhelp":
+		case "/cfhelp":
+			return true;
+		}
+
+		return false;
+	},
+
 	events =
 	{
 		function OnGameEvent_player_say( params )
@@ -1216,6 +1248,10 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			local text = params["text"].tolower();
 			local parts = split( text, " " );
 			local cmd = parts[0];
+			if ( !cf_autospawn.IsChatCommand( cmd ) )
+				return;
+			if ( !cf_soldier_spawner.HasCommandAccess( owner ) )
+				return;
 
 			switch ( cmd )
 			{
