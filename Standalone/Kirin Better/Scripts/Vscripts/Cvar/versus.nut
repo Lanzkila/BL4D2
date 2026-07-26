@@ -12,3 +12,5 @@ Convars.SetValue("versus_tank_chance_finale", 0.4)
 Convars.SetValue("versus_witch_chance_finale", 0.4)
 Convars.SetValue("versus_witch_chance_intro", 0.5)
 Convars.SetValue("versus_tank_chance_intro", 0.6)
+Convars.SetValue("vs_max_team_switches", 99);
+Convars.SetValue("sb_all_bot_game", 1);
