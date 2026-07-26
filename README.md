@@ -2,17 +2,17 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `27-07-2026 00:25`
+### 🕒 LAST UPDATE: `27-07-2026 00:27`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/setting.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/boomer.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/spitter.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/jockey.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/charger.nut` (4.0K) _Updated 
-- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/smoker.nut` (4.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
