@@ -159,6 +159,68 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	IN_ATTACK = 1,
 	IN_DUCK = 4,
 	ammo_mode = "unlimited",
+	// v1.3.5: soldiers retain a distinct, blank response-rule identity so
+	// native survivor scenes never leak through, then play their own WAVs
+	// directly from the soldier entity. Direct playback needs no VCD because
+	// these masked characters do not need facial or choreographed scenes.
+	voice_mode = "direct",
+	voice_volume = 1.0,
+	// Twice the VSLib all-map helper's 1250-unit radius. This keeps the line
+	// positional while reducing the heavy falloff that made near-full-scale
+	// masters still sound quiet at normal guard-post distances.
+	voice_radius = 2500,
+	// One squad-wide line at a time, plus a short breathing gap.
+	voice_squad_gap = 1.25,
+	voice_global_ready = 0.0,
+	voice_global_owner = -1,
+	voice_idle_min = 45.0,
+	voice_idle_max = 90.0,
+	voice_pain_cooldown = 4.0,
+	voice_files =
+	{
+		spawn = [
+			{ file = "finale_soldiers/voice/spawn_01.wav", duration = 1.906 },
+			{ file = "finale_soldiers/voice/spawn_02.wav", duration = 2.074 },
+			{ file = "finale_soldiers/voice/spawn_03.wav", duration = 2.205 }
+		],
+		idle = [
+			{ file = "finale_soldiers/voice/idle_01.wav", duration = 1.828 },
+			{ file = "finale_soldiers/voice/idle_02.wav", duration = 1.035 },
+			{ file = "finale_soldiers/voice/idle_03.wav", duration = 1.012 },
+			{ file = "finale_soldiers/voice/idle_04.wav", duration = 1.284 },
+			{ file = "finale_soldiers/voice/idle_05.wav", duration = 1.645 },
+			{ file = "finale_soldiers/voice/idle_06.wav", duration = 1.057 }
+		],
+		contact = [
+			{ file = "finale_soldiers/voice/contact_01.wav", duration = 0.901 },
+			{ file = "finale_soldiers/voice/contact_02.wav", duration = 1.175 },
+			{ file = "finale_soldiers/voice/contact_03.wav", duration = 1.079 },
+			{ file = "finale_soldiers/voice/contact_04.wav", duration = 1.166 }
+		],
+		pain_light = [
+			{ file = "finale_soldiers/voice/pain_light_01.wav", duration = 3.370 },
+			{ file = "finale_soldiers/voice/pain_light_02.wav", duration = 2.620 },
+			{ file = "finale_soldiers/voice/pain_light_03.wav", duration = 1.416 },
+			{ file = "finale_soldiers/voice/pain_light_04.wav", duration = 1.514 }
+		],
+		pain_heavy = [
+			{ file = "finale_soldiers/voice/pain_heavy_01.wav", duration = 1.757 },
+			{ file = "finale_soldiers/voice/pain_heavy_02.wav", duration = 1.662 },
+			{ file = "finale_soldiers/voice/pain_heavy_03.wav", duration = 1.844 },
+			{ file = "finale_soldiers/voice/pain_heavy_04.wav", duration = 1.717 }
+		],
+		death = [
+			{ file = "finale_soldiers/voice/death_01.wav", duration = 2.608 },
+			{ file = "finale_soldiers/voice/death_02.wav", duration = 3.247 },
+			{ file = "finale_soldiers/voice/death_03.wav", duration = 1.953 },
+			{ file = "finale_soldiers/voice/death_04.wav", duration = 3.298 }
+		],
+		revive = [
+			{ file = "finale_soldiers/voice/revive_01.wav", duration = 3.700 },
+			{ file = "finale_soldiers/voice/revive_02.wav", duration = 3.745 },
+			{ file = "finale_soldiers/voice/revive_03.wav", duration = 3.492 }
+		]
+	},
 	// Debug-tagged console tracing is hidden by default and persisted in
 	// settings.txt. Normal information, warnings, banners, and chat output do
 	// not pass through this gate. Use !cfdebug on/off to change it.
@@ -598,6 +660,215 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			printl( message );
 	},
 
+	// CancelCurrentScene does not reliably terminate a pickup response once
+	// Source has instantiated it. Resolve only scripted scenes whose m_hOwner
+	// is this validated soldier, then send their Cancel input so Source runs
+	// CancelPlayback and clears the active speech event. Direct soldier WAVs
+	// use ambient_generic and can never match this scan.
+	function StopNativeSoldierScenes( player )
+	{
+		if ( player == null || !player.IsValid() || !IsPlayerABot( player )
+			|| !player.ValidateScriptScope()
+			|| !( "cf_soldier_bot" in player.GetScriptScope() ) )
+			return 0;
+
+		local stopped = 0;
+		local scene = null;
+		while ( ( scene = Entities.FindByClassname( scene, "instanced_scripted_scene" ) ) != null )
+		{
+			local owner = null;
+			try
+			{
+				owner = NetProps.GetPropEntity( scene, "m_hOwner" );
+			}
+			catch ( error )
+			{
+				continue;
+			}
+			if ( owner != player )
+				continue;
+
+			DoEntFire( "!self", "Cancel", "", 0, null, scene );
+			stopped++;
+		}
+		return stopped;
+	},
+
+	// Keep voice handling soldier-scoped. These entities are real survivor
+	// bots underneath their models, so muting globally would also silence the
+	// actual survivor cast.
+	function MaintainSoldierVoiceState( player )
+	{
+		if ( player == null || !player.IsValid() || !IsPlayerABot( player )
+			|| !player.ValidateScriptScope() )
+			return;
+
+		local scope = player.GetScriptScope();
+		if ( !( "cf_soldier_bot" in scope ) )
+			return;
+
+		// Direct WAV playback uses ambient_generic, so scene cancellation
+		// cannot stop a custom soldier line. Only a future VCD mode opts out.
+		if ( cf_soldier_spawner.voice_mode != "custom_vcd" )
+		{
+			DoEntFire( "!self", "CancelCurrentScene", "", 0, null, player );
+			cf_soldier_spawner.StopNativeSoldierScenes( player );
+		}
+	},
+
+	// Pickup concepts can start between guard-think ticks. Cancel immediately
+	// on the pickup event, then twice more across the short response-start
+	// window. Each retry resolves the userid again and revalidates the
+	// cf_soldier_bot scope marker, so normal survivors are never touched.
+	function CancelNativeSoldierSceneByUserId( userid )
+	{
+		local player = GetPlayerFromUserID( userid );
+		cf_soldier_spawner.MaintainSoldierVoiceState( player );
+	},
+
+	function SuppressNativeSoldierPickupVoice( userid )
+	{
+		cf_soldier_spawner.CancelNativeSoldierSceneByUserId( userid );
+		EntFire( "worldspawn", "RunScriptCode",
+			"cf_soldier_spawner.CancelNativeSoldierSceneByUserId(" + userid + ")", 0.05 );
+		EntFire( "worldspawn", "RunScriptCode",
+			"cf_soldier_spawner.CancelNativeSoldierSceneByUserId(" + userid + ")", 0.20 );
+	},
+	function IsDirectSoldierVoiceEnabled()
+	{
+		return cf_soldier_spawner.voice_mode == "direct"
+			&& ( "SpawnEntityFromTable" in getroottable() );
+	},
+
+	function ScheduleNextSoldierIdle( scope, now = null )
+	{
+		if ( now == null )
+			now = Time();
+		local span = cf_soldier_spawner.voice_idle_max - cf_soldier_spawner.voice_idle_min;
+		scope.rawset( "cf_soldier_voice_next_idle", now
+			+ cf_soldier_spawner.voice_idle_min + RandomFloat( 0.0, span ) );
+	},
+
+	function StopDirectSoldierVoice( soldier, scope )
+	{
+		if ( "cf_soldier_voice_ambient" in scope )
+		{
+			local ambient = scope["cf_soldier_voice_ambient"];
+			if ( ambient != null && ambient.IsValid() )
+			{
+				DoEntFire( "!self", "StopSound", "", 0, null, ambient );
+				DoEntFire( "!self", "Kill", "", 0.01, null, ambient );
+			}
+		}
+		scope.rawset( "cf_soldier_voice_ambient", null );
+		scope.rawset( "cf_soldier_voice_current_file", "" );
+		scope.rawset( "cf_soldier_voice_busy_until", 0.0 );
+	},
+
+	function InitializeSoldierVoiceState( soldier, scope )
+	{
+		// A native defib can reuse the same entity and scope while its death
+		// line is still active. Stop that line before installing fresh state.
+		cf_soldier_spawner.StopDirectSoldierVoice( soldier, scope );
+		scope.rawset( "cf_soldier_voice_ambient", null );
+		scope.rawset( "cf_soldier_voice_current_file", "" );
+		scope.rawset( "cf_soldier_voice_busy_until", 0.0 );
+		scope.rawset( "cf_soldier_voice_had_visible_threats", false );
+		scope.rawset( "cf_soldier_voice_pain_ready", 0.0 );
+		cf_soldier_spawner.ScheduleNextSoldierIdle( scope );
+	},
+
+	// Plays a raw positional WAV from the soldier entity. priority lets a
+	// pain/death/revive line replace that SAME soldier's lower-priority line,
+	// while the squad-wide owner check still prevents cross-soldier overlap.
+	function PlaySoldierVoice( soldier, category, priority = false )
+	{
+		if ( !cf_soldier_spawner.IsDirectSoldierVoiceEnabled()
+			|| soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier )
+			|| !soldier.ValidateScriptScope() || !( category in cf_soldier_spawner.voice_files ) )
+			return false;
+
+		local scope = soldier.GetScriptScope();
+		if ( !( "cf_soldier_bot" in scope ) )
+			return false;
+
+		local entries = cf_soldier_spawner.voice_files[ category ];
+		if ( entries.len() <= 0 )
+			return false;
+
+		local now = Time();
+		local entityIndex = soldier.GetEntityIndex();
+		local ownsGlobalLine = cf_soldier_spawner.voice_global_owner == entityIndex;
+		if ( now < cf_soldier_spawner.voice_global_ready && !( priority && ownsGlobalLine ) )
+			return false;
+		if ( ( "cf_soldier_voice_busy_until" in scope )
+			&& now < scope["cf_soldier_voice_busy_until"] && !priority )
+			return false;
+
+		if ( priority )
+			cf_soldier_spawner.StopDirectSoldierVoice( soldier, scope );
+
+		local pick = RandomInt( 0, entries.len() - 1 );
+		local lastKey = "cf_soldier_voice_last_" + category;
+		if ( entries.len() > 1 && ( lastKey in scope ) && scope[ lastKey ] == pick )
+			pick = ( pick + RandomInt( 1, entries.len() - 1 ) ) % entries.len();
+
+		local entry = entries[ pick ];
+		local ambientVolume = ( cf_soldier_spawner.voice_volume * 10.0 ).tointeger();
+		local ambient = SpawnEntityFromTable( "ambient_generic", {
+			message = entry.file,
+			health = ambientVolume,
+			SourceEntityName = soldier.GetName(),
+			pitch = 100,
+			pitchstart = 100,
+			radius = cf_soldier_spawner.voice_radius,
+			spawnflags = "32",
+			origin = soldier.GetOrigin().ToKVString()
+		} );
+		if ( ambient == null || !ambient.IsValid() )
+			return false;
+
+		scope.rawset( lastKey, pick );
+		scope.rawset( "cf_soldier_voice_ambient", ambient );
+		scope.rawset( "cf_soldier_voice_current_file", entry.file );
+		scope.rawset( "cf_soldier_voice_busy_until", now + entry.duration );
+		cf_soldier_spawner.voice_global_owner = entityIndex;
+		cf_soldier_spawner.voice_global_ready = now + entry.duration
+			+ cf_soldier_spawner.voice_squad_gap;
+		DoEntFire( "!self", "PlaySound", "", 0, null, ambient );
+		DoEntFire( "!self", "Kill", "", entry.duration + 0.2, null, ambient );
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][VOICEDEBUG] " + category
+			+ " -> " + entry.file + " on entIndex=" + entityIndex );
+		return true;
+	},
+
+	function UpdateSoldierVoiceThink( soldier, scope, now, atPost, isPinned, hazardThreat )
+	{
+		if ( !cf_soldier_spawner.IsDirectSoldierVoiceEnabled()
+			|| soldier.IsDead() || soldier.IsDying() )
+			return;
+
+		local hasVisibleThreats = NetProps.GetPropInt( soldier, "m_hasVisibleThreats" ) != 0;
+		local hadVisibleThreats = ( "cf_soldier_voice_had_visible_threats" in scope )
+			&& scope["cf_soldier_voice_had_visible_threats"];
+		scope.rawset( "cf_soldier_voice_had_visible_threats", hasVisibleThreats );
+		if ( hasVisibleThreats && !hadVisibleThreats && !soldier.IsIncapacitated() )
+			cf_soldier_spawner.PlaySoldierVoice( soldier, "contact" );
+
+		if ( !( "cf_soldier_voice_next_idle" in scope ) )
+			cf_soldier_spawner.ScheduleNextSoldierIdle( scope, now );
+		if ( now < scope["cf_soldier_voice_next_idle"] )
+			return;
+
+		// Always advance the timer when it expires. A soldier that spent the
+		// whole interval fighting should not blurt an idle line the instant the
+		// last infected disappears.
+		cf_soldier_spawner.ScheduleNextSoldierIdle( scope, now );
+		if ( atPost && !hasVisibleThreats && !soldier.IsIncapacitated()
+			&& !isPinned && hazardThreat == null )
+			cf_soldier_spawner.PlaySoldierVoice( soldier, "idle" );
+	},
+
 	function SetDebugLogs( enabled )
 	{
 		cf_soldier_spawner.debug_enabled = enabled;
@@ -635,6 +906,88 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		}
 
 		printl( "[CF Finale Soldiers] " + message );
+	},
+
+	function PrivatePrint( player, message )
+	{
+		if ( player == null || IsPlayerABot( player ) )
+			return;
+
+		ClientPrint( player, 3, "\x04[CF Finale Soldiers]\x01 " + message );
+	},
+
+	// Multiplayer command gate. The listen-server host always passes without
+	// requiring another addon. If Admin System is mounted, its configured admins
+	// pass too. A dedicated server with no Admin System has no local host, so
+	// player-issued commands fail closed; server-console CF* functions still work.
+	function HasCommandAccess( player )
+	{
+		if ( player == null || IsPlayerABot( player ) )
+			return false;
+
+		if ( Director.IsSinglePlayerGame() )
+			return true;
+
+		local host = GetListenServerHost();
+		if ( host != null && host == player )
+			return true;
+
+		if ( "AdminSystem" in getroottable() && "IsAdmin" in AdminSystem )
+		{
+			try
+			{
+				// AdminSystem.IsAdmin prints its own private denial message.
+				return AdminSystem.IsAdmin( player );
+			}
+			catch ( error )
+			{
+				printl( "[CF Finale Soldiers] Admin System access check failed closed: " + error );
+			}
+		}
+
+		cf_soldier_spawner.PrivatePrint(
+			player,
+			"Only the local server host or a configured Admin System admin can use Finale Soldiers commands."
+		);
+		return false;
+	},
+
+	function IsSpawnerChatCommand( text )
+	{
+		switch ( text )
+		{
+		case "!cfrifle":
+		case "/cfrifle":
+		case "!cfsniper":
+		case "/cfsniper":
+		case "!cfmg":
+		case "/cfmg":
+		case "!cfshotgun":
+		case "/cfshotgun":
+		case "!cfremove":
+		case "/cfremove":
+		case "!cfammo":
+		case "/cfammo":
+		case "!cfmortal":
+		case "/cfmortal":
+		case "!cfdebug":
+		case "/cfdebug":
+		case "!cfdebug on":
+		case "/cfdebug on":
+		case "!cfdebug show":
+		case "/cfdebug show":
+		case "!cfdebug off":
+		case "/cfdebug off":
+		case "!cfdebug hide":
+		case "/cfdebug hide":
+		case "!cfwelcome":
+		case "/cfwelcome":
+		case "!cfdebugnearby":
+		case "/cfdebugnearby":
+			return true;
+		}
+
+		return false;
 	},
 
 	// Logs a load banner ("Finale Soldiers loaded...", "AutoSpawn loaded...")
@@ -2825,6 +3178,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			return;
 
 		CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = player } );
+		cf_soldier_spawner.MaintainSoldierVoiceState( player );
 
 		// v1.8.2 added a ground-re-snap trace here (SnapOriginToGround) as a
 		// safety net against a float baked into the spawn origin. Live-tested
@@ -2848,6 +3202,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			+ " holdOrigin=" + holdOrigin + ( ( postOrigin != null ) ? " (vehicle-arrival walk-in)" : "" ) );
 
 		local scope = player.GetScriptScope();
+		cf_soldier_spawner.InitializeSoldierVoiceState( player, scope );
 		scope["cf_soldier_hold_origin"] <- holdOrigin;
 		scope["cf_soldier_hold_angles"] <- player.GetAngles();
 		scope["cf_soldier_had_rescue_target"] <- false;
@@ -2893,6 +3248,10 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				AddThinkToEnt( self, null );
 				return -1;
 			}
+
+			// Silence only this soldier's native survivor scenes. Re-registering
+			// also restores its g_rr rule after a response-scope rebuild.
+			cf_soldier_spawner.MaintainSoldierVoiceState( self );
 
 			local now = Time();
 
@@ -3038,6 +3397,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			local atPost = ( "cf_soldier_hold_origin" in this )
 				&& ( ( self.GetOrigin() - this.cf_soldier_hold_origin ).LengthSqr()
 					<= ( cf_soldier_spawner.displacement_tolerance * cf_soldier_spawner.displacement_tolerance ) );
+			cf_soldier_spawner.UpdateSoldierVoiceThink( self, this, now, atPost, isPinned, hazardThreat );
 			local canTeleportHome = cf_soldier_spawner.UpdateReturnTeleportReadiness( self, this, now, isPinned );
 			local desiredMoveType = ( onGround && atPost && !isPinned && !hazardNeedsMovement ) ? 0 : 2;
 			if ( NetProps.GetPropInt( self, "m_MoveType" ) != desiredMoveType )
@@ -3640,7 +4000,10 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		NetProps.SetPropInt( player, "m_survivorCharacter", 8 );
 		local displayName = cf_soldier_spawner.PickSoldierDisplayName();
 		SetFakeClientConVarValue( player, "name", displayName );
-		player.SetContext( "who", "Unknown", -1 );
+		// Mirror Mike's distinct response identity without borrowing any stock
+		// survivor identity or voice bank.
+		player.SetContext( "who", "CFSoldier", -1 );
+		player.SetContext( "cfsoldier", "1", -1 );
 		player.SetModel( config.model );
 		player.__KeyValueFromString( "targetname", "cf_spawned_" + soldierType + "_" + spawnData.id );
 		// v1.2.8: roll (or reuse, for a defib-revival replacement that must
@@ -3665,6 +4028,9 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			scope["cf_soldier_next_assist_shot"] <- 0.0;
 		}
 
+		// Install the soldier-only response guard before GiveItem. Inventory
+		// changes can trigger native survivor pickup speech immediately.
+		cf_soldier_spawner.MaintainSoldierVoiceState( player );
 		cf_soldier_spawner.DestroySoldierInventoryWeapons( player );
 		player.GiveItem( pickedWeapon );
 		cf_soldier_spawner.PrepareWeapon( player, pickedWeapon, config );
@@ -3699,6 +4065,8 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		// stationary guard are all ready. The stock survivor never contributes a
 		// rendered frame during the native-to-soldier conversion.
 		cf_soldier_spawner.RevealSpawnedBot( player, spawnData.id );
+		if ( !( ( "suppressSpawnVoice" in spawnData ) && spawnData.suppressSpawnVoice ) )
+			cf_soldier_spawner.PlaySoldierVoice( player, "spawn" );
 
 		local spawnKey = spawnData.id.tostring();
 		if ( spawnKey in cf_soldier_spawner.spawn_snapshots )
@@ -3731,7 +4099,9 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// original soldier's saved weapon here instead, so it keeps the SAME
 	// weapon it originally rolled rather than re-rolling on every death -
 	// see SpawnManualDefibReplacement.
-	function SpawnAtPosition( soldierType, origin, angles, owner = null, source = "manual", postOrigin = null, crouch = false, patientWalkIn = false, deferThink = false, forcedWeapon = null )
+	// suppressSpawnVoice: true only for a hidden manual-defib replacement;
+	// FinishReplacementGetUp supplies its revive line after it is visible.
+	function SpawnAtPosition( soldierType, origin, angles, owner = null, source = "manual", postOrigin = null, crouch = false, patientWalkIn = false, deferThink = false, forcedWeapon = null, suppressSpawnVoice = false )
 	{
 		if ( cf_soldier_spawner.spawn_busy )
 		{
@@ -3760,7 +4130,8 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			crouch = crouch,
 			patientWalkIn = patientWalkIn,
 			deferThink = deferThink,
-			weapon = forcedWeapon
+			weapon = forcedWeapon,
+			suppressSpawnVoice = suppressSpawnVoice
 		};
 
 		cf_soldier_spawner.pending_spawns.append( spawnData );
@@ -3933,6 +4304,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		if ( soldier.ValidateScriptScope() )
 		{
 			local scope = soldier.GetScriptScope();
+			cf_soldier_spawner.StopDirectSoldierVoice( soldier, scope );
 			cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
 			if ( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] )
 				scope["cf_soldier_mortal"] = false;
@@ -5398,7 +5770,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		// v1.2.8: pass the original saved.weapon through as forcedWeapon so
 		// this replacement keeps the exact weapon it originally rolled
 		// instead of re-rolling from the pool on every revival.
-		cf_soldier_spawner.SpawnAtPosition( saved.soldier_type, spawnOrigin, spawnAngles, reviver, saved.source, saved.origin, false, true, true, ( "weapon" in saved ) ? saved.weapon : null );
+		cf_soldier_spawner.SpawnAtPosition( saved.soldier_type, spawnOrigin, spawnAngles, reviver, saved.source, saved.origin, false, true, true, ( "weapon" in saved ) ? saved.weapon : null, true );
 		local spawnId = cf_soldier_spawner.spawn_count;
 		if ( spawnId <= beforeSpawnId )
 		{
@@ -5549,6 +5921,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			weaponName = cf_soldier_spawner.PickWeaponForType( soldierType, config );
 		cf_soldier_spawner.RestoreSoldierWeapon( player, weaponName, config );
 		player.SwitchToItem( weaponName );
+		cf_soldier_spawner.PlaySoldierVoice( player, "revive", true );
 
 		// v1.2.2: used to call MakeStationary(player) here with no
 		// postOrigin - harmless back when this soldier always spawned
@@ -5862,7 +6235,8 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		player.SetVelocity( Vector( 0, 0, 0 ) );
 		local displayName = ( "display_name" in saved ) ? saved.display_name : config.name;
 		SetFakeClientConVarValue( player, "name", displayName );
-		player.SetContext( "who", "Unknown", -1 );
+		player.SetContext( "who", "CFSoldier", -1 );
+		player.SetContext( "cfsoldier", "1", -1 );
 		player.SetModel( config.model );
 		player.__KeyValueFromString( "targetname", "cf_spawned_" + soldierType + "_defib_" + userid );
 
@@ -5922,6 +6296,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		// defib-revival walk gets the patient timeout, not the shorter one
 		// tuned for the vehicle-arrival gap-jump case.
 		cf_soldier_spawner.MakeStationary( player, saved.origin, true );
+		cf_soldier_spawner.PlaySoldierVoice( player, "revive", true );
 		if ( cf_soldier_spawner.spawned.find( player ) == null )
 			cf_soldier_spawner.spawned.append( player );
 
@@ -5956,7 +6331,31 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 		function OnGameEvent_player_hurt( params )
 		{
-			if ( !( "userid" in params ) || !( "weapon" in params ) )
+			if ( !( "userid" in params ) )
+				return;
+
+			local soldier = GetPlayerFromUserID( params["userid"] );
+			if ( soldier == null || !cf_soldier_spawner.IsSpawnedSoldier( soldier ) || !soldier.ValidateScriptScope() )
+				return;
+
+			// Pain concepts can start on the same frame as this event.
+			cf_soldier_spawner.MaintainSoldierVoiceState( soldier );
+			local scope = soldier.GetScriptScope();
+			local damage = ( "dmg_health" in params ) ? params["dmg_health"] : 0;
+			local healthAfter = ( "health" in params ) ? params["health"] : 1;
+			local now = Time();
+			if ( damage > 0 && healthAfter > 0
+				&& ( !( "cf_soldier_voice_pain_ready" in scope )
+					|| now >= scope["cf_soldier_voice_pain_ready"] ) )
+			{
+				scope.rawset( "cf_soldier_voice_pain_ready",
+					now + cf_soldier_spawner.voice_pain_cooldown );
+				local painCategory = ( damage >= 25 || healthAfter <= 30 )
+					? "pain_heavy" : "pain_light";
+				cf_soldier_spawner.PlaySoldierVoice( soldier, painCategory, true );
+			}
+
+			if ( !( "weapon" in params ) )
 				return;
 
 			local weapon = params["weapon"].tostring().tolower();
@@ -5964,20 +6363,36 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				&& weapon != "env_fire" && weapon != "molotov" && weapon != "molotov_projectile" )
 				return;
 
-			local soldier = GetPlayerFromUserID( params["userid"] );
-			if ( soldier == null || !cf_soldier_spawner.IsSpawnedSoldier( soldier ) || !soldier.ValidateScriptScope() )
-				return;
-
 			// player_hurt's weapon value identifies real fire damage. This catches
 			// fire sources whose helper entity is absent or has a misleading origin.
 			soldier.GetScriptScope().rawset( "cf_soldier_fire_until",
 				Time() + cf_soldier_spawner.hazard_fire_event_memory );
 		},
+		function OnGameEvent_item_pickup( params )
+		{
+			if ( "userid" in params )
+				cf_soldier_spawner.SuppressNativeSoldierPickupVoice( params.userid );
+		},
+
+		function OnGameEvent_ammo_pickup( params )
+		{
+			if ( "userid" in params )
+				cf_soldier_spawner.SuppressNativeSoldierPickupVoice( params.userid );
+		},
+
+		function OnGameEvent_weapon_given( params )
+		{
+			if ( "userid" in params )
+				cf_soldier_spawner.SuppressNativeSoldierPickupVoice( params.userid );
+		},
+
 		function OnGameEvent_player_death( params )
 		{
 			if ( "userid" in params )
 			{
 				local player = GetPlayerFromUserID( params["userid"] );
+				cf_soldier_spawner.MaintainSoldierVoiceState( player );
+				cf_soldier_spawner.PlaySoldierVoice( player, "death", true );
 				cf_soldier_spawner.RecordDeadSoldier( params["userid"] );
 				cf_soldier_spawner.DestroyDeadSoldierWeapons( player );
 			}
@@ -6131,6 +6546,11 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 			local owner = GetPlayerFromUserID( params["userid"] );
 			local text = params["text"].tolower();
+			if ( !cf_soldier_spawner.IsSpawnerChatCommand( text ) )
+				return;
+			if ( !cf_soldier_spawner.HasCommandAccess( owner ) )
+				return;
+
 			switch ( text )
 			{
 			case "!cfrifle":
@@ -6213,6 +6633,8 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			cf_soldier_spawner.dead_soldiers = {};
 			cf_soldier_spawner.defib_fallback_holds = {};
 			cf_soldier_spawner.pending_manual_defibs = {};
+			cf_soldier_spawner.voice_global_ready = 0.0;
+			cf_soldier_spawner.voice_global_owner = -1;
 		}
 	}
 }
@@ -6308,6 +6730,21 @@ if ( !( "CFShowDebugLogStatus" in getroottable() ) )
 	cf_soldier_spawner.ShowDebugLogStatus();
 }
 
+// Precache every raw soldier WAV while the director script is initializing.
+// sound.cache makes the files resolvable; this entity-table pass registers
+// them before the first soldier speaks instead of making ambient_generic do a
+// late, first-use precache inside !cfrifle/!cfsniper/etc.
+foreach ( voiceCategory, entries in cf_soldier_spawner.voice_files )
+{
+	foreach ( entry in entries )
+	{
+		PrecacheEntityFromTable( {
+			classname = "ambient_generic",
+			message = entry.file
+		} );
+	}
+}
+
 __CollectEventCallbacks( ::cf_soldier_spawner.events, "OnGameEvent_", "GameEventCallbacks", RegisterScriptGameEventListener );
 
 // Restores the last saved !cfmortal / !cfammo toggles for this fresh script
@@ -6325,4 +6762,4 @@ cf_soldier_spawner.mortal_mode = savedSettings.mortal;
 cf_soldier_spawner.ammo_mode = savedSettings.ammo;
 cf_soldier_spawner.debug_enabled = savedSettings.debug;
 
-cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers Core 2.9.6 stable loaded: hard return-to-post teleports wait until a thrown or falling soldier has landed and remained standing for 0.75 seconds, and mortal distance protection yields while airborne so real fall damage still applies before protection can resume after landing; spawn model conversion stays hidden, native sidearms are removed without drops, and soldier weapons disappear on death; mortal soldiers ignore cross-floor Tanks, dodge only very close or short-range approaching same-ground Tanks, and fire real weapons while moving before returning to post. stationary Rifle, Marksman, Shotgun, and Special Class bots that fight off infected. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Debug logs are " + ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" ) + " (saved); use !cfdebug on/off. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove. Soldier appearance comes from a separately installed Model Pack - enable exactly one in the Add-ons list." );
+cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers Core 2.9.7 stable loaded: spawned soldiers use direct positional custom WAV voices for spawn, idle, contact, pain, death, and revival; native survivor scenes remain muted and normal survivors remain voiced. Multiplayer chat/menu commands are restricted to the local server host and configured Admin System admins; dedicated servers without Admin System deny player-issued commands while server-console CF* functions remain available. Hard return-to-post teleports wait until a thrown or falling soldier has landed and remained standing for 0.75 seconds, and mortal distance protection yields while airborne so real fall damage still applies before protection can resume after landing; spawn model conversion stays hidden, native sidearms are removed without drops, and soldier weapons disappear on death. Mortal soldiers ignore cross-floor Tanks, dodge only very close or short-range approaching same-ground Tanks, and fire real weapons while moving before returning to post. Stationary Rifle, Marksman, Shotgun, and Special Class bots fight infected. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Debug logs are " + ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" ) + " (saved); use !cfdebug on/off. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove. Soldier appearance comes from a separately installed Model Pack - enable exactly one in the Add-ons list." );
