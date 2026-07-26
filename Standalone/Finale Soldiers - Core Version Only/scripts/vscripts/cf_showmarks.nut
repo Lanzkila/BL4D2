@@ -393,6 +393,12 @@ if ( !( "cf_showmarks" in getroottable() ) )
 			local text = params["text"].tolower();
 			local parts = split( text, " " );
 			local cmd = parts[0];
+			local isCommand = cmd == "!cfshowmarks" || cmd == "/cfshowmarks"
+				|| cmd == "!cfdelete" || cmd == "/cfdelete";
+			if ( !isCommand )
+				return;
+			if ( !cf_soldier_spawner.HasCommandAccess( owner ) )
+				return;
 
 			switch ( cmd )
 			{
