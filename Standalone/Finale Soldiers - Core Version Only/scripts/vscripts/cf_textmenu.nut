@@ -12,30 +12,15 @@
 // every approach so far has used - there is nothing here for another
 // addon's own content to collide with.
 //
-// Selection is driven by pressing the physical number key for an option
-// (1-9, 0), not by mouse click. Number keys are not part of the button
-// bitmask VScript can read at all (GetButtonMask() only exposes
-// movement/attack/etc - weapon-slot keys are invisible to the server as
-// raw presses), so while the menu is open, this addon temporarily
-// rebinds 1-9/0 on the player's own client to "say_team <N>" (pushed via
-// a point_clientcommand entity) - pressing a number silently sends it to
-// team chat instantly, no chat box needed, and this addon's own
-// player_say handling (already proven solid by every other !cf...
-// command) picks it up exactly like a typed chat command would. Keys are
-// restored to normal weapon-slot selection the moment the menu closes.
-//
-// Known, accepted tradeoff: say_team is a real chat command, so pressing
-// a number does visibly post it in team chat (to the player themselves
-// and any human teammates) - there is no way to suppress that broadcast
-// from script, since the engine sends it before this addon's player_say
-// listener ever sees it. A GetButtonMask()-based redesign (W/S/E/R,
-// silent, no chat at all) was tried and worked, but the user specifically
-// wants literal number-key selection over a chat-print-free alternative.
-// Genuinely no better option exists for real number-key input without
-// SourceMod: GetButtonMask() cannot see digit keys at all, and
-// Convars.GetClientConvarValue() only reads pre-existing engine convars
-// flagged FCVAR_USERINFO, not a custom server-defined signal, without
-// shipping client-side content.
+// Selection is driven by typing the shown number (1-9, 0) in chat and
+// pressing Enter. Physical number-key presses are not part of the button
+// bitmask VScript can read (GetButtonMask() only exposes movement,
+// attack, and similar actions), so capturing them would require changing
+// the player's client keybinds. This menu deliberately never does that:
+// VScript cannot read and faithfully restore arbitrary custom binds, and
+// Source persists bind commands to config.cfg even after an addon is
+// disabled. The existing player_say handler provides a safe input path
+// without mutating any client setting.
 //
 // !cfmenu (or console cf_menu) opens it. It's a single shared on-screen
 // panel (a real limitation of this native HUD system, not a design
@@ -47,6 +32,7 @@
 IncludeScript( "cf_vslib/shim" );
 IncludeScript( "cf_vslib/timer" );
 IncludeScript( "cf_vslib/hud" );
+IncludeScript( "cf_numpad_optin" );
 
 if ( !( "cf_textmenu" in getroottable() ) )
 	::cf_textmenu <- null;
@@ -57,10 +43,9 @@ if ( !( "cf_textmenu" in getroottable() ) )
 	hud_loaded = false,
 	active_userid = null,
 	state = {},   // userid -> { menu = "main", page = 0, pages = {} }
-	pcc_name = "cf_textmenu_pcc",
-	// Fixed Source-style navigation slots: seven ordinary actions per page,
-	// then 8=Back, 9=Next, and 0=Exit. Keeping these out of MENUS prevents
-	// action counts from shifting the navigation keys between submenus.
+	// Fixed Source-style navigation choices: seven ordinary actions per
+	// page, then 8=Back, 9=Next, and 0=Exit. Keeping these out of MENUS
+	// prevents action counts from shifting navigation between submenus.
 	PAGE_SIZE = 7,
 	// True only while THIS menu turned ShowMarks on for convenience while
 	// placing AutoSpawn/FinaleSpawn marks (see Select's menu-navigation
@@ -484,8 +469,8 @@ if ( !( "cf_textmenu" in getroottable() ) )
 	},
 
 	// Only ordinary actions are returned here. Navigation is rendered and
-	// selected through fixed keys instead: 8=Back, 9=Next, 0=Exit.
-	// "confirm" is synthetic (not a MENUS entry); Yes/No remain keys 1/2,
+	// selected through fixed choices instead: 8=Back, 9=Next, 0=Exit.
+	// "confirm" is synthetic (not a MENUS entry); Yes/No remain choices 1/2,
 	// while fixed Back and Exit still work on that screen.
 	function BuildDisplayItems( menuName )
 	{
@@ -611,7 +596,7 @@ if ( !( "cf_textmenu" in getroottable() ) )
 
 		// Navigation never consumes ordinary action slots. Back is available
 		// on confirmation screens, later pages, and every submenu; Next only
-		// appears when another page exists; Exit is always key 0.
+		// appears when another page exists; Exit is always choice 0.
 		if ( menuName == "confirm" || page > 0 || menuName != "main" )
 			text += "8. Back\n";
 		if ( endItem < items.len() )
@@ -620,67 +605,6 @@ if ( !( "cf_textmenu" in getroottable() ) )
 		return text;
 	},
 
-	// point_clientcommand is the standard, native Source engine way for
-	// server VScript to push a console command to one specific client.
-	// Spawned once and reused rather than spawned-and-immediately-killed
-	// per call: a 0-delay input is queued for the entity's next think, so
-	// killing it on the same line risks destroying it before that queued
-	// input actually fires.
-	function EnsurePCC()
-	{
-		local existing = Entities.FindByName( null, cf_textmenu.pcc_name );
-		if ( existing != null && existing.IsValid() )
-			return existing;
-
-		return SpawnEntityFromTable( "point_clientcommand", { targetname = cf_textmenu.pcc_name } );
-	},
-
-	function PushClientCommand( owner, cmd )
-	{
-		local pcc = cf_textmenu.EnsurePCC();
-		if ( pcc == null )
-		{
-			cf_soldier_spawner.DebugLog( "[CF Menu][DEBUG] Could not create point_clientcommand." );
-			return;
-		}
-
-		// EntFireByHandle does not exist in this VScript build (confirmed
-		// live). EntFire()'s documented signature takes an optional
-		// activator entity as a 5th argument, targeting the persistent
-		// point_clientcommand entity by name - falls back to pcc.Input()
-		// (the method VSLib's own, admittedly-buggy ClientCommand used)
-		// if that also turns out unsupported.
-		try
-		{
-			EntFire( cf_textmenu.pcc_name, "Command", cmd, 0, owner );
-		}
-		catch ( error )
-		{
-			cf_soldier_spawner.DebugLog( "[CF Menu][DEBUG] EntFire with activator failed (" + error + ") - falling back to pcc.Input()." );
-			pcc.Input( "Command", cmd, 0, owner );
-		}
-	},
-
-	// Rebinds 1-9/0 to silently say_team their own number while the menu
-	// is open, so pressing a number key selects instantly with no chat
-	// box needed - restored to normal weapon-slot selection on close.
-	function BindMenuKeys( owner )
-	{
-		local cmd = "";
-		for ( local i = 1; i <= 9; i++ )
-			cmd += "bind " + i + " \"say_team " + i + "\";";
-		cmd += "bind 0 \"say_team 0\"";
-		cf_textmenu.PushClientCommand( owner, cmd );
-	},
-
-	function RestoreMenuKeys( owner )
-	{
-		local cmd = "";
-		for ( local i = 1; i <= 9; i++ )
-			cmd += "bind " + i + " \"slot" + i + "\";";
-		cmd += "bind 0 \"slot10\"";
-		cf_textmenu.PushClientCommand( owner, cmd );
-	},
 
 	function Show( owner, userid, menuName )
 	{
@@ -691,14 +615,11 @@ if ( !( "cf_textmenu" in getroottable() ) )
 			return;
 		}
 
-		local wasClosed = ( cf_textmenu.active_userid != userid );
 		cf_textmenu.active_userid = userid;
 		cf_textmenu.state[ userid ] <- { menu = menuName, page = 0, pages = {} };
 		cf_textmenu.ResizeToContent( item );
 		item.Show();
 
-		if ( wasClosed )
-			cf_textmenu.BindMenuKeys( owner );
 	},
 
 	function CloseActive( userid )
@@ -722,8 +643,6 @@ if ( !( "cf_textmenu" in getroottable() ) )
 			cf_textmenu.showmarks_auto_enabled = false;
 		}
 
-		if ( owner != null )
-			cf_textmenu.RestoreMenuKeys( owner );
 	},
 
 	function Open( owner, userid )
@@ -735,7 +654,7 @@ if ( !( "cf_textmenu" in getroottable() ) )
 			return;
 		}
 
-		cf_textmenu.PrivatePrint( owner, "Menu opened - keys 1-7 select, 8 goes Back, 9 goes Next, and 0 exits." );
+		cf_textmenu.PrivatePrint( owner, "Menu opened - type a shown number in chat and press Enter: 1-7 select, 8 Back, 9 Next, 0 Exit. Your keybinds are unchanged." );
 		cf_textmenu.Show( owner, userid, "main" );
 	},
 
@@ -750,7 +669,7 @@ if ( !( "cf_textmenu" in getroottable() ) )
 		local page = ( "page" in stateEntry ) ? stateEntry.page : 0;
 		local items = cf_textmenu.BuildDisplayItems( menuName );
 
-		// Fixed navigation keys are handled before ordinary item lookup, so
+		// Fixed navigation choices are handled before ordinary item lookup, so
 		// menu length can never move Back/Next/Exit to a different number.
 		if ( index == 0 )
 		{
@@ -821,7 +740,7 @@ if ( !( "cf_textmenu" in getroottable() ) )
 		// destructive Remove options) does NOT run on first select - it
 		// stashes its real action + question and switches to the synthetic
 		// yes/no "confirm" menu, so nothing is deleted without a second,
-		// deliberate keypress. Back returns to this exact menu page.
+		// deliberate selection. Back returns to this exact menu page.
 		if ( "confirm" in selected )
 		{
 			stateEntry.pending_action <- action;
@@ -911,12 +830,24 @@ if ( !( "cf_textmenu" in getroottable() ) )
 	{
 		if ( text == "!cfmenu" || text == "/cfmenu" )
 		{
+			if ( !cf_soldier_spawner.HasCommandAccess( owner ) )
+				return;
+
 			cf_textmenu.Open( owner, userid );
 			return;
 		}
 
+		if ( cf_numpad_optin.HandleChat( owner, text ) )
+			return;
+
 		if ( cf_textmenu.active_userid != userid || !( userid in cf_textmenu.state ) )
 			return;
+
+		if ( !cf_soldier_spawner.HasCommandAccess( owner ) )
+		{
+			cf_textmenu.CloseActive( userid );
+			return;
+		}
 
 		if ( text == "close" || text == "exit" )
 		{
@@ -987,4 +918,4 @@ if ( !( "CFOpenMenu" in getroottable() ) )
 
 __CollectEventCallbacks( ::cf_textmenu.events, "OnGameEvent_", "GameEventCallbacks", RegisterScriptGameEventListener );
 
-cf_soldier_spawner.LogBanner( "textmenu", "Type !cfmenu for the on-screen command menu - 1-7 select, 8 Back, 9 Next, 0 Exit." );
+cf_soldier_spawner.LogBanner( "textmenu", "Type !cfmenu for the safe typed-chat menu. Optional direct numpad setup: type !cfnumpad, read the warning, then confirm." );
