@@ -2,17 +2,17 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `27-07-2026 00:15`
+### 🕒 LAST UPDATE: `27-07-2026 00:17`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/charger.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/smoker.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/boomer.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_textmenu.nut` (32K) _Updated 
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier_spawner.nut` (284K) _Updated 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_showmarks.nut` (16K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
