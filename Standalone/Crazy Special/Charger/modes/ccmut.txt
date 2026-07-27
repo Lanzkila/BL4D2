@@ -1,0 +1,77 @@
+"ccmut"
+	{
+		"base"		"coop"
+		"maxplayers"    "4"
+		"DisplayTitle"	"CRAZY CHARGERS! INSANE Ver."
+		"ShortDescription"	"I really don't know why I made this, but GOOD LUCK, you'll need it."
+		"Image"		"vgui/cchar"
+		"Author"	"Corøna"
+
+                  convar
+		  {
+                        sb_all_bot_game 1
+                        z_special_spawn_interval	0.15
+                        z_director_special_spawn_delay 0.01
+                        director_special_initial_spawn_delay_min 0.15
+                        director_special_initial_spawn_delay_max 0.15
+                        sb_max_team_melee_weapons 1
+			allow_all_bot_survivor_team 1
+			sb_friend_immobilized_reaction_time_normal 0.01
+			sb_friend_immobilized_reaction_time_hard 0.01
+			sb_friend_immobilized_reaction_time_expert 0.01
+			survivor_friendly_fire_factor_expert 0
+			survivor_friendly_fire_factor_hard 0
+			survivor_friendly_fire_factor_normal 0
+			survivor_friendly_fire_factor_easy 0
+                        director_special_battlefield_respawn_interval 0.15
+                        director_special_initial_spawn_delay_max_extra 0.15
+                        adrenaline_run_speed 350
+                        adrenaline_duration 180
+                        adrenaline_health_buffer 80
+                        first_aid_kit_use_duration 3
+                        survivor_revive_duration 1.0
+                        survivor_revive_health 100
+                        survivor_incap_health 400
+			survivor_incap_hopeless_decay_rate 50
+			survivor_incap_decay_rate 5
+                        survivor_allow_crawling 1
+                        survivor_crawl_speed 125
+                        survivor_crouch_speed 200
+                        upgrade_pack_use_duration 2
+                        defibrillator_use_duration 3
+			z_gun_range 90
+                        z_gun_stun_duration 0.1
+			survivor_stun_immunity_duration 10
+                        survivor_respawn_with_guns 1
+                        rescue_interval 1
+                        rescue_range 1
+                        rescue_min_dead_time 1
+                        melee_force_scalar 5000 
+                        melee_combo_reset_time 0
+                        melee_range 3000
+                        sb_friendlyfire 0
+			allow_all_bot_survivor_team 1
+			pipe_bomb_initial_beep_interval 0.2
+			pipe_bomb_timer_duration 1
+			pipe_bomb_shake_radius 1000
+			pipe_bomb_shake_amplitude 80
+			sv_maxspeed 4000
+			sv_accelerate 15
+			z_gun_swing_coop_max_penalty 9999
+			z_gun_swing_coop_min_penalty 9999
+			z_gun_swing_duration 0.4
+			z_gun_swing_interval 0.2
+			survivor_speed 250
+			survivor_speed_boost_factor 1.7
+			survivor_sprint_multiplier 2.0
+			survivor_shove_teammates 1
+			ammo_autoshotgun_max -2
+			ammo_shotgun_max -2
+			ammo_grenadelauncher_max -2
+			ammo_assaultrifle_max -2
+			ammo_chainsaw_max -2
+			ammo_smg_max -2
+			ammo_huntingrifle_max -2
+			ammo_sniperrifle_max -2
+        }
+}
