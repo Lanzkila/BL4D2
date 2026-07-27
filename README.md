@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `27-07-2026 23:06`
+### 🕒 LAST UPDATE: `27-07-2026 23:26`
 </div>
 
 ---
@@ -17,13 +17,8 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Standalone/VSLib/VSLib/EasyLogic.nut` (172K)
-- 🚀 `Standalone/VSLib/VSLib/Entity.nut` (140K)
-- 🚀 `Standalone/VSLib/VSLib/FileIO.nut` (8.0K)
-- 🚀 `Standalone/VSLib/VSLib/HUD.nut` (40K)
-- 🚀 `Standalone/VSLib/VSLib/Player.nut` (84K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1863`
+### 📊 TOTAL FILES TRACKED: `1854`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
