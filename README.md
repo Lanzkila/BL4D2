@@ -17,13 +17,8 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Standalone/VSLib/VSLib/Player.nut` (84K)
-- 🚀 `Standalone/VSLib/VSLib/HUD.nut` (40K)
-- 🚀 `Standalone/VSLib/VSLib/FileIO.nut` (8.0K)
-- 🚀 `Standalone/VSLib/VSLib/Entity.nut` (140K)
-- 🚀 `Standalone/VSLib/VSLib/EasyLogic.nut` (172K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1859`
+### 📊 TOTAL FILES TRACKED: `1854`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
