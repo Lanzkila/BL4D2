@@ -40,8 +40,12 @@ IncludeScript( "glow/special" )
 IncludeScript( "glow/shealth" )
 IncludeScript("restore_checkpoint/restore_checkpoint");
 
-Msg("Melee Spawn Randomizer Mod Is Applied!\n");
+DirectorOptions.ZombieDiscardRange <- 6000000
+DirectorOptions.ShouldIgnoreClearStateForSpawn <- 1
+DirectorOptions.ShouldAllowMobsWithTank <- 1
+DirectorOptions.ShouldAllowSpecialsWithTank <- 1
 
+Msg("Melee Spawn Randomizer Mod Is Applied!\n");
 
 function ResetMeleeSpawns() {
     local currentEnt = null;
