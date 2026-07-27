@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Crazy Special/Charger/modes/ccmutvs2.txt` (4.0K)
 - 🚀 `Standalone/Crazy Special/Charger/modes/ccmutvs.txt` (4.0K)
 - 🚀 `Standalone/Crazy Special/Charger/modes/ccmutch.txt` (4.0K)
 - 🚀 `Standalone/Crazy Special/Charger/modes/ccmut.txt` (4.0K)
 - 🚀 `Standalone/Crazy Special/Charger/materials/vgui/cchar.vtf` (88K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_numpad_optin.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1813`
+### 📊 TOTAL FILES TRACKED: `1814`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
