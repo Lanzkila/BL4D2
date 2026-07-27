@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `27-07-2026 11:06`
+### 🕒 LAST UPDATE: `27-07-2026 11:33`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Crazy Special/Charger/materials/vgui/cchar.vtf` (88K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_numpad_optin.nut` (4.0K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_vslib/cf_vslib/timer.nut` (8.0K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_vslib/cf_vslib/shim.nut` (4.0K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_vslib/cf_vslib/hud.nut` (20K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_vslib/timer.nut` (8.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1809`
+### 📊 TOTAL FILES TRACKED: `1810`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
