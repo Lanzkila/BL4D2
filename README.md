@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `27-07-2026 11:36`
+### 🕒 LAST UPDATE: `27-07-2026 11:37`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/auto_bunnyhop.nut` (8.0K)
 - 🚀 `Standalone/Crazy Special/Charger/modes/ccmutvs3.txt` (4.0K)
 - 🚀 `Standalone/Crazy Special/Charger/modes/ccmutvs2.txt` (4.0K)
 - 🚀 `Standalone/Crazy Special/Charger/modes/ccmutvs.txt` (4.0K)
 - 🚀 `Standalone/Crazy Special/Charger/modes/ccmutch.txt` (4.0K)
-- 🚀 `Standalone/Crazy Special/Charger/modes/ccmut.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1815`
+### 📊 TOTAL FILES TRACKED: `1816`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
