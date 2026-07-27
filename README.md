@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `27-07-2026 11:37`
+### 🕒 LAST UPDATE: `27-07-2026 11:38`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Crazy Special/Charger/addoninfo.txt` (4.0K)
+- 🚀 `Standalone/Crazy Special/Charger/myl4d2addons_cchar.vpk` (432K)
 - 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/ccharger.nut` (8.0K)
 - 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/ccmut.nut` (8.0K)
 - 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/ccmutch.nut` (20K)
-- 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/ccmutvs.nut` (4.0K)
-- 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/ccmutvs2.nut` (8.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1827`
+### 📊 TOTAL FILES TRACKED: `1829`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
