@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `27-07-2026 11:41`
+### 🕒 LAST UPDATE: `27-07-2026 11:42`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Crazy Special/Jockey/scripts/vscripts/cjmutvs.nut` (4.0K)
 - 🚀 `Standalone/Crazy Special/Jockey/modes/cjmutvs_v.txt` (4.0K)
 - 🚀 `Standalone/Crazy Special/Jockey/modes/cjvan_vs_v.txt` (4.0K)
 - 🚀 `Standalone/Crazy Special/Jockey/modes/jockeystorm.txt` (4.0K)
 - 🚀 `Standalone/Crazy Special/Jockey/modes/jockeystorm_v.txt` (4.0K)
-- 🚀 `Standalone/Crazy Special/Jockey/modes/jockeystormvs.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1837`
+### 📊 TOTAL FILES TRACKED: `1838`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
