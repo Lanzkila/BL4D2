@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/auto_bunnyhop.nut` (8.0K)
-- 🚀 `Standalone/Crazy Special/Charger/modes/ccmutvs3.txt` (4.0K)
-- 🚀 `Standalone/Crazy Special/Charger/modes/ccmutvs2.txt` (4.0K)
-- 🚀 `Standalone/Crazy Special/Charger/modes/ccmutvs.txt` (4.0K)
-- 🚀 `Standalone/Crazy Special/Charger/modes/ccmutch.txt` (4.0K)
+- 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/ccharger.nut` (8.0K)
+- 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/ccmut.nut` (8.0K)
+- 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/ccmutch.nut` (20K)
+- 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/ccmutvs.nut` (4.0K)
+- 🚀 `Standalone/Crazy Special/Charger/scripts/vscripts/ccmutvs2.nut` (8.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1816`
+### 📊 TOTAL FILES TRACKED: `1827`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
