@@ -1,0 +1,8 @@
+"HordeConfig"
+{
+   "horde"
+    {
+        "target"    "mob"
+        "is_model"  "0"
+    }
+}
