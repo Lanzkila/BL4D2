@@ -1,0 +1,46 @@
+"cjmutVS_v"
+{
+	"base"			"versus"
+	
+	"maxplayers"	"8"
+	"hasdifficulty" "1"
+	"playercontrolledzombies"	"1"
+	
+	"DisplayTitle"	"CRAZY JOCKEYS! Only Jockeys"
+	"Description"	"The ultimate Jockey showdown! This Versus mutation pits two teams of players against each other, where EVERY Special Infected is a Jockey. Use your variant's unique powers to outsmart and overwhelm the survivor team."
+	"Image"			"vgui/cjock"
+	"Author"		"Corøna"
+	"ShortDescription" "No special zombies, just some Crazy Jockeys!"
+	
+	convar
+	{
+		sv_consistency 0
+		survivor_allow_crawling 1
+		survivor_crawl_speed 50
+		director_special_battlefield_respawn_interval 5
+		director_special_initial_spawn_delay_max 20
+		director_special_initial_spawn_delay_max_extra 60
+		director_special_initial_spawn_delay_min 5
+                upgrade_pack_use_duration 2
+                defibrillator_use_duration 3
+		first_aid_kit_use_duration 3
+		director_special_respawn_interval 15
+		sb_friend_immobilized_reaction_time_vs 0.05
+		survivor_revive_duration 1.5
+		z_director_special_spawn_delay 5
+		z_special_spawn_interval 15
+		z_ghost_delay_min 5
+		z_ghost_delay_max 10
+		z_gun_stun_duration 1
+		sv_maxspeed 2000
+		sb_all_bot_game 1
+		allow_all_bot_survivor_team 1
+		z_gun_swing_vs_max_penalty 9999
+		z_gun_swing_vs_min_penalty 9999
+		claw_range 95
+		survivor_shove_teammates 1
+		z_frustration_lifetime 40
+		z_frustration_spawn_delay 30
+		z_safe_spawn_range 240
+	}
+}

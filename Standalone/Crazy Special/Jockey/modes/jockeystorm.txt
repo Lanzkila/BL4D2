@@ -1,0 +1,78 @@
+"jockeystorm" // Name of the game mode and also the name of the vscript that will automatically load when a game mode is started, either via console or GUI.
+{
+	"base"				"coop" // Game mechanics are inherited from this mode. It can be coop/versus/survival/scavenge/realism or an other mutation. It can also be "none" for novel game modes.
+	"maxplayers"    		"4" // Set the number of players allowed. Allowed values are 1, 4 and 8.
+	"hasdifficulty"			"1" // Sets if difficulty is allowed and if it's displayed next to the mutation name in the lobby screen. (Optional/Partially inheritable)
+	"singlechapter"			"0" // Checks if there is only one level (Used in Survival/Scavenge). (Optional/Inheritable)
+	"playercontrolledzombies"	"0" // Allows/Disallows players to control infected. Setting it to 1 also changes the maximum number of specials to 4 and disables pills conversion.
+
+	// These settings control how the mode is displayed in the Mutations menu.
+	"DisplayTitle"			"GHOST JOCKEYS! Jockey Storm (COOP)"
+	"Description"			"Survive a relentless storm of Jockeys! This mutation adds dense fog, torrential rain, and endless hordes of Jockeys. Accept the Wizard Jockey's offer of Double Jump for a crucial mobility advantage at a huge cost."
+	"ShortDescription"		"Endless waves of invisible Jockeys under the fury of the storm."
+	"Image"			"vgui/cjock"
+	"Author"		"Corøna"
+ 
+	// This is the part where cvars can be added to alter the game mode, this allows hidden cvars as well.
+	convar 
+	{ 
+			"fog_override" 1
+			"fog_enable" 1
+			"fog_startskybox" -10000
+			"fog_endskybox" -10000
+			"fog_enableskybox" 1
+			"fog_color" "20 25 25"        
+			"fog_start" 0
+			"fog_end" 1200
+			"fog_colorskybox" "20 25 25"     
+            		"fog_maxdensity" 1      
+            		"fog_maxdensityskybox" 1
+                        sb_all_bot_game 1
+                        z_special_spawn_interval	0.15
+                        z_director_special_spawn_delay 0.01
+                        director_special_initial_spawn_delay_min 0.15
+                        director_special_initial_spawn_delay_max 0.60
+                        sb_max_team_melee_weapons 1
+			allow_all_bot_survivor_team 1
+			sb_friend_immobilized_reaction_time_normal 0.01
+			sb_friend_immobilized_reaction_time_hard 0.01
+			sb_friend_immobilized_reaction_time_expert 0.01
+			survivor_friendly_fire_factor_expert 0
+			survivor_friendly_fire_factor_hard 0
+			survivor_friendly_fire_factor_normal 0
+			survivor_friendly_fire_factor_easy 0
+                        director_special_battlefield_respawn_interval 0.15
+                        director_special_initial_spawn_delay_max_extra 0.15
+                        first_aid_kit_use_duration 3
+                        survivor_revive_duration 1.0
+                        survivor_revive_health 80
+                        survivor_incap_health 200
+			survivor_incap_hopeless_decay_rate 50
+			survivor_incap_decay_rate 5
+                        survivor_allow_crawling 1
+                        survivor_crawl_speed 125
+                        survivor_crouch_speed 200
+                        upgrade_pack_use_duration 2
+                        defibrillator_use_duration 3
+			survivor_stun_immunity_duration 10
+                        rescue_interval 1
+                        rescue_range 1
+                        rescue_min_dead_time 1
+                        sb_friendlyfire 0
+			allow_all_bot_survivor_team 1
+			z_gun_swing_coop_max_penalty 9999
+			z_gun_swing_coop_min_penalty 9999
+			z_gun_swing_duration 0.4
+			z_gun_swing_interval 0.2
+			ammo_autoshotgun_max -2
+			ammo_shotgun_max -2
+			ammo_grenadelauncher_max 15
+			ammo_assaultrifle_max -2
+			ammo_chainsaw_max -2
+			ammo_smg_max -2
+			ammo_huntingrifle_max -2
+			ammo_sniperrifle_max -2
+			claw_range 95
+  			
+	}
+}
