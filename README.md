@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `27-07-2026 23:26`
+### 🕒 LAST UPDATE: `28-07-2026 03:10`
 </div>
 
 ---
@@ -17,8 +17,9 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `sourcemod/gamedata/infected_spawner/horde.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1854`
+### 📊 TOTAL FILES TRACKED: `1855`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
