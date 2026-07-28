@@ -147,6 +147,33 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// and comfortably above a duck hull; not empirically tuned against this
 	// specific engine's exact hull heights, a starting point.
 	standing_clearance_required = 68,
+	// Manual spawn (!cfrifle etc.) placement - see GetForwardSpawnOrigin.
+	// How far down the crosshair line a spawn point is looked for. Generous
+	// on purpose: the soldier should land wherever the player is actually
+	// aiming, across a room or a street, not at a fixed short distance.
+	manual_spawn_aim_range = 4096,
+	// Pulled back along the aim line from whatever the crosshair hit, so the
+	// soldier is never created flush against/inside a wall or prop face
+	// (a standing survivor hull is 32 units wide, so half of it plus slack).
+	manual_spawn_surface_backoff = 32,
+	// Smallest horizontal separation kept from the spawning player - stops
+	// an aim straight down at your own feet from spawning a soldier inside
+	// you (the aim line legitimately hits ground half a hull away there).
+	manual_spawn_min_distance = 48,
+	// Downward floor search under the aimed point. Deeper than the 512 used
+	// by the other ground traces in this file because a distant crosshair
+	// point can legitimately sit high up a wall with its real floor well
+	// below it - a shorter search would just miss and fall back.
+	manual_spawn_ground_search = 1024,
+	// How far ABOVE the crosshair point that downward search starts. Small
+	// on purpose - see GroundSpawnPoint. The 96 the other ground traces in
+	// this file use would start above any slab thinner than 96 units and
+	// land the soldier on its roof when the player aimed at its underside.
+	manual_spawn_ground_headroom = 8,
+	// Used only when the crosshair yields nothing groundable (aimed at sky,
+	// or at a surface with no floor under it within the search). This is the
+	// pre-crosshair fixed-distance behavior, kept verbatim as the safety net.
+	manual_spawn_fallback_distance = 120,
 	// Standard Source engine in_buttons.h bits (IN_ATTACK = 1<<0,
 	// IN_DUCK = 1<<2), unchanged
 	// across every Source/L4D game - not something this codebase has
@@ -169,12 +196,26 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// positional while reducing the heavy falloff that made near-full-scale
 	// masters still sound quiet at normal guard-post distances.
 	voice_radius = 2500,
+	// Finale lines fight the rescue vehicle's engine loop and the finale music
+	// bed, so they need far more carrying power than a guard-post line.
+	// ambient_generic turns radius into a sound level (roughly
+	// ATTN_TO_SNDLVL(1000/radius)), and that level raises loudness at every
+	// distance, not just the audible cutoff - the WAV masters themselves are
+	// already at the 0 dBFS ceiling with volume pinned to 10, so this is the
+	// only remaining lever. 6000 lands near the engine's practical maximum.
+	voice_finale_radius = 6000,
 	// One squad-wide line at a time, plus a short breathing gap.
 	voice_squad_gap = 1.25,
 	voice_global_ready = 0.0,
 	voice_global_owner = -1,
 	voice_idle_min = 45.0,
 	voice_idle_max = 90.0,
+	// Finale rescue soldiers cycle their evac lines far more often - the
+	// extraction is the whole point, so they keep pushing survivors aboard.
+	// The existing squad-wide voice_squad_gap still keeps overlapping
+	// soldiers from talking over each other.
+	voice_finale_idle_min = 10.0,
+	voice_finale_idle_max = 18.0,
 	voice_pain_cooldown = 4.0,
 	voice_files =
 	{
@@ -182,6 +223,14 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			{ file = "finale_soldiers/voice/spawn_01.wav", duration = 1.906 },
 			{ file = "finale_soldiers/voice/spawn_02.wav", duration = 2.074 },
 			{ file = "finale_soldiers/voice/spawn_03.wav", duration = 2.205 }
+		],
+		// Finale rescue arrivals only - AutoSpawn tags those spawns with
+		// source "finale". Manual and regular AutoSpawn keep the generic
+		// spawn bank above.
+		finale = [
+			{ file = "finale_soldiers/voice/finale_01.wav", duration = 1.525 },
+			{ file = "finale_soldiers/voice/finale_02.wav", duration = 1.874 },
+			{ file = "finale_soldiers/voice/finale_03.wav", duration = 1.890 }
 		],
 		idle = [
 			{ file = "finale_soldiers/voice/idle_01.wav", duration = 1.828 },
@@ -744,9 +793,16 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	{
 		if ( now == null )
 			now = Time();
-		local span = cf_soldier_spawner.voice_idle_max - cf_soldier_spawner.voice_idle_min;
+		// Finale soldiers are mid-extraction, so they nag on a much tighter
+		// cycle than a soldier idling at a normal guard post.
+		local isFinaleSoldier = ( "cf_soldier_source" in scope )
+			&& scope["cf_soldier_source"] == "finale";
+		local minWait = isFinaleSoldier
+			? cf_soldier_spawner.voice_finale_idle_min : cf_soldier_spawner.voice_idle_min;
+		local maxWait = isFinaleSoldier
+			? cf_soldier_spawner.voice_finale_idle_max : cf_soldier_spawner.voice_idle_max;
 		scope.rawset( "cf_soldier_voice_next_idle", now
-			+ cf_soldier_spawner.voice_idle_min + RandomFloat( 0.0, span ) );
+			+ minWait + RandomFloat( 0.0, maxWait - minWait ) );
 	},
 
 	function StopDirectSoldierVoice( soldier, scope )
@@ -815,13 +871,15 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 		local entry = entries[ pick ];
 		local ambientVolume = ( cf_soldier_spawner.voice_volume * 10.0 ).tointeger();
+		local ambientRadius = ( category == "finale" )
+			? cf_soldier_spawner.voice_finale_radius : cf_soldier_spawner.voice_radius;
 		local ambient = SpawnEntityFromTable( "ambient_generic", {
 			message = entry.file,
 			health = ambientVolume,
 			SourceEntityName = soldier.GetName(),
 			pitch = 100,
 			pitchstart = 100,
-			radius = cf_soldier_spawner.voice_radius,
+			radius = ambientRadius,
 			spawnflags = "32",
 			origin = soldier.GetOrigin().ToKVString()
 		} );
@@ -866,7 +924,14 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		cf_soldier_spawner.ScheduleNextSoldierIdle( scope, now );
 		if ( atPost && !hasVisibleThreats && !soldier.IsIncapacitated()
 			&& !isPinned && hazardThreat == null )
-			cf_soldier_spawner.PlaySoldierVoice( soldier, "idle" );
+		{
+			// Finale rescue soldiers never fall back to generic idle chatter -
+			// their whole reason for being there is the extraction, so the quiet
+			// slot keeps urging the survivors toward the vehicle instead.
+			local isFinaleSoldier = ( "cf_soldier_source" in scope )
+				&& scope["cf_soldier_source"] == "finale";
+			cf_soldier_spawner.PlaySoldierVoice( soldier, isFinaleSoldier ? "finale" : "idle" );
+		}
 	},
 
 	function SetDebugLogs( enabled )
@@ -914,6 +979,30 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			return;
 
 		ClientPrint( player, 3, "\x04[CF Finale Soldiers]\x01 " + message );
+	},
+
+	// Player-slot accounting for the spawn-failure messages. A soldier is a
+	// real survivor bot, so it occupies one of the server's maxplayers
+	// connected-player slots - that, not this addon, is what caps how many
+	// can exist at once (see the same cap documented on the defib-replacement
+	// path). maxplayers itself isn't readable from VScript, so the messages
+	// report what IS knowable (slots currently in use) rather than guessing
+	// a total.
+	function CountPlayerSlotsInUse()
+	{
+		local result = { total = 0, soldiers = 0 };
+
+		for ( local player; player = Entities.FindByClassname( player, "player" ); )
+		{
+			if ( player == null || !player.IsValid() )
+				continue;
+
+			result.total++;
+			if ( cf_soldier_spawner.IsSpawnedSoldier( player ) )
+				result.soldiers++;
+		}
+
+		return result;
 	},
 
 	// Multiplayer command gate. The listen-server host always passes without
@@ -1534,32 +1623,205 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		return origin;
 	},
 
-	function GetForwardSpawnOrigin( owner )
+	// Did this trace actually stop on something, or did it run its full
+	// length through open air?
+	//
+	// This exists because the "pos" in trace test used everywhere else in
+	// this file is NOT a hit test - TraceLine fills "pos" with the trace's
+	// END POINT whether or not anything was hit, so "pos" is present every
+	// time. That never mattered for the old traces (a short downward trace
+	// from a point 120 units in front of a standing player essentially
+	// always finds a floor), but it broke the crosshair spawn immediately:
+	// aiming at the sky produced a spawn point 1024 units below the sky
+	// hit, in mid-air, and the no-floor fallback never ran because the miss
+	// looked exactly like a hit (live-tested 2026-07-27 - soldiers were
+	// created hanging in the sky, visible as ShowMarks labels with nothing
+	// under them). "hit" is the real answer and is already trusted by
+	// TraceVisibleAimPoint in this file; "fraction" is the backstop.
+	function TraceStoppedOnSomething( trace )
 	{
-		local eyeAngles = owner.EyeAngles();
-		local forward = eyeAngles.Forward();
-		local desired = owner.GetOrigin() + forward * 120;
+		if ( ( "hit" in trace ) && trace.hit )
+			return true;
 
-		// Reverted to the original single-trace form (mask 16387, matching
-		// the walkback-knockback-recovery experiment exactly). v1.8.0/v1.8.1
-		// experimented with narrowing this mask and adding a ground-re-snap
-		// safety net elsewhere - neither fixed the float, and the re-snap
-		// safety net (SnapOriginToGround, removed in v1.8.3) turned out to
-		// actively corrupt a perfectly good FinaleSpawn marked origin on
-		// complex rooftop geometry, locking a soldier's post underground.
-		// The real fix is MakeStationary's onGround-gated movetype (see
-		// there) - it doesn't need this trace to be any smarter than it
-		// already was.
+		return ( "fraction" in trace ) && trace.fraction < 1.0;
+	},
+
+	// Grounds a candidate spawn point: traces straight down from headroom
+	// units above it and returns the floor hit + floor_offset, or null when
+	// there is no floor within searchDown. Same downward trace form and mask
+	// (16387) GetForwardSpawnOrigin has always used, with a real hit test
+	// (see TraceStoppedOnSomething) so "no floor here" is distinguishable
+	// from "floor found".
+	//
+	// headroom is how far ABOVE the point the trace starts, and it is the
+	// whole reason this takes a parameter rather than hardcoding 96 the way
+	// every other ground trace in this file does. The legacy fixed-forward
+	// path keeps 96: that point sits at the player's own feet height 120
+	// units ahead, so a generous head start is what lets it find the top of
+	// a step or a slope it is standing partway into.
+	//
+	// The crosshair path must NOT use 96. Live test 2026-07-27, from the
+	// [SPAWNAIM] log: aiming at the UNDERSIDE of a slab (aim hit z=1279.97)
+	// produced a spawn at z=1316.03 - on top of that slab - and again
+	// z=479.97 -> z=500.03. A 96-unit head start begins above any slab
+	// thinner than 96 units, so the downward trace lands on its roof instead
+	// of the floor under the player's crosshair. That is the reported
+	// floating soldier, and it is why the no-floor fallback never ran: a
+	// floor WAS found, just the wrong one, above the aim point. A small
+	// headroom keeps the trace below whatever was actually aimed at while
+	// still absorbing a point resting a unit or two inside the floor.
+	function GroundSpawnPoint( point, searchDown, headroom = 96 )
+	{
 		local groundTrace =
 		{
-			start = desired + Vector( 0, 0, 96 ),
-			end = desired - Vector( 0, 0, 512 ),
+			start = point + Vector( 0, 0, headroom ),
+			end = point - Vector( 0, 0, searchDown ),
 			mask = 16387
 		};
 		TraceLine( groundTrace );
 
-		if ( "pos" in groundTrace )
+		// Started inside geometry: the point is buried in a surface rather
+		// than hovering above one. Retry from a full standing height up -
+		// the one case where climbing ABOVE the point is the right answer,
+		// since the surface it is buried in is what it should stand on.
+		if ( ( "startsolid" in groundTrace ) && groundTrace.startsolid && headroom < 96 )
+		{
+			groundTrace =
+			{
+				start = point + Vector( 0, 0, 96 ),
+				end = point - Vector( 0, 0, searchDown ),
+				mask = 16387
+			};
+			TraceLine( groundTrace );
+		}
+
+		// Still (or already) inside solid: buried too deep to ground here.
+		// Let the caller fall back instead of returning a point in a brush.
+		if ( ( "startsolid" in groundTrace ) && groundTrace.startsolid )
+			return null;
+
+		if ( cf_soldier_spawner.TraceStoppedOnSomething( groundTrace ) && ( "pos" in groundTrace ) )
 			return groundTrace.pos + Vector( 0, 0, cf_soldier_spawner.floor_offset );
+
+		return null;
+	},
+
+	// Manual-spawn placement (!cfrifle and friends). This used to be a blind
+	// fixed point 120 units along the player's eye vector: the soldier never
+	// actually appeared under the crosshair, only vaguely in front of the
+	// player, so aiming at a spot across the room placed it nowhere near
+	// there (user report, 2026-07-27).
+	//
+	// The real aim line is traced first now, the same way a shot is
+	// (TRACE_MASK_SHOT - the mask TraceVisibleAimPoint in this file already
+	// uses for "what is this entity actually looking at"), so whatever the
+	// crosshair is on - near floor, distant ledge, far wall, a prop - is
+	// what the soldier is placed at, at any distance up to
+	// manual_spawn_aim_range.
+	//
+	// Every property the old code's placement rested on is kept: the point
+	// returned is still always a verified downward-traced floor point plus
+	// floor_offset, and when the aimed point cannot be grounded at all the
+	// old fixed-distance result is returned unchanged, so this can never
+	// place worse than before. (Historical note kept from the old form: the
+	// single-trace mask 16387 ground snap is deliberate - v1.8.0/v1.8.1's
+	// narrower mask plus a ground-re-snap safety net, SnapOriginToGround,
+	// fixed no float and actively corrupted good FinaleSpawn origins on
+	// complex rooftop geometry; the real float fix is MakeStationary's
+	// onGround-gated movetype.)
+	function GetForwardSpawnOrigin( owner )
+	{
+		local ownerOrigin = owner.GetOrigin();
+		local forward = owner.EyeAngles().Forward();
+		local eyeOrigin = owner.EyePosition();
+
+		local aimTrace =
+		{
+			start = eyeOrigin,
+			end = eyeOrigin + forward * cf_soldier_spawner.manual_spawn_aim_range,
+			mask = 1174421507, // TRACE_MASK_SHOT
+			ignore = owner
+		};
+		TraceLine( aimTrace );
+
+		local aimed = null;
+		if ( cf_soldier_spawner.TraceStoppedOnSomething( aimTrace ) && ( "fraction" in aimTrace ) )
+		{
+			// Back off the hit surface along the aim line so a soldier aimed
+			// at a wall stands in front of it instead of inside it.
+			local reach = cf_soldier_spawner.manual_spawn_aim_range * aimTrace.fraction
+				- cf_soldier_spawner.manual_spawn_surface_backoff;
+			if ( reach < 0 )
+				reach = 0;
+			aimed = eyeOrigin + forward * reach;
+
+			// Keep a minimum horizontal gap from the spawner - aiming down at
+			// your own feet otherwise resolves to a point inside your hull.
+			local flatX = aimed.x - ownerOrigin.x;
+			local flatY = aimed.y - ownerOrigin.y;
+			if ( sqrt( flatX * flatX + flatY * flatY ) < cf_soldier_spawner.manual_spawn_min_distance )
+			{
+				local outX = forward.x;
+				local outY = forward.y;
+				local outLength = sqrt( outX * outX + outY * outY );
+				if ( outLength < 0.001 )
+				{
+					// Aimed dead straight up or down: the aim vector carries no
+					// usable horizontal direction, so use the body facing.
+					local bodyForward = owner.GetAngles().Forward();
+					outX = bodyForward.x;
+					outY = bodyForward.y;
+					outLength = sqrt( outX * outX + outY * outY );
+				}
+				if ( outLength >= 0.001 )
+				{
+					local push = cf_soldier_spawner.manual_spawn_min_distance / outLength;
+					aimed = Vector( ownerOrigin.x + outX * push, ownerOrigin.y + outY * push, aimed.z );
+				}
+			}
+		}
+
+		if ( aimed != null )
+		{
+			local grounded = cf_soldier_spawner.GroundSpawnPoint( aimed,
+				cf_soldier_spawner.manual_spawn_ground_search,
+				cf_soldier_spawner.manual_spawn_ground_headroom );
+			if ( grounded != null )
+			{
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][SPAWNAIM] crosshair spawn point=" + grounded
+					+ " aimHit=" + aimTrace.pos + " backedOff=" + aimed + " aimFraction=" + aimTrace.fraction
+					+ " distanceFromOwner=" + ( grounded - ownerOrigin ).Length() );
+				return grounded;
+			}
+
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][SPAWNAIM] crosshair point=" + aimed
+				+ " has no floor within " + cf_soldier_spawner.manual_spawn_ground_search
+				+ " units - falling back to the fixed forward distance." );
+		}
+		else
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][SPAWNAIM] crosshair hit nothing within "
+				+ cf_soldier_spawner.manual_spawn_aim_range
+				+ " units - falling back to the fixed forward distance." );
+
+		// Nothing aimed at (sky, or beyond range), or nothing to stand on
+		// under it: the original fixed-distance behavior, unchanged.
+		local desired = ownerOrigin + forward * cf_soldier_spawner.manual_spawn_fallback_distance;
+		local fallback = cf_soldier_spawner.GroundSpawnPoint( desired, 512 );
+		if ( fallback != null )
+			return fallback;
+
+		// The fixed forward point has no floor under it either (aimed out over
+		// a ledge or a chasm). The spawning player is themselves standing on
+		// something, so ground directly under THEM instead - the soldier ends
+		// up at the player's feet rather than hanging in the air. Only if even
+		// that finds nothing does the old raw offset stand as a last resort.
+		local atOwner = cf_soldier_spawner.GroundSpawnPoint( ownerOrigin, 512 );
+		if ( atOwner != null )
+		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][SPAWNAIM] no floor under the fixed forward point either"
+				+ " - grounding at the spawning player's own position instead: " + atOwner );
+			return atOwner;
+		}
 
 		return desired + Vector( 0, 0, 8 );
 	},
@@ -2083,7 +2345,20 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				cf_soldier_spawner.ResetTemporarySurvivorCharacters();
 				cf_soldier_spawner.ResetPassingSurvivorCharacters();
 				cf_soldier_spawner.spawn_busy = false;
-				cf_soldier_spawner.Print( "Could not create an independent extra soldier bot. No survivor was converted." );
+				// Live-reported 2026-07-27: the old wording ("Could not create an
+				// independent extra soldier bot. No survivor was converted.")
+				// described internals and read like a crash, when the real cause
+				// is almost always the server's maxplayers slot cap - the engine
+				// simply had no free player slot, so no player_spawn ever came
+				// back inside the 2.0s window armed at the bottom of the spawn
+				// path. Say that instead.
+				local slots = cf_soldier_spawner.CountPlayerSlotsInUse();
+				cf_soldier_spawner.Print( "Soldier not created - no free player slot ("
+					+ slots.total + " in use, " + slots.soldiers + " soldier(s)). Each soldier uses one slot,"
+					+ " so the server's maxplayers caps the total." );
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] ExpireSpawn: id=" + id
+					+ " timed out after 2.0s with no confirming player_spawn - slots in use=" + slots.total
+					+ ", soldiers=" + slots.soldiers + ". Rolled back, nothing converted." );
 				return;
 			}
 		}
@@ -4066,7 +4341,13 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		// rendered frame during the native-to-soldier conversion.
 		cf_soldier_spawner.RevealSpawnedBot( player, spawnData.id );
 		if ( !( ( "suppressSpawnVoice" in spawnData ) && spawnData.suppressSpawnVoice ) )
-			cf_soldier_spawner.PlaySoldierVoice( player, "spawn" );
+		{
+			// Finale rescue squads get the evac-urgency bank; the squad gap in
+			// PlaySoldierVoice still keeps it to one speaker per arrival.
+			local spawnVoice = ( ( "source" in spawnData ) && spawnData.source == "finale" )
+				? "finale" : "spawn";
+			cf_soldier_spawner.PlaySoldierVoice( player, spawnVoice );
+		}
 
 		local spawnKey = spawnData.id.tostring();
 		if ( spawnKey in cf_soldier_spawner.spawn_snapshots )
@@ -4195,7 +4476,12 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 				delete cf_soldier_spawner.spawn_snapshots[ spawnKey ];
 			cf_soldier_spawner.ResetTemporarySurvivorCharacters();
 			cf_soldier_spawner.spawn_busy = false;
-			cf_soldier_spawner.Print( "Could not create an independent extra soldier bot. No survivor was converted." );
+			// Distinct cause from the slot-cap timeout in ExpireSpawn, so it no
+			// longer shares that message: here the spawn was refused up front
+			// because no survivor character slot 4 was safely free this round,
+			// and firing anyway would yank a real player around.
+			cf_soldier_spawner.Print( "Soldier spawn skipped - survivor character slot 4 is busy right now."
+				+ " Try again in a moment." );
 			return;
 		}
 
@@ -4217,7 +4503,8 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			cf_soldier_spawner.ResetTemporarySurvivorCharacters();
 			cf_soldier_spawner.ResetPassingSurvivorCharacters();
 			cf_soldier_spawner.spawn_busy = false;
-			cf_soldier_spawner.Print( "Failed to create the survivor spawner entity." );
+			cf_soldier_spawner.Print( "Soldier spawn failed - the map could not create the spawner entity,"
+				+ " usually its entity limit." );
 			return;
 		}
 
@@ -6762,4 +7049,4 @@ cf_soldier_spawner.mortal_mode = savedSettings.mortal;
 cf_soldier_spawner.ammo_mode = savedSettings.ammo;
 cf_soldier_spawner.debug_enabled = savedSettings.debug;
 
-cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers Core 2.9.7 stable loaded: spawned soldiers use direct positional custom WAV voices for spawn, idle, contact, pain, death, and revival; native survivor scenes remain muted and normal survivors remain voiced. Multiplayer chat/menu commands are restricted to the local server host and configured Admin System admins; dedicated servers without Admin System deny player-issued commands while server-console CF* functions remain available. Hard return-to-post teleports wait until a thrown or falling soldier has landed and remained standing for 0.75 seconds, and mortal distance protection yields while airborne so real fall damage still applies before protection can resume after landing; spawn model conversion stays hidden, native sidearms are removed without drops, and soldier weapons disappear on death. Mortal soldiers ignore cross-floor Tanks, dodge only very close or short-range approaching same-ground Tanks, and fire real weapons while moving before returning to post. Stationary Rifle, Marksman, Shotgun, and Special Class bots fight infected. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Debug logs are " + ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" ) + " (saved); use !cfdebug on/off. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove. Soldier appearance comes from a separately installed Model Pack - enable exactly one in the Add-ons list." );
+cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers Core 2.9.8 stable loaded: spawned soldiers use direct positional custom WAV voices for spawn, idle, contact, pain, death, and revival; native survivor scenes remain muted and normal survivors remain voiced. Multiplayer chat/menu commands are restricted to the local server host and configured Admin System admins; dedicated servers without Admin System deny player-issued commands while server-console CF* functions remain available. Hard return-to-post teleports wait until a thrown or falling soldier has landed and remained standing for 0.75 seconds, and mortal distance protection yields while airborne so real fall damage still applies before protection can resume after landing; spawn model conversion stays hidden, native sidearms are removed without drops, and soldier weapons disappear on death. Mortal soldiers ignore cross-floor Tanks, dodge only very close or short-range approaching same-ground Tanks, and fire real weapons while moving before returning to post. Stationary Rifle, Marksman, Shotgun, and Special Class bots fight infected. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Debug logs are " + ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" ) + " (saved); use !cfdebug on/off. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove. Soldier appearance comes from a separately installed Model Pack - enable exactly one in the Add-ons list." );
