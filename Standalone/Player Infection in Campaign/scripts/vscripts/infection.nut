@@ -109,33 +109,35 @@ function SetDifficultyCvars() {
 	local difficulty = Convars.GetStr("z_difficulty").tolower();
 
 	if (difficulty == "easy") {
-		// Convars.SetValue("vs_tank_damage", 12);
-		// Convars.SetValue("z_tank_health", 3000 / versus_mod);
+		Convars.SetValue("vs_tank_damage", 12);
+		Convars.SetValue("z_tank_health", 3000 / versus_mod);
 	} else if (difficulty == "normal") {
-		// Convars.SetValue("vs_tank_damage", 24);
-		// Convars.SetValue("z_tank_health", 4000 / versus_mod);
+		Convars.SetValue("vs_tank_damage", 24);
+		Convars.SetValue("z_tank_health", 4000 / versus_mod);
 	} else if (difficulty == "hard") {
-		// Convars.SetValue("vs_tank_damage", 33);
-		// Convars.SetValue("z_tank_health", 8000 / versus_mod);
+		Convars.SetValue("vs_tank_damage", 33);
+		Convars.SetValue("z_tank_health", 8000 / versus_mod);
 	} else if (difficulty == "impossible") {
-		// Convars.SetValue("vs_tank_damage", 150);
-		// Convars.SetValue("z_tank_health", 8000 / versus_mod);
+		Convars.SetValue("vs_tank_damage", 150);
+		Convars.SetValue("z_tank_health", 8000 / versus_mod);
 	}
 
 	printl("[Infection] Update difficulty convars to " + difficulty);
 }
 
-::Infection.SwapToSurvivor <- function(player)
+::Infection.SwapToSurvivor <- function(args)
 {
+	local userid = args.userid;
+	local player = GetPlayerFromUserID(userid);
+
 	if (player == null)
 		return;
-
-	local userid = player.GetPlayerUserId();
+	
 	local characterName = null;
 
 	if (userid in savedata.character_map)
 		characterName = savedata.character_map[userid];
-	
+
 	printl("[Infection] Survivor swap " + player.GetPlayerName() + "-" + userid + " (surv: " + player.IsSurvivor() + ") to " + characterName);
 	::Infection.SwitchTeam({ player = player, team = 2, characterName = characterName })
 }
@@ -144,7 +146,7 @@ function SwapOnRoundStart(args) // switch everyone to their proper characters on
 {
 	foreach(player in ::Left4Utils.GetHumanPlayers()) 
 	{
-		::Infection.SwapToSurvivor(player);
+		::Infection.SwapToSurvivor({userid = player.GetPlayerUserId()});
 	}
 }
 
@@ -179,6 +181,7 @@ function LoadPlayerSave(args)
 		foreach(slot, itemClassName in saveState.inventory) 
 		{
 			player.GiveItem(itemClassName);
+			printl("\n[Infection Load] Give slot " + slot + " == " + itemClassName);
 		}
 
 		// set hp
@@ -217,6 +220,8 @@ function OnGameEvent_round_start_post_nav(event)
 	Convars.SetValue("versus_special_respawn_interval", 45);
 
 	// constants
+	Convars.SetValue("survivor_limit", 18);
+	Convars.SetValue("z_max_player_zombies", 18);
 	Convars.SetValue("mp_autoteambalance", 0);
 	Convars.SetValue("vs_max_team_switches", 99);
 	Convars.SetValue("versus_force_start_time", 300);
@@ -247,16 +252,27 @@ function OnGameEvent_player_team(event) // save current character being played
 	{
 		Left4Timers.RemoveTimer("Infect_" + event.userid);
 
-		if (!(event.userid in first_spawn))
-		{
-			first_spawn[event.userid] <- true;
-			Left4Timers.AddTimer(null, 0.2, ::Infection.SwapToSurvivor, player, false);
-		}
-
 		if (event.team == 2) // survivor team
 		{
 			Left4Timers.AddTimer(null, 0.5, SavePlayerCharacter, { plr = event.userid }, false);
 			Left4Timers.AddTimer(null, 0.3, LoadPlayerSave, { userid = event.userid }, false);
+		}
+	}
+}
+
+function OnGameEvent_player_first_spawn(event)
+{
+	if (event.isbot)
+		return;
+	
+	local player = GetPlayerFromUserID(event.userid);
+
+	if (player && !IsPlayerABot(player))
+	{
+		if (!(event.userid in first_spawn))
+		{
+			first_spawn[event.userid] <- true;
+			Left4Timers.AddTimer(null, 0.2, ::Infection.SwapToSurvivor, {userid = event.userid}, false);
 		}
 	}
 }
@@ -323,7 +339,13 @@ function OnGameEvent_map_transition(event) // save all players state
 
 		foreach(slot, item in inventory)
 		{
-			saveState.inventory[slot] <- item.GetClassname();
+			local className = item.GetClassname();
+
+			if (className == "weapon_melee")
+				className = NetProps.GetPropString(item, "m_strMapSetScriptName");
+
+			saveState.inventory[slot] <- className;
+			printl("\n[Infection Save] Slot " + slot + " == " + className);
 		}
 
 		if (entity.IsIncapacitated())
