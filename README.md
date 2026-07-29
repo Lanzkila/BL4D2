@@ -2,17 +2,17 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `29-07-2026 23:03`
+### 🕒 LAST UPDATE: `30-07-2026 01:39`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Drone/scripts/vscripts/drone.nut` (20K) _Updated 
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier_spawner.nut` (312K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/common.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/director_base_addon.nut` (20K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/pipebomb.nut` (4.0K) _Updated 
-- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/pain pills.nut` (4.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
