@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `29-07-2026 17:57`
+### 🕒 LAST UPDATE: `29-07-2026 22:41`
 </div>
 
 ---
@@ -17,10 +17,11 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Drone/scripts/vscripts/Drone.nut` (20K)
 - 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/density.nut` (4.0K)
 - 🚀 `sourcemod/gamedata/infected_spawner/horde.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1856`
+### 📊 TOTAL FILES TRACKED: `1857`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
