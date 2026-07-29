@@ -1,7 +1,7 @@
 //================================================================
 // Guard Cat
 // Author : 27182818283
-// Version: 1.0.0
+// Version: 1.0.3
 // Date   : 2026-07-20
 //================================================================
 
@@ -35,7 +35,6 @@ GC_SPECIALS <- {
     rate = 1.0
   }
 }
-
 
 GC_SND_EMPTY   <- "Default.ClipEmpty_Rifle"
 GC_SND_RELOAD  <- "Shotgun.WorldReloadShell"
@@ -395,7 +394,7 @@ function GC_Trim(s) {
 function GC_HandleCommand(text, speaker) {
     local tokens = split(text, " \t")
     if (tokens.len() == 0) return
-    if (tokens[0] != "!gc") return
+    if (tokens[0] != "gc") return
     local arg = (tokens.len() >= 2) ? tokens[1] : ""
 
     if (arg == "") {
