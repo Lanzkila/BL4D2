@@ -1,6 +1,5 @@
 Convars.SetValue("vomitjar_radius", 200)
 Convars.SetValue("vomitjar_duration_infected_bot", 30)
-Convars.SetValue("director_vomitjar_density", 25)
 Convars.SetValue("sv_infected_ceda_vomitjar_probability", 0.15)
 Convars.SetValue("vomitjar_duration_survivor", 30)
 Convars.SetValue("vomitjar_radius_survivors", 150)
