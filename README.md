@@ -2,17 +2,17 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `29-07-2026 17:34`
+### 🕒 LAST UPDATE: `29-07-2026 17:35`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/pipebomb.nut` (4.0K) _Updated 
+- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/pain pills.nut` (4.0K) _Updated 
+- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/molotov.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/defib.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/bilebomb.nut` (4.0K) _Updated 
-- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/setting.nut` (4.0K) _Updated 
-- 🔩 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/infection.nut` (12K) _Updated 
-- 📝 `Standalone/Player Infection in Campaign/sourcemod version/scripts/gamemodes.txt` (20K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
