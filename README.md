@@ -8,11 +8,11 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/bilebomb.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/setting.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/infection.nut` (12K) _Updated 
 - 📝 `Standalone/Player Infection in Campaign/sourcemod version/scripts/gamemodes.txt` (20K) _Updated 
 - 🔩 `Standalone/Player Infection in Campaign/scripts/vscripts/infection.nut` (12K) _Updated 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier_spawner.nut` (300K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
