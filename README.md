@@ -17,11 +17,12 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Drone/scripts/vscripts/mapspawn_addon.nut` (4.0K)
 - 🚀 `Standalone/Drone/scripts/vscripts/director_base_addon.nut` (4.0K)
 - 🚀 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/density.nut` (4.0K)
 - 🚀 `sourcemod/gamedata/infected_spawner/horde.txt` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1858`
+### 📊 TOTAL FILES TRACKED: `1859`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
