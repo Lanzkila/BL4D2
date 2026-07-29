@@ -204,6 +204,81 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// already at the 0 dBFS ceiling with volume pinned to 10, so this is the
 	// only remaining lever. 6000 lands near the engine's practical maximum.
 	voice_finale_radius = 6000,
+	// A fall yelp competes directly with the native survivor scream, which is
+	// one of the loudest things a survivor ever emits. 4500 was tried first
+	// and live-reported as clearly quieter than the native line, so this now
+	// matches voice_finale_radius - the level this project already found to
+	// sit near the engine's practical maximum. The WAV masters carry the rest
+	// (the fall bank is cut hotter than every other category, see voice_files).
+	voice_fall_radius = 6000,
+	// How often StopNativeSoldierFallSounds re-sweeps once a fall is already
+	// well underway. The sweep is a fixed 37 engine calls, so it is throttled
+	// rather than run on every tick for the whole descent.
+	fall_mute_interval = 0.2,
+	// For this long after a soldier leaves the ground the sweep runs on EVERY
+	// fall-mute tick instead of at fall_mute_interval. The scream is emitted
+	// right at the start of a fall, so the opening moment is the only part
+	// where sweep latency is actually audible - see fall_mute_thinker.
+	fall_mute_burst_window = 0.6,
+	// Dedicated 0.05s thinker used only for fall-scream muting.
+	//
+	// Live-reported 2026-07-28: with the sweep driven purely from
+	// CFSoldierGuardThink, a short burst of the native scream was audible
+	// before being cut off. That is guard-think latency, not a failure of the
+	// mute - a soldier standing at its post only thinks every 0.2-0.25s, so up
+	// to a quarter second of scream could play before the first sweep ran.
+	// AddThinkToEnt allows exactly one think function per entity and the
+	// soldier's is already CFSoldierGuardThink, so the faster poll lives on its
+	// own entity, the same arrangement the defibrillator fallback already uses.
+	fall_mute_thinker = null,
+	// Cleared permanently the first time StopSoundOn throws, so an engine
+	// build without that function costs one warning instead of an error on
+	// every tick of every fall.
+	native_fall_stop_supported = true,
+	// Every survivor fall entry in the game's own scripts/game_sounds_*.txt:
+	// the four L4D1 voices (NamVet/Biker/Manager/TeenGirl, each with long-fall
+	// and FallShort variants), the L4D2 ledge-hang releases, and the generic
+	// Player.Fall. Swept as a set because a soldier's effective voice is not
+	// knowable up front - see StopNativeSoldierFallSounds.
+	native_fall_sounds = [
+		"Player.Fall",
+		"Player.NamVet_Fall01", "Player.NamVet_Fall02",
+		"Player.NamVet_Fall03", "Player.NamVet_Fall04",
+		"Player.NamVet_FallShort01", "Player.NamVet_FallShort02",
+		"Player.NamVet_FallShort03",
+		"Player.Biker_Fall01", "Player.Biker_Fall02", "Player.Biker_Fall03",
+		"Player.Biker_FallShort01", "Player.Biker_FallShort02",
+		"Player.Biker_FallShort03",
+		"Player.Manager_Fall01", "Player.Manager_Fall02", "Player.Manager_Fall03",
+		"Player.Manager_FallShort01", "Player.Manager_FallShort02",
+		"Player.Manager_FallShort03", "Player.Manager_FallShort04",
+		"Player.TeenGirl_Fall01", "Player.TeenGirl_Fall02", "Player.TeenGirl_Fall03",
+		"Player.TeenGirl_FallShort01", "Player.TeenGirl_FallShort02",
+		"Player.TeenGirl_FallShort03",
+		"Gambler_LedgeHangFall01", "Gambler_LedgeHangFall02", "Gambler_LedgeHangFall03",
+		"Mechanic_LedgeHangFall01", "Mechanic_LedgeHangFall02",
+		"Mechanic_LedgeHangFall03", "Mechanic_LedgeHangFall04",
+		"Mechanic_LedgeHangFall05",
+		"Producer_LedgeHangFall01", "Producer_LedgeHangFall02"
+	],
+	// Downward m_vecAbsVelocity.z (units/s) a soldier must cross while airborne
+	// before it counts as a real fall worth screaming about.
+	//
+	// Vertical speed is used as a stand-in for drop height, which is not known
+	// up front (a Tank punch or Charger fling has no predictable trajectory to
+	// trace against). Under the default sv_gravity 800 the two are directly
+	// related by h = v^2 / 1600, so this threshold IS a height gate:
+	//
+	//     -250 ->   39 units   -400 ->  100 units   -550 -> 189 units
+	//     -700 ->  306 units   -750 ->  352 units   -800 -> 400 units
+	//
+	// The first pass used -250 and was live-reported as far too sensitive:
+	// 39 units is a curb, so soldiers yelped stepping off crates and low
+	// ledges. -750 is about five player heights (a player is 72 units), which
+	// reads as a genuine long drop. A fall that never reaches this speed now
+	// stays silent by design, and the native scream is muted either way, so a
+	// short hop produces no fall voice at all.
+	voice_fall_velocity_threshold = -750.0,
 	// One squad-wide line at a time, plus a short breathing gap.
 	voice_squad_gap = 1.25,
 	voice_global_ready = 0.0,
@@ -257,6 +332,18 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			{ file = "finale_soldiers/voice/pain_heavy_02.wav", duration = 1.662 },
 			{ file = "finale_soldiers/voice/pain_heavy_03.wav", duration = 1.844 },
 			{ file = "finale_soldiers/voice/pain_heavy_04.wav", duration = 1.717 }
+		],
+		// Fires once at the start of a real fall (see voice_fall_velocity_threshold
+		// in CFSoldierGuardThink). Cut hotter than every other category - about
+		// -6.6 to -7.2 LUFS at -0.2 dBTP, roughly 3 LU above the finale bank -
+		// because it competes head-on with the native survivor scream, which the
+		// first pass (-9 LUFS) was live-reported as noticeably quieter than.
+		// That is the practical ceiling for these takes: pushing the limiter
+		// past +12 dB buys under 0.2 LU and only adds distortion.
+		fall = [
+			{ file = "finale_soldiers/voice/fall_01.wav", duration = 2.140 },
+			{ file = "finale_soldiers/voice/fall_02.wav", duration = 2.000 },
+			{ file = "finale_soldiers/voice/fall_03.wav", duration = 2.190 }
 		],
 		death = [
 			{ file = "finale_soldiers/voice/death_01.wav", duration = 2.608 },
@@ -714,6 +801,10 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// is this validated soldier, then send their Cancel input so Source runs
 	// CancelPlayback and clears the active speech event. Direct soldier WAVs
 	// use ambient_generic and can never match this scan.
+	//
+	// This covers speech that Source routes through the scene system. It does
+	// NOT cover the native fall scream - see StopNativeSoldierFallSounds, which
+	// exists precisely because that one never creates a scene at all.
 	function StopNativeSoldierScenes( player )
 	{
 		if ( player == null || !player.IsValid() || !IsPlayerABot( player )
@@ -741,6 +832,69 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			stopped++;
 		}
 		return stopped;
+	},
+
+	// Silences the native survivor fall scream on one soldier.
+	//
+	// Established by live trace 2026-07-28: during an entire long fall the
+	// engine had ZERO instanced_scripted_scene entities in existence (owned=0
+	// acted=0 other=0 for every tick of the drop), while the scream was clearly
+	// audible. The scream is therefore not speech routed through the scene
+	// system - it is a plain soundscript emitted straight onto the player, so
+	// neither CancelCurrentScene nor StopNativeSoldierScenes can ever reach it.
+	//
+	// The names below are the survivor fall entries from the game's own
+	// scripts/game_sounds_*.txt (all four L4D1 voices plus the L4D2 ledge-hang
+	// variants and the generic Player.Fall), each "channel CHAN_VOICE,
+	// soundlevel SNDLVL_85dB". StopSoundOn is the engine's own "Stop named
+	// sound on Entity" script function; aiming it at the soldier entity keeps
+	// this strictly soldier-scoped, so a real survivor screaming on the same
+	// drop is untouched.
+	//
+	// Which voice a soldier screams with is not knowable up front (a soldier is
+	// spawned as character 4 and then flipped to the blank character 8), so the
+	// whole survivor set is swept rather than guessing one name.
+	function StopNativeSoldierFallSounds( soldier, scope, now )
+	{
+		if ( !cf_soldier_spawner.native_fall_stop_supported )
+			return false;
+		if ( ( "cf_soldier_fall_mute_next" in scope ) && now < scope["cf_soldier_fall_mute_next"] )
+			return false;
+
+		// Sweep on every single tick for the opening moment of a fall (that is
+		// when the scream actually starts and the only place latency can be
+		// heard), then fall back to the cheaper interval for the rest of the
+		// descent. cf_soldier_airborne_since is stamped by FallMuteThink.
+		local bursting = ( "cf_soldier_airborne_since" in scope )
+			&& scope["cf_soldier_airborne_since"] > 0.0
+			&& ( now - scope["cf_soldier_airborne_since"] )
+				<= cf_soldier_spawner.fall_mute_burst_window;
+		scope.rawset( "cf_soldier_fall_mute_next",
+			now + ( bursting ? 0.0 : cf_soldier_spawner.fall_mute_interval ) );
+
+		foreach ( soundName in cf_soldier_spawner.native_fall_sounds )
+		{
+			try
+			{
+				StopSoundOn( soundName, soldier );
+			}
+			catch ( error )
+			{
+				// Older/limited VScript builds may not expose StopSoundOn.
+				// Give up permanently instead of throwing every tick of every
+				// fall - an unhandled error here would kill the guard think and
+				// leave the soldier following the survivors around.
+				cf_soldier_spawner.native_fall_stop_supported = false;
+				printl( "[CF Finale Soldiers] StopSoundOn unavailable - the native fall"
+					+ " scream cannot be muted in this build. Error: " + error );
+				return false;
+			}
+		}
+
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][FALLDEBUG] swept "
+			+ cf_soldier_spawner.native_fall_sounds.len() + " native fall sounds on entIndex="
+			+ soldier.GetEntityIndex() );
+		return true;
 	},
 
 	// Keep voice handling soldier-scoped. These entities are real survivor
@@ -872,7 +1026,10 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		local entry = entries[ pick ];
 		local ambientVolume = ( cf_soldier_spawner.voice_volume * 10.0 ).tointeger();
 		local ambientRadius = ( category == "finale" )
-			? cf_soldier_spawner.voice_finale_radius : cf_soldier_spawner.voice_radius;
+			? cf_soldier_spawner.voice_finale_radius
+			: ( category == "fall" )
+				? cf_soldier_spawner.voice_fall_radius
+				: cf_soldier_spawner.voice_radius;
 		local ambient = SpawnEntityFromTable( "ambient_generic", {
 			message = entry.file,
 			health = ambientVolume,
@@ -3498,6 +3655,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		scope["cf_soldier_tank_chase_target"] <- null;
 		scope["cf_soldier_tank_chase_until"] <- 0.0;
 		scope["cf_soldier_tank_fire_forced"] <- false;
+		scope["cf_soldier_voice_was_falling"] <- false;
 		// True for ANY walk-to-a-real-post (postOrigin given - vehicle
 		// arrival or a defib revival) until it first reaches its post - see
 		// this function's own header comment. Skips the ordinary combat-
@@ -3641,6 +3799,7 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			// like a real survivor instead of staying frozen in place -
 			// an accepted side effect of unifying the recovery path.
 			local isPinned = cf_soldier_spawner.GetPinnedAttacker( self ) != null;
+
 			local hazardThreat = cf_soldier_spawner.EvaluateHazardThreat( self, this );
 			local hazardMovePending = ( "cf_soldier_hazard_move_active" in this )
 				&& this.cf_soldier_hazard_move_active && now < this.cf_soldier_hazard_move_until;
@@ -3669,6 +3828,45 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			// Front's own soldiers fight fine under either movetype while
 			// grounded, so this doesn't affect combat.
 			local onGround = ( NetProps.GetPropInt( self, "m_fFlags" ) & 1 ) != 0;
+
+			// Custom fall yelp - fires once at the moment the soldier leaves
+			// solid ground with real downward speed, matching the native
+			// survivor "falling" bark's own timing (on the way down, not on
+			// landing). The underlying survivor AI still queues its own
+			// scripted-scene fall VO; MaintainSoldierVoiceState above cancels
+			// that scene the same as every other soldier line, so this one is
+			// mastered loud and wide-radius (voice_fall_radius) specifically
+			// to win the case where the native line starts first anyway.
+			//
+			// Must stay BELOW onGround's declaration: a first attempt placed
+			// this block up beside isPinned, where onGround does not exist yet.
+			// Squirrel raised "the index 'onGround' does not exist" every tick,
+			// which killed the whole guard think - so the soldier reverted to
+			// plain survivor-bot AI and followed the player around instead of
+			// holding its post. Live-reported 2026-07-28.
+			local fallVelocity = NetProps.GetPropVector( self, "m_vecAbsVelocity" ).z;
+			local isFalling = !onGround && !isPinned
+				&& !self.IsHangingFromLedge() && !self.IsIncapacitated()
+				&& fallVelocity < cf_soldier_spawner.voice_fall_velocity_threshold;
+			// Defensive "in this" read for the same reason every other scope
+			// field here uses one: a soldier spawned by a previous build has no
+			// such field until MakeStationary runs again.
+			local wasFalling = ( "cf_soldier_voice_was_falling" in this )
+				&& this.cf_soldier_voice_was_falling;
+			if ( isFalling && !wasFalling )
+				cf_soldier_spawner.PlaySoldierVoice( self, "fall", true );
+			this.cf_soldier_voice_was_falling <- isFalling;
+
+			// Mute the native scream for as long as the soldier is off the
+			// ground, not merely once at fall start: the engine picks its own
+			// moment to emit, a long drop can outlast a single sweep, and a
+			// ledge-hang release emits its own separate LedgeHangFall line.
+			// Keyed on airborne rather than on isFalling so the sweep is already
+			// running before the drop crosses the speed threshold our own line
+			// waits for. Self-throttled to fall_mute_interval.
+			if ( !onGround )
+				cf_soldier_spawner.StopNativeSoldierFallSounds( self, this, now );
+
 			local atPost = ( "cf_soldier_hold_origin" in this )
 				&& ( ( self.GetOrigin() - this.cf_soldier_hold_origin ).LengthSqr()
 					<= ( cf_soldier_spawner.displacement_tolerance * cf_soldier_spawner.displacement_tolerance ) );
@@ -4331,6 +4529,11 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 		if ( cf_soldier_spawner.spawned.find( player ) == null )
 			cf_soldier_spawner.spawned.append( player );
+
+		// The fall-scream sweep polls faster than any soldier's own guard think
+		// can, so it needs its own entity - created on first spawn and shared by
+		// every soldier from then on.
+		cf_soldier_spawner.EnsureFallMuteThinker();
 
 		// Run the same narrow guard once more after setup. This catches a delayed
 		// engine relocation without changing normal survivor movement.
@@ -6426,6 +6629,74 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		}
 
 		return 0.05;
+	},
+
+	// Polls every tracked soldier for FL_ONGROUND at 0.05s and sweeps the
+	// native fall sounds off any that are airborne. Exists purely to beat the
+	// scream to the punch - see the fall_mute_thinker field comment for why the
+	// soldier's own guard think is too slow for this one job. Everything else
+	// about a fall (the custom line, the height gate) stays in the guard think.
+	function FallMuteThink()
+	{
+		if ( !cf_soldier_spawner.native_fall_stop_supported )
+			return 0.5;
+
+		local now = Time();
+		foreach ( soldier in cf_soldier_spawner.spawned )
+		{
+			if ( soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier )
+				|| !soldier.ValidateScriptScope() )
+				continue;
+
+			local scope = soldier.GetScriptScope();
+			if ( !( "cf_soldier_bot" in scope ) )
+				continue;
+
+			if ( ( NetProps.GetPropInt( soldier, "m_fFlags" ) & 1 ) != 0 )
+			{
+				// Grounded - clear the burst stamp so the next fall gets its
+				// own full-rate window instead of inheriting a stale one.
+				if ( ( "cf_soldier_airborne_since" in scope )
+					&& scope["cf_soldier_airborne_since"] > 0.0 )
+					scope.rawset( "cf_soldier_airborne_since", 0.0 );
+				continue;
+			}
+
+			if ( !( "cf_soldier_airborne_since" in scope )
+				|| scope["cf_soldier_airborne_since"] <= 0.0 )
+			{
+				scope.rawset( "cf_soldier_airborne_since", now );
+				// Clear any throttle left over from a previous fall so this
+				// one is swept on its very first airborne tick.
+				scope.rawset( "cf_soldier_fall_mute_next", 0.0 );
+			}
+
+			cf_soldier_spawner.StopNativeSoldierFallSounds( soldier, scope, now );
+		}
+
+		return 0.05;
+	},
+
+	function EnsureFallMuteThinker()
+	{
+		local thinker = cf_soldier_spawner.fall_mute_thinker;
+		if ( thinker == null || !thinker.IsValid() )
+			thinker = Entities.FindByName( null, "cf_soldier_fall_mute_thinker" );
+		if ( thinker == null || !thinker.IsValid() )
+			thinker = SpawnEntityFromTable( "info_target", { targetname = "cf_soldier_fall_mute_thinker" } );
+		if ( thinker == null || !thinker.IsValid() || !thinker.ValidateScriptScope() )
+		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] could not create fall-mute thinker - the native fall scream will only be swept from the guard think." );
+			return;
+		}
+
+		cf_soldier_spawner.fall_mute_thinker = thinker;
+		local scope = thinker.GetScriptScope();
+		scope.rawset( "CFFallMuteThink", function()
+		{
+			return cf_soldier_spawner.FallMuteThink();
+		} );
+		AddThinkToEnt( thinker, "CFFallMuteThink" );
 	},
 
 	function EnsureDefibFallbackThinker()
