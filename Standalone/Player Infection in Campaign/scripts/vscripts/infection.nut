@@ -11,7 +11,7 @@ if (!IncludeScript("left4lib_utils"))
 
 local is_game_lost = false;
 local left_safe_room = false;
-local first_spawn = {};
+local is_infected = {};
 
 local SAVE_LOCATION = "infection_savedata"
 local savedata = { // data that stays across map loads
@@ -86,7 +86,9 @@ function SwitchRevivedPlayerBackToSurvivor(userid)
 		if (!realPlayer)
 			return;
 		
-		Left4Timers.RemoveTimer("Infect_" + realPlayer.GetPlayerUserId());
+		local playerID = realPlayer.GetPlayerUserId();
+
+		Left4Timers.RemoveTimer("Infect_" + playerID);
 		::Infection.SwitchTeam({player = realPlayer, team = 2, characterName = characterName});
 	}
 }
@@ -197,7 +199,7 @@ function OnGameEvent_round_start_post_nav(event)
 
 	is_game_lost = false;
 	left_safe_room = false;
-	first_spawn = {};
+	is_infected = {};
 
 	local loadedData = {};
 	RestoreTable(SAVE_LOCATION, loadedData);
@@ -252,28 +254,17 @@ function OnGameEvent_player_team(event) // save current character being played
 	{
 		Left4Timers.RemoveTimer("Infect_" + event.userid);
 
-		if (event.team == 2) // survivor team
+		if (event.team == 2) // survivor
 		{
+			if (event.userid in is_infected)
+				delete is_infected[event.userid];
+
 			Left4Timers.AddTimer(null, 0.5, SavePlayerCharacter, { plr = event.userid }, false);
 			Left4Timers.AddTimer(null, 0.3, LoadPlayerSave, { userid = event.userid }, false);
-		}
-	}
-}
-
-function OnGameEvent_player_first_spawn(event)
-{
-	if (event.isbot)
-		return;
-	
-	local player = GetPlayerFromUserID(event.userid);
-
-	if (player && !IsPlayerABot(player))
-	{
-		if (!(event.userid in first_spawn))
-		{
-			first_spawn[event.userid] <- true;
+		} else if (event.team == 3 && !(event.userid in is_infected)) { // infected, swap to survivor if not actually infected
 			Left4Timers.AddTimer(null, 0.2, ::Infection.SwapToSurvivor, {userid = event.userid}, false);
-		}
+		} else if (event.team <= 1) // spectator? switch just in case
+			Left4Timers.AddTimer(null, 0.5, ::Infection.SwapToSurvivor, {userid = event.userid}, false);
 	}
 }
 
@@ -294,7 +285,10 @@ function OnGameEvent_player_death(event) // "infect" the dead survivor
     local player = GetPlayerFromUserID(event.userid);
 
     if (player && player.IsSurvivor() && !IsPlayerABot(player))
+	{
+		is_infected[event.userid] <- true;
 		Left4Timers.AddTimer("Infect_" + event.userid, 3, ::Infection.SwitchTeam, { player = player, team = 3 }, false);
+	}
 }
 
 function OnGameEvent_defibrillator_used(event) // switch player back
