@@ -15,6 +15,13 @@ class CPluginBridgeDestruction extends VSLU.IScriptPlugin
 		VSLU.RegisterChatCommand("!bbridge", g_BridgeDestruction.Behind);
 		VSLU.RegisterChatCommand("!lbridge", g_BridgeDestruction.Left);
 		VSLU.RegisterChatCommand("!rbridge", g_BridgeDestruction.Right);
+		
+		VSLU.RegisterChatCommand("bd_mode", g_BridgeDestruction.SwitchMode);
+		VSLU.RegisterChatCommand("bd_clear", g_BridgeDestruction.Clear);
+		VSLU.RegisterChatCommand("bridge", g_BridgeDestruction.Forward);
+		VSLU.RegisterChatCommand("bbridge", g_BridgeDestruction.Behind);
+		VSLU.RegisterChatCommand("lbridge", g_BridgeDestruction.Left);
+		VSLU.RegisterChatCommand("rbridge", g_BridgeDestruction.Right);
 
 		printl("[Bridge Destruction]\nAuthor: Sw1ft\nVersion: 1.2.5");
 	}
@@ -29,6 +36,13 @@ class CPluginBridgeDestruction extends VSLU.IScriptPlugin
 		VSLU.RemoveChatCommand("!bbridge");
 		VSLU.RemoveChatCommand("!lbridge");
 		VSLU.RemoveChatCommand("!rbridge");
+		
+		VSLU.RemoveChatCommand("bd_mode");
+		VSLU.RemoveChatCommand("bd_clear");
+		VSLU.RemoveChatCommand("bridge");
+		VSLU.RemoveChatCommand("bbridge");
+		VSLU.RemoveChatCommand("lbridge");
+		VSLU.RemoveChatCommand("rbridge");
 	}
 
 	function OnRoundStartPost()
