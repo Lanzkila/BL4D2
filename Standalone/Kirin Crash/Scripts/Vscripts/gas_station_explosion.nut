@@ -16,6 +16,13 @@ class CPluginGasStationExplosion extends VSLU.IScriptPlugin
 		VSLU.RegisterChatCommand("!bgas", g_GasStationExplosion.Behind);
 		VSLU.RegisterChatCommand("!lgas", g_GasStationExplosion.Left);
 		VSLU.RegisterChatCommand("!rgas", g_GasStationExplosion.Right);
+		
+		VSLU.RegisterChatCommand("gs_mode", g_GasStationExplosion.SwitchMode);
+		VSLU.RegisterChatCommand("gs_clear", g_GasStationExplosion.Clear);
+		VSLU.RegisterChatCommand("gas", g_GasStationExplosion.Forward);
+		VSLU.RegisterChatCommand("bgas", g_GasStationExplosion.Behind);
+		VSLU.RegisterChatCommand("lgas", g_GasStationExplosion.Left);
+		VSLU.RegisterChatCommand("rgas", g_GasStationExplosion.Right);
 
 		printl("[Gas Station Explosion]\nAuthor: Sw1ft\nVersion: 1.0.6");
 	}
@@ -31,6 +38,13 @@ class CPluginGasStationExplosion extends VSLU.IScriptPlugin
 		VSLU.RemoveChatCommand("!bgas");
 		VSLU.RemoveChatCommand("!lgas");
 		VSLU.RemoveChatCommand("!rgas");
+		
+		VSLU.RemoveChatCommand("gs_mode");
+		VSLU.RemoveChatCommand("gs_clear");
+		VSLU.RemoveChatCommand("gas");
+		VSLU.RemoveChatCommand("bgas");
+		VSLU.RemoveChatCommand("lgas");
+		VSLU.RemoveChatCommand("rgas");
 	}
 
 	function OnRoundStartPost()
