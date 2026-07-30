@@ -17,6 +17,13 @@ class CPluginPlaneCrash extends VSLU.IScriptPlugin
 		VSLU.RegisterChatCommand("!bplane", g_PlaneCrash.Behind);
 		VSLU.RegisterChatCommand("!lplane", g_PlaneCrash.Left);
 		VSLU.RegisterChatCommand("!rplane", g_PlaneCrash.Right);
+		
+		VSLU.RegisterChatCommand("pc_mode", g_PlaneCrash.SwitchMode);
+		VSLU.RegisterChatCommand("pc_clear", g_PlaneCrash.Clear);
+		VSLU.RegisterChatCommand("plane", g_PlaneCrash.Forward);
+		VSLU.RegisterChatCommand("bplane", g_PlaneCrash.Behind);
+		VSLU.RegisterChatCommand("lplane", g_PlaneCrash.Left);
+		VSLU.RegisterChatCommand("rplane", g_PlaneCrash.Right);
 
 		printl("[Plane Crash]\nAuthor: Sw1ft\nVersion: 2.1.6");
 	}
@@ -33,6 +40,13 @@ class CPluginPlaneCrash extends VSLU.IScriptPlugin
 		VSLU.RemoveChatCommand("!bplane");
 		VSLU.RemoveChatCommand("!lplane");
 		VSLU.RemoveChatCommand("!rplane");
+		
+		VSLU.RemoveChatCommand("pc_mode");
+		VSLU.RemoveChatCommand("pc_clear");
+		VSLU.RemoveChatCommand("plane");
+		VSLU.RemoveChatCommand("bplane");
+		VSLU.RemoveChatCommand("lplane");
+		VSLU.RemoveChatCommand("rplane");
 	}
 
 	function OnRoundStartPost()
