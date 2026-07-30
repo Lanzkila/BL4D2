@@ -2,17 +2,17 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `30-07-2026 15:12`
+### 🕒 LAST UPDATE: `30-07-2026 15:13`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/infection.nut` (12K) _Updated 
 - 🔩 `Standalone/Player Infection in Campaign/scripts/vscripts/infection.nut` (12K) _Updated 
 - 📦 `Standalone/Player Infection in Campaign/sourcemod version/vpk/myl4d2addons_infectionv2_8p.vpk` (1.0M) _Updated 
 - 📦 `Standalone/Player Infection in Campaign/vpk/myl4d2addons_infectionv2_4p.vpk` (864K) _Updated 
 - 🔩 `Standalone/Drone/scripts/vscripts/drone.nut` (20K) _Updated 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier_spawner.nut` (312K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
