@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `30-07-2026 01:39`
+### 🕒 LAST UPDATE: `30-07-2026 15:04`
 </div>
 
 ---
@@ -17,12 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `sourcemod/plugins/PTG.smx` (44K)
 - 🚀 `Standalone/Drone/addoninfo.txt` (4.0K)
 - 🚀 `Standalone/Drone/scripts/vscripts/scriptedmode_addon.nut` (4.0K)
 - 🚀 `Standalone/Drone/scripts/vscripts/mapspawn_addon.nut` (4.0K)
 - 🚀 `Standalone/Drone/scripts/vscripts/director_base_addon.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1861`
+### 📊 TOTAL FILES TRACKED: `1862`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
