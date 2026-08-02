@@ -8,7 +8,6 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
-- 📝 `Base.txt` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/common.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/setting.nut` (4.0K) _Updated 
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/minigun.nut` (4.0K) _Updated 
@@ -17,7 +16,6 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Base.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/tankruninfection.nut` (16K)
 - 🚀 `Standalone/Player Infection in Campaign/scripts/vscripts/tankruninfection.nut` (16K)
 - 🚀 `sourcemod/plugins/PTG.smx` (44K)
