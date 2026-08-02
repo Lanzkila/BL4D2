@@ -1,7 +1,7 @@
 Convars.SetValue("ammo_minigun_max", 999)
 Convars.SetValue("z_minigun_damage_rate", 48000)
 Convars.SetValue("z_minigun_rate_of_fire", 1500)
-Convars.SetValue("z_minigun_overheat_time", 60)
+Convars.SetValue("z_minigun_overheat_time", 10)
 Convars.SetValue("z_minigun_cooldown_time", 1)
 Convars.SetValue("z_minigun_spin_up_speed", 25)
 Convars.SetValue("z_minigun_spin_down_speed", 4)
