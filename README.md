@@ -8,10 +8,10 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📦 `Standalone/Player Infection in Campaign/sourcemod version/vpk/myl4d2addons_infectionv2_8p.vpk` (1.1M) _Updated 
 - 🔩 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/infection.nut` (12K) _Updated 
 - 📦 `Standalone/Player Infection in Campaign/vpk/myl4d2addons_infectionv2_4p.vpk` (876K) _Updated 
 - 🔩 `Standalone/Player Infection in Campaign/scripts/vscripts/infection.nut` (12K) _Updated 
-- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/common.nut` (4.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
