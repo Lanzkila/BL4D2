@@ -1,18 +1,19 @@
-"tankrun"
+"tankruninfection"
 {
 	"base"		"coop"
 	"maxplayers"	"8"
+	"playercontrolledzombies"	"1"
 
 	"Author"	"Rayman1103"
 
-	"DisplayTitle"	"Tank Run"
+	"DisplayTitle"	"Tank Run (Infection)"
 	"ShortDescription"	"Run away from hordes of Tanks"
 	"Description"	"Feel like working out but don't have the motivation? Tank Run will give you a reason to run by making lots and lots of Tanks chase you down!"
 	"Image"		"vgui/blog/tank_tank_tank"
-	"playercontrolledzombies"	"1"
 
 	convar
 	{
+		survivor_incap_decay_rate 15
 		sb_transition 1
 		ammo_assaultrifle_max -2
 		ammo_autoshotgun_max -2
