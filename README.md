@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `03-08-2026 00:09`
+### 🕒 LAST UPDATE: `03-08-2026 03:18`
 </div>
 
 ---
@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Base.txt` (4.0K)
 - 🚀 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/tankruninfection.nut` (16K)
 - 🚀 `Standalone/Player Infection in Campaign/scripts/vscripts/tankruninfection.nut` (16K)
 - 🚀 `sourcemod/plugins/PTG.smx` (44K)
 - 🚀 `Standalone/Drone/addoninfo.txt` (4.0K)
-- 🚀 `Standalone/Drone/scripts/vscripts/scriptedmode_addon.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1864`
+### 📊 TOTAL FILES TRACKED: `1865`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
