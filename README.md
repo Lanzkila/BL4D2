@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `02-08-2026 22:29`
+### 🕒 LAST UPDATE: `02-08-2026 22:30`
 </div>
 
 ---
@@ -21,7 +21,6 @@
 - 🚀 `Standalone/Drone/addoninfo.txt` (4.0K)
 - 🚀 `Standalone/Drone/scripts/vscripts/scriptedmode_addon.nut` (4.0K)
 - 🚀 `Standalone/Drone/scripts/vscripts/mapspawn_addon.nut` (4.0K)
-- 🚀 `Standalone/Drone/scripts/vscripts/director_base_addon.nut` (4.0K)
 
 ---
 ### 📊 TOTAL FILES TRACKED: `1862`
