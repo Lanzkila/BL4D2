@@ -1,6 +1,6 @@
 ::fiftycenthuntress_391892 <-
 {
-    custom_model = "models/infected/fiftycenthuntress_391892.mdl",
+    custom_model = "path model",
 
     function OnGameEvent_round_start(params)
     {
