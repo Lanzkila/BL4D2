@@ -52,6 +52,17 @@ function GetUserFromCharacterName(characterName)
 				characterName = null;
 			}
 		}
+
+		if (characterName == null)
+		{
+			local aliveBots = Left4Utils.GetAliveSurvivorBots();
+
+			if (aliveBots.len() <= 0)
+			{
+				printl("[Infection] Survivor team has no free bots available");
+				return;
+			}
+		}
 	} else if (team == 3) {
 		if (is_game_lost)
 		{
@@ -106,25 +117,36 @@ function SavePlayerCharacter(args)
 }
 
 // setting most values back to normal, since the game thinks its Versus in a few ways
-function SetDifficultyCvars() {
+function SetDifficultyCvars(args) {
 	const versus_mod = 1.5; // for some reason, Versus inexplicably multiplies z_tank_health by 1.5x
-	local difficulty = Convars.GetStr("z_difficulty").tolower();
 
+	local difficulty = Convars.GetStr("z_difficulty").tolower();
+	local tankHealth = 4000;
+
+	// set based on diff
 	if (difficulty == "easy") {
 		Convars.SetValue("vs_tank_damage", 12);
-		Convars.SetValue("z_tank_health", 3000 / versus_mod);
+		tankHealth = 3000;
 	} else if (difficulty == "normal") {
 		Convars.SetValue("vs_tank_damage", 24);
-		Convars.SetValue("z_tank_health", 4000 / versus_mod);
 	} else if (difficulty == "hard") {
 		Convars.SetValue("vs_tank_damage", 33);
-		Convars.SetValue("z_tank_health", 8000 / versus_mod);
+		tankHealth = 8000;
 	} else if (difficulty == "impossible") {
 		Convars.SetValue("vs_tank_damage", 150);
-		Convars.SetValue("z_tank_health", 8000 / versus_mod);
+		tankHealth = 8000;
 	}
 
-	printl("[Infection] Update difficulty convars to " + difficulty);
+	// scale hp if 5+ survivors
+	local survivors = Left4Utils.GetAllSurvivors();
+	local extraSurvivors = survivors.len() - 4;
+
+	if (extraSurvivors > 0)
+		tankHealth += 1000 * extraSurvivors;
+
+	// set convar with versus value adjusted
+	Convars.SetValue("z_tank_health", tankHealth / versus_mod);
+	printl("[Infection] Update difficulty convars to " + difficulty + ": " + tankHealth + " Tank HP (" + extraSurvivors + ")");
 }
 
 ::Infection.SwapToSurvivor <- function(args)
@@ -230,7 +252,7 @@ function OnGameEvent_round_start_post_nav(event)
 
 	// functions
 	Left4Timers.AddTimer(null, 0.1, SwapOnRoundStart, {}, false);
-	SetDifficultyCvars();
+	Left4Timers.AddTimer("InfectionDifficulty", 30, SetDifficultyCvars, {}, false);
 }
 
 function OnGameEvent_player_left_safe_area(event)
@@ -239,11 +261,17 @@ function OnGameEvent_player_left_safe_area(event)
 		return;
 	
 	left_safe_room = true;
+	Left4Timers.AddTimer("InfectionDifficulty", 1, SetDifficultyCvars, {}, false);
 }
 
 function OnGameEvent_difficulty_changed(event)
 {
-	SetDifficultyCvars();
+	SetDifficultyCvars({});
+}
+
+function OnGameEvent_survival_round_start(event)
+{
+	Left4Timers.AddTimer("InfectionDifficulty", 1, SetDifficultyCvars, {}, false);
 }
 
 function OnGameEvent_player_team(event) // save current character being played
@@ -262,7 +290,7 @@ function OnGameEvent_player_team(event) // save current character being played
 			Left4Timers.AddTimer(null, 0.5, SavePlayerCharacter, { plr = event.userid }, false);
 			Left4Timers.AddTimer(null, 0.3, LoadPlayerSave, { userid = event.userid }, false);
 		} else if (event.team == 3 && !(event.userid in is_infected)) { // infected, swap to survivor if not actually infected
-			Left4Timers.AddTimer(null, 0.2, ::Infection.SwapToSurvivor, {userid = event.userid}, false);
+			Left4Timers.AddTimer(null, 0.5, ::Infection.SwapToSurvivor, {userid = event.userid}, false);
 		} else if (event.team <= 1) // spectator? switch just in case
 			Left4Timers.AddTimer(null, 0.5, ::Infection.SwapToSurvivor, {userid = event.userid}, false);
 	}
