@@ -17,12 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Player Infection in Campaign/scripts/vscripts/tankruninfection.nut` (16K)
 - 🚀 `sourcemod/plugins/PTG.smx` (44K)
 - 🚀 `Standalone/Drone/addoninfo.txt` (4.0K)
 - 🚀 `Standalone/Drone/scripts/vscripts/scriptedmode_addon.nut` (4.0K)
 - 🚀 `Standalone/Drone/scripts/vscripts/mapspawn_addon.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1862`
+### 📊 TOTAL FILES TRACKED: `1863`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
