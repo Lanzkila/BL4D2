@@ -1,0 +1,36 @@
+::fiftycenthuntress_391892 <-
+{
+    custom_model = "models/infected/fiftycenthuntress_391892.mdl",
+
+    function OnGameEvent_round_start(params)
+    {
+        if (!IsModelPrecached(custom_model))
+        {
+            PrecacheModel(custom_model);
+        }
+    },
+
+    function OnGameEvent_player_spawn(params)
+    {
+        if (!("userid" in params))
+            return;
+
+        local player = GetPlayerFromUserID(params.userid);
+
+        if (player == null || !player.IsValid())
+            return;
+
+        // Zombie type 3 = Hunter
+        if (player.GetZombieType() != 3)
+            return;
+
+        // 50% chance to use the custom model.
+        // Otherwise the Hunter keeps its normal model.
+        if (RandomInt(1, 100) <= 50)
+        {
+            player.SetModel(custom_model);
+        }
+    }
+}
+
+__CollectGameEventCallbacks(fiftycenthuntress_391892);
