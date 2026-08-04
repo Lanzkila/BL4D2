@@ -1,0 +1,1014 @@
+//-----------------------------------------------------
+// Finale Soldiers - placement
+//-----------------------------------------------------
+// Deciding WHERE a soldier appears and keeping the real survivors unharmed
+// while it gets there. Two spawn styles live here: the L4D2 native
+// Passing-survivor path and the L4D1 Admin System / VSLib extra-bot path,
+// plus the shared geometry work both need.
+//
+//   geometry     crosshair-forward origin, ground snap, crouch clearance,
+//                trace interpretation, defib revival ground snap
+//   survivors    pre-spawn state capture/restore, accidental-teleport
+//                recovery, temporary character tracking and reset
+//   character 4  the juggling the extra-bot path requires, including the
+//                duplicate-holder reduction added by 0dfa910
+//
+// Reads the manual_spawn_*, floor_offset, standing_clearance_required, and
+// character4_* fields from the controller. Bidirectional with lifecycle.nut
+// (10 calls out, 19 in) - per plan §6 that is safe and is not de-cycled,
+// because every call resolves against the root table at call time.
+//
+// Attaches to the cf_soldier_spawner root-table object; include order does
+// not matter (see docs/REFACTOR_MODULE_PLAN.md).
+
+cf_soldier_spawner.GetSpawnOwner <- function()
+{
+	local fallback = null;
+	for ( local player; player = Entities.FindByClassname( player, "player" ); )
+	{
+		if ( !player.IsSurvivor() || player.IsDead() || player.IsDying() )
+			continue;
+
+		if ( fallback == null )
+			fallback = player;
+
+		if ( !IsPlayerABot( player ) )
+			return player;
+	}
+
+	return fallback;
+}
+
+cf_soldier_spawner.CaptureSurvivorState <- function()
+{
+	local snapshot = {};
+	for ( local player; player = Entities.FindByClassname( player, "player" ); )
+	{
+		if ( !player.IsSurvivor() || cf_soldier_spawner.IsSpawnedSoldier( player ) )
+			continue;
+
+		local userid = player.GetPlayerUserId();
+		if ( userid == 0 )
+			continue;
+
+		snapshot[ userid.tostring() ] <-
+		{
+			entity_index = player.GetEntityIndex(),
+			team = NetProps.GetPropInt( player, "m_iTeamNum" ),
+			initial_team = NetProps.GetPropInt( player, "m_iInitialTeamNum" ),
+			character = NetProps.GetPropInt( player, "m_survivorCharacter" ),
+			glow = NetProps.GetPropInt( player, "m_bSurvivorGlowEnabled" ),
+			// L4D1 survivor sets never move the real Bill out of the way of the
+			// admin-spawn character-4 request (unlike the L4D2 branch, which
+			// shifts an existing character-4 player to 8). When the engine
+			// reuses Bill's entity for that request instead of making a new
+			// one, it also relocates him to the spawn point. Capture origin and
+			// angles here so RestorePreSpawnPlayer can put him back.
+			origin = player.GetOrigin(),
+			angles = player.GetAngles()
+		};
+	}
+
+	return snapshot;
+}
+
+cf_soldier_spawner.RestorePreSpawnPlayer <- function( userid, spawnData, player )
+{
+	local spawnKey = spawnData.id.tostring();
+	if ( !( spawnKey in cf_soldier_spawner.spawn_snapshots ) )
+		return false;
+
+	local userKey = userid.tostring();
+	local snapshot = cf_soldier_spawner.spawn_snapshots[ spawnKey ];
+	local saved = null;
+
+	// The engine can reuse a survivor entity while changing the userid seen by
+	// player_spawn. Match the original entity index as a fallback so a human
+	// survivor can never slip through and be configured as a soldier.
+	if ( userKey in snapshot )
+	{
+		saved = snapshot[ userKey ];
+	}
+	else
+	{
+		local playerEntityIndex = player.GetEntityIndex();
+		foreach ( snapshotKey, candidate in snapshot )
+		{
+			if ( ( "entity_index" in candidate ) && candidate.entity_index == playerEntityIndex )
+			{
+				saved = candidate;
+				break;
+			}
+		}
+	}
+
+	if ( saved == null )
+		return false;
+	NetProps.SetPropInt( player, "m_iTeamNum", saved.team );
+	NetProps.SetPropInt( player, "m_iInitialTeamNum", saved.initial_team );
+	NetProps.SetPropInt( player, "m_survivorCharacter", saved.character );
+	NetProps.SetPropInt( player, "m_bSurvivorGlowEnabled", saved.glow );
+
+	// Undo the position/angle move the engine made when it reused this
+	// player's entity for the admin-spawn request instead of creating a
+	// new one. This is what stops Bill (or whoever got reused) from
+	// staying teleported at the soldier's intended spawn point.
+	if ( "origin" in saved )
+		player.SetOrigin( saved.origin );
+	if ( "angles" in saved )
+		player.SetAngles( saved.angles );
+	NetProps.SetPropVector( player, "m_vecAbsVelocity", Vector() );
+	player.SetVelocity( Vector( 0, 0, 0 ) );
+	return true;
+}
+
+cf_soldier_spawner.RestoreAccidentallyTeleportedSurvivors <- function( spawnData )
+{
+	local spawnKey = spawnData.id.tostring();
+	if ( !( spawnKey in cf_soldier_spawner.spawn_snapshots ) || spawnData.origin == null )
+		return;
+
+	local snapshot = cf_soldier_spawner.spawn_snapshots[ spawnKey ];
+	local nearSpawnDistanceSqr = 96 * 96;
+	local meaningfulMoveDistanceSqr = 64 * 64;
+
+	for ( local player; player = Entities.FindByClassname( player, "player" ); )
+	{
+		if ( !player.IsSurvivor() || cf_soldier_spawner.IsSpawnedSoldier( player ) )
+			continue;
+
+		local userid = player.GetPlayerUserId();
+		if ( userid == 0 )
+			continue;
+
+		local userKey = userid.tostring();
+		if ( !( userKey in snapshot ) )
+			continue;
+
+		local saved = snapshot[ userKey ];
+		if ( !( "origin" in saved ) || !( "angles" in saved ) )
+			continue;
+
+		local currentOrigin = player.GetOrigin();
+		local movedDistanceSqr = ( currentOrigin - saved.origin ).LengthSqr();
+		local spawnDistanceSqr = ( currentOrigin - spawnData.origin ).LengthSqr();
+
+		// Only rewind an existing survivor that was genuinely displaced onto
+		// the new soldier's spawn point. Normal nearby players are untouched.
+		if ( movedDistanceSqr < meaningfulMoveDistanceSqr || spawnDistanceSqr > nearSpawnDistanceSqr )
+			continue;
+
+		player.SetOrigin( saved.origin );
+		player.SetAngles( saved.angles );
+		NetProps.SetPropVector( player, "m_vecAbsVelocity", Vector() );
+		player.SetVelocity( Vector( 0, 0, 0 ) );
+	}
+}
+
+// FinaleSpawn's vehicle-arrival crouch (Blood Harvest's low-clearance
+// farmhouse truck, etc.) - a real upward trace from the floor at a given
+// point, NOT a guess based on the boarding trigger's own bounding-box
+// height. That earlier approach only worked when there actually was an
+// auto-detected trigger to measure, so a hand-marked !cfmarkvehicle
+// override (no trigger reference at all) had no way to know it needed
+// crouching short of a manual tag on the mark command itself - live-
+// tested 2026-07-21 and found not useful/intended by the user ("crouching
+// should be automatic... they should crouch when they are on a vehicle
+// that is not suitable for standing up"). A real trace works identically
+// for BOTH an auto-detected trigger anchor and a hand-marked override,
+// no per-map data or manual flag needed either way.
+cf_soldier_spawner.NeedsCrouchAt <- function( origin )
+{
+	local clearanceTrace =
+	{
+		start = origin + Vector( 0, 0, 4 ),
+		end = origin + Vector( 0, 0, cf_soldier_spawner.standing_clearance_required ),
+		mask = 16387
+	};
+	TraceLine( clearanceTrace );
+
+	return ( "fraction" in clearanceTrace ) && clearanceTrace.fraction < 1.0;
+}
+
+// v1.2.2+defibdebug: user observed a defibbed soldier is sometimes
+// slightly elevated - or noticeably higher, matching the "floats up the
+// wall" seen in their screen recording - from the moment of revival,
+// unlike a real survivor's own defib which always stands back up
+// exactly on the ground. Theory: whatever position native ReviveByDefib
+// (or, for the manual-fallback path, the corpse's own last position)
+// leaves the entity at isn't always exactly ground-level, and nothing
+// currently corrects that before the walk-back state machine (which
+// assumes a normal, grounded starting point) takes over.
+//
+// This is DELIBERATELY NOT the old SnapOriginToGround (removed in
+// v1.8.3, see GetForwardSpawnOrigin's own comment below) - that traced
+// up to 512 units down from a never-before-verified point 120 units in
+// front of the player, and live-testing found it could land on a LOWER,
+// WRONG surface on complex geometry, locking a soldier's saved mark
+// underground. This is a much narrower correction: max 56 units down
+// from a position that's already roughly correct (an actual revival
+// point, not a guessed one), matching a normal standing-hull-to-floor
+// distance. If no floor is found that close, the original origin is
+// returned untouched rather than guessing any further down.
+cf_soldier_spawner.SnapDefibRevivalToGround <- function( origin )
+{
+	// Range history: 56 -> 200 -> 512 units, each widened after live-test
+	// evidence showed the previous range wasn't enough (console.log
+	// SLIDEDEBUG captures, 2026-07-23 - one real revival was observed
+	// ~95 units above true ground, 56 units only partially corrected
+	// it). Settled on 512 to exactly match GetForwardSpawnOrigin's own
+	// downward trace range below - that function verifies a fresh,
+	// unconfirmed spawn point (owner position + 120 units forward) the
+	// exact same way, and has never been reported as landing on a wrong
+	// surface for a normal admin spawn. This starts from an
+	// ALREADY-REAL revival position (not a guessed one), so matching
+	// that already-proven range here carries no more risk than it
+	// already carries there - it's the same trace this codebase
+	// already trusts, just applied to a second spawn scenario.
+	local groundTrace =
+	{
+		start = origin + Vector( 0, 0, 8 ),
+		end = origin - Vector( 0, 0, 512 ),
+		mask = 16387
+	};
+	TraceLine( groundTrace );
+
+	if ( "pos" in groundTrace )
+		return groundTrace.pos + Vector( 0, 0, cf_soldier_spawner.floor_offset );
+
+	return origin;
+}
+
+// Did this trace actually stop on something, or did it run its full
+// length through open air?
+//
+// This exists because the "pos" in trace test used everywhere else in
+// this file is NOT a hit test - TraceLine fills "pos" with the trace's
+// END POINT whether or not anything was hit, so "pos" is present every
+// time. That never mattered for the old traces (a short downward trace
+// from a point 120 units in front of a standing player essentially
+// always finds a floor), but it broke the crosshair spawn immediately:
+// aiming at the sky produced a spawn point 1024 units below the sky
+// hit, in mid-air, and the no-floor fallback never ran because the miss
+// looked exactly like a hit (live-tested 2026-07-27 - soldiers were
+// created hanging in the sky, visible as ShowMarks labels with nothing
+// under them). "hit" is the real answer and is already trusted by
+// TraceVisibleAimPoint in this file; "fraction" is the backstop.
+cf_soldier_spawner.TraceStoppedOnSomething <- function( trace )
+{
+	if ( ( "hit" in trace ) && trace.hit )
+		return true;
+
+	return ( "fraction" in trace ) && trace.fraction < 1.0;
+}
+
+// Grounds a candidate spawn point: traces straight down from headroom
+// units above it and returns the floor hit + floor_offset, or null when
+// there is no floor within searchDown. Same downward trace form and mask
+// (16387) GetForwardSpawnOrigin has always used, with a real hit test
+// (see TraceStoppedOnSomething) so "no floor here" is distinguishable
+// from "floor found".
+//
+// headroom is how far ABOVE the point the trace starts, and it is the
+// whole reason this takes a parameter rather than hardcoding 96 the way
+// every other ground trace in this file does. The legacy fixed-forward
+// path keeps 96: that point sits at the player's own feet height 120
+// units ahead, so a generous head start is what lets it find the top of
+// a step or a slope it is standing partway into.
+//
+// The crosshair path must NOT use 96. Live test 2026-07-27, from the
+// [SPAWNAIM] log: aiming at the UNDERSIDE of a slab (aim hit z=1279.97)
+// produced a spawn at z=1316.03 - on top of that slab - and again
+// z=479.97 -> z=500.03. A 96-unit head start begins above any slab
+// thinner than 96 units, so the downward trace lands on its roof instead
+// of the floor under the player's crosshair. That is the reported
+// floating soldier, and it is why the no-floor fallback never ran: a
+// floor WAS found, just the wrong one, above the aim point. A small
+// headroom keeps the trace below whatever was actually aimed at while
+// still absorbing a point resting a unit or two inside the floor.
+cf_soldier_spawner.GroundSpawnPoint <- function( point, searchDown, headroom = 96 )
+{
+	local groundTrace =
+	{
+		start = point + Vector( 0, 0, headroom ),
+		end = point - Vector( 0, 0, searchDown ),
+		mask = 16387
+	};
+	TraceLine( groundTrace );
+
+	// Started inside geometry: the point is buried in a surface rather
+	// than hovering above one. Retry from a full standing height up -
+	// the one case where climbing ABOVE the point is the right answer,
+	// since the surface it is buried in is what it should stand on.
+	if ( ( "startsolid" in groundTrace ) && groundTrace.startsolid && headroom < 96 )
+	{
+		groundTrace =
+		{
+			start = point + Vector( 0, 0, 96 ),
+			end = point - Vector( 0, 0, searchDown ),
+			mask = 16387
+		};
+		TraceLine( groundTrace );
+	}
+
+	// Still (or already) inside solid: buried too deep to ground here.
+	// Let the caller fall back instead of returning a point in a brush.
+	if ( ( "startsolid" in groundTrace ) && groundTrace.startsolid )
+		return null;
+
+	if ( cf_soldier_spawner.TraceStoppedOnSomething( groundTrace ) && ( "pos" in groundTrace ) )
+		return groundTrace.pos + Vector( 0, 0, cf_soldier_spawner.floor_offset );
+
+	return null;
+}
+
+// Manual-spawn placement (!cfrifle and friends). This used to be a blind
+// fixed point 120 units along the player's eye vector: the soldier never
+// actually appeared under the crosshair, only vaguely in front of the
+// player, so aiming at a spot across the room placed it nowhere near
+// there (user report, 2026-07-27).
+//
+// The real aim line is traced first now, the same way a shot is
+// (TRACE_MASK_SHOT - the mask TraceVisibleAimPoint in this file already
+// uses for "what is this entity actually looking at"), so whatever the
+// crosshair is on - near floor, distant ledge, far wall, a prop - is
+// what the soldier is placed at, at any distance up to
+// manual_spawn_aim_range.
+//
+// Every property the old code's placement rested on is kept: the point
+// returned is still always a verified downward-traced floor point plus
+// floor_offset, and when the aimed point cannot be grounded at all the
+// old fixed-distance result is returned unchanged, so this can never
+// place worse than before. (Historical note kept from the old form: the
+// single-trace mask 16387 ground snap is deliberate - v1.8.0/v1.8.1's
+// narrower mask plus a ground-re-snap safety net, SnapOriginToGround,
+// fixed no float and actively corrupted good FinaleSpawn origins on
+// complex rooftop geometry; the real float fix is MakeStationary's
+// onGround-gated movetype.)
+cf_soldier_spawner.GetForwardSpawnOrigin <- function( owner )
+{
+	local ownerOrigin = owner.GetOrigin();
+	local forward = owner.EyeAngles().Forward();
+	local eyeOrigin = owner.EyePosition();
+
+	local aimTrace =
+	{
+		start = eyeOrigin,
+		end = eyeOrigin + forward * cf_soldier_spawner.manual_spawn_aim_range,
+		mask = 1174421507, // TRACE_MASK_SHOT
+		ignore = owner
+	};
+	TraceLine( aimTrace );
+
+	local aimed = null;
+	if ( cf_soldier_spawner.TraceStoppedOnSomething( aimTrace ) && ( "fraction" in aimTrace ) )
+	{
+		// Back off the hit surface along the aim line so a soldier aimed
+		// at a wall stands in front of it instead of inside it.
+		local reach = cf_soldier_spawner.manual_spawn_aim_range * aimTrace.fraction
+			- cf_soldier_spawner.manual_spawn_surface_backoff;
+		if ( reach < 0 )
+			reach = 0;
+		aimed = eyeOrigin + forward * reach;
+
+		// Keep a minimum horizontal gap from the spawner - aiming down at
+		// your own feet otherwise resolves to a point inside your hull.
+		local flatX = aimed.x - ownerOrigin.x;
+		local flatY = aimed.y - ownerOrigin.y;
+		if ( sqrt( flatX * flatX + flatY * flatY ) < cf_soldier_spawner.manual_spawn_min_distance )
+		{
+			local outX = forward.x;
+			local outY = forward.y;
+			local outLength = sqrt( outX * outX + outY * outY );
+			if ( outLength < 0.001 )
+			{
+				// Aimed dead straight up or down: the aim vector carries no
+				// usable horizontal direction, so use the body facing.
+				local bodyForward = owner.GetAngles().Forward();
+				outX = bodyForward.x;
+				outY = bodyForward.y;
+				outLength = sqrt( outX * outX + outY * outY );
+			}
+			if ( outLength >= 0.001 )
+			{
+				local push = cf_soldier_spawner.manual_spawn_min_distance / outLength;
+				aimed = Vector( ownerOrigin.x + outX * push, ownerOrigin.y + outY * push, aimed.z );
+			}
+		}
+	}
+
+	if ( aimed != null )
+	{
+		local grounded = cf_soldier_spawner.GroundSpawnPoint( aimed,
+			cf_soldier_spawner.manual_spawn_ground_search,
+			cf_soldier_spawner.manual_spawn_ground_headroom );
+		if ( grounded != null )
+		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][SPAWNAIM] crosshair spawn point=" + grounded
+				+ " aimHit=" + aimTrace.pos + " backedOff=" + aimed + " aimFraction=" + aimTrace.fraction
+				+ " distanceFromOwner=" + ( grounded - ownerOrigin ).Length() );
+			return grounded;
+		}
+
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][SPAWNAIM] crosshair point=" + aimed
+			+ " has no floor within " + cf_soldier_spawner.manual_spawn_ground_search
+			+ " units - falling back to the fixed forward distance." );
+	}
+	else
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][SPAWNAIM] crosshair hit nothing within "
+			+ cf_soldier_spawner.manual_spawn_aim_range
+			+ " units - falling back to the fixed forward distance." );
+
+	// Nothing aimed at (sky, or beyond range), or nothing to stand on
+	// under it: the original fixed-distance behavior, unchanged.
+	local desired = ownerOrigin + forward * cf_soldier_spawner.manual_spawn_fallback_distance;
+	local fallback = cf_soldier_spawner.GroundSpawnPoint( desired, 512 );
+	if ( fallback != null )
+		return fallback;
+
+	// The fixed forward point has no floor under it either (aimed out over
+	// a ledge or a chasm). The spawning player is themselves standing on
+	// something, so ground directly under THEM instead - the soldier ends
+	// up at the player's feet rather than hanging in the air. Only if even
+	// that finds nothing does the old raw offset stand as a last resort.
+	local atOwner = cf_soldier_spawner.GroundSpawnPoint( ownerOrigin, 512 );
+	if ( atOwner != null )
+	{
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][SPAWNAIM] no floor under the fixed forward point either"
+			+ " - grounding at the spawning player's own position instead: " + atOwner );
+		return atOwner;
+	}
+
+	return desired + Vector( 0, 0, 8 );
+}
+
+cf_soldier_spawner.PreparePassingStyleSpawn <- function()
+{
+	cf_soldier_spawner.l4d1_behavior = Convars.GetFloat( "sb_l4d1_survivor_behavior" ).tointeger();
+	Convars.SetValue( "sb_l4d1_survivor_behavior", 0 );
+	cf_soldier_spawner.direct_hidden_survivors = [];
+	cf_soldier_spawner.direct_hidden_data = {};
+
+	for ( local player; player = Entities.FindByClassname( player, "player" ); )
+	{
+		if ( !player.IsSurvivor() || cf_soldier_spawner.IsSpawnedSoldier( player ) )
+			continue;
+
+		local character = NetProps.GetPropInt( player, "m_survivorCharacter" );
+		// v1.2.8 replaced a hardcoded 5-7 range with this dynamic set.
+		// Keep it dynamic even though Shotgun now shares Rifle's supported
+		// character 6: future classes and shared slots stay covered without
+		// another hand-maintained range.
+		local isOneOfOurs = false;
+		foreach ( typeKey, typeConfig in cf_soldier_spawner.soldier_configs )
+		{
+			if ( typeConfig.character == character )
+			{
+				isOneOfOurs = true;
+				break;
+			}
+		}
+		if ( !isOneOfOurs )
+			continue;
+
+		local entIndex = player.GetEntityIndex();
+		cf_soldier_spawner.direct_hidden_survivors.append( player );
+		cf_soldier_spawner.direct_hidden_data[ entIndex ] <- character;
+		NetProps.SetPropInt( player, "m_survivorCharacter", 8 );
+	}
+
+	EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.ResetPassingSurvivorCharacters()", 0.25 );
+}
+
+cf_soldier_spawner.ResetPassingSurvivorCharacters <- function()
+{
+	foreach ( survivor in cf_soldier_spawner.direct_hidden_survivors )
+	{
+		if ( survivor == null || !survivor.IsValid() )
+			continue;
+
+		local entIndex = survivor.GetEntityIndex();
+		if ( entIndex in cf_soldier_spawner.direct_hidden_data )
+			NetProps.SetPropInt( survivor, "m_survivorCharacter", cf_soldier_spawner.direct_hidden_data[ entIndex ] );
+	}
+
+	cf_soldier_spawner.direct_hidden_survivors = [];
+	cf_soldier_spawner.direct_hidden_data = {};
+	Convars.SetValue( "sb_l4d1_survivor_behavior", cf_soldier_spawner.l4d1_behavior );
+}
+
+cf_soldier_spawner.TrackTemporarySurvivorCharacter <- function( player, replacementCharacter )
+{
+	if ( player == null || !player.IsValid() )
+		return;
+
+	local entIndex = player.GetEntityIndex();
+	if ( !( entIndex in cf_soldier_spawner.extra_bills_data ) )
+	{
+		cf_soldier_spawner.extra_bills.append( player );
+		cf_soldier_spawner.extra_bills_data[ entIndex ] <-
+		{
+			character = NetProps.GetPropInt( player, "m_survivorCharacter" )
+		};
+	}
+
+	NetProps.SetPropInt( player, "m_survivorCharacter", replacementCharacter );
+}
+
+cf_soldier_spawner.GetAdminStagingTransform <- function( owner )
+{
+	// info_l4d1_survivor_spawn can briefly reuse the existing Bill slot in
+	// L4D1 campaigns. Spawn the temporary bot at that survivor's current
+	// transform, then move only the newly confirmed bot to the requested
+	// soldier position. This prevents the real player from visibly moving.
+	local botFallback = null;
+
+	for ( local player; player = Entities.FindByClassname( player, "player" ); )
+	{
+		if ( !player.IsSurvivor() || cf_soldier_spawner.IsSpawnedSoldier( player ) )
+			continue;
+
+		local character = NetProps.GetPropInt( player, "m_survivorCharacter" );
+		if ( character != 0 && character != 4 )
+			continue;
+
+		local transform =
+		{
+			origin = player.GetOrigin(),
+			angles = player.GetAngles()
+		};
+
+		// Prioritize a human Bill because that is the player the engine must
+		// never pull to the soldier's final spawn location.
+		if ( !IsPlayerABot( player ) )
+			return transform;
+
+		if ( botFallback == null )
+			botFallback = transform;
+	}
+
+	if ( botFallback != null )
+		return botFallback;
+
+	return {
+		origin = owner.GetOrigin(),
+		angles = owner.GetAngles()
+	};
+}
+
+cf_soldier_spawner.DebugLogAdminSpawnState <- function( tag )
+{
+	cf_soldier_spawner.DebugLog( "[CF Soldier Spawner][ADMINDEBUG] " + tag + " character4_freed=" + cf_soldier_spawner.character4_freed
+		+ " character4_expected_holder=" + cf_soldier_spawner.character4_expected_holder
+		+ " survivorSet=" + Director.GetSurvivorSet() );
+	for ( local player; player = Entities.FindByClassname( player, "player" ); )
+	{
+		if ( !player.IsSurvivor() )
+			continue;
+
+		cf_soldier_spawner.DebugLog( "[CF Soldier Spawner][ADMINDEBUG] " + tag + " entIndex=" + player.GetEntityIndex()
+			+ " isBot=" + IsPlayerABot( player ) + " character=" + NetProps.GetPropInt( player, "m_survivorCharacter" )
+			+ " isSpawnedSoldier=" + cf_soldier_spawner.IsSpawnedSoldier( player )
+			+ " userid=" + player.GetPlayerUserId() );
+	}
+}
+
+// Live-confirmed 2026-07-29 (The Last Stand finale, console.log): a same-map
+// restart can leave TWO entities holding survivor character 4 at once - the
+// human, still parked there by the humanVacated bookkeeping below, PLUS an
+// extra roster bot the engine backfilled onto the same character when it
+// found no free player slot for the round's first soldier spawn. The drift
+// check below passed every time (the expected holder really was still on 4,
+// which is all it ever looked at), so the vacate block was skipped and
+// SpawnSurvivor(4) fired into that doubled state - and the engine answered by
+// creating each new bot on some other free character (5, 6, 7) instead of the
+// 4 we asked for, which the confirmation path then rejected and abandoned.
+//
+// Reduce it back to at most one holder before anything else reads the state.
+// A human holder is always the one kept: moving a human off character 4 is
+// exactly what the humanVacated path exists to avoid (it reproduced the
+// disappearing-hands bug). Otherwise the first bot holder is kept, so the
+// classic Mike-style vacate below still sees precisely what it has always
+// seen. In every normal round only one entity holds character 4 at all and
+// this returns immediately without touching anything.
+cf_soldier_spawner.DeduplicateCharacterFourHolders <- function()
+{
+	local holders = [];
+	for ( local player; player = Entities.FindByClassname( player, "player" ); )
+	{
+		if ( !player.IsSurvivor() || cf_soldier_spawner.IsSpawnedSoldier( player ) )
+			continue;
+
+		if ( NetProps.GetPropInt( player, "m_survivorCharacter" ) == 4 )
+			holders.append( player );
+	}
+
+	if ( holders.len() < 2 )
+		return;
+
+	local keep = null;
+	foreach ( holder in holders )
+	{
+		if ( !IsPlayerABot( holder ) )
+		{
+			keep = holder;
+			break;
+		}
+	}
+
+	if ( keep == null )
+		keep = holders[0];
+
+	foreach ( holder in holders )
+	{
+		if ( holder == keep )
+			continue;
+
+		// Bots only. A second HUMAN on character 4 is never this addon's to
+		// move - leave it and let the existing admin_spawn_safe checks refuse
+		// the spawn instead of yanking a real player's character out.
+		if ( !IsPlayerABot( holder ) )
+			continue;
+
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] DeduplicateCharacterFourHolders: entIndex="
+			+ holder.GetEntityIndex() + " (userid=" + holder.GetPlayerUserId() + ") was a duplicate"
+			+ " character-4 holder - parking it on 8, same as the classic vacate does." );
+		NetProps.SetPropInt( holder, "m_survivorCharacter", 8 );
+	}
+}
+
+cf_soldier_spawner.PrepareAdminStyleExtraBotSpawn <- function()
+{
+	cf_soldier_spawner.l4d1_behavior = Convars.GetFloat( "sb_l4d1_survivor_behavior" ).tointeger();
+	Convars.SetValue( "sb_l4d1_survivor_behavior", 0 );
+
+	cf_soldier_spawner.DebugLogAdminSpawnState( "1_prepare_entry" );
+
+	cf_soldier_spawner.admin_borrowed_bot = null;
+	cf_soldier_spawner.admin_spawn_safe = false;
+
+	local survivorSet = Director.GetSurvivorSet();
+	if ( survivorSet == 1 )
+	{
+		// Must run before the drift check and the vacate block below - both
+		// of them assume at most one entity holds character 4.
+		cf_soldier_spawner.DeduplicateCharacterFourHolders();
+
+		// Character 4 only ever needs to be vacated ONCE per round,
+		// permanently - not claimed-and-restored on every single spawn the
+		// way this function used to (2026-07-19 findings). User pointed at
+		// the actual proof this works: Cold Front's own NPC "Mike", who
+		// replaces Bill on cf_m3_evac, is never observed aim/position
+		// snapping when this addon spawns a soldier near him - because
+		// cf_npc_script.nut's NPCPostSpawn() moves Mike from character 4 to
+		// 8 exactly once, at his own creation, and NEVER restores him to 4
+		// afterward. Every soldier spawn on that map after Mike joins finds
+		// nobody on character 4 at all, so nothing is ever touched again.
+		//
+		// Drift self-heal (2026-07-19, live-confirmed): character4_freed
+		// alone is a one-shot "did we ever handle this" flag, not a live
+		// truth, and can't detect if something ELSE changes character 4
+		// mid-round after we've already committed. Confirmed happening
+		// live: a broken third-party SourceMod plugin
+		// (l4d_survivor_bot_select.smx - its own console output reports
+		// "SetHumanSpec Signature broken", a gamedata/signature mismatch on
+		// this server, unrelated to this project) triggered a fresh
+		// player_spawn on the human's own entity mid-round while attempting
+		// a failed bot-switch, resetting their m_survivorCharacter straight
+		// back to 0 - the exact player character4_expected_holder had just
+		// claimed onto 4. Every spawn after that requested a character
+		// nobody held, failing outright ("Could not create an independent
+		// extra soldier bot"). Fix: remember WHO we committed as the
+		// character-4 answer (null = "nobody should hold it", a userid =
+		// "this specific player should still hold it") and re-verify that
+		// expectation on every spawn attempt, not just once. A mismatch
+		// means something external changed it - re-run the full vacate/
+		// claim logic fresh instead of trusting the stale flag. In normal
+		// play (nothing external ever touches character 4 again after the
+		// one-time vacate) this check passes every time and is a pure
+		// no-op, so it doesn't reintroduce the original per-spawn
+		// disruption bug - it only ever acts when reality has drifted.
+		local driftDetected = false;
+		if ( cf_soldier_spawner.character4_freed )
+		{
+			local expected = cf_soldier_spawner.character4_expected_holder;
+			if ( expected == null )
+			{
+				// Expected nobody on character 4. If anyone is, that's drift.
+				for ( local player; player = Entities.FindByClassname( player, "player" ); )
+				{
+					if ( !player.IsSurvivor() || cf_soldier_spawner.IsSpawnedSoldier( player ) )
+						continue;
+
+					if ( NetProps.GetPropInt( player, "m_survivorCharacter" ) == 4 )
+					{
+						driftDetected = true;
+						break;
+					}
+				}
+			}
+			else
+			{
+				// Expected a specific player to still hold character 4.
+				local holder = GetPlayerFromUserID( expected );
+				if ( holder == null || !holder.IsValid() || NetProps.GetPropInt( holder, "m_survivorCharacter" ) != 4 )
+					driftDetected = true;
+			}
+
+			if ( driftDetected )
+			{
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] PrepareAdminStyleExtraBotSpawn: character 4 drifted from its expected state (external interference) - re-running the vacate/claim logic." );
+				cf_soldier_spawner.character4_freed = false;
+				cf_soldier_spawner.character4_classic_vacated = false;
+			}
+		}
+
+		if ( !cf_soldier_spawner.character4_freed )
+		{
+			local vacated = false;
+			for ( local player; player = Entities.FindByClassname( player, "player" ); )
+			{
+				if ( !player.IsSurvivor() || cf_soldier_spawner.IsSpawnedSoldier( player ) )
+					continue;
+
+				if ( NetProps.GetPropInt( player, "m_survivorCharacter" ) == 4 )
+				{
+					// A HUMAN already sitting on character 4 here is never a
+					// genuine classic-roster NPC holder (Mike etc.) - it's this
+					// same function's own humanVacated write from an earlier
+					// !cffinalespawn/!cfrifle etc., surviving a map restart. A
+					// restart reloads the whole VScript VM (character4_freed
+					// resets to false, wiping our memory of the earlier vacate)
+					// but does NOT reset the player's own m_survivorCharacter
+					// netprop, since their client entity isn't recreated - live-
+					// confirmed 2026-07-21 from an ADMINDEBUG log showing
+					// character=4 on a human immediately after a post-restart
+					// player_spawn, with character4_freed already back to false.
+					// Blindly parking them on 8 like a bot/NPC holder (the
+					// pre-fix code below) reproduced the exact hands-disappearing
+					// bug humanVacated's char-4 target (not 8) was chosen to
+					// avoid in the first place. Recognize this as ALREADY
+					// vacated instead - same expected_holder bookkeeping
+					// humanVacated itself would have produced, no netprop write
+					// needed since they're already exactly where it wants them.
+					if ( !IsPlayerABot( player ) )
+					{
+						vacated = true;
+						cf_soldier_spawner.character4_expected_holder = player.GetPlayerUserId();
+						cf_soldier_spawner.character4_classic_vacated = true;
+						break;
+					}
+
+					// Permanent - deliberately NOT TrackTemporarySurvivorCharacter,
+					// which schedules a restore. Matches Mike: moved once, never
+					// put back.
+					NetProps.SetPropInt( player, "m_survivorCharacter", 8 );
+					vacated = true;
+					cf_soldier_spawner.character4_expected_holder = null;
+					cf_soldier_spawner.character4_classic_vacated = true;
+					break;
+				}
+			}
+
+			// Nobody naturally holds character 4 at all (a survivor set that
+			// doesn't use the classic L4D1 4-7 assignment) - SpawnSurvivor(4)
+			// needs SOMEONE holding it to succeed at all (confirmed live
+			// 2026-07-19: every spawn failed outright with nobody on it, in
+			// an unrelated test).
+			//
+			// MUST match character==0 specifically here, same as
+			// GetAdminStagingTransform's own selection - live-confirmed
+			// 2026-07-19 that grabbing "whichever player happens to be
+			// first in entity order" instead broke BOTH things at once: it
+			// consistently grabbed the human (who is almost always entity
+			// index 1, e.g. the listen-server host) regardless of which
+			// character they were actually playing, corrupting their
+			// identity/HUD/hands to Bill's even when they'd chosen
+			// Zoey/Louis/Francis - and it staged the spawner entity at a
+			// DIFFERENT player's position than the one actually claimed
+			// (GetAdminStagingTransform independently picks whoever holds
+			// character 0), which is very likely why SpawnSurvivor then
+			// failed to create anything every single time. Matching the
+			// same character==0 criterion here keeps staging and claiming
+			// looking at the same player, exactly like the original
+			// baseline did before this function existed.
+			//
+			// TRANSIENT, not permanent (re-applied 2026-07-20, 3rd attempt -
+			// SCOPE NARROWED from the first two same-day attempts). History:
+			// attempt 1 (this same transient/bot-only borrow) DID fix the
+			// confirmed crash-to-desktop cleanly, but was shipped alongside
+			// no coverage for "the human plays Bill directly" - that
+			// combination left character 4 empty and reproduced the
+			// pre-2026-07-19 camera-snap. Attempt 2 added a "borrow ANY other
+			// bot" fallback for that case, which correctly put a bot on
+			// character 4 (confirmed in the ADMINDEBUG log) but
+			// SpawnSurvivor(4) STILL refused to create anything, and the
+			// human STILL snapped - proving "who holds character 4" is not
+			// the actual mechanism when the human is on character 0, and
+			// attempt 2's theory was wrong. Both were reverted the same day
+			// per user decision, back to the original permanent-park design,
+			// to restore a known-working baseline while this was
+			// re-investigated properly instead of guessed at a third time.
+			//
+			// THIS ATTEMPT deliberately targets ONLY the confirmed,
+			// root-caused crash (a THIRD-PARTY addon's own !kick command,
+			// admin_system.nut's KickCmd, calls SetTeam() on any kicked bot
+			// with GetSurvivorCharacter() > 3, assuming it's a genuine
+			// classic-roster survivor - which trips the moment this function
+			// permanently parks a bot on character 4) - NOT the separate,
+			// still-unsolved "human plays Bill directly" case, which is
+			// intentionally left as a known, deferred limitation for this
+			// round rather than attempting another blind fix for it. Borrows
+			// the character-0 BOT (never the human - a bot has no camera to
+			// disturb, matching this file's own established finding
+			// elsewhere that bot-slot claims are invisible while human-slot
+			// claims are not) via the existing TrackTemporarySurvivorCharacter/
+			// ResetTemporarySurvivorCharacters pair already used below for the
+			// non-L4D1-survivorSet branch, restoring them back to character 0
+			// shortly after SpawnSurvivor fires - so a kick issued any real
+			// time later sees their normal character again, not 4.
+			// character4_freed is deliberately left false when this path is
+			// taken (see below) so it re-borrows fresh on every subsequent
+			// spawn this round, the same way PreparePassingStyleSpawn already
+			// does per-spawn for L4D2 sets - nothing is left behind for a
+			// one-shot flag to describe. If character 0 is held by a human
+			// (playing Bill directly), this deliberately does NOT borrow them
+			// and does NOT fall back to any other bot either - the mint fails
+			// exactly like the original baseline always did in that case,
+			// same known guard-message/no-spawn limitation as before, until
+			// that case is properly root-caused rather than guessed at again.
+			//
+			// admin_borrowed_bot / admin_spawn_safe (attempts 4-6, 2026-07-20,
+			// SUPERSEDED - kept as history, do not re-attempt what this
+			// describes). Attempt 4 recorded which bot got borrowed so
+			// SpawnAtPosition could re-stage the spawner at that bot's real
+			// position instead of the human's - reasoning that every failing
+			// attempt that day had staged at the human. Attempt 5 found that
+			// fix never even engaged (character4_freed permanently skips the
+			// whole block after spawn 1, so admin_borrowed_bot stayed null on
+			// every later spawn). Attempt 6 added a second, unconditional
+			// fallback that grabbed ANY bot purely for staging even when
+			// nobody was genuinely borrowed - and this made things WORSE:
+			// live-tested, the human was forcibly TELEPORTED to that bot's
+			// position, not just snapped. This proved staging position was
+			// never the real mechanism either - SpawnSurvivor(4), when NOBODY
+			// is genuinely holding character 4, reaches for the connected
+			// human directly (independent of m_survivorCharacter, independent
+			// of staging position) and forcibly relocates them to wherever
+			// the spawner was created. No script-side staging or
+			// character-slot trick can prevent this once that call fires with
+			// nobody real on character 4. The only safe fix left: never fire
+			// it at all in that state - see admin_spawn_safe below and
+			// SpawnAtPosition's pre-flight check.
+			// Character 0 on this server plays the exact same role the
+			// classic roster's character 4 plays (this server's own "Bill
+			// slot").
+			//
+			// humanVacated: human on character 0 -> land them ON character 4
+			// permanently (unchanged since v1.2.7.7 - proven hands-safe).
+			// Does not expose the kick-crash: admin_system.nut's KickCmd only
+			// checks GetSurvivorCharacter()>3 in its steamid=="BOT" branch; a
+			// human target's real SteamID always takes the separate "kickid"
+			// branch instead, which never checks character.
+			//
+			// botTransientBorrow: TRANSIENT again (2026-07-20, REVERTED from
+			// v1.2.7.8's permanent character-8 vacate, that version's
+			// "botVacated"). v1.2.7.8 tried the
+			// same permanent-vacate pattern used for the human, moving the
+			// bot to character 8 instead of 4 - reasoning that character 8
+			// has run in the classic vacate branch for months with zero
+			// crash reports. Live-tested 2026-07-20: it ALSO crashes on kick,
+			// identically to character 4. This proves the crash trigger is
+			// simply "any character value > 3 on a bot", not something
+			// specific to the number 4 - there is no unused number to hide
+			// behind (0-3 are all genuinely in use by this roster's real
+			// survivors). With every permanent target now confirmed unsafe,
+			// and per explicit user decision (crash-safety over the bot's
+			// cosmetic snap - this only affects a BOT's visible orientation,
+			// never a real player's experience, unlike the human case above
+			// which stays fully fixed), reverted to the transient
+			// claim-then-restore this session's crash fix originally used:
+			// TrackTemporarySurvivorCharacter(player,4), restored ~0.25s
+			// later. Known tradeoff, not a bug: the bot Bill may visibly
+			// snap its aim/position when a non-Bill human spawns a soldier -
+			// per DEVLOG's original 2026-07-12 finding, no claim duration
+			// avoids this (the reset fires synchronously off the netprop
+			// write itself), so this is accepted rather than chased further.
+			local humanVacated = false;
+			local botTransientBorrow = false;
+			if ( !vacated )
+			{
+				for ( local player; player = Entities.FindByClassname( player, "player" ); )
+				{
+					if ( !player.IsSurvivor() || cf_soldier_spawner.IsSpawnedSoldier( player ) )
+						continue;
+
+					if ( NetProps.GetPropInt( player, "m_survivorCharacter" ) == 0 )
+					{
+						if ( !IsPlayerABot( player ) )
+						{
+							NetProps.SetPropInt( player, "m_survivorCharacter", 4 );
+							humanVacated = true;
+							cf_soldier_spawner.character4_expected_holder = player.GetPlayerUserId();
+							break;
+						}
+
+						cf_soldier_spawner.TrackTemporarySurvivorCharacter( player, 4 );
+						cf_soldier_spawner.character4_expected_holder = null;
+						botTransientBorrow = true;
+						break;
+					}
+				}
+			}
+
+			if ( botTransientBorrow )
+				EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.ResetTemporarySurvivorCharacters()", 0.25 );
+			else if ( vacated || humanVacated )
+			{
+				cf_soldier_spawner.character4_freed = true;
+				cf_soldier_spawner.character4_classic_vacated = true;
+			}
+			// else: nobody at all currently holds character 0 (momentary
+			// gap, e.g. right after a kick before the engine refills the
+			// slot) - deliberately leave character4_freed false, so the next
+			// spawn attempt re-evaluates fresh instead of being stuck (this
+			// was the original bug this whole investigation started from).
+
+			// Every remaining outcome of this block is established safe: a
+			// real char4 holder vacated (proven for months), the human
+			// vacated onto character 4 (proven hands-safe), a bot
+			// transiently borrowed (crash-safe, cosmetic snap accepted), or
+			// nobody at all on character 0 (a momentary gap, confirmed safe
+			// by the very first test of the day). No remaining case in this
+			// block should refuse to fire.
+			cf_soldier_spawner.admin_spawn_safe = true;
+		}
+		else
+		{
+			// Nothing ran this call (already handled on an earlier spawn this
+			// round) - only safe to fire SpawnSurvivor again without re-doing
+			// any work if that earlier handling was a genuine permanent
+			// vacate (real char4 holder, or the human onto character 4). The
+			// bot case is deliberately excluded here - it's transient and
+			// never sets character4_freed, so it always re-runs fresh above.
+			cf_soldier_spawner.admin_spawn_safe = cf_soldier_spawner.character4_classic_vacated;
+		}
+
+		cf_soldier_spawner.DebugLogAdminSpawnState( "2_after_claim_loop" );
+	}
+	else
+	{
+		for ( local player; player = Entities.FindByClassname( player, "player" ); )
+		{
+			if ( !player.IsSurvivor() || cf_soldier_spawner.IsSpawnedSoldier( player ) )
+				continue;
+
+			if ( NetProps.GetPropInt( player, "m_survivorCharacter" ) == 4 )
+				cf_soldier_spawner.TrackTemporarySurvivorCharacter( player, 8 );
+		}
+
+		EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.ResetTemporarySurvivorCharacters()", 0.20 );
+	}
+}
+
+cf_soldier_spawner.MarkExtraBotSpawned <- function()
+{
+	if ( Director.GetSurvivorSet() == 1 )
+	{
+		foreach ( survivor in cf_soldier_spawner.extra_bills )
+		{
+			if ( survivor == null || !survivor.IsValid() )
+				continue;
+
+			local entIndex = survivor.GetEntityIndex();
+			if ( entIndex in cf_soldier_spawner.extra_bills_data )
+			{
+				// Keep the official VSLib character-slot transition, but never
+				// rewind a survivor's world position or view angles.
+				NetProps.SetPropInt( survivor, "m_survivorCharacter", 0 );
+			}
+		}
+	}
+
+	Convars.SetValue( "sb_l4d1_survivor_behavior", cf_soldier_spawner.l4d1_behavior );
+}
+
+cf_soldier_spawner.ResetTemporarySurvivorCharacters <- function()
+{
+	foreach ( survivor in cf_soldier_spawner.extra_bills )
+	{
+		if ( survivor == null || !survivor.IsValid() )
+			continue;
+
+		local entIndex = survivor.GetEntityIndex();
+		if ( entIndex in cf_soldier_spawner.extra_bills_data )
+		{
+			local saved = cf_soldier_spawner.extra_bills_data[ entIndex ];
+			NetProps.SetPropInt( survivor, "m_survivorCharacter", saved.character );
+		}
+	}
+
+	cf_soldier_spawner.extra_bills = [];
+	cf_soldier_spawner.extra_bills_data = {};
+	Convars.SetValue( "sb_l4d1_survivor_behavior", cf_soldier_spawner.l4d1_behavior );
+}
