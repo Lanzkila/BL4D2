@@ -2,17 +2,17 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `04-08-2026 21:35`
+### 🕒 LAST UPDATE: `04-08-2026 22:10`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_autospawn.nut` (64K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_smg.txt` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_smg_silenced.txt` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_smg_mp5.txt` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_hunting_rifle.txt` (4.0K) _Updated 
-- 📝 `Standalone/Kirin Better/Scripts/weapon_sniper_scout.txt` (8.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
