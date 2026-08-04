@@ -8,11 +8,11 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_textmenu.nut` (32K) _Updated 
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier_spawner.nut` (64K) _Updated 
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_autospawn.nut` (64K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_smg.txt` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_smg_silenced.txt` (4.0K) _Updated 
-- 📝 `Standalone/Kirin Better/Scripts/weapon_smg_mp5.txt` (4.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
