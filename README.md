@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `04-08-2026 22:11`
+### 🕒 LAST UPDATE: `04-08-2026 22:13`
 </div>
 
 ---
@@ -17,12 +17,12 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/combat.nut` (28K)
 - 🚀 `Standalone/Kirin Mutation/addoninfolmoewc.txt` (4.0K)
 - 🚀 `Standalone/Kirin Mutation/Scripts/Vscripts/lmoewc.nut` (4.0K)
 - 🚀 `Standalone/Kirin Mutation/Modes/lmoewc.txt` (4.0K)
-- 🚀 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/tankruninfection.nut` (16K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1868`
+### 📊 TOTAL FILES TRACKED: `1869`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
