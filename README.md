@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (16K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (44K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut` (60K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/finale.nut` (40K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/events.nut` (20K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1875`
+### 📊 TOTAL FILES TRACKED: `1876`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
