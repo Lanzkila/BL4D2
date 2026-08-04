@@ -62,7 +62,7 @@ WeaponData
 	"PenetrationPower"			"30"
 	"PenetrationMaxDistance"	"0"	// none
 
-	"Damage"			"40" // 30
+	"Damage"			"500" // 30 40
 	"GainRange"			"1000"
 	"Range"				"2000"
 	"RangeModifier"			"0.80"
