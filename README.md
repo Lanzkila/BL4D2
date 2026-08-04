@@ -2,16 +2,16 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `04-08-2026 15:39`
+### 🕒 LAST UPDATE: `04-08-2026 15:41`
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📝 `Standalone/Kirin Better/Scripts/weapon_hunting_rifle.txt` (4.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_sniper_scout.txt` (8.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_sniper_military.txt` (8.0K) _Updated 
 - 📝 `Standalone/Kirin Better/Scripts/weapon_sniper_awp.txt` (8.0K) _Updated 
-- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/common.nut` (4.0K) _Updated 
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
