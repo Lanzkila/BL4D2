@@ -307,6 +307,7 @@ if ( !( "cf_textmenu" in getroottable() ) )
 			items =
 			[
 				{ label = "Show Map Info", action = "cmd:info" },
+				{ label = "Slot Budget", action = "cmd:slotstatus" },
 				{ label = "Reprint Welcome", action = "cmd:welcome" },
 				{ label = "Full Help", action = "cmd:help" }
 			]
@@ -435,6 +436,9 @@ if ( !( "cf_textmenu" in getroottable() ) )
 			break;
 		case "info":
 			cf_autospawn.ShowInfo();
+			break;
+		case "slotstatus":
+			cf_soldier_spawner.ShowSlotStatus();
 			break;
 		case "welcome":
 			cf_soldier_spawner.ShowWelcomeMessage();
