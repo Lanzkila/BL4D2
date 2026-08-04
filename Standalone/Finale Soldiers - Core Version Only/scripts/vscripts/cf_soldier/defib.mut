@@ -1,0 +1,918 @@
+//-----------------------------------------------------
+// Finale Soldiers - defib
+//-----------------------------------------------------
+// Bringing a dead soldier back. Two paths, because the engine only handles
+// one of them reliably:
+//
+//   native      defibrillator_used fires -> RestoreDefibrillatedSoldier
+//               rebuilds the soldier identity onto the resurrected survivor
+//   fallback    extra survivor bodies can fail the engine own target lookup
+//               before that event ever fires, so DefibFallbackThink watches
+//               for a real defibrillator primary-attack aimed at a recorded
+//               body and drives the spawn pipeline directly
+//
+// A mortal soldier is a normal team-2 survivor while alive, so the engine
+// rebuilds it with stock presentation after a defib. RecordDeadSoldier keeps
+// the soldier identity OUTSIDE the entity script scope while it is dead,
+// keyed by the userid that both player_death and defibrillator_used.subject
+// carry - that is what survives the native resurrection reset.
+//
+// Top consumer in the addon: touches nine of the ten modules (plan §6).
+// Reads dead_soldiers, pending_manual_defibs, defib_fallback_* from the
+// controller.
+//
+// Attaches to the cf_soldier_spawner root-table object; include order does
+// not matter (see docs/REFACTOR_MODULE_PLAN.md).
+
+// Capture everything the native defibrillator path does not preserve. The
+// hold transform is the soldier's assigned post, not its death/corpse
+// location, so a revived soldier returns to the same mark even if it was
+// killed while displaced by a pin or knockback.
+cf_soldier_spawner.RecordDeadSoldier <- function( userid )
+{
+	local soldier = GetPlayerFromUserID( userid );
+	if ( soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier ) || !soldier.ValidateScriptScope() )
+		return;
+
+	local scope = soldier.GetScriptScope();
+	if ( !( "cf_soldier_bot" in scope ) )
+		return;
+	if ( !( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] ) )
+		return;
+
+	local soldierType = ( "cf_soldier_type" in scope ) ? scope["cf_soldier_type"] : "rifle";
+	if ( !( soldierType in cf_soldier_spawner.soldier_configs ) )
+		soldierType = "rifle";
+
+	local key = userid.tostring();
+	if ( key in cf_soldier_spawner.dead_soldiers )
+		delete cf_soldier_spawner.dead_soldiers[ key ];
+
+	cf_soldier_spawner.dead_soldiers[ key ] <-
+	{
+		soldier_type = soldierType,
+		// GetPlayerName() reads the entity's real underlying player name,
+		// not the SetFakeClientConVarValue override SetupSoldier applies -
+		// confirmed unreliable (live-reported 2026-07-22: "it always says
+		// rifleman no matter who died"). Each soldier's own random
+		// display name (Sgt./Cpl./Pvt. + surname, see
+		// soldier_display_names/PickSoldierDisplayName) is cached on the
+		// scope at spawn specifically so it survives a death/revival
+		// cycle intact instead of being re-rolled - fall back to the
+		// type's role name only for a soldier that somehow predates this
+		// scope key (e.g. a build without it still running mid-round).
+		display_name = ( "cf_soldier_display_name" in scope ) ? scope["cf_soldier_display_name"] : cf_soldier_spawner.soldier_configs[ soldierType ].name,
+		source = ( "cf_soldier_source" in scope ) ? scope["cf_soldier_source"] : "manual",
+		origin = ( "cf_soldier_hold_origin" in scope ) ? scope["cf_soldier_hold_origin"] : soldier.GetOrigin(),
+		// Same persistence reasoning as display_name and weapon above: the
+		// originally assigned post must survive a death/revival cycle, or a
+		// revived AutoSpawn soldier loses the association with its !cfmark
+		// point and !cfmarkremove can no longer find it (see
+		// RemoveNearestSoldierAt). Distinct from `origin` directly above,
+		// which is the CURRENT post and may have been re-parked by a follow.
+		spawn_post = ( "cf_soldier_spawn_post" in scope ) ? scope["cf_soldier_spawn_post"]
+			: ( ( "cf_soldier_hold_origin" in scope ) ? scope["cf_soldier_hold_origin"] : soldier.GetOrigin() ),
+		angles = ( "cf_soldier_hold_angles" in scope ) ? scope["cf_soldier_hold_angles"] : soldier.GetAngles(),
+		death_origin = soldier.GetOrigin(),
+		// v1.2.8: same persistence pattern as display_name above - a
+		// revived soldier must keep the SAME weapon it originally
+		// rolled, not re-roll on every revival.
+		weapon = ( "cf_soldier_weapon" in scope ) ? scope["cf_soldier_weapon"] : cf_soldier_spawner.PickWeaponForType( soldierType, cf_soldier_spawner.soldier_configs[ soldierType ] )
+	};
+
+	// Confirmed live 2026-07-22: this DOES control the native "Your
+	// Target: X" prompt shown while aiming a defibrillator at this
+	// corpse. Kept generic ("Soldier") here specifically for the aim
+	// prompt only - saved.display_name above still independently tracks
+	// the real type-specific name (Rifleman/Marksman/Machinegunner) for
+	// everything else (chat messages, the revived replacement's actual
+	// name), so this does not affect that.
+	SetFakeClientConVarValue( soldier, "name", "Soldier" );
+
+	// A dead player entity must not keep running the stationary guard. Apart
+	// from doing pointless work, that think can move/re-team the backing
+	// entity while the corpse and native death-model state are settling.
+	AddThinkToEnt( soldier, null );
+	cf_soldier_spawner.EnsureDefibFallbackThinker();
+
+	// Deliberately does NOT refresh the cross-map carryover record. A dead
+	// follower stays on it, so it comes back with the squad on the next map or
+	// after a restart.
+	//
+	// That is the same courtesy the game extends to real survivors: someone
+	// who died in chapter two is standing in the saferoom at the start of
+	// chapter three, and a team wipe restores everybody. A follower is meant
+	// to behave like a survivor, so it gets restored the same way. It also
+	// matters most in the case players actually care about - a wipe usually
+	// kills the whole squad, and dropping each one as it died would have left
+	// nothing to restore precisely when the round restarts.
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] recorded dead mortal soldier userid=" + userid
+		+ " type=" + soldierType + " for possible defibrillator restoration." );
+}
+
+// Returns a lower-is-better score when the recorded death position is
+// both close enough to use a defibrillator on and inside a forgiving aim
+// cone. The corpse lies near the floor, so score its torso rather than its
+// exact origin; this matches where a player naturally points the paddles.
+cf_soldier_spawner.ScoreManualDefibTarget <- function( reviver, saved )
+{
+	local deathOrigin = ( "death_origin" in saved ) ? saved.death_origin : saved.origin;
+	local center = deathOrigin + Vector( 0, 0, 24 );
+	local eyeOrigin = reviver.EyePosition();
+	local toBody = center - eyeOrigin;
+	local maxRange = cf_soldier_spawner.defib_fallback_range;
+	if ( toBody.LengthSqr() > maxRange * maxRange )
+		return null;
+
+	local forward = reviver.EyeAngles().Forward();
+	local along = toBody.x * forward.x + toBody.y * forward.y + toBody.z * forward.z;
+	if ( along < 0 )
+		return null;
+
+	local perpendicular = toBody - forward * along;
+	local tolerance = 40.0 + along * 0.25;
+	local perpendicularDistance = perpendicular.Length();
+	if ( perpendicularDistance > tolerance )
+		return null;
+
+	return perpendicularDistance / tolerance + toBody.Length() / maxRange;
+}
+
+cf_soldier_spawner.FindManualDefibTarget <- function( reviver )
+{
+	local bestKey = null;
+	local bestScore = null;
+
+	foreach ( key, saved in cf_soldier_spawner.dead_soldiers )
+	{
+		if ( key in cf_soldier_spawner.pending_manual_defibs )
+			continue;
+		if ( ( "native_defib_started" in saved ) && saved.native_defib_started )
+			continue;
+
+		local soldier = GetPlayerFromUserID( key.tointeger() );
+		if ( soldier == null || !soldier.IsValid() || !( soldier.IsDead() || soldier.IsDying() ) )
+			continue;
+
+		local score = cf_soldier_spawner.ScoreManualDefibTarget( reviver, saved );
+		if ( score != null && ( bestScore == null || score < bestScore ) )
+		{
+			bestScore = score;
+			bestKey = key;
+		}
+	}
+
+	return bestKey;
+}
+
+// FindManualDefibTarget's tight aim-cone scoring is right for deciding
+// which corpse a hold should LOCK ONTO in the first place, but re-running
+// that same precision check every 0.05s tick for the whole
+// defibrillator_use_duration hold (~3s) means ordinary aim wobble can
+// silently cancel an in-progress hold with no feedback - live-reported
+// 2026-07-22 as "sometimes doesn't work, have to defib 2x or 3x." Native
+// L4D2's own revive/defib doesn't require perfect stillness for its whole
+// duration either. Used to CONTINUE (and to confirm at completion) an
+// already-locked hold instead: same target, still dead, still in range -
+// no aim-cone re-check.
+cf_soldier_spawner.IsManualDefibHoldStillValid <- function( reviver, targetKey )
+{
+	if ( !( targetKey in cf_soldier_spawner.dead_soldiers ) )
+		return false;
+	if ( targetKey in cf_soldier_spawner.pending_manual_defibs )
+		return false;
+
+	local saved = cf_soldier_spawner.dead_soldiers[ targetKey ];
+	if ( ( "native_defib_started" in saved ) && saved.native_defib_started )
+		return false;
+
+	local soldier = GetPlayerFromUserID( targetKey.tointeger() );
+	if ( soldier == null || !soldier.IsValid() || !( soldier.IsDead() || soldier.IsDying() ) )
+		return false;
+
+	local deathOrigin = ( "death_origin" in saved ) ? saved.death_origin : saved.origin;
+	local maxRange = cf_soldier_spawner.defib_fallback_range;
+	return ( reviver.EyePosition() - deathOrigin ).LengthSqr() <= ( maxRange * maxRange );
+}
+
+cf_soldier_spawner.RemoveRecordedSoldierDeathModel <- function( saved )
+{
+	local deathOrigin = ( "death_origin" in saved ) ? saved.death_origin : saved.origin;
+	local nearest = null;
+	local nearestDistance = null;
+
+	for ( local body; body = Entities.FindByClassname( body, "survivor_death_model" ); )
+	{
+		if ( NetProps.GetPropInt( body, "m_nCharacterType" ) != 8 )
+			continue;
+
+		local distance = ( body.GetOrigin() - deathOrigin ).LengthSqr();
+		if ( nearestDistance == null || distance < nearestDistance )
+		{
+			nearest = body;
+			nearestDistance = distance;
+		}
+	}
+
+	if ( nearest != null && nearest.IsValid()
+		&& nearestDistance <= cf_soldier_spawner.defib_fallback_range * cf_soldier_spawner.defib_fallback_range )
+		nearest.Kill();
+}
+
+cf_soldier_spawner.ConsumeManualDefibrillator <- function( reviver, weapon )
+{
+	if ( reviver == null || !reviver.IsValid() || weapon == null || !weapon.IsValid() )
+		return;
+
+	reviver.DropItem( weapon.GetClassname() );
+	if ( weapon.IsValid() )
+		weapon.Kill();
+}
+
+// Native defib body selection and direct ReviveByDefib both fail for this
+// duplicated extra-bot entity. DefibFallbackThink first requires the real
+// primary attack to remain held for defibrillator_use_duration, allowing
+// the engine's normal progress bar and weapon animation to finish. Only
+// then do we recreate the soldier through the proven spawn pipeline.
+cf_soldier_spawner.ManualDefibSoldier <- function( reviver, key, heldWeapon = null )
+{
+	if ( !( key in cf_soldier_spawner.dead_soldiers ) )
+		return false;
+	if ( key in cf_soldier_spawner.pending_manual_defibs )
+		return false;
+	if ( cf_soldier_spawner.spawn_busy )
+		return false;
+	if ( reviver == null || !reviver.IsValid() )
+		return false;
+
+	local soldier = GetPlayerFromUserID( key.tointeger() );
+	if ( soldier == null || !soldier.IsValid() || !( soldier.IsDead() || soldier.IsDying() ) || !IsPlayerABot( soldier ) )
+		return false;
+
+	local weapon = heldWeapon;
+	if ( weapon == null || !weapon.IsValid() )
+	{
+		local activeWeapon = reviver.GetActiveWeapon();
+		if ( activeWeapon != null && activeWeapon.IsValid()
+			&& activeWeapon.GetClassname() == "weapon_defibrillator" )
+			weapon = activeWeapon;
+		else
+			weapon = null; // The engine may have consumed it exactly at completion.
+	}
+	else if ( weapon.GetClassname() != "weapon_defibrillator" )
+		return false;
+
+	// Free the old dead entity's player slot BEFORE requesting a new one.
+	// Live-confirmed 2026-07-22: spawning the replacement while the old
+	// corpse still occupies a connected-player slot fails outright
+	// ("cannot create a soldier anymore") once the server is already at
+	// its maxplayers cap (e.g. 14 soldiers + 4 survivors on maxplayers
+	// 18) - there's no headroom for a 15th slot to exist even briefly.
+	// CleanupSoldier is the same, long-proven removal path this addon has
+	// always used to actually free a slot (team-4 teleport + delayed
+	// Kill) - safe to call on an already-dead entity too, since the
+	// crash class documented on CleanupSoldier's own comment is
+	// specifically about a still-ALIVE team-2 entity taking damage
+	// during its teleport window, which doesn't apply here (soldier is
+	// already confirmed dead above). Its own 0.1s Kill delay is why the
+	// actual spawn is deferred to SpawnManualDefibReplacement below
+	// instead of firing immediately in the same tick.
+	// Captured BEFORE CleanupSoldier, which teleports the corpse to team
+	// 4 as part of freeing its slot (see that call's own comment) - this
+	// is the soldier's real death location, used below (v1.2.2) so the
+	// replacement spawns here and walks back to its post instead of
+	// popping into existence already standing there.
+	local deathOrigin = soldier.GetOrigin();
+	local deathAngles = soldier.GetAngles();
+
+	local oldIndex = cf_soldier_spawner.spawned.find( soldier );
+	if ( oldIndex != null )
+		cf_soldier_spawner.spawned.remove( oldIndex );
+	cf_soldier_spawner.CleanupSoldier( soldier );
+
+	cf_soldier_spawner.pending_manual_defibs[ key ] <-
+	{
+		spawn_id = null,
+		soldier_type = null,
+		display_name = null,
+		reviver_userid = reviver.GetPlayerUserId(),
+		weapon = weapon,
+		death_origin = deathOrigin,
+		death_angles = deathAngles
+	};
+	EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.SpawnManualDefibReplacement(\"" + key + "\")", 0.2 );
+	return true;
+}
+
+// Runs once the old corpse's slot has genuinely had time to free (see
+// ManualDefibSoldier's own comment on the 0.2s delay vs CleanupSoldier's
+// 0.1s Kill) - only now is it safe to request the replacement.
+cf_soldier_spawner.SpawnManualDefibReplacement <- function( key )
+{
+	if ( !( key in cf_soldier_spawner.pending_manual_defibs ) )
+		return;
+	if ( !( key in cf_soldier_spawner.dead_soldiers ) )
+	{
+		delete cf_soldier_spawner.pending_manual_defibs[ key ];
+		return;
+	}
+
+	local pending = cf_soldier_spawner.pending_manual_defibs[ key ];
+	local saved = cf_soldier_spawner.dead_soldiers[ key ];
+	local reviver = GetPlayerFromUserID( pending.reviver_userid );
+	if ( reviver == null || !reviver.IsValid() )
+	{
+		delete cf_soldier_spawner.pending_manual_defibs[ key ];
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] manual defib replacement cancelled - reviver disconnected before the old slot finished freeing." );
+		return;
+	}
+
+	local config = cf_soldier_spawner.soldier_configs[ cf_soldier_spawner.NormalizeType( saved.soldier_type ) ];
+	local displayName = ( "display_name" in saved ) ? saved.display_name : config.name;
+
+	// v1.2.2: spawn at the real death location (captured by
+	// ManualDefibSoldier before the old corpse was cleaned up) and walk
+	// to the actual post (saved.origin) via postOrigin, same as the
+	// native defib-revival path - instead of spawning already standing
+	// on the post directly. Falls back to saved.origin itself if the
+	// death location was somehow never captured, matching the old
+	// direct-spawn behavior exactly in that edge case.
+	// v1.2.2+defibdebug: verify-then-create, matching how every OTHER
+	// spawn in this file already works (GetForwardSpawnOrigin ground-
+	// traces a fresh point BEFORE ever spawning a soldier there - a
+	// normal !cfrifle admin spawn has never shown this bug because of
+	// exactly that). death_origin is the one spawn point in this whole
+	// file that was never verified before being used to place an
+	// entity - corrected here, before SpawnAtPosition, instead of only
+	// after the fact in StartReplacementGetUp (kept below too, as a
+	// defensive second check, but this is the real fix: the entity
+	// should never exist at an unverified position even briefly).
+	local rawSpawnOrigin = ( "death_origin" in pending ) ? pending.death_origin : saved.origin;
+	local spawnOrigin = cf_soldier_spawner.SnapDefibRevivalToGround( rawSpawnOrigin );
+	local spawnAngles = ( "death_angles" in pending ) ? pending.death_angles : saved.angles;
+
+	local beforeSpawnId = cf_soldier_spawner.spawn_count;
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] old slot freed for userid=" + key + "; spawning the replacement soldier." );
+	// v1.2.8: pass the original saved.weapon through as forcedWeapon so
+	// this replacement keeps the exact weapon it originally rolled
+	// instead of re-rolling from the pool on every revival.
+	// bypassSlotBudget: the old corpse's slot was freed by ManualDefibSoldier
+	// moments ago (see its comment on the 0.2s delay), so this replacement is
+	// reusing a slot rather than claiming a new one. Letting the infected
+	// reserve refuse it would mean a defibrillator that quietly does nothing
+	// mid-horde - exactly when the reserve is most in use.
+	cf_soldier_spawner.SpawnAtPosition( saved.soldier_type, spawnOrigin, spawnAngles, reviver, saved.source, saved.origin, false, true, true, ( "weapon" in saved ) ? saved.weapon : null, true, true );
+	local spawnId = cf_soldier_spawner.spawn_count;
+	if ( spawnId <= beforeSpawnId )
+	{
+		delete cf_soldier_spawner.pending_manual_defibs[ key ];
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] manual defib replacement spawn call did not queue - aborting." );
+		return;
+	}
+
+	pending.spawn_id = spawnId;
+	pending.soldier_type = cf_soldier_spawner.NormalizeType( saved.soldier_type );
+	pending.display_name = displayName;
+	EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.ConfirmReplacementDefib(" + key + ")", 0.1 );
+}
+
+// A live survivor's animation state machine immediately overrides a direct
+// SetSequence call. Freeze the replacement while a non-solid visual
+// surrogate plays the bundled Defib_Revive sequence, then reveal the live
+// bot with a freshly deployed weapon when that sequence finishes.
+//
+// v1.2.3 experimental: the live bot used to be hidden by adding EF_NODRAW
+// to m_fEffects. The captured failing walk proved its authoritative
+// sequence/cycle, velocity, movetype, and grounded state were all healthy;
+// only the client's rendered pose was frozen. Source removes non-visible
+// entities from its interpolation path, so parking the live player under
+// EF_NODRAW for the whole surrogate animation discarded the client history
+// its later walk/climb presentation needed. Hide it with zero-alpha
+// TransColor instead: it remains a visible/interpolated client entity while
+// the surrogate is shown, but contributes no pixels. Preserve and restore
+// its exact prior render mode/color so this handoff has no lasting state.
+cf_soldier_spawner.StartReplacementGetUp <- function( player )
+{
+	if ( player == null || !player.IsValid() || !IsPlayerABot( player )
+		|| player.IsDead() || player.IsDying() || !player.ValidateScriptScope() )
+		return;
+
+	AddThinkToEnt( player, null );
+	CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = player } );
+	local sequence = player.LookupSequence( "Defib_Revive" );
+	if ( sequence < 0 )
+	{
+		cf_soldier_spawner.FinishReplacementGetUp( player.GetPlayerUserId() );
+		return;
+	}
+
+	local duration = player.GetSequenceDuration( sequence );
+	if ( duration < 0.25 || duration > 5.0 )
+		duration = 2.0;
+
+	local userid = player.GetPlayerUserId();
+	// v1.2.2+defibdebug: same ground-snap as the native path - see
+	// SnapDefibRevivalToGround's own comment. This replacement bot just
+	// spawned at the corpse's own death location
+	// (SpawnManualDefibReplacement), which can be slightly elevated the
+	// same way a native revival can be.
+	local rawGetUpOrigin = player.GetOrigin();
+	local getUpOrigin = cf_soldier_spawner.SnapDefibRevivalToGround( rawGetUpOrigin );
+	player.SetOrigin( getUpOrigin );
+	local getUpAngles = player.GetAngles();
+	local visual = SpawnEntityFromTable( "prop_dynamic_override", {
+		targetname = "cf_soldier_defib_getup_" + userid,
+		origin = getUpOrigin.ToKVString(),
+		angles = getUpAngles.ToKVString(),
+		model = player.GetModelName(),
+		DefaultAnim = "Defib_Revive",
+		solid = 0,
+		spawnflags = ( 1 << 7 )
+	} );
+	if ( visual == null || !visual.IsValid() )
+	{
+		cf_soldier_spawner.FinishReplacementGetUp( userid );
+		return;
+	}
+
+	local scope = player.GetScriptScope();
+	scope.rawset( "cf_soldier_defib_getup_visual", visual );
+	scope.rawset( "cf_soldier_defib_getup_origin", getUpOrigin );
+	scope.rawset( "cf_soldier_defib_getup_angles", getUpAngles );
+	scope.rawset( "cf_soldier_defib_previous_render_mode", NetProps.GetPropInt( player, "m_nRenderMode" ) );
+	scope.rawset( "cf_soldier_defib_previous_render_color", NetProps.GetPropInt( player, "m_clrRender" ) );
+	scope.rawset( "CFDefibGetUpWaitThink", function()
+	{
+		if ( self == null || !self.IsValid() || self.IsDead() || self.IsDying() )
+			return -1;
+
+		self.SetOrigin( this.cf_soldier_defib_getup_origin );
+		self.SetAngles( this.cf_soldier_defib_getup_angles );
+		NetProps.SetPropVector( self, "m_vecAbsVelocity", Vector() );
+		self.SetVelocity( Vector( 0, 0, 0 ) );
+		return 0.05;
+	} );
+
+	player.__KeyValueFromInt( "rendermode", 1 ); // kRenderTransColor
+	player.__KeyValueFromString( "rendercolor", "0 0 0 0" );
+	cf_soldier_spawner.DestroySoldierInventoryWeapons( player );
+
+	AddThinkToEnt( player, "CFDefibGetUpWaitThink" );
+	DoEntFire( "!self", "SetAnimation", "Defib_Revive", 0.0, null, visual );
+	DoEntFire( "!self", "Kill", "", duration + 0.5, null, visual );
+	EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.FinishReplacementGetUp(" + userid + ")", duration );
+}
+
+cf_soldier_spawner.FinishReplacementGetUp <- function( userid )
+{
+	local player = GetPlayerFromUserID( userid );
+	if ( player == null || !player.IsValid() || !IsPlayerABot( player )
+		|| player.IsDead() || player.IsDying() )
+		return;
+
+	AddThinkToEnt( player, null );
+	local soldierType = "rifle";
+	local weaponName = null;
+	if ( player.ValidateScriptScope() )
+	{
+		local scope = player.GetScriptScope();
+		if ( "cf_soldier_type" in scope )
+			soldierType = cf_soldier_spawner.NormalizeType( scope["cf_soldier_type"] );
+		// v1.2.8: SetupSoldier already rolled/reused the correct weapon
+		// for this replacement (via SpawnAtPosition's forcedWeapon, fed
+		// from saved.weapon) - read it back instead of re-deriving from
+		// config.weapon, which no longer exists on pooled classes.
+		if ( "cf_soldier_weapon" in scope )
+			weaponName = scope["cf_soldier_weapon"];
+		if ( "cf_soldier_defib_getup_visual" in scope )
+		{
+			local visual = scope["cf_soldier_defib_getup_visual"];
+			if ( visual != null && visual.IsValid() )
+				visual.Kill();
+		}
+		if ( "cf_soldier_defib_previous_render_color" in scope )
+			NetProps.SetPropInt( player, "m_clrRender", scope["cf_soldier_defib_previous_render_color"] );
+		if ( "cf_soldier_defib_previous_render_mode" in scope )
+			NetProps.SetPropInt( player, "m_nRenderMode", scope["cf_soldier_defib_previous_render_mode"] );
+		local slots = [
+			"cf_soldier_defib_getup_origin", "cf_soldier_defib_getup_angles",
+			"cf_soldier_defib_getup_visual",
+			"cf_soldier_defib_previous_render_mode", "cf_soldier_defib_previous_render_color",
+			"CFDefibGetUpWaitThink"
+		];
+		foreach ( slotName in slots )
+		{
+			if ( slotName in scope )
+				delete scope[ slotName ];
+		}
+	}
+
+	local config = cf_soldier_spawner.soldier_configs[ soldierType ];
+	if ( weaponName == null )
+		weaponName = cf_soldier_spawner.PickWeaponForType( soldierType, config );
+	cf_soldier_spawner.RestoreSoldierWeapon( player, weaponName, config );
+	player.SwitchToItem( weaponName );
+	cf_soldier_spawner.PlaySoldierVoice( player, "revive", true );
+
+	// v1.2.2: used to call MakeStationary(player) here with no
+	// postOrigin - harmless back when this soldier always spawned
+	// already standing on its post (nothing to walk to), but now that
+	// SpawnManualDefibReplacement spawns it at the real death location
+	// with postOrigin set, re-running MakeStationary bare here would
+	// silently re-anchor cf_soldier_hold_origin to wherever the get-up
+	// animation happened to freeze it (the death location) and discard
+	// the walk-in state entirely - the soldier would just stand there
+	// forever instead of ever walking to post. That original
+	// MakeStationary call (from SetupSoldier, at spawn time) already set
+	// up everything correctly and is still intact in scope - detaching
+	// its think (line ~3615 above) doesn't clear the closure itself, so
+	// simply re-attaching it by name resumes the exact same, still-
+	// correct walk-back-to-post state instead of re-initializing it.
+	AddThinkToEnt( player, "CFSoldierGuardThink" );
+}
+
+cf_soldier_spawner.ConfirmReplacementDefib <- function( userid, attempt = 0 )
+{
+	local key = userid.tostring();
+	if ( !( key in cf_soldier_spawner.pending_manual_defibs ) )
+		return;
+	if ( !( key in cf_soldier_spawner.dead_soldiers ) )
+	{
+		delete cf_soldier_spawner.pending_manual_defibs[ key ];
+		return;
+	}
+
+	local pending = cf_soldier_spawner.pending_manual_defibs[ key ];
+	local saved = cf_soldier_spawner.dead_soldiers[ key ];
+	local replacementName = "cf_spawned_" + pending.soldier_type + "_" + pending.spawn_id;
+	local replacement = Entities.FindByName( null, replacementName );
+	if ( replacement != null && replacement.IsValid() && IsPlayerABot( replacement )
+		&& !replacement.IsDead() && !replacement.IsDying() )
+	{
+		local oldSoldier = GetPlayerFromUserID( userid );
+		if ( oldSoldier != null && oldSoldier.IsValid() && !IsPlayerABot( oldSoldier ) )
+		{
+			local replacementIndex = cf_soldier_spawner.spawned.find( replacement );
+			if ( replacementIndex != null )
+				cf_soldier_spawner.spawned.remove( replacementIndex );
+			cf_soldier_spawner.CleanupSoldier( replacement );
+			delete cf_soldier_spawner.pending_manual_defibs[ key ];
+			delete cf_soldier_spawner.dead_soldiers[ key ];
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] replacement defib cancelled because the dead soldier is now human-controlled." );
+			return;
+		}
+
+		local reviver = GetPlayerFromUserID( pending.reviver_userid );
+		cf_soldier_spawner.ConsumeManualDefibrillator( reviver, pending.weapon );
+		cf_soldier_spawner.RemoveRecordedSoldierDeathModel( saved );
+
+		if ( oldSoldier != null && oldSoldier.IsValid() && IsPlayerABot( oldSoldier ) )
+		{
+			local oldIndex = cf_soldier_spawner.spawned.find( oldSoldier );
+			if ( oldIndex != null )
+				cf_soldier_spawner.spawned.remove( oldIndex );
+			cf_soldier_spawner.CleanupSoldier( oldSoldier );
+		}
+		// CleanupSoldier synchronously releases the old client's name before
+		// its delayed removal, so the replacement can now inherit it exactly.
+		SetFakeClientConVarValue( replacement, "name", pending.display_name );
+		// The replacement's own SetupSoldier call already rolled and cached a
+		// FRESH random name on its scope before this override - sync that
+		// slot to match what's actually being shown, so a second death/
+		// revival of this same soldier keeps its original inherited name
+		// instead of drifting back to that discarded fresh roll.
+		if ( replacement.ValidateScriptScope() )
+			replacement.GetScriptScope().rawset( "cf_soldier_display_name", pending.display_name );
+
+		delete cf_soldier_spawner.pending_manual_defibs[ key ];
+		delete cf_soldier_spawner.dead_soldiers[ key ];
+		local config = cf_soldier_spawner.soldier_configs[ pending.soldier_type ];
+		cf_soldier_spawner.StartReplacementGetUp( replacement );
+		printl( "[CF Finale Soldiers] Defibrillated soldier restored: " + pending.display_name + " (" + config.name + ")." );
+		return;
+	}
+
+	if ( attempt < 30 )
+	{
+		EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.ConfirmReplacementDefib(" + userid + ", " + ( attempt + 1 ) + ")", 0.1 );
+		return;
+	}
+
+	delete cf_soldier_spawner.pending_manual_defibs[ key ];
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] replacement defib spawn timed out; the defibrillator and body were left untouched." );
+}
+
+cf_soldier_spawner.DefibFallbackThink <- function()
+{
+	// Perf 2026-07-24: this thinker is created once on the first soldier
+	// death and NEVER detached (EnsureDefibFallbackThinker has no matching
+	// stop/remove), so before this fix it scanned every player + read
+	// button/weapon state 20x/sec (0.05s tick) for the rest of the map,
+	// even for the common case of zero corpses and zero in-progress
+	// holds - e.g. a soldier died once early, got revived, and no one
+	// ever dies again for the rest of the round. Nothing below this
+	// point does anything unless at least one corpse or one in-progress
+	// hold exists, so skip the whole scan and fall back to a slower,
+	// harmless idle tick instead - resumes full 0.05s precision the
+	// instant either collection is non-empty again.
+	if ( cf_soldier_spawner.dead_soldiers.len() == 0 && cf_soldier_spawner.defib_fallback_holds.len() == 0 )
+		return 0.25;
+
+	for ( local reviver; reviver = Entities.FindByClassname( reviver, "player" ); )
+	{
+		local userid = reviver.GetPlayerUserId();
+		local pressKey = userid.tostring();
+		if ( reviver == null || !reviver.IsValid() || !reviver.IsSurvivor()
+			|| reviver.IsDead() || reviver.IsDying() || reviver.IsIncapacitated() )
+		{
+			if ( pressKey in cf_soldier_spawner.defib_fallback_holds )
+				delete cf_soldier_spawner.defib_fallback_holds[ pressKey ];
+			continue;
+		}
+
+		local pressed = ( reviver.GetButtonMask() & 1 ) != 0; // IN_ATTACK
+		local weapon = reviver.GetActiveWeapon();
+		local targetKey = cf_soldier_spawner.FindManualDefibTarget( reviver );
+
+		if ( pressKey in cf_soldier_spawner.defib_fallback_holds )
+		{
+			local hold = cf_soldier_spawner.defib_fallback_holds[ pressKey ];
+			local duration = Convars.GetFloat( "defibrillator_use_duration" );
+			if ( duration <= 0.0 )
+				duration = 3.0;
+
+			if ( Time() - hold.started_at >= duration )
+			{
+				delete cf_soldier_spawner.defib_fallback_holds[ pressKey ];
+				local weaponStillHeld = weapon != null && weapon.IsValid()
+					&& weapon.GetClassname() == "weapon_defibrillator";
+				// A valid held weapon requires IN_ATTACK to still be down. If
+				// the engine consumed it exactly at completion, allow the saved
+				// handle to be null and avoid charging a second item. Uses the
+				// loose in-range check (not FindManualDefibTarget's tight
+				// aim-cone) so a hold that's been dead-on for the whole duration
+				// doesn't fail right at the finish line over minor aim drift on
+				// this last tick specifically.
+				local stillValid = cf_soldier_spawner.IsManualDefibHoldStillValid( reviver, hold.target_key );
+				// DIAGNOSTIC 2026-07-22 (temporary): live-reported "sometimes 1
+				// defib works, sometimes needs 2" - weaponStillHeld==false here
+				// means the NATIVE engine already consumed this defibrillator's
+				// charge on its own at hold-completion, independent of whatever
+				// our manual system does next. Logging every completion
+				// unconditionally to see exactly which combination is occurring
+				// when a defib gets "wasted."
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold completed for target=" + hold.target_key
+					+ " reviver=" + reviver.GetPlayerUserId()
+					+ " pressed=" + pressed + " weaponStillHeld=" + weaponStillHeld
+					+ " stillValid=" + stillValid );
+				if ( stillValid && ( pressed || !weaponStillHeld ) )
+				{
+					local revived = cf_soldier_spawner.ManualDefibSoldier( reviver, hold.target_key, hold.weapon );
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] ManualDefibSoldier returned " + revived
+						+ ( weaponStillHeld ? "" : " (native engine had already consumed the defib charge before this call)" ) );
+				}
+				else
+				{
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold completed but did NOT attempt revival - stillValid=" + stillValid + " pressed=" + pressed + " weaponStillHeld=" + weaponStillHeld );
+				}
+				continue;
+			}
+
+			// Mid-hold: only precise aim is required to START a hold
+			// (targetKey above still uses FindManualDefibTarget's tight
+			// cone) - continuing one just needs the same target to still be
+			// a valid, in-range corpse, not pixel-perfect aim maintained for
+			// the full ~3s duration. See IsManualDefibHoldStillValid's own
+			// comment for why the stricter check was cancelling holds on
+			// ordinary aim wobble.
+			//
+			// Dropped the `weapon != hold.weapon` exact-entity-reference
+			// check too - live-confirmed 2026-07-22 (console.log:
+			// "sameWeapon=false" while pressed=true and stillValid=true)
+			// that GetActiveWeapon() can return a different weapon
+			// REFERENCE for what's still functionally the same held
+			// defibrillator (plausible with several corpses' worth of
+			// dropped items nearby causing a pickup/reindex), cancelling
+			// an otherwise-valid hold the player never actually released.
+			// "Still holding a defibrillator" is now sufficient to
+			// continue, same leniency already applied to aim/range above.
+			if ( !pressed || weapon == null || !weapon.IsValid()
+				|| weapon.GetClassname() != "weapon_defibrillator"
+				|| !cf_soldier_spawner.IsManualDefibHoldStillValid( reviver, hold.target_key ) )
+			{
+				// DIAGNOSTIC 2026-07-22 (temporary): a hold cancelled here means
+				// the player has to re-hold with the SAME still-equipped
+				// defibrillator (no item consumed yet) - distinct from a
+				// completed-but-failed hold at the block above, which DOES
+				// consume/waste an item. Logging which specific condition
+				// broke it to see if this path is still firing despite the
+				// looser IsManualDefibHoldStillValid check.
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold CANCELLED mid-progress for target=" + hold.target_key
+					+ " reviver=" + reviver.GetPlayerUserId()
+					+ " pressed=" + pressed
+					+ " weaponValid=" + ( weapon != null && weapon.IsValid() )
+					+ " sameWeapon=" + ( weapon == hold.weapon )
+					+ " stillValid=" + cf_soldier_spawner.IsManualDefibHoldStillValid( reviver, hold.target_key ) );
+				delete cf_soldier_spawner.defib_fallback_holds[ pressKey ];
+			}
+			continue;
+		}
+
+		if ( pressed && weapon != null && weapon.IsValid()
+			&& weapon.GetClassname() == "weapon_defibrillator" && targetKey != null )
+		{
+			cf_soldier_spawner.defib_fallback_holds[ pressKey ] <-
+			{
+				target_key = targetKey,
+				started_at = Time(),
+				weapon = weapon
+			};
+		}
+	}
+
+	return 0.05;
+}
+
+cf_soldier_spawner.EnsureDefibFallbackThinker <- function()
+{
+	local thinker = cf_soldier_spawner.defib_fallback_thinker;
+	if ( thinker == null || !thinker.IsValid() )
+		thinker = Entities.FindByName( null, "cf_soldier_defib_fallback_thinker" );
+	if ( thinker == null || !thinker.IsValid() )
+		thinker = SpawnEntityFromTable( "info_target", { targetname = "cf_soldier_defib_fallback_thinker" } );
+	if ( thinker == null || !thinker.IsValid() || !thinker.ValidateScriptScope() )
+	{
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] could not create defibrillator fallback thinker." );
+		return;
+	}
+
+	cf_soldier_spawner.defib_fallback_thinker = thinker;
+	local scope = thinker.GetScriptScope();
+	scope.rawset( "CFDefibFallbackThink", function()
+	{
+		return cf_soldier_spawner.DefibFallbackThink();
+	} );
+	AddThinkToEnt( thinker, "CFDefibFallbackThink" );
+}
+
+// defibrillator_used fires at the resurrection boundary. Run after a short
+// delay so the engine finishes rebuilding the survivor first, then reapply
+// every piece of soldier state that native resurrection resets: identity,
+// team, assigned post, model, weapon, tracking, and guard think.
+cf_soldier_spawner.RestoreDefibrillatedSoldier <- function( userid, attempt = 0 )
+{
+	local key = userid.tostring();
+	if ( !( key in cf_soldier_spawner.dead_soldiers ) )
+		return;
+
+	local player = GetPlayerFromUserID( userid );
+	if ( player == null || !player.IsValid() || player.IsDead() || player.IsDying() || !player.IsSurvivor() )
+	{
+		if ( attempt < 5 )
+			EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.RestoreDefibrillatedSoldier(" + userid + ", " + ( attempt + 1 ) + ")", 0.1 );
+		else
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] defibrillator restoration timed out for userid=" + userid + "." );
+		return;
+	}
+
+	// A mortal soldier can be taken over by a human while dead. Never apply
+	// bot-only model, inventory, movement, or team changes to a real player.
+	if ( !IsPlayerABot( player ) )
+	{
+		delete cf_soldier_spawner.dead_soldiers[ key ];
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] refused defibrillator restoration for human-controlled userid=" + userid + "." );
+		return;
+	}
+
+	local saved = cf_soldier_spawner.dead_soldiers[ key ];
+	local soldierType = cf_soldier_spawner.NormalizeType( saved.soldier_type );
+	local config = cf_soldier_spawner.soldier_configs[ soldierType ];
+	// v1.2.8: reuse the originally-rolled weapon (see RecordDeadSoldier)
+	// instead of re-rolling on every native-defib revival.
+	local weaponName = ( "weapon" in saved ) ? saved.weapon : cf_soldier_spawner.PickWeaponForType( soldierType, config );
+	local isMortal = cf_soldier_spawner.mortal_mode;
+	local desiredTeam = isMortal ? 2 : 4;
+
+	NetProps.SetPropInt( player, "m_iTeamNum", desiredTeam );
+	NetProps.SetPropInt( player, "m_iInitialTeamNum", desiredTeam );
+	NetProps.SetPropInt( player, "m_bSurvivorGlowEnabled", 0 );
+	NetProps.SetPropInt( player, "m_survivorCharacter", 8 );
+	// Always restores directly to the soldier's real post (never the
+	// vehicle - see RecordDeadSoldier's comment), so any forced-crouch
+	// left over from a vehicle-arrival walk-in that was still in
+	// progress when this soldier died, or forced Tank-fire input from a
+	// dodge interrupted by death, must never survive onto the revived one.
+	// Cleared unconditionally here (not just the scope flags below) since
+	// ReviveByDefib may preserve the underlying entity/NetProps across the
+	// revival, not just its script scope.
+	NetProps.SetPropInt( player, "m_afButtonForced",
+		NetProps.GetPropInt( player, "m_afButtonForced" ) & ~( cf_soldier_spawner.IN_DUCK | cf_soldier_spawner.IN_ATTACK ) );
+	// v1.2.2+defibdebug: correct a slightly-elevated revival position
+	// down onto real ground before anything else runs - see
+	// SnapDefibRevivalToGround's own comment for why this is a narrow,
+	// safe correction and not the old removed SnapOriginToGround.
+	{
+		local groundedOrigin = cf_soldier_spawner.SnapDefibRevivalToGround( player.GetOrigin() );
+		player.SetOrigin( groundedOrigin );
+	}
+	// v1.2.2: no longer teleports to saved.origin (the post) here -
+	// native ReviveByDefib already stands the player back up wherever
+	// its corpse actually was (same as a real survivor revival), and
+	// MakeStationary below is now given saved.origin as postOrigin so
+	// it walks back to post via the existing walk-back-to-post state
+	// machine instead of popping there directly. Velocity is still
+	// zeroed since any residual death/ragdoll physics shouldn't carry
+	// into the walk.
+	NetProps.SetPropVector( player, "m_vecAbsVelocity", Vector() );
+	player.SetVelocity( Vector( 0, 0, 0 ) );
+	local displayName = ( "display_name" in saved ) ? saved.display_name : config.name;
+	SetFakeClientConVarValue( player, "name", displayName );
+	player.SetContext( "who", "CFSoldier", -1 );
+	player.SetContext( "cfsoldier", "1", -1 );
+	player.SetModel( config.model );
+	player.__KeyValueFromString( "targetname", "cf_spawned_" + soldierType + "_defib_" + userid );
+
+	if ( player.ValidateScriptScope() )
+	{
+		local scope = player.GetScriptScope();
+		// ReviveByDefib may preserve the old entity scope instead of replacing
+		// it. rawset safely handles both cases; clear the old guard-only slots
+		// before MakeStationary creates its fresh post/think state below.
+		scope.rawset( "cf_soldier_bot", true );
+		scope.rawset( "cf_soldier_mortal", isMortal );
+		scope.rawset( "cf_soldier_type", soldierType );
+		scope.rawset( "cf_soldier_source", saved.source );
+		// Restored explicitly rather than left to a preserved scope, for the
+		// same reason as every other rawset here: ReviveByDefib may or may not
+		// keep the old scope, and a soldier that came back without its
+		// originally assigned post would be invisible to !cfmarkremove.
+		// Older saved records predate this key, so fall back to the post.
+		scope.rawset( "cf_soldier_spawn_post",
+			( "spawn_post" in saved ) ? saved.spawn_post : saved.origin );
+		scope.rawset( "cf_soldier_display_name", displayName );
+		scope.rawset( "cf_soldier_weapon", weaponName );
+		scope.rawset( "cf_soldier_missing_weapon_ticks", 0 );
+		scope.rawset( "cf_soldier_removing", false );
+		scope.rawset( "cf_soldier_next_assist_shot", 0.0 );
+
+		local oldGuardSlots = [
+			"cf_soldier_hold_origin",
+			"cf_soldier_hold_angles",
+			"cf_soldier_had_rescue_target",
+			"cf_soldier_return_last_distSqr",
+			"cf_soldier_return_stall_ticks",
+			"cf_soldier_return_teleport_ready_since",
+			"cf_soldier_was_returning",
+			"cf_soldier_last_move_issue_time",
+			"cf_soldier_ledge_first_seen",
+			"cf_soldier_ledge_rescue_attempted",
+			// cf_soldier_walkin_pending/patient are always reset fresh by
+			// MakeStationary below regardless (it's called with a real
+			// postOrigin now - v1.2.2 - so a stale leftover value here
+			// would get overwritten immediately either way). Still
+			// listed for defensive consistency with the rest of this
+			// list. cf_soldier_forced_duck is different: it's only ever
+			// set/cleared by SetupSoldier/CFSoldierGuardThink, never by
+			// MakeStationary itself, so it genuinely needs this explicit
+			// stale-scope cleanup in case ReviveByDefib preserved the old
+			// entity scope with it still true (see the m_afButtonForced
+			// clear above for the matching NetProp-level cleanup).
+			"cf_soldier_walkin_pending",
+			"cf_soldier_walkin_patient",
+			"cf_soldier_tank_fire_forced",
+			"cf_soldier_forced_duck",
+			// Follow toggle (E-key) state, cleared for the identical reason
+			// as cf_soldier_forced_duck directly above: MakeStationary never
+			// writes any of these, so a preserved scope would bring a dead
+			// follower back still flagged as following - chasing an owner
+			// userid that may no longer even be on the server, from a post
+			// this revival just re-derived. A revived soldier always comes
+			// back holding position; re-aim and press E to resume.
+			"cf_soldier_following",
+			"cf_soldier_follow_owner",
+			"CFSoldierGuardThink"
+		];
+		foreach ( slotName in oldGuardSlots )
+		{
+			if ( slotName in scope )
+				delete scope[ slotName ];
+		}
+	}
+
+	cf_soldier_spawner.RestoreSoldierWeapon( player, weaponName, config );
+	// true (patientWalkIn) - see MakeStationary's own comment on why a
+	// defib-revival walk gets the patient timeout, not the shorter one
+	// tuned for the vehicle-arrival gap-jump case.
+	cf_soldier_spawner.MakeStationary( player, saved.origin, true );
+	cf_soldier_spawner.PlaySoldierVoice( player, "revive", true );
+	if ( cf_soldier_spawner.spawned.find( player ) == null )
+		cf_soldier_spawner.spawned.append( player );
+	// Same lazily-created shared thinker as the spawn path - a revived
+	// soldier is a follow candidate again, and this may be the only live
+	// soldier left if every other one died. Its own stale follow state was
+	// already cleared with the other guard slots above.
+	cf_soldier_spawner.EnsureFollowInputThinker();
+
+	delete cf_soldier_spawner.dead_soldiers[ key ];
+	printl( "[CF Finale Soldiers] Defibrillated soldier restored: " + displayName + " (" + config.name + ")." );
+}
