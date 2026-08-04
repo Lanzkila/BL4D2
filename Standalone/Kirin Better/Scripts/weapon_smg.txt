@@ -58,7 +58,7 @@ WeaponData
 	"PenetrationPower"			"30"
 	"PenetrationMaxDistance"	"0"	// none
 
-	"Damage"			"40" // 25
+	"Damage"			"500" // 25 40
 	"Range"				"3000"
 	"RangeModifier"			"0.9"
 	"Bullets"			"1"
