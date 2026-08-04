@@ -17,13 +17,13 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/finale.nut` (40K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/events.nut` (20K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/commands.nut` (32K)
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/combat.nut` (28K)
 - 🚀 `Standalone/Kirin Mutation/addoninfolmoewc.txt` (4.0K)
-- 🚀 `Standalone/Kirin Mutation/Scripts/Vscripts/lmoewc.nut` (4.0K)
 
 ---
-### 📊 TOTAL FILES TRACKED: `1871`
+### 📊 TOTAL FILES TRACKED: `1872`
 
 <div align='center'>_System tracked by Kirin Engine_ 🌚</div>
