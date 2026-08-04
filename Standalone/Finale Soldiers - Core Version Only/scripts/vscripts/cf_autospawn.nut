@@ -125,7 +125,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 	// Shared between the load-time "Loaded" announce and !cfhelp, so the two
 	// can never drift out of sync with each other.
-	HELP_TEXT = "Access: local server host or configured Admin System admins only. Commands: !cfmark <rifle|sniper|mg|shotgun>, !cfmarkfinale <rifle|sniper|mg|shotgun>, !cfmarklist, !cfmarkremove, !cfmarkclear, !cfmarkvehicle, !cfmarkvehicleclear, !cfautospawn, !cfautospawn off/on, !cffinalespawn, !cffinalespawn off/on, !cfshowmarks, !cfshowmarks off/on, !cfdelete, !cfammo, !cfmortal, !cfdebug off/on, !cfmenu, !cfnumpad, !cfwelcome, !cfinfo, !cfhelp.",
+	HELP_TEXT = "Access: local server host or configured Admin System admins only. Commands: !cfmark <rifle|sniper|mg|shotgun>, !cfmarkfinale <rifle|sniper|mg|shotgun>, !cfmarklist, !cfmarkremove, !cfmarkclear, !cfmarkvehicle, !cfmarkvehicleclear, !cfautospawn, !cfautospawn off/on, !cffinalespawn, !cffinalespawn off/on, !cfshowmarks, !cfshowmarks off/on, !cfdelete, !cfammo, !cfmortal, !cfslots, !cfslots <number|auto>, !cfreserve, !cfreserve <number|auto>, !cfdebug off/on, !cfmenu, !cfnumpad, !cfwelcome, !cfinfo, !cfhelp.",
 
 	// Out-of-the-box FinaleSpawn points, one entry per known map, in the same
 	// plain-text line format as the live .txt ("type x y z px py pz finale").
@@ -791,10 +791,35 @@ if ( !( "cf_autospawn" in getroottable() ) )
 	// blind fixed delay that worked for warm restarts but not a cold start.
 	function SpawnSavedWhenReady( attemptsLeft = 15 )
 	{
-		if ( cf_soldier_spawner.GetSpawnOwner() == null && attemptsLeft > 0 )
+		if ( attemptsLeft > 0 )
 		{
-			EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.SpawnSavedWhenReady(" + ( attemptsLeft - 1 ) + ")", 1.0 );
-			return;
+			if ( cf_soldier_spawner.GetSpawnOwner() == null )
+			{
+				EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.SpawnSavedWhenReady(" + ( attemptsLeft - 1 ) + ")", 1.0 );
+				return;
+			}
+
+			// Live-confirmed 2026-07-29 (The Last Stand finale, console.log):
+			// round_start_post_nav calls CleanupAllSpawned() immediately before
+			// this, but CleanupSoldier removes each old soldier through a
+			// 0.1s-deferred Kill input - so on a same-map restart the PREVIOUS
+			// round's soldiers were still occupying real player slots when the
+			// first replacement spawn fired in the very same frame. With no free
+			// slot the engine reused the human survivor's own entity for the
+			// request (logged as "The engine tried to reuse an existing survivor")
+			// and then backfilled an extra roster bot onto character 4, leaving two
+			// entities on that character. That doubled state is what made every
+			// following spawn that round come back on the wrong character.
+			//
+			// Wait the dying soldiers out first. The attempt budget still applies,
+			// so if one of them can never be removed (a mortal soldier taken over
+			// by a human, which CleanupSoldier refuses to touch) this proceeds
+			// anyway rather than skipping AutoSpawn for the round.
+			if ( cf_soldier_spawner.CountPendingSoldierOrphans() > 0 )
+			{
+				EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.SpawnSavedWhenReady(" + ( attemptsLeft - 1 ) + ")", 0.2 );
+				return;
+			}
 		}
 
 		cf_autospawn.SpawnSaved();
@@ -1362,6 +1387,21 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			cf_autospawn.finale_despawn_pending = false;
 			cf_autospawn.finale_mortal_watch_active = false;
 			cf_autospawn.SpawnSavedWhenReady();
+			// Soldiers that were following a player when the last map ended
+			// come back with them. Kicked off after the marked layout above so
+			// AutoSpawn's own points get the free player slots first - a
+			// carried follower is a bonus, a missing marked soldier is a hole
+			// in the map's defences. Both drain through the same one-at-a-time
+			// spawner and each waits the other out via spawn_busy, so the
+			// ordering here is a priority, not a race.
+			//
+			// Nothing is restored until a player_transitioned also confirms
+			// this was a real campaign progression rather than a directly
+			// loaded map. The flag below says the destructive cleanup above is
+			// done; the two arrive in either order and whichever is second
+			// starts the restore. See RestoreCarriedFollowers.
+			cf_soldier_spawner.carryover_round_ready = true;
+			cf_soldier_spawner.RestoreCarriedFollowers();
 		},
 
 		// ProcessSpawnQueue drains cf_autospawn.spawn_queue one soldier at a
