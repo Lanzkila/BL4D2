@@ -80,6 +80,8 @@ cf_soldier_spawner.IsSpawnerChatCommand <- function( text )
 	case "/cfwelcome":
 	case "!cfdebugnearby":
 	case "/cfdebugnearby":
+	case "!cfdebugglow":
+	case "/cfdebugglow":
 	case "!cffollowstop":
 	case "/cffollowstop":
 		return true;
@@ -723,6 +725,25 @@ cf_soldier_spawner.FollowInputThink <- function()
 {
 	if ( cf_soldier_spawner.spawned.len() == 0 )
 		return 0.25;
+
+	// Keeps the carryover record's health field honest. A follower's health
+	// changes with no event this addon can hang a write on - infected damage it
+	// and native survivor AI heals it - so the record is polled up to date
+	// instead. RefreshCarryoverRecord returns immediately when nothing changed.
+	//
+	// Gated on carryover_restored, which means this map load has already made
+	// its restore decision. Before that point the file still holds the PREVIOUS
+	// map's squad and this map's soldiers do not exist yet, so a refresh would
+	// overwrite the record with nothing moments before the restore reads it.
+	if ( cf_soldier_spawner.carryover_restored )
+	{
+		local now = Time();
+		if ( now - cf_soldier_spawner.carryover_poll_time >= cf_soldier_spawner.carryover_poll_interval )
+		{
+			cf_soldier_spawner.carryover_poll_time = now;
+			cf_soldier_spawner.RefreshCarryoverRecord();
+		}
+	}
 
 	for ( local reviver; reviver = Entities.FindByClassname( reviver, "player" ); )
 	{
