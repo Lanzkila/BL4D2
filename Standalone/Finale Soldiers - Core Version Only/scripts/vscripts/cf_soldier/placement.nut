@@ -345,6 +345,46 @@ cf_soldier_spawner.GroundSpawnPoint <- function( point, searchDown, headroom = 9
 // fixed no float and actively corrupted good FinaleSpawn origins on
 // complex rooftop geometry; the real float fix is MakeStationary's
 // onGround-gated movetype.)
+// Where a command a PLAYER issued should act from, and which way it should
+// face. Every command that used to read owner.GetOrigin()/GetAngles() directly
+// goes through these two instead.
+//
+// Alive, both are exactly what they always were: your feet and your body
+// angles. Dead, neither means anything - the body is where you fell and its
+// angles are whatever they were left at, and nothing drives either any more.
+// What you still control while spectating is the view, so a dead caller acts
+// on the ground point under it, the same point !cfrifle spawns a soldier at.
+// One rule for the whole command surface: "where you are, or once you are
+// dead, where you are looking."
+//
+// Deliberately not gated on who may issue commands - HasCommandAccess already
+// owns that. This is only about resolving a position once someone is allowed.
+cf_soldier_spawner.GetCommandOrigin <- function( owner )
+{
+	if ( owner == null || !owner.IsValid() )
+		return null;
+
+	if ( !owner.IsDead() && !owner.IsDying() )
+		return owner.GetOrigin();
+
+	// Already grounded, already backed off surfaces, and already falls back to
+	// a fixed point in front when nothing is aimed at - see the function below.
+	return cf_soldier_spawner.GetForwardSpawnOrigin( owner );
+}
+
+cf_soldier_spawner.GetCommandAngles <- function( owner )
+{
+	if ( owner == null || !owner.IsValid() )
+		return QAngle( 0, 0, 0 );
+
+	if ( !owner.IsDead() && !owner.IsDying() )
+		return owner.GetAngles();
+
+	// Yaw only: pitch and roll off a spectator view would tip whatever this
+	// angle is applied to, and a soldier stands upright regardless.
+	return QAngle( 0, owner.EyeAngles().y, 0 );
+}
+
 cf_soldier_spawner.GetForwardSpawnOrigin <- function( owner )
 {
 	local ownerOrigin = owner.GetOrigin();
@@ -934,14 +974,51 @@ cf_soldier_spawner.PrepareAdminStyleExtraBotSpawn <- function()
 			// spawn attempt re-evaluates fresh instead of being stuck (this
 			// was the original bug this whole investigation started from).
 
-			// Every remaining outcome of this block is established safe: a
-			// real char4 holder vacated (proven for months), the human
-			// vacated onto character 4 (proven hands-safe), a bot
-			// transiently borrowed (crash-safe, cosmetic snap accepted), or
-			// nobody at all on character 0 (a momentary gap, confirmed safe
-			// by the very first test of the day). No remaining case in this
-			// block should refuse to fire.
-			cf_soldier_spawner.admin_spawn_safe = true;
+			// Three of the four outcomes are established safe: a real char4
+			// holder vacated (proven for months), the human vacated onto
+			// character 4 (proven hands-safe), or a bot transiently borrowed
+			// (crash-safe, cosmetic snap accepted).
+			//
+			// The fourth - nobody at all on character 0 - is NOT safe, and
+			// v1.5.2 stops firing on it. It was previously read as a
+			// momentary post-kick gap and allowed through. The real case that
+			// reaches here is the survivor roster not existing YET: on the
+			// first seconds of a map entered by a genuine campaign
+			// transition, the human is in but the teammate bots have not been
+			// created, so no non-soldier survivor holds character 0 or 4 at
+			// all. Live-crashed 2026-08-06, Dam It Complete orchard ->
+			// campground, three separate CTDs, log evidence in this order:
+			//
+			//   1_prepare_entry      character4_freed=false holder=(null)
+			//   3_firing_spawnsurvivor requestedCharacter=4
+			//   player_spawn: expected character 4 but the new entity
+			//                 reported 2 / 0 / 3   (userids 49, 50, 51)
+			//   DiscardMismatchedSpawnBot: removing entIndex=2 character=2
+			//   <crash, 0xC0000005 execute at a garbage address, ~10s later>
+			//
+			// SpawnSurvivor(4) fired into an empty roster does not fail: the
+			// engine answers by creating the map's own transitioning
+			// teammates, each of which then trips the wrong-character
+			// mismatch path and gets removed as a suspected leak. Removing a
+			// survivor the engine is mid-way through building leaves it
+			// holding a freed entity, and the crash lands a few seconds later
+			// in native code. The successful transitions in the same session
+			// all logged character4_freed=true - a real holder existed to
+			// vacate, so the spawn was answered normally.
+			//
+			// The same reasoning the "never fire it at all in that state"
+			// note above already applies to the human-yanking case; the empty
+			// roster is that same state, and simply was not covered. Refusing
+			// costs a rolled-back spawn and a retry - RestoreCarriedFollowers
+			// and SpawnSavedWhenReady both already own retry chains, and by
+			// the time they come back the roster exists.
+			cf_soldier_spawner.admin_spawn_safe = ( vacated || humanVacated || botTransientBorrow );
+			if ( !cf_soldier_spawner.admin_spawn_safe )
+			{
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] PrepareAdminStyleExtraBotSpawn: no non-soldier survivor"
+					+ " holds character 0 or 4 - the roster is not built yet (or a momentary gap). Refusing to fire"
+					+ " SpawnSurvivor into it; the caller's retry chain will re-evaluate." );
+			}
 		}
 		else
 		{
