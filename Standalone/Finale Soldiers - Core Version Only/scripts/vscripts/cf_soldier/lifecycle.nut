@@ -149,6 +149,38 @@ cf_soldier_spawner.DiscardMismatchedSpawnBot <- function( spawnId, userid, entIn
 	if ( cf_soldier_spawner.IsSpawnedSoldier( player ) )
 		return;
 
+	// A bot standing on survivor character 0-3 is a member of the map's own
+	// roster, never a leak of ours, and removing one is a crash (v1.5.2).
+	//
+	// This path only ever wanted the bots the ENGINE created on a character
+	// nobody asked for: v1.3.9's live case answered a character-4 request with
+	// characters 5, 6 and 7, and those really were ours and really did hold a
+	// player slot for the rest of the session. 0-3 is the opposite situation -
+	// it is the roster itself. On a genuine campaign transition the engine
+	// re-creates the teammates over several ticks, each raising player_spawn
+	// with a character we did not request, and every one of them looked exactly
+	// like a leak to the test above. Live-crashed 2026-08-06 on Dam It Complete:
+	// entIndex=2 character=2 was removed here, mid-transition, and the game
+	// died on a freed entity about ten seconds later. See
+	// PrepareAdminStyleExtraBotSpawn for the upstream refusal that stops the
+	// spawn being fired into that window in the first place; this is the net
+	// underneath it, because "never delete a survivor the engine owns" has to
+	// hold even if some other path ever fires a request at the wrong moment.
+	//
+	// The request is still rolled back - it genuinely was not satisfied - so
+	// bookkeeping is identical, minus the removal.
+	local mismatchCharacter = NetProps.GetPropInt( player, "m_survivorCharacter" );
+	if ( mismatchCharacter >= 0 && mismatchCharacter <= 3 )
+	{
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] DiscardMismatchedSpawnBot: spawn id=" + spawnId
+			+ " matched a bot on survivor character " + mismatchCharacter + " (userid=" + userid
+			+ ", entIndex=" + entIndex + ") - that is one of the map's own survivors, not our leak."
+			+ " Left alone; rolling the request back only." );
+		cf_soldier_spawner.RollbackSpawn( spawnId, "Soldier not created - the game was still placing its own survivors."
+			+ " Try again in a moment." );
+		return;
+	}
+
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] DiscardMismatchedSpawnBot: spawn id=" + spawnId
 		+ " left an untracked bot behind (userid=" + userid + ", entIndex=" + entIndex + ", character="
 		+ NetProps.GetPropInt( player, "m_survivorCharacter" ) + ") - removing it and rolling the request back"
@@ -329,6 +361,10 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 	if ( spawnData.angles != null )
 		player.SetAngles( spawnData.angles );
 
+	// No outline on a freshly spawned soldier: it is guarding a post, not
+	// following anyone. The blue survivor glow is a follower-only presentation
+	// and is applied by ApplySoldierGlow once the E-key toggle (or a restored
+	// carryover follow state) puts it in follow mode.
 	NetProps.SetPropInt( player, "m_bSurvivorGlowEnabled", 0 );
 	NetProps.SetPropInt( player, "m_survivorCharacter", 8 );
 	// A carried-over follower brings its own name back rather than rolling a
@@ -456,6 +492,26 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 		cf_soldier_spawner.ToggleSoldierFollow( player, spawnData.followOwner );
 	}
 
+	// Carried health, applied last of all - after the team writes, the model
+	// swap, the loadout and the follow toggle, every one of which touches a
+	// freshly created player entity and any of which could reasonably reset it.
+	// Clamped against the body's own maximum rather than a hardcoded 100, and
+	// never below 1: a zero would spawn a soldier that is already a corpse.
+	if ( ( "health" in spawnData ) && spawnData.health != null )
+	{
+		local maxHealth = player.GetMaxHealth();
+		local carried = spawnData.health;
+		if ( maxHealth > 0 && carried > maxHealth )
+			carried = maxHealth;
+		if ( carried < 1 )
+			carried = 1;
+
+		player.SetHealth( carried );
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: " + displayName
+			+ " restored to " + carried + "/" + maxHealth + " HP (recorded "
+			+ spawnData.health + ")." );
+	}
+
 	local spawnKey = spawnData.id.tostring();
 	if ( spawnKey in cf_soldier_spawner.spawn_snapshots )
 		delete cf_soldier_spawner.spawn_snapshots[ spawnKey ];
@@ -498,12 +554,15 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 // the spawn is asynchronous and the entity does not exist yet. Carried through
 // spawnData and applied at the end of SetupSoldier, exactly like crouch and
 // weapon, rather than by polling for the new soldier afterwards.
-cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, owner = null, source = "manual", postOrigin = null, crouch = false, patientWalkIn = false, deferThink = false, forcedWeapon = null, suppressSpawnVoice = false, bypassSlotBudget = false, followOwner = null, forcedDisplayName = null )
+// forcedHealth: null (default) leaves the fresh body's own full health alone.
+// The cross-map carryover path passes the health the soldier ended the last
+// map on, and only for a genuine transition - see RestoreCarriedFollowers.
+cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, owner = null, source = "manual", postOrigin = null, crouch = false, patientWalkIn = false, deferThink = false, forcedWeapon = null, suppressSpawnVoice = false, bypassSlotBudget = false, followOwner = null, forcedDisplayName = null, forcedHealth = null )
 {
 	if ( cf_soldier_spawner.spawn_busy )
 	{
 		cf_soldier_spawner.Print( "A soldier is already being created. Try again in a moment." );
-		return;
+		return false;
 	}
 
 	// Slot budget. Soldiers, AI special infected and Tanks all come out of
@@ -534,7 +593,7 @@ cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, own
 			}
 			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] slot budget refused a "
 				+ source + " spawn: " + message );
-			return;
+			return false;
 		}
 	}
 
@@ -562,7 +621,8 @@ cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, own
 		weapon = forcedWeapon,
 		suppressSpawnVoice = suppressSpawnVoice,
 		followOwner = followOwner,
-		displayName = forcedDisplayName
+		displayName = forcedDisplayName,
+		health = forcedHealth
 	};
 
 	cf_soldier_spawner.pending_spawns.append( spawnData );
@@ -632,7 +692,7 @@ cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, own
 		// and firing anyway would yank a real player around.
 		cf_soldier_spawner.Print( "Soldier spawn skipped - survivor character slot 4 is busy right now."
 			+ " Try again in a moment." );
-		return;
+		return false;
 	}
 
 	local spawnName = "cf_soldier_spawner_" + spawnData.id;
@@ -655,7 +715,7 @@ cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, own
 		cf_soldier_spawner.spawn_busy = false;
 		cf_soldier_spawner.Print( "Soldier spawn failed - the map could not create the spawner entity,"
 			+ " usually its entity limit." );
-		return;
+		return false;
 	}
 
 	if ( spawnMethod == "admin" )
@@ -666,21 +726,60 @@ cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, own
 	if ( spawnMethod == "admin" )
 		EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.DebugLogAdminSpawnState(\"4_shortly_after_spawnsurvivor\")", 0.2 );
 	EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.ExpireSpawn(" + spawnData.id + ")", 2.0 );
+	return true;
 }
 
 // forcedWeapon (v1.2.8): null (default) rolls a random weapon from the
 // type's pool, same as before. A specific weapon classname spawns that
 // exact weapon instead - used by the textmenu's per-class weapon-choice
 // submenus (see cf_textmenu.nut's "spawnweapon" command).
+// owner is whoever the soldier is placed FROM - the crosshair traced by
+// GetForwardSpawnOrigin is theirs. The chat and menu paths pass the player who
+// issued the command; Spawn() below passes GetSpawnOwner()'s pick instead,
+// which is why the two refusals are worded differently. A message about the
+// team is wrong when only one person was ever checked.
+//
+// v1.5.3: a DEAD owner is allowed. The old guard refused, on the reasoning
+// that a dead player has no meaningful aim to trace - which the Admin System
+// addon this project takes its permission model from disproves: every one of
+// its spawn commands (MeleeCmd, ParticleCmd, BarrelCmd, ...) traces
+// EyePosition() along EyeAngles().Forward() with TRACE_MASK_SHOT, the same two
+// calls GetForwardSpawnOrigin makes, and none of them checks alive at all -
+// only IsPrivileged. A dead player's eye transform still follows the spectator
+// view. So the guard was stricter than the addon it was modelled on, for no
+// reason anybody had tested.
+//
+// Incapacitated players were always allowed through here (IsIncapacitated is
+// neither IsDead nor IsDying) and are unchanged.
 cf_soldier_spawner.SpawnFromOwner <- function( owner, soldierType = "rifle", forcedWeapon = null )
 {
-	if ( owner == null || !owner.IsSurvivor() || owner.IsDead() || owner.IsDying() )
+	// Only Spawn() can produce this: nobody on the server is alive to spawn
+	// from. A player-issued command always has an owner.
+	if ( owner == null )
 	{
 		cf_soldier_spawner.Print( "No living survivor found to spawn from." );
 		return;
 	}
 
-	cf_soldier_spawner.SpawnAtPosition( soldierType, cf_soldier_spawner.GetForwardSpawnOrigin( owner ), owner.GetAngles(), owner, "manual", null, false, false, false, forcedWeapon );
+	if ( !owner.IsSurvivor() )
+	{
+		cf_soldier_spawner.PrivatePrint( owner, "Only a survivor can spawn a soldier." );
+		return;
+	}
+
+	// Shared with every other command that acts from the caller - see
+	// GetCommandAngles. A living owner keeps the exact angles this has always
+	// passed; a dead one is faced by eye yaw, since nothing drives a body's
+	// angles once you are dead.
+	local spawnAngles = cf_soldier_spawner.GetCommandAngles( owner );
+	local isDeadOwner = owner.IsDead() || owner.IsDying();
+
+	if ( isDeadOwner )
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] SpawnFromOwner: owner userid="
+			+ owner.GetPlayerUserId() + " is dead - spawning from the spectator view (eye="
+			+ owner.EyePosition() + ", yaw=" + owner.EyeAngles().y + ")." );
+
+	cf_soldier_spawner.SpawnAtPosition( soldierType, cf_soldier_spawner.GetForwardSpawnOrigin( owner ), spawnAngles, owner, "manual", null, false, false, false, forcedWeapon );
 }
 
 cf_soldier_spawner.Spawn <- function( soldierType = "rifle", forcedWeapon = null )
@@ -1014,7 +1113,7 @@ cf_soldier_spawner.RemoveNearestSoldierAt <- function( origin, maxDistanceSqr = 
 // The record is one line, in the same plain-text spirit as the marks file so
 // it can be inspected or deleted by hand:
 //
-//     <mapname>|<type> <weapon>|<type> <weapon>|...
+//     <mapname>|<type>;<weapon>;<name>;<health>|<type>;<weapon>;<name>;<health>|...
 //
 // The leading map name is what tells a genuine transition from a same-map
 // restart: round_start_post_nav fires on both, and respawning a squad after a
@@ -1031,6 +1130,7 @@ cf_soldier_spawner.CarryoverPath <- function()
 cf_soldier_spawner.ClearCarryover <- function()
 {
 	StringToFile( cf_soldier_spawner.CarryoverPath(), "" );
+	cf_soldier_spawner.carryover_last_text = "";
 }
 
 // Rewrites the stored record from live state. Called whenever the set of
@@ -1053,11 +1153,19 @@ cf_soldier_spawner.ClearCarryover <- function()
 // behind and is cleaned up normally, which is the whole distinction: you took
 // these ones with you.
 //
-// Always writes, including the empty case - releasing your last follower has
-// to clear the record, or it would carry over regardless. Deliberately NOT
-// called from CleanupSoldier for that reason: round_start_post_nav destroys
-// every soldier immediately before the restore reads the file, and a refresh
-// in that path would blank it first.
+// Also called on a 2-second poll from FollowInputThink, because health travels
+// in the record now and health changes with no event to hang a write on - a
+// follower takes damage, and native survivor AI heals and revives it. Without
+// the poll the stored health would be whatever it was at the last follow
+// toggle, which is almost always full. Repeat calls that build identical text
+// return without writing or logging, so the poll is nearly free.
+//
+// Always writes a real change, including the empty case - releasing your last
+// follower has to clear the record, or it would carry over regardless.
+// Deliberately NOT called from CleanupSoldier for that reason:
+// round_start_post_nav destroys every soldier immediately before the restore
+// reads the file, and a refresh in that path would blank it first. The poll
+// stays behind carryover_restored for exactly the same reason.
 cf_soldier_spawner.RefreshCarryoverRecord <- function()
 {
 	local parts = [];
@@ -1090,13 +1198,37 @@ cf_soldier_spawner.RefreshCarryoverRecord <- function()
 		if ( displayName == null )
 			displayName = "-";
 
+		// Health travels too, so a squad that fought its way to the safehouse
+		// arrives on the next map in the state you left it in rather than being
+		// silently topped up. Only meaningful under !cfmortal - an immortal
+		// soldier is team 4, infected cannot touch it, and this is always full.
+		// Written raw; the clamp against the new body's real maximum belongs at
+		// the receiving end (see SetupSoldier), not here.
+		local health = soldier.GetHealth();
+
 		// Fields are ";" separated, NOT space: a display name is "Sgt. Miller"
 		// and splitting those on space would lose half of it.
-		parts.append( soldierType + ";" + weapon + ";" + displayName );
+		parts.append( soldierType + ";" + weapon + ";" + displayName + ";" + health );
 	}
 
-	// Logged unconditionally, including the zero case. The first version only
-	// logged when it found something, which is exactly why the failed live
+	local text = "";
+	if ( parts.len() > 0 )
+	{
+		text = Director.GetMapName();
+		foreach ( part in parts )
+			text += "|" + part;
+	}
+
+	// Nothing changed since the last write. Silent return, before the log line
+	// as well as the write: the health poll (see FollowInputThink) calls this
+	// every couple of seconds and a squad standing still would otherwise fill
+	// the debug log and rewrite an identical file forever.
+	if ( cf_soldier_spawner.carryover_last_text != null
+		&& text == cf_soldier_spawner.carryover_last_text )
+		return;
+
+	// Logged for every real change, including the zero case. The first version
+	// only logged when it found something, which is exactly why the failed live
 	// test produced no evidence either way.
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: refresh on "
 		+ Director.GetMapName() + " - " + parts.len() + " follower(s)." );
@@ -1107,11 +1239,8 @@ cf_soldier_spawner.RefreshCarryoverRecord <- function()
 		return;
 	}
 
-	local text = Director.GetMapName();
-	foreach ( part in parts )
-		text += "|" + part;
-
 	StringToFile( cf_soldier_spawner.CarryoverPath(), text + "\n" );
+	cf_soldier_spawner.carryover_last_text = text;
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: wrote " + text
 		+ " to ems/" + cf_soldier_spawner.CarryoverPath() + "." );
 }
@@ -1179,10 +1308,35 @@ cf_soldier_spawner.LoadCarryover <- function()
 		if ( bits.len() == 0 )
 			continue;
 
+		// Health is the newest field, so a record written by a build that
+		// predates it is short by one and reads back as null - which means
+		// "spawn at full health", exactly the old behavior. Same forward
+		// compatibility the name field got when it was added.
+		local health = null;
+		if ( bits.len() > 3 )
+		{
+			local raw = strip( bits[3] );
+			// tointeger() throws on anything non-numeric, and a hand-edited
+			// file is an explicitly supported way to use this format. A bad
+			// value costs that soldier its carried health, not the restore.
+			try
+			{
+				local parsed = raw.tointeger();
+				if ( parsed > 0 )
+					health = parsed;
+			}
+			catch ( error )
+			{
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: unreadable health \""
+					+ raw + "\" - that soldier returns at full health." );
+			}
+		}
+
 		records.append( {
 			soldier_type = cf_soldier_spawner.NormalizeType( strip( bits[0] ) ),
 			weapon = ( bits.len() > 1 && strip( bits[1] ) != "-" ) ? strip( bits[1] ) : null,
-			display_name = ( bits.len() > 2 && strip( bits[2] ) != "-" ) ? strip( bits[2] ) : null
+			display_name = ( bits.len() > 2 && strip( bits[2] ) != "-" ) ? strip( bits[2] ) : null,
+			health = health
 		} );
 	}
 
@@ -1306,6 +1460,21 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20 )
 			cf_soldier_spawner.carryover_restored = true;
 			return;
 		}
+
+		// Carried health belongs to the OTHER-map case only. On a same-map
+		// restart - a wipe or a restart vote - the real survivors all begin
+		// again at full health, and a squad coming back on 34 HP from the fight
+		// that just killed everyone would be a punishment for restarting rather
+		// than continuity. Dropped here, once at claim time, because the queue
+		// is drained one soldier per pass and the map comparison is only
+		// available in this block.
+		if ( savedMap == Director.GetMapName() )
+		{
+			foreach ( record in pending )
+				record.health = null;
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: same-map restart - squad returns at full health." );
+		}
+
 		// Claimed. Clear the file and latch the door shut for this map load,
 		// both before a single soldier is spawned - the moment one comes back
 		// and starts following it rewrites the record, and nothing after this
@@ -1346,10 +1515,15 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20 )
 		return;
 	}
 
+	// The record is NOT consumed until the spawn is actually accepted (v1.5.2).
+	// It used to be removed first, which was harmless while the only refusals
+	// were rare; now that a spawn is deliberately refused while the survivor
+	// roster is still being built after a transition - the common case for the
+	// very first restore pass - consuming first would silently lose a follower
+	// on exactly the map change the feature exists for.
 	local record = pending[0];
-	pending.remove( 0 );
 
-	cf_soldier_spawner.SpawnAtPosition(
+	local accepted = cf_soldier_spawner.SpawnAtPosition(
 		record.soldier_type,
 		cf_soldier_spawner.GetForwardSpawnOrigin( owner ),
 		owner.GetAngles(),
@@ -1359,10 +1533,37 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20 )
 		record.weapon,
 		false, false,
 		owner,
-		( "display_name" in record ) ? record.display_name : null );
+		( "display_name" in record ) ? record.display_name : null,
+		( "health" in record ) ? record.health : null );
+
+	// Refused, not failed. The roster-not-built refusal is expected on the
+	// first pass after a transition and clears itself within a second or two,
+	// so wait and come back with the record still in hand rather than dropping
+	// a follower. Bounded by the same attempt budget as every other wait here.
+	if ( !accepted )
+	{
+		if ( attemptsLeft > 0 )
+		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: spawn refused for a "
+				+ record.soldier_type + " follower - keeping the record and retrying ("
+				+ ( attemptsLeft - 1 ) + " attempt(s) left)." );
+			EntFire( "worldspawn", "RunScriptCode",
+				"cf_soldier_spawner.RestoreCarriedFollowers(" + ( attemptsLeft - 1 ) + ")", 0.5 );
+			return;
+		}
+
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: out of attempts with "
+			+ pending.len() + " follower(s) still unplaced - dropping them." );
+		cf_soldier_spawner.carryover_pending = null;
+		return;
+	}
+
+	pending.remove( 0 );
 
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: respawned a " + record.soldier_type
-		+ " follower on " + Director.GetMapName() + ", " + pending.len() + " left to place." );
+		+ " follower on " + Director.GetMapName() + " at "
+		+ ( ( ( "health" in record ) && record.health != null ) ? record.health + " HP" : "full health" )
+		+ ", " + pending.len() + " left to place." );
 
 	if ( pending.len() > 0 )
 	{
