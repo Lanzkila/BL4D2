@@ -219,6 +219,20 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// shut.
 	carryover_restored = false,
 
+	// Last text RefreshCarryoverRecord actually wrote. The refresh is now also
+	// driven by a poll (followers take damage and heal without any follow event
+	// to hang a write on), so most calls find nothing changed - comparing here
+	// keeps that poll from rewriting an identical file every couple of seconds.
+	// null means "unknown, write whatever is built next".
+	carryover_last_text = null,
+
+	// Throttle for that poll, in FollowInputThink. Health does not need to be
+	// caught the frame it changes; it needs to be right by the time the map
+	// ends, and a map cannot end within this window of the last poll.
+	carryover_poll_time = 0.0,
+
+	carryover_poll_interval = 2.0,
+
 	// Rising-edge state for the +use poll, keyed by userid string. Without it
 	// a HELD E key re-toggles follow every single poll tick instead of once
 	// per press - the poll samples a button that stays down, not an event.
@@ -648,6 +662,15 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// settings.txt. Normal information, warnings, banners, and chat output do
 	// not pass through this gate. Use !cfdebug on/off to change it.
 	debug_enabled = false,
+
+	// Cached answer to "should a following soldier be glowing right now"
+	// (GetSurvivorGlowState), with the Time() it was computed. The lookup
+	// walks every player entity and reads two convars, and every soldier's
+	// 0.25s guard think asks for it, so it is computed at most once a second
+	// and shared by all of them.
+	survivor_glow_cache = null,
+
+	survivor_glow_cache_time = 0.0,
 
 	// When true, newly spawned soldiers are placed on the real survivor team
 	// (2) instead of the holdout team (4) - infected can see and damage them
@@ -1268,6 +1291,6 @@ cf_soldier_spawner.slot_ceiling = savedSettings.slot_ceiling;
 cf_soldier_spawner.slot_ceiling_source = savedSettings.slot_ceiling_source;
 cf_soldier_spawner.slot_reserve_override = savedSettings.slot_reserve;
 
-cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers Core 3.0.0 stable loaded: spawned soldiers use direct positional custom WAV voices for spawn, idle, contact, pain, death, and revival; native survivor scenes remain muted and normal survivors remain voiced. Multiplayer chat/menu commands are restricted to the local server host and configured Admin System admins; dedicated servers without Admin System deny player-issued commands while server-console CF* functions remain available. Hard return-to-post teleports wait until a thrown or falling soldier has landed and remained standing for 0.75 seconds, and mortal distance protection yields while airborne so real fall damage still applies before protection can resume after landing; spawn model conversion stays hidden, native sidearms are removed without drops, and soldier weapons disappear on death. Mortal soldiers ignore cross-floor Tanks, dodge only very close or short-range approaching same-ground Tanks, and fire real weapons while moving before returning to post. Stationary Rifle, Marksman, Shotgun, and Special Class bots fight infected. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Debug logs are " + ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" ) + " (saved); use !cfdebug on/off. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove. Aim at a soldier and press E to make it follow you - a follower is handed to native survivor AI, travels with you to the next map, and keeps the round alive while it can still revive you; !cffollowstop sends them all back to holding position. Soldiers take laser sights from a nearby upgrade box. Soldier appearance comes from a separately installed Model Pack - enable exactly one in the Add-ons list." );
+cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers Core 3.0.4 stable loaded: spawned soldiers use direct positional custom WAV voices for spawn, idle, contact, pain, death, and revival; native survivor scenes remain muted and normal survivors remain voiced. Multiplayer chat/menu commands are restricted to the local server host and configured Admin System admins; dedicated servers without Admin System deny player-issued commands while server-console CF* functions remain available. Hard return-to-post teleports wait until a thrown or falling soldier has landed and remained standing for 0.75 seconds, and mortal distance protection yields while airborne so real fall damage still applies before protection can resume after landing; spawn model conversion stays hidden, native sidearms are removed without drops, and soldier weapons disappear on death. Mortal soldiers ignore cross-floor Tanks, dodge only very close or short-range approaching same-ground Tanks, and fire real weapons while moving before returning to post. Stationary Rifle, Marksman, Shotgun, and Special Class bots fight infected. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Debug logs are " + ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" ) + " (saved); use !cfdebug on/off. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove. Aim at a soldier and press E to make it follow you - a follower is handed to native survivor AI, travels with you to the next map at the health it ended the last one on, and keeps the round alive while it can still revive you; !cffollowstop sends them all back to holding position. Soldiers take laser sights from a nearby upgrade box. A follower glows blue like a survivor bot wherever the game allows teammate outlines (never on Expert or Realism). Soldier appearance comes from a separately installed Model Pack - enable exactly one in the Add-ons list." );
 
 
