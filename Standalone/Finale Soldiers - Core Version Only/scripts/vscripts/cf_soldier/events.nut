@@ -364,6 +364,10 @@ cf_soldier_spawner.events <-
 		case "/cfdebugnearby":
 			cf_soldier_spawner.DebugNearbyTriggers( owner );
 			break;
+		case "!cfdebugglow":
+		case "/cfdebugglow":
+			cf_soldier_spawner.DebugGlowState( owner );
+			break;
 		case "!cffollowstop":
 		case "/cffollowstop":
 			cf_soldier_spawner.HandleFollowStopCommand( owner );
