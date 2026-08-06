@@ -133,7 +133,9 @@ cf_soldier_spawner.DebugNearbyTriggers <- function( owner )
 		return;
 	}
 
-	local origin = owner.GetOrigin();
+	local origin = cf_soldier_spawner.GetCommandOrigin( owner );
+	if ( origin == null )
+		return;
 	local RANGE = 800;
 	local rangeSqr = RANGE * RANGE;
 	local found = 0;
