@@ -370,6 +370,157 @@ cf_soldier_spawner.IsValidTypeToken <- function( soldierType )
 		|| normalized == "shotgun" || normalized == "shotgunner";
 }
 
+// The value m_bSurvivorGlowEnabled should currently hold on a following
+// soldier, so it presents like the stock survivor bots standing next to it.
+//
+// This mirrors the real survivors and does NOT gate on difficulty or game
+// mode, which is the opposite of what this function did when it was written.
+// Live-measured 2026-08-06 via !cfdebugglow, in Realism on Normal: the human
+// and all three stock bots read m_bSurvivorGlowEnabled=1 while the game drew
+// no outlines on any of them. So the CLIENT enforces the no-teammate-outline
+// rule for Expert and Realism, and the prop stays 1 in every mode.
+//
+// That makes the convar gate this function used to carry actively harmful.
+// The prop does not only drive the outline - it also drives the floating
+// nameplate and the over-head health bar a held medkit/pills puts on a
+// teammate. Zeroing it on Expert/Realism removed the soldier's name and
+// health bar too, which the client would otherwise have kept, and those are
+// the only readout a soldier's health has. Carrying 1 like a real survivor
+// hands all three decisions back to the client: outline suppressed on
+// Expert/Realism exactly as it is for the stock bots, name and health bar
+// still drawn.
+//
+// Only live, non-soldier survivors are sampled - a dead one says nothing
+// about how the team is presented - and any one of them reading non-zero is
+// enough. With no reference survivor alive at all (a soldiers-only moment),
+// default to 1, the value every observed survivor has had in every mode.
+//
+// Cached for a second: every soldier's 0.25s guard think asks for this, and
+// the answer is identical for all of them.
+cf_soldier_spawner.GetSurvivorGlowState <- function()
+{
+	// Time() restarts at 0 on a map change, so a cache stamped late in the
+	// previous map would otherwise sit in the future and never expire.
+	local now = Time();
+	local age = now - cf_soldier_spawner.survivor_glow_cache_time;
+	if ( cf_soldier_spawner.survivor_glow_cache != null && age >= 0.0 && age < 1.0 )
+		return cf_soldier_spawner.survivor_glow_cache;
+
+	local sawReference = false;
+	local desired = 1;
+	for ( local player; player = Entities.FindByClassname( player, "player" ); )
+	{
+		if ( player == null || !player.IsValid() || !player.IsSurvivor() )
+			continue;
+		if ( player.IsDead() || player.IsDying() )
+			continue;
+		if ( cf_soldier_spawner.IsSpawnedSoldier( player ) )
+			continue;
+
+		if ( !sawReference )
+		{
+			sawReference = true;
+			desired = 0;
+		}
+
+		if ( NetProps.GetPropInt( player, "m_bSurvivorGlowEnabled" ) != 0 )
+		{
+			desired = 1;
+			break;
+		}
+	}
+
+	cf_soldier_spawner.survivor_glow_cache = desired;
+	cf_soldier_spawner.survivor_glow_cache_time = now;
+	return desired;
+}
+
+// Applies that value to one soldier - but ONLY while it is following a
+// player. A soldier guarding a post is scenery and keeps no outline; a
+// follower is a squadmate moving with you, so it presents like the stock
+// survivor bots do.
+//
+// Called from ToggleSoldierFollow (immediate feedback on the E-key press)
+// and from every guard-think tick, so a follow state restored by a
+// defibrillator revival or a map carryover reaches soldiers already standing.
+// Spawn and defib restoration leave the prop at 0 themselves - neither state
+// is "following" yet.
+//
+// A post-holding soldier is held at 0 deliberately, and that costs it the
+// nameplate and over-head health bar as well as the outline. Followers are
+// the ones you need to read at a glance; a soldier standing on its mark is
+// meant to read as scenery.
+cf_soldier_spawner.ApplySoldierGlow <- function( soldier )
+{
+	if ( soldier == null || !soldier.IsValid() || !soldier.ValidateScriptScope() )
+		return;
+
+	local scope = soldier.GetScriptScope();
+	local following = ( "cf_soldier_following" in scope ) && scope.cf_soldier_following;
+	local desired = following ? cf_soldier_spawner.GetSurvivorGlowState() : 0;
+	if ( NetProps.GetPropInt( soldier, "m_bSurvivorGlowEnabled" ) != desired )
+		NetProps.SetPropInt( soldier, "m_bSurvivorGlowEnabled", desired );
+}
+
+// !cfdebugglow: dumps what every survivor - real ones and soldiers - actually
+// carries for the survivor-glow presentation, alongside the two convars that
+// describe the current mode.
+//
+// Written to settle whether the server or the client enforces the "no
+// teammate outlines on Expert/Realism" rule, since the client is where the
+// outline, the floating nameplate and the over-head health bar are all
+// decided and script cannot see which of them reads m_bSurvivorGlowEnabled.
+// It answered that on 2026-08-06 - the client does, the prop stays 1 in every
+// mode - which is why GetSurvivorGlowState above mirrors rather than gates.
+// Kept for the next presentation question, and for confirming a mutation or
+// another addon has not started clearing the prop server-side after all.
+cf_soldier_spawner.DebugGlowState <- function( owner )
+{
+	if ( !cf_soldier_spawner.debug_enabled )
+	{
+		cf_soldier_spawner.Print( "Debug logs are OFF. Use !cfdebug on before !cfdebugglow." );
+		return;
+	}
+
+	local difficulty = "<unreadable>";
+	local gamemode = "<unreadable>";
+	try { difficulty = Convars.GetStr( "z_difficulty" ); } catch ( error ) {}
+	try { gamemode = Convars.GetStr( "mp_gamemode" ); } catch ( error ) {}
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GLOWDEBUG] z_difficulty=" + difficulty
+		+ " mp_gamemode=" + gamemode
+		+ " mirrored_value=" + cf_soldier_spawner.GetSurvivorGlowState() );
+
+	local counted = 0;
+	for ( local player; player = Entities.FindByClassname( player, "player" ); )
+	{
+		if ( player == null || !player.IsValid() || !player.IsSurvivor() )
+			continue;
+
+		local isSoldier = cf_soldier_spawner.IsSpawnedSoldier( player );
+		local following = false;
+		if ( isSoldier && player.ValidateScriptScope() )
+		{
+			local scope = player.GetScriptScope();
+			following = ( "cf_soldier_following" in scope ) && scope.cf_soldier_following;
+		}
+
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GLOWDEBUG] entIndex=" + player.GetEntityIndex()
+			+ " soldier=" + ( isSoldier ? "yes" : "no" )
+			+ " following=" + ( following ? "yes" : "no" )
+			+ " bot=" + ( IsPlayerABot( player ) ? "yes" : "no" )
+			+ " team=" + NetProps.GetPropInt( player, "m_iTeamNum" )
+			+ " character=" + NetProps.GetPropInt( player, "m_survivorCharacter" )
+			+ " glowEnabled=" + NetProps.GetPropInt( player, "m_bSurvivorGlowEnabled" )
+			+ " health=" + player.GetHealth()
+			+ " dead=" + ( player.IsDead() ? "yes" : "no" ) );
+		counted++;
+	}
+
+	cf_soldier_spawner.Print( "cfdebugglow: logged " + counted
+		+ " survivor(s) to console. Note what is drawn on screen (outline / name / health bar) alongside it." );
+}
+
 cf_soldier_spawner.GetSafeEntityProp <- function( entity, propName )
 {
 	try
