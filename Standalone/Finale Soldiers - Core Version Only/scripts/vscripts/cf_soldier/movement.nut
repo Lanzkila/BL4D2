@@ -235,6 +235,11 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		// also restores its g_rr rule after a response-scope rebuild.
 		cf_soldier_spawner.MaintainSoldierVoiceState( self );
 
+		// Keep the follower outline in step with the game: a difficulty change
+		// mid-round, or a follow state that came back from a defibrillator
+		// revival or a map carryover rather than from the E-key toggle.
+		cf_soldier_spawner.ApplySoldierGlow( self );
+
 		local now = Time();
 
 		// FinaleSpawn's vehicle-arrival crouch (SetupSoldier's
@@ -1069,6 +1074,12 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner )
 		NetProps.SetPropInt( soldier, "m_MoveType", 2 );
 		CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
 
+		// Followers glow blue like the survivor bots, on the same terms the
+		// game gives them (no outline on Expert/Realism) - see ApplySoldierGlow.
+		// Applied here as well as in the guard think so the outline appears on
+		// the key press itself rather than up to a tick later.
+		cf_soldier_spawner.ApplySoldierGlow( soldier );
+
 		cf_soldier_spawner.PlaySoldierVoice( soldier, "follow", true );
 		cf_soldier_spawner.PrivatePrint( owner, "Soldier is now following you." );
 		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] ToggleSoldierFollow: entIndex=" + soldier.GetEntityIndex()
@@ -1102,6 +1113,9 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner )
 	NetProps.SetPropInt( soldier, "m_iTeamNum", restoredTeam );
 	NetProps.SetPropInt( soldier, "m_iInitialTeamNum", restoredTeam );
 	CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
+
+	// Back to guarding a post - drop the follower outline immediately.
+	cf_soldier_spawner.ApplySoldierGlow( soldier );
 
 	cf_soldier_spawner.PlaySoldierVoice( soldier, "hold", true );
 	if ( owner != null && owner.IsValid() )
