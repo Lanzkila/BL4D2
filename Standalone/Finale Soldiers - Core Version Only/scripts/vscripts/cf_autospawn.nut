@@ -91,6 +91,16 @@ if ( !( "cf_autospawn" in getroottable() ) )
 	cache = {},
 	spawn_queue = [],
 
+	// Retries spent on the point currently at the head of spawn_queue.
+	// A spawn can be REFUSED rather than fail - the slot budget, or (v1.5.2)
+	// the survivor roster not being built yet in the first seconds of a map -
+	// and a refused point has to stay queued and come back, or a marked
+	// soldier silently goes missing for the round. Reset on every accepted
+	// spawn and every queue reset.
+	queue_retries = 0,
+
+	queue_retry_limit = 20,
+
 	// Perf 2026-07-24: see LoadCampaignConfig's own comment - a short TTL
 	// cache, not a permanent one, so a disk hand-edit still shows up within
 	// about a second instead of needing a map restart.
@@ -571,9 +581,14 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 	function MarkVehicleAnchor( owner )
 	{
-		if ( owner == null || !owner.IsSurvivor() || owner.IsDead() || owner.IsDying() )
+		// Dead callers are allowed, like every other command in this addon.
+		// The position is resolved by GetCommandOrigin, which gives your feet
+		// while alive and the ground point under your view once you are not.
+		if ( owner == null )
+			return;
+		if ( !owner.IsSurvivor() )
 		{
-			cf_soldier_spawner.Print( "No living survivor found to mark from." );
+			cf_soldier_spawner.PrivatePrint( owner, "Only a survivor can save a mark." );
 			return;
 		}
 
@@ -585,7 +600,10 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		}
 
 		local overrides = cf_autospawn.LoadVehicleAnchorOverrides();
-		overrides[ key ] <- { origin = owner.GetOrigin(), angles = owner.GetAngles() };
+		local anchorOrigin = cf_soldier_spawner.GetCommandOrigin( owner );
+		if ( anchorOrigin == null )
+			return;
+		overrides[ key ] <- { origin = anchorOrigin, angles = cf_soldier_spawner.GetCommandAngles( owner ) };
 		cf_autospawn.SaveVehicleAnchorOverrides( overrides );
 
 		cf_soldier_spawner.Print( "Saved a FinaleSpawn vehicle-arrival anchor for " + key
@@ -619,9 +637,14 @@ if ( !( "cf_autospawn" in getroottable() ) )
 	// cf_textmenu.nut's "markweapon"/"markweaponfinale" commands).
 	function Mark( owner, soldierType, finale = false, forcedWeapon = null )
 	{
-		if ( owner == null || !owner.IsSurvivor() || owner.IsDead() || owner.IsDying() )
+		// Dead callers are allowed, like every other command in this addon.
+		// The position is resolved by GetCommandOrigin, which gives your feet
+		// while alive and the ground point under your view once you are not.
+		if ( owner == null )
+			return;
+		if ( !owner.IsSurvivor() )
 		{
-			cf_soldier_spawner.Print( "No living survivor found to mark from." );
+			cf_soldier_spawner.PrivatePrint( owner, "Only a survivor can save a mark." );
 			return;
 		}
 
@@ -631,12 +654,16 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			return;
 		}
 
+		local markOrigin = cf_soldier_spawner.GetCommandOrigin( owner );
+		if ( markOrigin == null )
+			return;
+
 		local map = cf_autospawn.MapName();
 		local points = cf_autospawn.LoadMarks( map );
 		local point = {
 			type = cf_soldier_spawner.NormalizeType( soldierType ),
-			origin = owner.GetOrigin(),
-			angles = owner.GetAngles(),
+			origin = markOrigin,
+			angles = cf_soldier_spawner.GetCommandAngles( owner ),
 			finale = finale,
 			weapon = forcedWeapon
 		};
@@ -734,9 +761,11 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 	function RemoveNearestMark( owner, maxDistance = 500 )
 	{
-		if ( owner == null || !owner.IsSurvivor() )
+		if ( owner == null )
+			return;
+		if ( !owner.IsSurvivor() )
 		{
-			cf_soldier_spawner.Print( "No living survivor found to remove a mark from." );
+			cf_soldier_spawner.PrivatePrint( owner, "Only a survivor can remove a mark." );
 			return;
 		}
 
@@ -748,7 +777,11 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			return;
 		}
 
-		local origin = owner.GetOrigin();
+		// "Nearest to me" - and once you are dead, nearest to what you are
+		// looking at, since your body is no longer where you are.
+		local origin = cf_soldier_spawner.GetCommandOrigin( owner );
+		if ( origin == null )
+			return;
 		local nearestIndex = 0;
 		local nearestDistSqr = ( points[0].origin - origin ).LengthSqr();
 
@@ -858,6 +891,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		// Soldiers spawn one at a time (cf_soldier_spawner only allows a single
 		// spawn in flight), so queue the rest and drain it as spawn_busy clears.
 		cf_autospawn.spawn_queue = clone regularPoints;
+		cf_autospawn.queue_retries = 0;
 		printl( "[CF Finale Soldiers] AutoSpawn placing " + cf_autospawn.spawn_queue.len() + " saved soldier(s) for " + map + "..." );
 		cf_autospawn.ProcessSpawnQueue();
 	},
@@ -1088,8 +1122,9 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			return;
 		}
 
+		// Head of the queue is not consumed until the spawn is accepted - see
+		// queue_retries.
 		local point = cf_autospawn.spawn_queue[0];
-		cf_autospawn.spawn_queue.remove( 0 );
 		local isFinale = ( "finale" in point ) && point.finale;
 		local source = isFinale ? "finale" : "auto";
 
@@ -1107,16 +1142,40 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		// weapon persistence and the manual-spawn weapon-choice menu.
 		local markedWeapon = ( "weapon" in point ) ? point.weapon : null;
 		local vehicleAnchor = isFinale ? cf_autospawn.GetVehicleAnchor() : null;
+		local accepted = false;
 		if ( vehicleAnchor != null )
 		{
 			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] FinaleSpawn: spawning " + point.type + " at vehicle anchor " + vehicleAnchor.origin
 				+ ( vehicleAnchor.needsCrouch ? " (crouching)" : "" ) + ", walking to post " + point.origin + "." );
-			cf_soldier_spawner.SpawnAtPosition( point.type, vehicleAnchor.origin, point.angles, null, source, point.origin, vehicleAnchor.needsCrouch, false, false, markedWeapon );
+			accepted = cf_soldier_spawner.SpawnAtPosition( point.type, vehicleAnchor.origin, point.angles, null, source, point.origin, vehicleAnchor.needsCrouch, false, false, markedWeapon );
 		}
 		else
 		{
-			cf_soldier_spawner.SpawnAtPosition( point.type, point.origin, point.angles, null, source, null, false, false, false, markedWeapon );
+			accepted = cf_soldier_spawner.SpawnAtPosition( point.type, point.origin, point.angles, null, source, null, false, false, false, markedWeapon );
 		}
+
+		if ( !accepted )
+		{
+			cf_autospawn.queue_retries++;
+			if ( cf_autospawn.queue_retries <= cf_autospawn.queue_retry_limit )
+			{
+				cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] spawn refused for a " + point.type
+					+ " mark - keeping it queued, retry " + cf_autospawn.queue_retries + "/"
+					+ cf_autospawn.queue_retry_limit + "." );
+				EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.ProcessSpawnQueue()", 0.5 );
+				return;
+			}
+
+			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] spawn still refused for a " + point.type
+				+ " mark after " + cf_autospawn.queue_retry_limit + " retries - skipping it for this round." );
+			cf_autospawn.spawn_queue.remove( 0 );
+			cf_autospawn.queue_retries = 0;
+			EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.ProcessSpawnQueue()", 0.3 );
+			return;
+		}
+
+		cf_autospawn.spawn_queue.remove( 0 );
+		cf_autospawn.queue_retries = 0;
 		EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.ProcessSpawnQueue()", 0.3 );
 	},
 
@@ -1383,6 +1442,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			cf_soldier_spawner.CleanupAllSpawned();
 			cf_autospawn.HookFinaleSideDetector();
 			cf_autospawn.spawn_queue = [];
+			cf_autospawn.queue_retries = 0;
 			cf_autospawn.finale_spawned = false;
 			cf_autospawn.finale_despawn_pending = false;
 			cf_autospawn.finale_mortal_watch_active = false;
@@ -1420,6 +1480,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		function OnGameEvent_round_end( params )
 		{
 			cf_autospawn.spawn_queue = [];
+			cf_autospawn.queue_retries = 0;
 			cf_autospawn.finale_despawn_pending = false;
 			cf_autospawn.finale_mortal_watch_active = false;
 		},
@@ -1451,6 +1512,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			foreach ( key, value in params )
 				cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG]   " + key + " = " + value );
 			cf_autospawn.spawn_queue = [];
+			cf_autospawn.queue_retries = 0;
 			cf_autospawn.finale_mortal_watch_active = false;
 			cf_autospawn.finale_despawn_pending = true;
 			cf_autospawn.DespawnFinale();
