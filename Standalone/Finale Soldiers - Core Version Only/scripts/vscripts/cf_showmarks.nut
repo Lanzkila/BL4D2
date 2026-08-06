@@ -313,11 +313,23 @@ if ( !( "cf_showmarks" in getroottable() ) )
 		return best;
 	},
 
+	// owner is always the player who typed !cfdelete - there is no
+	// pick-someone-for-me caller here, unlike the spawn path's Spawn().
+	//
+	// A dead owner is allowed, for the same reason SpawnFromOwner allows one:
+	// FindAimedTarget below traces EyePosition() along EyeAngles().Forward(),
+	// and a dead player's eye transform still follows the spectator view. The
+	// old guard refused, and reported it as "No living survivor found to aim
+	// from." - a message about the team, from a check that only ever looked at
+	// one person.
 	function DeleteAimed( owner )
 	{
-		if ( owner == null || !owner.IsSurvivor() || owner.IsDead() || owner.IsDying() )
+		if ( owner == null )
+			return;
+
+		if ( !owner.IsSurvivor() )
 		{
-			cf_soldier_spawner.Print( "No living survivor found to aim from." );
+			cf_soldier_spawner.PrivatePrint( owner, "Only a survivor can use !cfdelete." );
 			return;
 		}
 
