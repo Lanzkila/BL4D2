@@ -2,26 +2,21 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `04-08-2026 22:19`
+### 🕒 LAST UPDATE: `07-08-2026 05:39`
 </div>
 
 ---
-### 🕒 RECENT UPDATES (5 Terakhir):
-
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_textmenu.nut` (32K) _Updated 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier_spawner.nut` (64K) _Updated 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_autospawn.nut` (64K) _Updated 
-- 📝 `Standalone/Kirin Better/Scripts/weapon_smg.txt` (4.0K) _Updated 
-- 📝 `Standalone/Kirin Better/Scripts/weapon_smg_silenced.txt` (4.0K) _Updated 
+### 🚀 LATEST RELEASE
+🏷️ **[Finale Soldiers - Core Version Only with Materials (v1.5-fsbeta)](https://github.com/Lanzkila/BL4D2/releases/tag/v1.5-fsbeta)**
 
 ---
-### ⬆️ RECENT UPLOADS (5 Terakhir):
+### 🕒 RECENT ACTIVITY (5 Terakhir):
 
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/weapon.nut` (16K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/voice.nut` (24K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (16K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (44K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K)
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (24K) — 🆕 _Created  | 🔄 _Updated 
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (48K) — 🆕 _Created  | 🔄 _Updated 
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K) — 🆕 _Created  | 🔄 _Updated 
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut` (72K) — 🆕 _Created  | 🔄 _Updated 
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/finale.nut` (40K) — 🆕 _Created  | 🔄 _Updated 
 
 ---
 ### 📊 TOTAL FILES TRACKED: `1878`
