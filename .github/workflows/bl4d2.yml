@@ -29,6 +29,8 @@ jobs:
           fetch-depth: 0
 
       - name: Update Kirin README
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # 1. Header & Status
           echo "<div align='center'>" > README.md
@@ -39,48 +41,56 @@ jobs:
           echo "</div>" >> README.md
           echo "" >> README.md
           echo "---" >> README.md
-          
+
+          # 2. SLOT LATEST RELEASE (Menggunakan GitHub API)
+          RELEASE_INFO=$(gh api repos/${{ github.repository }}/releases/latest --jq '{tag: .tag_name, name: .name, url: .html_url, date: .published_at}' 2>/dev/null || echo "")
+
+          if [ -n "$RELEASE_INFO" ]; then
+            TAG=$(echo "$RELEASE_INFO" | jq -r '.tag')
+            NAME=$(echo "$RELEASE_INFO" | jq -r '.name')
+            URL=$(echo "$RELEASE_INFO" | jq -r '.url')
+            
+            echo "### 🚀 LATEST RELEASE" >> README.md
+            echo "🏷️ **[$NAME ($TAG)]($URL)**" >> README.md
+            echo "" >> README.md
+            echo "---" >> README.md
+          fi
+
           # Fungsi Emoji
           get_emoji() {
-           if [[ $1 == *.smx ]]; then echo "🔌";
-           elif [[ $1 == *.sp ]]; then echo "📜";
-           elif [[ $1 == *.vpk ]]; then echo "📦";
-           elif [[ $1 == *.txt ]]; then echo "📝";
-           elif [[ $1 == *.nut ]]; then echo "🔩";
-           elif [[ $1 == *.cfg ]]; then echo "⚙️";
-           elif [[ $1 == *.bat ]]; then echo "🌀";
-           elif [[ $1 == *.zip ]] || [[ $1 == *.rar ]]; then echo "🗜️";
-           elif [[ $1 == *.vtf ]]; then echo "🖼️";
-           elif [[ $1 == *.vdf ]]; then echo "📑";
-           elif [[ $1 == *.inc ]]; then echo "🔗";
-           else echo "📄"; fi
+            if [[ $1 == *.smx ]]; then echo "🔌";
+            elif [[ $1 == *.sp ]]; then echo "📜";
+            elif [[ $1 == *.vpk ]]; then echo "📦";
+            elif [[ $1 == *.txt ]]; then echo "📝";
+            elif [[ $1 == *.nut ]]; then echo "🔩";
+            elif [[ $1 == *.cfg ]]; then echo "⚙️";
+            elif [[ $1 == *.bat ]]; then echo "🌀";
+            elif [[ $1 == *.zip ]] || [[ $1 == *.rar ]]; then echo "🗜️";
+            elif [[ $1 == *.vtf ]]; then echo "🖼️";
+            elif [[ $1 == *.vdf ]]; then echo "📑";
+            elif [[ $1 == *.inc ]]; then echo "🔗";
+            else echo "📄"; fi
           }
 
-          # 2. RECENT UPDATES (5 Terakhir)
-          echo "### 🕒 RECENT UPDATES (5 Terakhir):" >> README.md
+          # 3. RECENT ACTIVITY (5 Terakhir + Time Ago)
+          echo "### 🕒 RECENT ACTIVITY (5 Terakhir):" >> README.md
           echo "" >> README.md
-          git log --diff-filter=M --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | grep . | awk '!x[$0]++' | head -n 5 | while read -r f; do
+          git log --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | grep . | awk '!x[$0]++' | head -n 5 | while read -r f; do
             if [ -f "$f" ]; then
               SIZE=$(du -sh "$f" | cut -f1)
-              L_DATE=$(git log -1 --format="%ad" --date=format:'%d/%m' -- "$f")
-              echo "- $(get_emoji "$f") \`$f\` ($SIZE) _Updated $L_DATE_" >> README.md
+              
+              # Tarikh Kemaskini Terakhir (Time Ago)
+              UPDATED_AGO=$(git log -1 --format="%cd" --date=relative -- "$f")
+              
+              # Tarikh Dicipta / Dimuat Naik (Time Ago)
+              CREATED_AGO=$(git log --follow --format="%cd" --date=relative -- "$f" | tail -1)
+              
+              echo "- $(get_emoji "$f") \`$f\` ($SIZE) — 🆕 _Created $CREATED_AGO_ | 🔄 _Updated $UPDATED_AGO_" >> README.md
             fi
           done
           echo "" >> README.md
           echo "---" >> README.md
 
-          # 3. RECENT UPLOADS (5 Terakhir)
-          echo "### ⬆️ RECENT UPLOADS (5 Terakhir):" >> README.md
-          echo "" >> README.md
-          git log --diff-filter=A --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | grep . | awk '!x[$0]++' | head -n 5 | while read -r f; do
-            if [ -f "$f" ]; then
-              SIZE=$(du -sh "$f" | cut -f1)
-              echo "- 🚀 \`$f\` ($SIZE)" >> README.md
-            fi
-          done
-          echo "" >> README.md
-          echo "---" >> README.md
-          
           # 4. TOTAL FILES TRACKED
           COUNT=$(find . -type f \( -name "*.vpk" -o -name "*.txt" -o -name "*.nut" -o -name "*.cfg" -o -name "*.zip" -o -name "*.rar" -o -name "*.smx" -o -name "*.sp" -o -name "*.vtf" -o -name "*.bat" -o -name "*.vdf" -o -name "*.inc" \) ! -path '*/.*' | wc -l)
           echo "### 📊 TOTAL FILES TRACKED: \`$COUNT\`" >> README.md
