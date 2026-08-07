@@ -34,8 +34,8 @@ jobs:
         run: |
           # 1. Header & Status
           echo "<div align='center'>" > README.md
-          echo "# 🧟 KIRIN'S MOD & DATA VAULT 🧟" >> README.md
-          echo "**Status:** _Kirin Engine Active_ ⚙️" >> README.md
+          echo "🧟 KIRIN'S MOD & DATA VAULT 🧟" >> README.md
+          echo "**Status:** Kirin Engine Active ⚙️" >> README.md
           echo "" >> README.md
           echo "### 🕒 LAST UPDATE: \`$(TZ='Asia/Kuala_Lumpur' date +'%d-%m-%Y %H:%M')\`" >> README.md
           echo "</div>" >> README.md
@@ -121,7 +121,7 @@ jobs:
           COUNT=$(find . -type f \( -name "*.vpk" -o -name "*.txt" -o -name "*.nut" -o -name "*.cfg" -o -name "*.zip" -o -name "*.rar" -o -name "*.smx" -o -name "*.sp" -o -name "*.vtf" -o -name "*.bat" -o -name "*.vdf" -o -name "*.inc" \) ! -path '*/.*' | wc -l)
           echo "### 📊 TOTAL FILES TRACKED: \`$COUNT\`" >> README.md
           echo "" >> README.md
-          echo "<div align='center'>_System tracked by Kirin Engine_ 🌚</div>" >> README.md
+          echo "<div align='center'>System tracked by Kirin Engine 🌚</div>" >> README.md
 
       - name: Commit & Push
         run: |
