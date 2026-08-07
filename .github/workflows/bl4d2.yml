@@ -72,13 +72,27 @@ jobs:
             else echo "📄"; fi
           }
 
+          # Fungsi Time Ago
+          get_time_ago() {
+            TS=$1
+            NOW=$(date +%s)
+            DIFF=$((NOW - TS))
+            if [ $DIFF -lt 60 ]; then echo "just now";
+            elif [ $DIFF -lt 3600 ]; then echo "$((DIFF / 60)) mins ago";
+            elif [ $DIFF -lt 86400 ]; then echo "$((DIFF / 3600)) hours ago";
+            elif [ $DIFF -lt 2592000 ]; then echo "$((DIFF / 86400)) days ago";
+            elif [ $DIFF -lt 31536000 ]; then echo "$((DIFF / 2592000)) months ago";
+            else echo "$((DIFF / 31536000)) years ago"; fi
+          }
+
           # 2. RECENT UPDATES (5 Terakhir + Times Ago)
           echo "### 🕒 RECENT UPDATES (5 Terakhir):" >> README.md
           echo "" >> README.md
           git log --diff-filter=M --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | grep . | awk '!x[$0]++' | head -n 5 | while IFS= read -r f; do
             if [ -f "$f" ]; then
               SIZE=$(du -sh "$f" | cut -f1)
-              L_DATE=$(git log -1 --format="%cd" --date=relative -- "$f")
+              TS=$(git log -1 --format="%at" -- "$f")
+              L_DATE=$(get_time_ago "$TS")
               echo "- $(get_emoji "$f") \`$f\` ($SIZE) _Updated $L_DATE_" >> README.md
             fi
           done
@@ -91,7 +105,8 @@ jobs:
           git log --diff-filter=A --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | grep . | awk '!x[$0]++' | head -n 5 | while IFS= read -r f; do
             if [ -f "$f" ]; then
               SIZE=$(du -sh "$f" | cut -f1)
-              C_DATE=$(git log --follow --format="%cd" --date=relative -- "$f" | tail -n 1)
+              TS=$(git log --follow --format="%at" -- "$f" | tail -n 1)
+              C_DATE=$(get_time_ago "$TS")
               echo "- 🚀 \`$f\` ($SIZE) _Uploaded $C_DATE_" >> README.md
             fi
           done
