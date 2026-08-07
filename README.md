@@ -2,8 +2,12 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `07-08-2026 08:33`
+### 🕒 LAST UPDATE: `07-08-2026 08:39`
 </div>
+
+---
+### 🚀 LATEST RELEASE
+🏷️ **[Finale Soldiers - Core Version Only with Materials (v1.5-fsbeta)](https://github.com/Lanzkila/BL4D2/releases/tag/v1.5-fsbeta)**
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
