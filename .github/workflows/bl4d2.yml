@@ -72,9 +72,13 @@ jobs:
             else echo "📄"; fi
           }
 
-          # Fungsi Time Ago
+          # Fungsi Time Ago (Format Ringkas)
           get_time_ago() {
             TS=$1
+            if [ -z "$TS" ]; then
+              echo "recently"
+              return
+            fi
             NOW=$(date +%s)
             DIFF=$((NOW - TS))
             if [ $DIFF -lt 60 ]; then echo "just now";
@@ -85,29 +89,29 @@ jobs:
             else echo "$((DIFF / 31536000)) years ago"; fi
           }
 
-          # 2. RECENT UPDATES (5 Terakhir + Times Ago)
+          # 2. RECENT UPDATES (5 Terakhir)
           echo "### 🕒 RECENT UPDATES (5 Terakhir):" >> README.md
           echo "" >> README.md
-          git log --diff-filter=M --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | grep . | awk '!x[$0]++' | head -n 5 | while IFS= read -r f; do
+          git log -n 50 --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | sed '/^$/d' | awk '!x[$0]++' | head -n 5 | while IFS= read -r f; do
             if [ -f "$f" ]; then
               SIZE=$(du -sh "$f" | cut -f1)
               TS=$(git log -1 --format="%at" -- "$f")
-              L_DATE=$(get_time_ago "$TS")
-              echo "- $(get_emoji "$f") \`$f\` ($SIZE) _Updated $L_DATE_" >> README.md
+              TIME_AGO=$(get_time_ago "$TS")
+              echo "- $(get_emoji "$f") \`$f\` ($SIZE) — _${TIME_AGO}_" >> README.md
             fi
           done
           echo "" >> README.md
           echo "---" >> README.md
 
-          # 3. RECENT UPLOADS (5 Terakhir + Times Ago)
+          # 3. RECENT UPLOADS (5 Terakhir)
           echo "### ⬆️ RECENT UPLOADS (5 Terakhir):" >> README.md
           echo "" >> README.md
-          git log --diff-filter=A --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | grep . | awk '!x[$0]++' | head -n 5 | while IFS= read -r f; do
+          git log --diff-filter=A -n 50 --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | sed '/^$/d' | awk '!x[$0]++' | head -n 5 | while IFS= read -r f; do
             if [ -f "$f" ]; then
               SIZE=$(du -sh "$f" | cut -f1)
               TS=$(git log --follow --format="%at" -- "$f" | tail -n 1)
-              C_DATE=$(get_time_ago "$TS")
-              echo "- 🚀 \`$f\` ($SIZE) _Uploaded $C_DATE_" >> README.md
+              TIME_AGO=$(get_time_ago "$TS")
+              echo "- 🚀 \`$f\` ($SIZE) — _${TIME_AGO}_" >> README.md
             fi
           done
           echo "" >> README.md
