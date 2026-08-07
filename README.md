@@ -1,8 +1,8 @@
 <div align='center'>
-# 🧟 KIRIN'S MOD & DATA VAULT 🧟
-**Status:** _Kirin Engine Active_ ⚙️
+🧟 KIRIN'S MOD & DATA VAULT 🧟
+**Status:** Kirin Engine Active ⚙️
 
-### 🕒 LAST UPDATE: `07-08-2026 08:50`
+### 🕒 LAST UPDATE: `07-08-2026 10:48`
 </div>
 
 ---
@@ -12,11 +12,11 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (24K) — _3 hours ago_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (48K) — _3 hours ago_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K) — _3 hours ago_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut` (72K) — _3 hours ago_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/finale.nut` (40K) — _3 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (24K) — _5 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (48K) — _5 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K) — _5 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut` (72K) — _5 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/finale.nut` (40K) — _5 hours ago_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
@@ -30,4 +30,4 @@
 ---
 ### 📊 TOTAL FILES TRACKED: `1878`
 
-<div align='center'>_System tracked by Kirin Engine_ 🌚</div>
+<div align='center'>System tracked by Kirin Engine 🌚</div>
