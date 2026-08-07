@@ -32,7 +32,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # 1. Header & Status (Diubah suai)
+          # 1. Header & Status
           echo "<div align='center'>" > README.md
           echo "" >> README.md
           echo "# 🧟 KIRIN'S MOD & DATA VAULT 🧟" >> README.md
@@ -75,21 +75,29 @@ jobs:
             else echo "📄"; fi
           }
 
-          # Fungsi Time Ago (Format Ringkas)
+          # Fungsi Time Ago (Termasuk Minit, Jam, Hari, Bulan & Tahun)
           get_time_ago() {
             TS=$1
-            if [ -z "$TS" ]; then
-              echo "recently"
-              return
-            fi
+            if [ -z "$TS" ]; then echo "recently"; return; fi
             NOW=$(date +%s)
             DIFF=$((NOW - TS))
             if [ $DIFF -lt 60 ]; then echo "just now";
-            elif [ $DIFF -lt 3600 ]; then echo "$((DIFF / 60)) mins ago";
-            elif [ $DIFF -lt 86400 ]; then echo "$((DIFF / 3600)) hours ago";
-            elif [ $DIFF -lt 2592000 ]; then echo "$((DIFF / 86400)) days ago";
-            elif [ $DIFF -lt 31536000 ]; then echo "$((DIFF / 2592000)) months ago";
-            else echo "$((DIFF / 31536000)) years ago"; fi
+            elif [ $DIFF -lt 3600 ]; then
+              MINS=$((DIFF / 60))
+              [ $MINS -eq 1 ] && echo "1 min ago" || echo "${MINS} mins ago";
+            elif [ $DIFF -lt 86400 ]; then
+              HRS=$((DIFF / 3600))
+              [ $HRS -eq 1 ] && echo "1 hour ago" || echo "${HRS} hours ago";
+            elif [ $DIFF -lt 2592000 ]; then
+              DAYS=$((DIFF / 86400))
+              [ $DAYS -eq 1 ] && echo "1 day ago" || echo "${DAYS} days ago";
+            elif [ $DIFF -lt 31536000 ]; then
+              MTHS=$((DIFF / 2592000))
+              [ $MTHS -eq 1 ] && echo "1 month ago" || echo "${MTHS} months ago";
+            else
+              YRS=$((DIFF / 31536000))
+              [ $YRS -eq 1 ] && echo "1 year ago" || echo "${YRS} years ago";
+            fi
           }
 
           # 2. RECENT UPDATES (5 Terakhir)
@@ -120,7 +128,7 @@ jobs:
           echo "" >> README.md
           echo "---" >> README.md
           
-          # 4. TOTAL FILES TRACKED (Diubah suai)
+          # 4. TOTAL FILES TRACKED
           COUNT=$(find . -type f \( -name "*.vpk" -o -name "*.txt" -o -name "*.nut" -o -name "*.cfg" -o -name "*.zip" -o -name "*.rar" -o -name "*.smx" -o -name "*.sp" -o -name "*.vtf" -o -name "*.bat" -o -name "*.vdf" -o -name "*.inc" \) ! -path '*/.*' | wc -l)
           echo "### 📊 TOTAL FILES TRACKED: \`$COUNT\`" >> README.md
           echo "" >> README.md
