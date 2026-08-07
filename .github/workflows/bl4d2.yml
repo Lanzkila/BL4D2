@@ -29,6 +29,8 @@ jobs:
           fetch-depth: 0
 
       - name: Update Kirin README
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # 1. Header & Status
           echo "<div align='center'>" > README.md
@@ -39,27 +41,41 @@ jobs:
           echo "</div>" >> README.md
           echo "" >> README.md
           echo "---" >> README.md
-          
+
+          # 🚀 SLOT LATEST RELEASE (Tambah Bahagian Ini)
+          RELEASE_INFO=$(gh api repos/${{ github.repository }}/releases/latest --jq '{tag: .tag_name, name: .name, url: .html_url}' 2>/dev/null || echo "")
+
+          if [ -n "$RELEASE_INFO" ]; then
+            TAG=$(echo "$RELEASE_INFO" | jq -r '.tag')
+            NAME=$(echo "$RELEASE_INFO" | jq -r '.name')
+            URL=$(echo "$RELEASE_INFO" | jq -r '.url')
+            
+            echo "### 🚀 LATEST RELEASE" >> README.md
+            echo "🏷️ **[$NAME ($TAG)]($URL)**" >> README.md
+            echo "" >> README.md
+            echo "---" >> README.md
+          fi
+
           # Fungsi Emoji
           get_emoji() {
-           if [[ $1 == *.smx ]]; then echo "🔌";
-           elif [[ $1 == *.sp ]]; then echo "📜";
-           elif [[ $1 == *.vpk ]]; then echo "📦";
-           elif [[ $1 == *.txt ]]; then echo "📝";
-           elif [[ $1 == *.nut ]]; then echo "🔩";
-           elif [[ $1 == *.cfg ]]; then echo "⚙️";
-           elif [[ $1 == *.bat ]]; then echo "🌀";
-           elif [[ $1 == *.zip ]] || [[ $1 == *.rar ]]; then echo "🗜️";
-           elif [[ $1 == *.vtf ]]; then echo "🖼️";
-           elif [[ $1 == *.vdf ]]; then echo "📑";
-           elif [[ $1 == *.inc ]]; then echo "🔗";
-           else echo "📄"; fi
+            if [[ $1 == *.smx ]]; then echo "🔌";
+            elif [[ $1 == *.sp ]]; then echo "📜";
+            elif [[ $1 == *.vpk ]]; then echo "📦";
+            elif [[ $1 == *.txt ]]; then echo "📝";
+            elif [[ $1 == *.nut ]]; then echo "🔩";
+            elif [[ $1 == *.cfg ]]; then echo "⚙️";
+            elif [[ $1 == *.bat ]]; then echo "🌀";
+            elif [[ $1 == *.zip ]] || [[ $1 == *.rar ]]; then echo "🗜️";
+            elif [[ $1 == *.vtf ]]; then echo "🖼️";
+            elif [[ $1 == *.vdf ]]; then echo "📑";
+            elif [[ $1 == *.inc ]]; then echo "🔗";
+            else echo "📄"; fi
           }
 
           # 2. RECENT UPDATES (5 Terakhir)
           echo "### 🕒 RECENT UPDATES (5 Terakhir):" >> README.md
           echo "" >> README.md
-          git log --diff-filter=M --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | grep . | awk '!x[$0]++' | head -n 5 | while read -r f; do
+          git log --diff-filter=M --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | grep . | awk '!x[$0]++' | head -n 5 | while IFS= read -r f; do
             if [ -f "$f" ]; then
               SIZE=$(du -sh "$f" | cut -f1)
               L_DATE=$(git log -1 --format="%ad" --date=format:'%d/%m' -- "$f")
@@ -72,7 +88,7 @@ jobs:
           # 3. RECENT UPLOADS (5 Terakhir)
           echo "### ⬆️ RECENT UPLOADS (5 Terakhir):" >> README.md
           echo "" >> README.md
-          git log --diff-filter=A --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | grep . | awk '!x[$0]++' | head -n 5 | while read -r f; do
+          git log --diff-filter=A --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | grep . | awk '!x[$0]++' | head -n 5 | while IFS= read -r f; do
             if [ -f "$f" ]; then
               SIZE=$(du -sh "$f" | cut -f1)
               echo "- 🚀 \`$f\` ($SIZE)" >> README.md
