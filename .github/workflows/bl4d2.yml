@@ -1,4 +1,4 @@
-name: Kirin File Tracker
+Name: Kirin File Tracker
 
 on:
   push:
@@ -32,12 +32,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # 1. Header & Status
+          # 1. Header & Status (Diubah suai)
           echo "<div align='center'>" > README.md
-          echo "🧟 KIRIN'S MOD & DATA VAULT 🧟" >> README.md
-          echo "**Status:** Kirin Engine Active ⚙️" >> README.md
+          echo "" >> README.md
+          echo "# 🧟 KIRIN'S MOD & DATA VAULT 🧟" >> README.md
+          echo "" >> README.md
+          echo "**Status:** _Kirin Engine Active_ ⚙️" >> README.md
           echo "" >> README.md
           echo "### 🕒 LAST UPDATE: \`$(TZ='Asia/Kuala_Lumpur' date +'%d-%m-%Y %H:%M')\`" >> README.md
+          echo "" >> README.md
           echo "</div>" >> README.md
           echo "" >> README.md
           echo "---" >> README.md
@@ -117,11 +120,15 @@ jobs:
           echo "" >> README.md
           echo "---" >> README.md
           
-          # 4. TOTAL FILES TRACKED
+          # 4. TOTAL FILES TRACKED (Diubah suai)
           COUNT=$(find . -type f \( -name "*.vpk" -o -name "*.txt" -o -name "*.nut" -o -name "*.cfg" -o -name "*.zip" -o -name "*.rar" -o -name "*.smx" -o -name "*.sp" -o -name "*.vtf" -o -name "*.bat" -o -name "*.vdf" -o -name "*.inc" \) ! -path '*/.*' | wc -l)
           echo "### 📊 TOTAL FILES TRACKED: \`$COUNT\`" >> README.md
           echo "" >> README.md
-          echo "<div align='center'>System tracked by Kirin Engine 🌚</div>" >> README.md
+          echo "<div align='center'>" >> README.md
+          echo "" >> README.md
+          echo "_System tracked by Kirin Engine_ 🌚" >> README.md
+          echo "" >> README.md
+          echo "</div>" >> README.md
 
       - name: Commit & Push
         run: |
@@ -134,3 +141,4 @@ jobs:
             git commit -m "Kirin Tracker: Auto-update files [skip ci]"
             git push origin main
           fi
+          
