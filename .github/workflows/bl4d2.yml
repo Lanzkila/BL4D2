@@ -1,4 +1,4 @@
-Name: Kirin File Tracker
+name: Kirin File Tracker
 
 on:
   push:
