@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `07-08-2026 08:45`
+### 🕒 LAST UPDATE: `07-08-2026 08:50`
 </div>
 
 ---
@@ -12,20 +12,20 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (24K) _Updated 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (48K) _Updated 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K) _Updated 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut` (72K) _Updated 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/finale.nut` (40K) _Updated 
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (24K) — _3 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (48K) — _3 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K) — _3 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut` (72K) — _3 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/finale.nut` (40K) — _3 hours ago_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/weapon.nut` (16K) _Uploaded 
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/voice.nut` (24K) _Uploaded 
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (24K) _Uploaded 
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (48K) _Uploaded 
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K) _Uploaded 
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/weapon.nut` (16K) — _2 days ago_
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/voice.nut` (24K) — _2 days ago_
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (24K) — _2 days ago_
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (48K) — _2 days ago_
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K) — _2 days ago_
 
 ---
 ### 📊 TOTAL FILES TRACKED: `1878`
