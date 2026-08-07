@@ -2,7 +2,7 @@
 # 🧟 KIRIN'S MOD & DATA VAULT 🧟
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `07-08-2026 08:39`
+### 🕒 LAST UPDATE: `07-08-2026 08:43`
 </div>
 
 ---
@@ -21,11 +21,11 @@
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/weapon.nut` (16K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/voice.nut` (24K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (24K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (48K)
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K)
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/weapon.nut` (16K) _Uploaded 
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/voice.nut` (24K) _Uploaded 
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (24K) _Uploaded 
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (48K) _Uploaded 
+- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K) _Uploaded 
 
 ---
 ### 📊 TOTAL FILES TRACKED: `1878`
