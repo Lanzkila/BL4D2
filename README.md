@@ -4,7 +4,7 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `07-08-2026 10:56`
+### 🕒 LAST UPDATE: `07-08-2026 22:13`
 
 </div>
 
@@ -15,11 +15,11 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (24K) — _5 hours ago_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (48K) — _5 hours ago_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K) — _5 hours ago_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut` (72K) — _5 hours ago_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/finale.nut` (40K) — _5 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/util.nut` (24K) — _16 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (48K) — _16 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (60K) — _16 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut` (72K) — _16 hours ago_
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/finale.nut` (40K) — _16 hours ago_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
