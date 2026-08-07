@@ -1,8 +1,11 @@
 <div align='center'>
-🧟 KIRIN'S MOD & DATA VAULT 🧟
-**Status:** Kirin Engine Active ⚙️
 
-### 🕒 LAST UPDATE: `07-08-2026 10:48`
+# 🧟 KIRIN'S MOD & DATA VAULT 🧟
+
+**Status:** _Kirin Engine Active_ ⚙️
+
+### 🕒 LAST UPDATE: `07-08-2026 10:56`
+
 </div>
 
 ---
@@ -30,4 +33,8 @@
 ---
 ### 📊 TOTAL FILES TRACKED: `1878`
 
-<div align='center'>System tracked by Kirin Engine 🌚</div>
+<div align='center'>
+
+_System tracked by Kirin Engine_ 🌚
+
+</div>
