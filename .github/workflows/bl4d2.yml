@@ -32,6 +32,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Set Timezone ke Malaysia/Kuala Lumpur
+          export TZ="Asia/Kuala_Lumpur"
+
           # 1. Header & Status
           echo "<div align='center'>" > README.md
           echo "" >> README.md
@@ -39,14 +42,14 @@ jobs:
           echo "" >> README.md
           echo "**Status:** _Kirin Engine Active_ ⚙️" >> README.md
           echo "" >> README.md
-          echo "### 🕒 LAST UPDATE: \`$(TZ='Asia/Kuala_Lumpur' date +'%d-%m-%Y %H:%M')\`" >> README.md
+          echo "### 🕒 LAST UPDATE: \`$(date +'%d-%m-%Y %H:%M')\`" >> README.md
           echo "" >> README.md
           echo "</div>" >> README.md
           echo "" >> README.md
           echo "---" >> README.md
 
           # 🚀 SLOT LATEST RELEASE
-          RELEASE_INFO=$(gh api repos/${{ github.repository }}/releases/latest --jq '{tag: .tag_name, name: .name, url: .html_url}' 2>/dev/null || echo "")
+          RELEASE_INFO=$(gh api repos/${{ github.repository }}/releases/latest --jq '{tag: .tag_name, name: .name, url: .html_url}' 2>/devnull || echo "")
 
           if [ -n "$RELEASE_INFO" ]; then
             TAG=$(echo "$RELEASE_INFO" | jq -r '.tag')
@@ -75,40 +78,15 @@ jobs:
             else echo "📄"; fi
           }
 
-          # Fungsi Time Ago (Termasuk Minit, Jam, Hari, Bulan & Tahun)
-          get_time_ago() {
-            TS=$1
-            if [ -z "$TS" ]; then echo "recently"; return; fi
-            NOW=$(date +%s)
-            DIFF=$((NOW - TS))
-            if [ $DIFF -lt 60 ]; then echo "just now";
-            elif [ $DIFF -lt 3600 ]; then
-              MINS=$((DIFF / 60))
-              [ $MINS -eq 1 ] && echo "1 min ago" || echo "${MINS} mins ago";
-            elif [ $DIFF -lt 86400 ]; then
-              HRS=$((DIFF / 3600))
-              [ $HRS -eq 1 ] && echo "1 hour ago" || echo "${HRS} hours ago";
-            elif [ $DIFF -lt 2592000 ]; then
-              DAYS=$((DIFF / 86400))
-              [ $DAYS -eq 1 ] && echo "1 day ago" || echo "${DAYS} days ago";
-            elif [ $DIFF -lt 31536000 ]; then
-              MTHS=$((DIFF / 2592000))
-              [ $MTHS -eq 1 ] && echo "1 month ago" || echo "${MTHS} months ago";
-            else
-              YRS=$((DIFF / 31536000))
-              [ $YRS -eq 1 ] && echo "1 year ago" || echo "${YRS} years ago";
-            fi
-          }
-
           # 2. RECENT UPDATES (5 Terakhir)
           echo "### 🕒 RECENT UPDATES (5 Terakhir):" >> README.md
           echo "" >> README.md
           git log -n 50 --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | sed '/^$/d' | awk '!x[$0]++' | head -n 5 | while IFS= read -r f; do
             if [ -f "$f" ]; then
               SIZE=$(du -sh "$f" | cut -f1)
-              TS=$(git log -1 --format="%at" -- "$f")
-              TIME_AGO=$(get_time_ago "$TS")
-              echo "- $(get_emoji "$f") \`$f\` ($SIZE) — _${TIME_AGO}_" >> README.md
+              # Ambil tarikh commit terakhir fail (Format: DD/MM/YYYY HH:MM)
+              FILE_DATE=$(git log -1 --date=format-local:'%d/%m/%Y %H:%M' --format="%cd" -- "$f")
+              echo "- $(get_emoji "$f") \`$f\` ($SIZE) — _${FILE_DATE}_" >> README.md
             fi
           done
           echo "" >> README.md
@@ -120,9 +98,9 @@ jobs:
           git log --diff-filter=A -n 50 --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.bat' '*.vdf' '*.inc' | sed '/^$/d' | awk '!x[$0]++' | head -n 5 | while IFS= read -r f; do
             if [ -f "$f" ]; then
               SIZE=$(du -sh "$f" | cut -f1)
-              TS=$(git log --follow --format="%at" -- "$f" | tail -n 1)
-              TIME_AGO=$(get_time_ago "$TS")
-              echo "- 🚀 \`$f\` ($SIZE) — _${TIME_AGO}_" >> README.md
+              # Ambil tarikh pertama fail di-upload
+              FILE_DATE=$(git log --follow --date=format-local:'%d/%m/%Y %H:%M' --format="%cd" -- "$f" | tail -n 1)
+              echo "- 🚀 \`$f\` ($SIZE) — _${FILE_DATE}_" >> README.md
             fi
           done
           echo "" >> README.md
@@ -149,4 +127,3 @@ jobs:
             git commit -m "Kirin Tracker: Auto-update files [skip ci]"
             git push origin main
           fi
-          
