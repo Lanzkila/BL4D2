@@ -7,6 +7,7 @@ if ( "CRAZY_JOCKEYS_V_ACTIVE" in getroottable() )
 ::CrazyJockeys <-
 {
 	// Base Health Constants
+	/*
 	JOCKEY_AQUA_HEALTH_BASE = 225,
 	JOCKEY_BLUE_HEALTH_BASE = 155,
 	JOCKEY_DARK_GREEN_HEALTH_BASE = 175,
@@ -21,6 +22,7 @@ if ( "CRAZY_JOCKEYS_V_ACTIVE" in getroottable() )
 	JOCKEY_CYAN_HEALTH_BASE = 180,
 	JOCKEY_TANK_HEALTH_BASE = 1800,
 	JOCKEY_DEFAULT_HEALTH_BASE = 325,
+	*/
 
 	// Base Speed Multiplier Constants
 	JOCKEY_AQUA_SPEED_BASE = 1.2,
@@ -1693,6 +1695,7 @@ function SelectJockeyVariant()
 // ----------------------------------------------------------------------------------------------------------------------------
 function ApplyVariantStats(player, variant)
 {
+	/* --- KESELURUHAN BAHAGIAN INI DI-COMMENT SUPAYA TIDAK MENGANGGU CVAR ---
 	local health = ::CrazyJockeys.JOCKEY_DEFAULT_HEALTH;
 	local speedMult = ::CrazyJockeys.JOCKEY_DEFAULT_MOVEMENT_SPEED_MULTIPLIER;
 	local gravityMult = ::CrazyJockeys.JOCKEY_DEFAULT_GRAVITY_BASE;
@@ -1772,8 +1775,8 @@ function ApplyVariantStats(player, variant)
 	NetProps.SetPropInt(player, "m_iMaxHealth", health);
 	NetProps.SetPropFloat(player, "m_flLaggedMovementValue", speedMult);
 	NetProps.SetPropFloat(player, "m_flGravity", gravityMult);
+	-------------------------------------------------------------------- */
 }
-
 
 // Handles the Tank Jockey's punch, applying physics force
 // ----------------------------------------------------------------------------------------------------------------------------
