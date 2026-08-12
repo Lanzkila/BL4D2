@@ -122,7 +122,12 @@ cf_soldier_spawner.events <-
 		if ( subjectKey in cf_soldier_spawner.dead_soldiers )
 		{
 			cf_soldier_spawner.dead_soldiers[ subjectKey ].rawset( "native_defib_started", true );
-			EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.RestoreDefibrillatedSoldier(" + subject + ")", 0.1 );
+			// v1.5.5: `userid` on this event is whoever USED the paddles, as
+			// distinct from `subject`, who was revived. Passed through as the
+			// fallback follow owner for a soldier whose original owner is no
+			// longer around - see ResumeFollowAfterRevival.
+			local reviverUserid = ( "userid" in params ) ? params["userid"] : -1;
+			EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.RestoreDefibrillatedSoldier(" + subject + ", 0, " + reviverUserid + ")", 0.1 );
 		}
 	},
 
@@ -138,6 +143,19 @@ cf_soldier_spawner.events <-
 				+ " playerFound=" + ( dbgPlayer != null )
 				+ ( ( dbgPlayer != null ) ? ( " isBot=" + IsPlayerABot( dbgPlayer ) + " character=" + NetProps.GetPropInt( dbgPlayer, "m_survivorCharacter" ) + " entIndex=" + dbgPlayer.GetEntityIndex() ) : "" ) );
 		}
+		// v1.5.11: every survivor spawn - ours, the engine's, a teammate the
+		// transition is still restoring - stamps the roster as active. The
+		// carryover restore waits for this to go quiet before it does anything,
+		// so it can no longer fire into the middle of the engine rebuilding the
+		// team. Deliberately BEFORE the allow_npc_spawn gate below: the spawns
+		// that matter most here are the ones the addon did not ask for.
+		if ( "userid" in params )
+		{
+			local rosterPlayer = GetPlayerFromUserID( params["userid"] );
+			if ( rosterPlayer != null && rosterPlayer.IsValid() && rosterPlayer.IsSurvivor() )
+				cf_soldier_spawner.carryover_roster_activity = Time();
+		}
+
 		if ( !( "userid" in params ) || !cf_soldier_spawner.allow_npc_spawn )
 			return;
 
@@ -192,8 +210,17 @@ cf_soldier_spawner.events <-
 				if ( !( mismatchKey in cf_soldier_spawner.mismatched_spawn_bots ) )
 				{
 					cf_soldier_spawner.mismatched_spawn_bots[ mismatchKey ] <- true;
+					// v1.5.8: 0.25s -> 0.5s. The character read at this event is
+					// not final (the note above records one entity reading 6 here
+					// and 5 a fifth of a second later), and the 2026-08-08 capture
+					// shows the engine taking three separate attempts to answer a
+					// single request - characters 0, then 2, then 4. The discard
+					// decision is only as good as how settled the entity is when
+					// it runs, so give it longer to settle. Nothing is left
+					// dangling by the wait: DiscardMismatchedSpawnBot now acts on
+					// the entity whether or not the request is still pending.
 					EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.DiscardMismatchedSpawnBot("
-						+ spawnData.id + "," + params["userid"] + "," + player.GetEntityIndex() + ")", 0.25 );
+						+ spawnData.id + "," + params["userid"] + "," + player.GetEntityIndex() + ")", 0.5 );
 				}
 			}
 
@@ -266,6 +293,10 @@ cf_soldier_spawner.events <-
 	function OnGameEvent_finale_start( params )
 	{
 		cf_soldier_spawner.progression_finale_started = true;
+		// v1.7.0-exp4: the native event is proof, unlike a +use that the map may
+		// have refused - clearing the provisional flag makes this latch permanent
+		// so HandleProgressionUseEvent can never withdraw it.
+		cf_soldier_spawner.progression_finale_started_by_use = false;
 		cf_soldier_spawner.progression_bypass_until = 0.0;
 		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] progression bypass: finale started - radio proximity bypass disabled, mortal combat resumes." );
 	},
@@ -279,6 +310,9 @@ cf_soldier_spawner.events <-
 	function OnGameEvent_finale_vehicle_leaving( params )
 	{
 		cf_soldier_spawner.progression_bypass_until = 0.0;
+		// v1.7.1: latched here rather than read from cf_autospawn, so movement.nut
+		// does not have to reach across modules for it.
+		cf_soldier_spawner.progression_vehicle_leaving = true;
 	},
 
 	function OnGameEvent_round_start_post_nav( params )
@@ -335,6 +369,13 @@ cf_soldier_spawner.events <-
 		case "!cfammo":
 		case "/cfammo":
 			cf_soldier_spawner.ToggleAmmoMode();
+			break;
+		// v1.5.26: report-only. The `kill` and `team` forms were removed after
+		// both were tested deliberately and both crashed the game - see
+		// ReclaimRetiredBodies for the full result.
+		case "!cfreclaim":
+		case "/cfreclaim":
+			cf_soldier_spawner.ReclaimRetiredBodies( owner );
 			break;
 		case "!cfmortal":
 		case "/cfmortal":
@@ -400,6 +441,12 @@ cf_soldier_spawner.events <-
 	// and clears the stored record on the first pass.
 	function OnGameEvent_player_transitioned( params )
 	{
+		// v1.5.13: stamped so the conceal log can report how early a carried
+		// follower became recognisable relative to arriving - the number that
+		// says whether hiding the conversion is actually worth anything.
+		if ( cf_soldier_spawner.carryover_transition_time <= 0.0 )
+			cf_soldier_spawner.carryover_transition_time = Time();
+
 		if ( !cf_soldier_spawner.carryover_transitioned )
 		{
 			cf_soldier_spawner.carryover_transitioned = true;
@@ -411,6 +458,15 @@ cf_soldier_spawner.events <-
 
 	function OnGameEvent_round_end( params )
 	{
+		// v1.6.10: FIRST, before any of the bookkeeping below. In versus this is
+		// the instant the engine starts moving every survivor-team player to
+		// SPECTATOR for the scoreboard, and our soldiers are survivor-team
+		// players. Everything the addon does to a soldier per tick - the team
+		// re-assert above all - has to stop here, or it spends the whole
+		// scoreboard writing m_iTeamNum against the engine on bodies the engine
+		// is carrying into the next round. See round_active.
+		cf_soldier_spawner.round_active = false;
+
 		// Belt and braces only. The cross-map record is kept current by
 		// RefreshCarryoverRecord on every follow change, precisely because
 		// this event was live-proven NOT to fire on a co-op map transition
@@ -418,6 +474,14 @@ cf_soldier_spawner.events <-
 		// the log). Refreshing again here is harmless and idempotent - it
 		// runs before the resets below, while soldiers are still standing.
 		cf_soldier_spawner.RefreshCarryoverRecord();
+
+		// v1.6.10-exp4: and immediately after the record is safe, take the whole
+		// squad off the survivor team while it is still LIVE. Three builds have
+		// now crashed on a versus round restart, the last of them while doing
+		// nothing to the benched bodies at all, which says the problem is a
+		// survivor-team soldier existing across the restart rather than anything
+		// done to it afterwards. See RetireSquadAtRoundEnd.
+		cf_soldier_spawner.RetireSquadAtRoundEnd();
 
 		cf_soldier_spawner.ResetProgressionBypass();
 		cf_soldier_spawner.ResetSpawnState();
@@ -427,6 +491,18 @@ cf_soldier_spawner.events <-
 		cf_soldier_spawner.character4_expected_holder = null;
 		cf_soldier_spawner.character4_classic_vacated = false;
 		cf_soldier_spawner.dead_soldiers = {};
+		// v1.5.13: REVEAL, then clear - never clear alone. RevealCarriedFollower
+		// keys off this table, so emptying it first would make every pending
+		// reveal a no-op and strand an invisible, solid survivor, which is the
+		// one outcome this path exists to avoid. Keys are collected before
+		// iterating because revealing deletes from the table it walks.
+		local concealedUserids = [];
+		foreach ( concealedKey, ignored in cf_soldier_spawner.carryover_concealed )
+			concealedUserids.append( concealedKey.tointeger() );
+		foreach ( concealedUserid in concealedUserids )
+			cf_soldier_spawner.RevealCarriedFollower( concealedUserid, true );
+		cf_soldier_spawner.carryover_concealed = {};
+		cf_soldier_spawner.carryover_transition_time = 0.0;
 		cf_soldier_spawner.defib_fallback_holds = {};
 		cf_soldier_spawner.pending_manual_defibs = {};
 		cf_soldier_spawner.voice_global_ready = 0.0;
