@@ -167,6 +167,34 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 	defib_fallback_range = 160,
 
+	// v1.5.6: consecutive blocked 0.05s ticks a defibrillator hold tolerates
+	// before it is actually cancelled - a fifth of a second. Every condition
+	// the hold checks is sampled 20x/sec and has been seen to blink for a
+	// single tick with the player doing nothing wrong (an outside weapon
+	// switch dropping IN_ATTACK, the item slot re-indexing). Cancelling on
+	// the first bad tick is what produced the long-standing "I have to defib
+	// him twice" report; see DefibFallbackThink's mid-hold branch.
+	defib_hold_grace_ticks = 4,
+
+	// v1.5.29: how far from the player a returning carried-over follower is
+	// placed. Close enough to read as "it came back with you", far enough not to
+	// spawn inside the player. See GetCarryoverSpawnOrigin.
+	carryover_spawn_distance = 64,
+
+	// v1.5.25: every adopted body retired this map, kept so the experimental
+	// !cfreclaim command has something to act on. Entries are never removed on
+	// success - a reclaim that works leaves an invalid handle, which the command
+	// skips - because the point is to be able to try again after one attempt
+	// crashes and the map reloads.
+	retired_bodies = [],
+
+	// v1.5.7: whether this build has been able to read the engine's own
+	// progress-bar netprops off a player. null = not yet attempted, true =
+	// readable (the fallback mirrors the game's real bar), false = not
+	// available on this engine build, so the accumulated-held-time timer is
+	// used instead. Decided once, on the first read, and logged either way.
+	engine_progress_props_ok = null,
+
 	// Follow toggle (E-key): same lazily-created, never-detached info_target
 	// thinker pattern as defib_fallback_thinker above, for the same reason -
 	// the poll has to run even when no individual soldier is thinking, and it
@@ -204,6 +232,46 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 	carryover_round_ready = false,
 
+	// v1.6.10-exp7: which restore chain is the live one. Bumped every time a
+	// real caller enters RestoreCarriedFollowers; a self-reschedule carrying an
+	// older token returns immediately. round_start_post_nav and one
+	// player_transitioned per transitioning survivor all call in, and before
+	// this each left a self-rescheduling chain of its own running to the end of
+	// the restore - five at once in the 2026-08-11 capture. They shared the
+	// pending queue so they never duplicated a soldier, but each had its own
+	// attempt counter and the first to run out discarded everyone's records.
+	carryover_chain = 0,
+
+	// v1.6.10: false unless round_start_post_nav has confirmed a round is
+	// actually running. Every per-tick think this addon installs stands down
+	// while it is false.
+	//
+	// A versus round does not reload the map. The engine ends the round, moves
+	// every survivor-team player to SPECTATOR, shows the scoreboard, reloads the
+	// scripts twice and starts the next round on the same map - and our soldier
+	// bots, which are real connected players, ride through all of it. The engine
+	// owns them completely for that whole window, while the guard think was
+	// still running on every one of them, re-asserting m_iTeamNum back to 2
+	// every 0.25s against the engine's own SPECTATOR write (live-captured
+	// 2026-08-11: "Switching Survivor Bot 'Cpl. Bishop' from team 2 to
+	// SPECTATOR" for all three followers, then a crash on the next round).
+	//
+	// Team writes on a body the engine is carrying across a boundary are the
+	// exact operation class this addon has already crashed on five times - see
+	// ReleaseAdoptedSoldier for the full account.
+	//
+	// STARTS FALSE, and that is the important half. Setting it at round_end
+	// alone would have been undone seconds later by the script reload the
+	// restart performs, which rebuilds this whole table - and the captured log
+	// shows the first reload of a versus restart is NOT followed by a
+	// round_start_post_nav, so the thinks would have come straight back up on
+	// spectator bodies for the rest of the scoreboard. Standing down by default
+	// and waiting to be told a round has begun is the only form of this that
+	// survives its own reload. Nothing this addon does is meaningful before
+	// round_start_post_nav anyway: that handler owns cleanup, AutoSpawn
+	// placement and the carryover restore alike.
+	round_active = false,
+
 	// One restore per map load, and this flag is what enforces it. Reset for
 	// free on every load, because this whole table is reassigned then.
 	//
@@ -218,6 +286,61 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// flight. Exactly one may claim the record; the rest must find the door
 	// shut.
 	carryover_restored = false,
+
+	// v1.5.11: the last time ANY survivor raised player_spawn, and how long the
+	// roster has to stay quiet before a carryover restore is allowed to run.
+	//
+	// A following soldier is a team-2 survivor, so the engine carries it across a
+	// chapter like any teammate and restores its name, health, team and character
+	// into a player slot on the new map. Live-captured 2026-08-08: the restore
+	// fired before that had happened, the engine put the transitioned soldier's
+	// state into the very bot it created for our request, we rejected it on the
+	// wrong character, and a SECOND soldier was then built - two soldiers with
+	// one name between them, which the game disambiguated as "(1)Pvt. Whitfield".
+	// Waiting for quiet lets the engine finish, after which AdoptCarriedFollower
+	// can see the carried-over soldier and take it over instead of duplicating it.
+	carryover_roster_activity = 0.0,
+	carryover_roster_settle = 1.5,
+
+	// v1.6.10-exp8: the settle wait a record pays AFTER one has already been
+	// placed, and why it is so much shorter.
+	//
+	// The 1.5s above is waiting for one specific thing: the engine finishing its
+	// post-transition rebuild of the survivor roster. Once a soldier has actually
+	// been placed, that rebuild is demonstrably over - so every later record was
+	// re-paying a debt that had already been settled. Worse, it re-paid it
+	// because of ITS OWN predecessor: placing a soldier raises player_spawn,
+	// which re-stamps carryover_roster_activity, so each soldier made the next
+	// one wait a fresh 1.5s. Four followers cost four full waits.
+	//
+	// Live-reported 2026-08-11 as "much slower now" against -exp7. Half of that
+	// was this and half was -exp7 itself: before it, five concurrent retry chains
+	// were polling the same queue, so the restore advanced roughly five times per
+	// 0.5s tick. That speed was an accident of the bug, and collapsing to one
+	// chain made the real cadence visible for the first time.
+	//
+	// The full wait is still paid by the FIRST record, which is the one that can
+	// actually be harmed - adoption cannot see a carried body until the roster is
+	// quiet, and acting early is what produced the duplicate-soldier bug twice.
+	carryover_roster_settle_after_first = 0.3,
+
+	// True once this map load's restore has placed at least one soldier, by
+	// adoption or by spawn. Only ever read to pick between the two settle
+	// windows above.
+	carryover_placed_any = false,
+
+	// v1.5.13: entities concealed while waiting to adopt them, keyed by userid,
+	// and the counter that gives each conceal its own id. Ids are NEGATIVE so
+	// they can never collide with a real spawn id (see ConcealCarriedFollower).
+	carryover_concealed = {},
+	carryover_conceal_seq = 0,
+	// How long a conceal may last before it is undone no matter what. The
+	// failure this guards is an invisible-but-solid survivor standing in a
+	// doorway, which is worse than the cosmetic problem concealment solves.
+	carryover_conceal_timeout = 15.0,
+	// Time() of the last player_transitioned, so the log can say how early a
+	// carried follower became recognisable relative to arriving.
+	carryover_transition_time = 0.0,
 
 	// Last text RefreshCarryoverRecord actually wrote. The refresh is now also
 	// driven by a poll (followers take damage and heal without any follow event
@@ -750,13 +873,36 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 	progression_finale_started = false,
 
+	// v1.7.0-exp4: true when progression_finale_started was set by a +use on a
+	// trigger_finale rather than by the native finale_start event. A press can be
+	// refused by the map, so that latch is provisional and a later press may
+	// withdraw it - see HandleProgressionUseEvent.
+	progression_finale_started_by_use = false,
+
 	progression_vehicle_ready = false,
+
+	// v1.7.1: the rescue vehicle has physically departed, which is a later and
+	// much stronger signal than progression_vehicle_ready - on a gauntlet finale
+	// the vehicle is announced ready at the START of the run. Nothing about a
+	// soldier can block anything once this is true, and a leader standing in a
+	// departing chopper is no longer a position worth walking to.
+	progression_vehicle_leaving = false,
 
 	progression_finale_near_distance = 650,
 
 	progression_use_grace = 1.5,
 
 	progression_trigger_grace = 0.75,
+
+	// v1.7.0 boarding-watch stall net - see UpdateFinaleFollowerStall for what
+	// these mean and why a plain timeout from vehicle-ready is not usable.
+	// 96 units is a little over a survivor's own width, so ordinary shuffling
+	// and shove-jostling inside a rescue vehicle still reads as stopped, while
+	// any real step counts as movement. 45 seconds is far longer than any lull
+	// in a fight and far shorter than a stuck escape is tolerable.
+	finale_follower_stall_move = 96,
+
+	finale_follower_stall_convert = 45.0,
 
 	banner_messages = {},
 
@@ -881,6 +1027,123 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	follow_use_range = 120,
 
 	//-------------------------------------------------
+	// Follower stuck recovery
+	//-------------------------------------------------
+	// The one piece of movement rescue a follower has - see
+	// UpdateFollowerStuckRecovery for why it exists and the four gates it has
+	// to pass. A stationary soldier has had stall detection and a teleport home
+	// since v1.2.x; a follower had nothing until v1.6.4, so anything native
+	// pathing could not finish (a saferoom door closed behind it, a lift, a nav
+	// seam) stranded it for good.
+	follower_stuck_recovery = true,
+
+	// How far from the leader counts as genuinely separated. Inside this the
+	// soldier is simply walking and is never considered stuck, however long it
+	// takes. Set well beyond the spacing native flocking normally keeps.
+	follow_stuck_distance = 500.0,
+
+	// How long it must stay separated with no progress AND nothing visible to
+	// fight before it is brought in. Long on purpose: a follower legitimately
+	// falls behind fighting, taking a detour, or waiting out a Charger, and
+	// none of those should ever end in a teleport.
+	follow_stuck_time = 8.0,
+
+	//-------------------------------------------------
+	// Follower errands (medkit pickup / defibrillator use)
+	//-------------------------------------------------
+	// See cf_soldier/errands.nut for the whole design, including why this is
+	// implemented here rather than left to Left 4 Bots 2, which already does
+	// both and cannot reach our soldiers.
+	//
+	// This is the ONE place a follower is ever given a movement order, against
+	// the hands-off rule the follow branch of CFSoldierGuardThink otherwise
+	// enforces absolutely. Every value below exists to keep that exception
+	// small: short leash, short timeout, cancelled by any fight. If followers
+	// ever start stuttering, walking off, or freezing again, turn this off
+	// first - it is the newest thing that commands them.
+	follower_errands = true,
+
+	// The defibrillator half specifically, separable because it is the only
+	// part that holds a forced attack input down (see RunErrandDefib).
+	follower_errand_defib = true,
+
+	// How far a follower will look for an item, and how close it has to get
+	// before using it. Both taken from Left 4 Bots 2's own live-proven
+	// defaults on this server (pickups_scan_radius 400, pickups_pick_range 90)
+	// rather than guessed - the engine's own player_use_radius is 96, so 90 is
+	// comfortably inside the distance at which a Use actually registers.
+	errand_scan_radius = 400.0,
+	errand_use_range = 90.0,
+
+	// A follower only looks for something to do this often - the scan walks a
+	// couple of classname lists, and there is no reason to do it every tick.
+	// Halved from 1.0 after a live session read as hesitant: this is the delay
+	// between finishing one errand and noticing the next thing to do, and it
+	// is paid in full every time somebody dies. The completion paths in
+	// UpdateFollowerErrands bypass it entirely (they re-scan on the very next
+	// tick), so this now only governs going from genuinely idle to busy.
+	errand_scan_interval = 0.5,
+
+	// Gap between Use presses on the same item, and how many are tried before
+	// giving up on it. The engine moves the item into the inventory on its own
+	// tick, so a press is never confirmed on the tick it happens.
+	errand_use_cooldown = 0.8,
+	errand_max_use_attempts = 4,
+
+	// After any failed or abandoned errand, the soldier stops looking for this
+	// long. Without it a permanently unreachable item is re-selected on the
+	// very next scan, forever.
+	errand_retry_delay = 10.0,
+
+	// Hard cap on how long a follower may be under an errand's move order.
+	// Geometric distance is not nav reachability: a medkit across a gap or
+	// behind a locked door is close enough to select and impossible to reach.
+	errand_move_timeout = 8.0,
+
+	// Extra time on top of errand_move_timeout once a body has been reached,
+	// covering the defibrillator's own hold duration.
+	errand_defib_hold_allowance = 8.0,
+
+	// A follower never runs an errand that would take it further than this
+	// from its leader.
+	errand_owner_max_separation = 1200.0,
+
+	// Body search, both values from Left 4 Bots 2's deads_scan_radius and
+	// deads_scan_maxaltdiff. The altitude limit matters more than the radius:
+	// a body one floor up is a short straight-line distance away and cannot be
+	// walked to at all.
+	errand_defib_scan_radius = 1200.0,
+	errand_defib_max_altitude = 320.0,
+
+	// What a follower will walk over to collect, kept as two SEPARATE lists
+	// rather than one combined list, because the choice between them is a
+	// priority decision and not a distance one - see UpdateFollowerErrands.
+	// Searching both at once is exactly what made soldiers take a
+	// defibrillator that happened to be a step nearer than a first aid kit,
+	// with nobody dead to use it on (live-reported 2026-08-10).
+	//
+	// Deliberately only the two medkit-slot items exist here at all: a soldier
+	// carries ONE weapon for its entire life (see PickWeaponForType and
+	// cf_soldier_weapon), so it must never pick up a primary, a sidearm, a
+	// throwable or an upgrade.
+	errand_medkit_classnames = [
+		"weapon_first_aid_kit",
+		"weapon_first_aid_kit_spawn"
+	],
+
+	errand_defib_pickup_classnames = [
+		"weapon_defibrillator",
+		"weapon_defibrillator_spawn"
+	],
+
+	// The same two as inventory classnames - what a *_spawn dispenses, and
+	// what GetCarriedErrandItem matches against a held item.
+	errand_slot_classnames = [
+		"weapon_first_aid_kit",
+		"weapon_defibrillator"
+	],
+
+	//-------------------------------------------------
 	// Laser sight pickup
 	//-------------------------------------------------
 	// A soldier holding a post can never walk to an upgrade box, so it would
@@ -909,6 +1172,223 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// upgrade skips the scan entirely and only re-asserts the bit, which is
 	// what makes a weapon swap or ammo refresh keep its laser.
 	laser_check_interval = 2.0,
+
+	// Getting a soldier's one weapon back when another addon takes it away -
+	// see the "Losing the weapon to another addon" section in
+	// cf_soldier/weapons.nut for what this is fixing and why it does not send
+	// the soldier walking after it.
+	//
+	// The off switch is here because this is the newest thing that touches a
+	// soldier's inventory outside spawn and defib, and because it is the part
+	// most likely to argue with a future drop/pickup addon. Off restores the
+	// pre-v1.6.8 behaviour exactly, M60 quirk included.
+	weapon_recovery = true,
+
+	// A disarmed FOLLOWER keeps the stopgap pistol and goes and finds a weapon
+	// of its own class, instead of being handed a replacement the way a
+	// stationary soldier is. This is the survivor-like half of the drop-addon
+	// compatibility: a follower is a team-2 survivor bot travelling with you,
+	// so it loses its rifle and has to re-arm itself like anybody else.
+	//
+	// Off makes a follower recover exactly like a soldier holding a post -
+	// instant replacement on release, no walking, no scavenging.
+	//
+	// Native AI does NOT do this on its own, which was worth establishing
+	// before writing an errand for it: probe-tested 2026-08-11 with recovery
+	// simply disabled for followers, and a disarmed follower led directly to
+	// its own dropped gun ignored it and kept the pistol.
+	follower_weapon_scavenge = true,
+
+	// A follower will walk this far for a weapon - far wider than
+	// errand_scan_radius, because a follower with only a pistol has lost the
+	// thing it exists for and is worth walking a long way for.
+	//
+	// 800 was the medkit figure and it was hopeless here, which the debug log
+	// settled outright (2026-08-11): led toward a map's weapon spawns, a
+	// disarmed follower reported the nearest one of its class sitting between
+	// 4000 and 4700 units away, over and over, while succeeding instantly on a
+	// weapon dropped at its feet. A weapon is a thing you walk across a room
+	// or two for; a medkit is a thing you take because it is on the way.
+	//
+	// This is only half the bound. FindErrandWeapon also refuses anything that
+	// is not within errand_weapon_owner_max_separation of the follow leader,
+	// so a wide radius means "notice the weapon you have led me to", not
+	// "abandon you and go shopping". See that function for why both are
+	// needed, and note the leash is deliberately the LARGER of the two: a
+	// follower that may walk this far must be allowed to end up that far from
+	// its leader, or the trip is cancelled partway every time.
+	//
+	// Settled at 700 on the author's judgement from watching it play, after
+	// 3000, 2000 and 1000 all read as too far in game. Set by how far a
+	// soldier SHOULD be willing to walk rather than by what the search can
+	// technically reach - whether the walk looks silly is the only measure
+	// that matters here, and it is not a question a log can answer.
+	//
+	// The consequence, stated plainly: a follower now only fetches a weapon in
+	// roughly the same room. Anything further is left where it lies until you
+	// walk it closer. That is the intent, not a shortfall.
+	//
+	// Worth knowing if this is ever revisited: 800 was the original figure and
+	// was live-reported as failing, which is what sent it to 3000. That was a
+	// misdiagnosis - the debug log later showed the refusals naming the leash
+	// to the follow leader (1200 at the time), not this radius, and raising
+	// the leash is what actually fixed it. So a small radius here is not the
+	// thing that was broken, and going back to one is safe. If it does turn
+	// out too tight, the same debug line reports the candidate's distance
+	// against this value and will say so outright.
+	//
+	// Also note this is now well below errand_weapon_owner_max_separation, so
+	// the leash no longer constrains anything in practice - it stays as the
+	// backstop that keeps the two bounds correctly ordered.
+	errand_weapon_scan_radius = 700.0,
+
+	// How long a follower stops looking after giving up on a weapon. Far
+	// shorter than errand_retry_delay, which is the medkit figure: a long
+	// blackout is right for an item a soldier merely wants, and wrong for one
+	// it cannot fight without. Ten seconds of not looking is long enough to be
+	// walked straight past another weapon of its class, live-reported
+	// 2026-08-11 as a follower ignoring rifles when led to them from a
+	// distance while succeeding instantly on one at its feet.
+	errand_weapon_retry_delay = 2.0,
+
+	// How often an UNARMED follower looks for a weapon, and how fast it
+	// retries a pickup press that did not register. Both are the item figures
+	// (errand_scan_interval 0.5, errand_use_cooldown 0.8) cut down, because
+	// what reads as sensible deliberation over a first aid kit reads as a
+	// soldier standing over a rifle doing nothing. Live-reported 2026-08-11:
+	// "he still have to think, like a few seconds 1-1.5 then he then picks it
+	// up" - which is those two figures plus the follow branch's own 0.2s tick.
+	//
+	// The retry cooldown matters most: the engine moves a pickup into the
+	// inventory on its own tick, so a press fired the instant the soldier
+	// arrives can land a fraction early and do nothing at all.
+	errand_weapon_scan_interval = 0.15,
+	errand_weapon_use_cooldown = 0.25,
+
+	// How many pickup presses a weapon errand gets before giving up on that
+	// weapon. Higher than errand_max_use_attempts because the budget and the
+	// retry cooldown only mean anything together: four presses at the item
+	// cooldown is 3.2 seconds of trying, four at errand_weapon_use_cooldown
+	// would be one second, and the engine's own pickup tick needs room to land
+	// in. This keeps the real duration roughly where it always was.
+	errand_weapon_max_use_attempts = 12,
+
+	// How wide the debug-only "what did it refuse" sweep looks. Small on
+	// purpose: the question it answers is about something standing right next
+	// to the soldier that it would not take, not about the whole level.
+	errand_weapon_reject_report_radius = 1500.0,
+
+	// How far a follower may end up from its leader for a WEAPON errand,
+	// against errand_owner_max_separation for everything else.
+	//
+	// The item figure was inherited without being re-asked and was the last of
+	// this feature's borrowed numbers to be caught (2026-08-11): the debug log
+	// showed weapons sitting well inside the search radius and outside the
+	// 1200-unit leash, over and over, including a Grenade Launcher a Special
+	// Class soldier actively wanted. Being unarmed is worth more rope than
+	// fetching a first aid kit is - but not much more, once the search itself
+	// came down to room scale. 900 keeps the ordering that matters (a leash
+	// wider than the walk, so a follower is never cancelled partway for going
+	// exactly as far as it was allowed) without being generous in absolute
+	// terms.
+	//
+	// Used in two places that must agree - the candidate filter in
+	// FindErrandWeapon and the in-progress cancel in UpdateFollowerErrands.
+	// Raising one alone would only move where the trip is abandoned.
+	errand_weapon_owner_max_separation = 900.0,
+
+	// How far above or below itself a follower will consider a weapon.
+	//
+	// Geometric distance is not nav reachability: a weapon one floor down is a
+	// couple of hundred units away in a straight line and cannot be walked to
+	// at all. Without this the follower sets off, fails, gives up, and tries
+	// again - live-reported 2026-08-11 as "sometimes it scans under the floor
+	// so it rans first".
+	//
+	// Started at 320, matching errand_defib_max_altitude, which has covered
+	// the defibrillator errand since v1.6.4 and should have been applied here
+	// when the weapon search was written. Tightened to 200 by the author:
+	// still clears a short flight of stairs, a ramp or a tabletop within one
+	// room, and refuses a storey more reliably than 320 did.
+	errand_weapon_max_altitude = 200.0,
+
+	// How far the debug-only "where is the nearest one actually" sweep looks.
+	// Deliberately a fixed distance rather than a multiple of the scan radius:
+	// it exists to answer whether a weapon was just out of reach or genuinely
+	// absent, and that question does not get bigger when the radius does.
+	errand_weapon_probe_radius = 6000.0,
+
+	// How often an unarmed follower may explain itself in the debug log. It
+	// has a reason to be doing nothing on every scan - infected in sight,
+	// somebody down, nothing in range - and at errand_scan_interval that would
+	// print twice a second for as long as it stayed unarmed.
+	errand_weapon_report_interval = 5.0,
+
+	// And this long before giving up on one. Longer than errand_move_timeout
+	// for the same reason, and it still ends: geometric distance is not nav
+	// reachability, and a weapon across a gap is close enough to select and
+	// impossible to walk to.
+	errand_weapon_move_timeout = 12.0,
+
+	// Whether the primary comes back while the soldier is still pinned, down
+	// or hanging. Off by default: taking your weapon away when you are
+	// immobilized is the entire point of the addon this compatibility exists
+	// for, and returning it instantly would make that a no-op against
+	// soldiers. The stopgap pistol is issued immediately either way, so the
+	// T-pose is fixed regardless of this setting - all this decides is whether
+	// a pinned soldier holds a sidearm or its rifle.
+	weapon_recovery_while_pinned = false,
+
+	// How long after the last frame of being pinned recovery keeps waiting.
+	//
+	// Being pinned is five separate attacker netprops, not one state, and a
+	// Special Infected passing the survivor from one hold to another goes
+	// through a frame where none of them are set - a Charger's carry clears on
+	// the slam before its pummel is set. Without this the soldier was handed
+	// its weapon back in the middle of a Charger. Long enough to cover any
+	// such handoff, short enough that a real release is not visibly delayed.
+	//
+	// Note this does NOT cover a Tank punch, which is not a pin at all - the
+	// soldier is knocked back but never held, so recovery is free to act
+	// immediately and the weapon is back before the stopgap pistol is even
+	// issued. That is the recovery policy working as written ("once the
+	// soldier is on its feet"), not a gap in this grace period.
+	weapon_recovery_pin_grace = 1.0,
+
+	// How close the dropped weapon has to be for the in-place Use handover.
+	// Same 90 as errand_use_range and for the same reason: the engine's own
+	// player_use_radius is 96. Beyond this the weapon is re-issued instead -
+	// DropItem throws it a short distance in front of the player, so this is
+	// only missed when a Charger carried the soldier away from where it fell.
+	weapon_reclaim_range = 90.0,
+
+	// How long the handover is given to land before falling back to a fresh
+	// weapon, and the gap between Use presses inside that window. The engine
+	// moves an item into inventory on its own tick, so a press is never
+	// confirmed on the tick it happens - the same reason errand_use_cooldown
+	// exists. Shorter than the errand values because the soldier is standing
+	// on the weapon rather than walking to it.
+	weapon_reclaim_window = 1.5,
+	weapon_reclaim_use_cooldown = 0.3,
+
+	// How many passes a soldier is allowed to be empty-handed before it is
+	// given the stopgap pistol. One pass of grace, because "no weapon in
+	// inventory" is also what a dry M60 looks like - the engine discards it,
+	// recovery puts it back on the next pass, and a pistol in between would be
+	// a visible sidearm flash on every belt under unlimited ammo.
+	weapon_stopgap_after_ticks = 2,
+
+	// When recovery stops insisting. It reports success on every pass while it
+	// is working, which suppresses the ammo mode's own give-up handling, so it
+	// needs an end: this many seconds of ACTIVELY trying and still ending up
+	// empty-handed, and recovery stands down so remove_on_empty is free to
+	// retire the soldier.
+	//
+	// v1.6.9: seconds, and only counted while recovery is allowed to act. It
+	// was passes, counted continuously, which the guard think's own 0.05s
+	// pinned tick rate turned into a two-second fuse on every pin - see the
+	// hold branch in RecoverMissingSoldierWeapon for what that broke.
+	weapon_recovery_give_up_time = 10.0,
 
 	// Eye-forward dot product a candidate must clear. The player must be
 	// AIMING at the soldier, not merely standing near one: the first version
@@ -969,6 +1449,39 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 	tank_chase_grace = 1.0,
 
+	// How long a stationary soldier keeps an acquired pinned-survivor attacker
+	// after it stops being traceable. A pinner spends most of the pin behind the
+	// survivor it is holding, so the trace flickers constantly; without this the
+	// engagement ended and restarted several times a second and the soldier
+	// never got past re-aiming. Long enough to ride out that flicker, short
+	// enough that a genuinely finished pin releases the bot promptly.
+	// See AcquireRescueTarget in cf_soldier/combat.nut.
+	rescue_target_grace = 1.25,
+
+	// v1.6.6: how often a stationary soldier re-asserts BOT_CMD_ATTACK on the
+	// attacker it is already engaging. v1.6.5 commanded once per target, which
+	// fixed the 20 Hz command spam that stopped soldiers firing at all, but left
+	// nothing to restore rescue priority when a horde pulls native AI off the
+	// order. Must stay comfortably longer than the bot's own acquire-settle-fire
+	// cycle or the v1.6.5 symptom comes straight back.
+	rescue_command_refresh = 1.0,
+
+	// v1.6.7: during a pinned-survivor rescue, a soldier shoots the attacker
+	// through any common infected standing in the firing lane instead of
+	// clearing the lane first.
+	//
+	// This shipped first as a Marksman-only rule, on the reasoning that only
+	// sniper rifles penetrate commons in the base game and no class should be
+	// better than the weapon it holds. Both were built and compared live on
+	// 2026-08-11 and the author chose all-class penetration: on Expert a pinned
+	// survivor is incapped long before a Rifle or Shotgun soldier can dismantle
+	// a horde, so weapon realism was costing the feature its whole point.
+	// A deliberate, tested departure from weapon behaviour - not an oversight.
+	//
+	// Set false to restore lane-clearing for every class. Only the rescue branch
+	// reads this; ordinary combat is untouched and still native AI's business.
+	rescue_penetrate_commons = true,
+
 	// v1.2.8: every class (including Special/mg, per explicit user
 	// instruction 2026-07-24 extending its own earlier "hold" - see
 	// [[finale_soldiers_machinegunner_hold]]) now has a "weapons" pool
@@ -987,6 +1500,17 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			name = "Rifle Class",
 			model = "models/survivors/soldier_rifle.mdl",
 			weapons = [ "weapon_rifle", "weapon_rifle_ak47", "weapon_rifle_desert", "weapon_rifle_sg552" ],
+			// Second-choice weapons a disarmed FOLLOWER of this class will
+			// settle for, and trade up from the moment one of the four above
+			// is within reach. Never rolled at spawn - PickWeaponForType only
+			// ever reads "weapons" - and never used by a soldier holding a
+			// post, which keeps the weapon it was issued for its whole life.
+			//
+			// Only Rifle Class needs one. The Marksman and Shotgun pools
+			// already span both weapon tiers on their own (a hunting rifle and
+			// a pump shotgun are tier-1 and both are spawn loadouts), and
+			// Special Class has no tier-1 equivalent of an M60 to settle for.
+			weapons_fallback = [ "weapon_smg", "weapon_smg_silenced", "weapon_smg_mp5" ],
 			combat_range = 3200,
 			assist_damage = 24.0,
 			assist_interval = 0.09
@@ -1037,6 +1561,18 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 			// so it correctly only applies when THIS pick is the M60, not
 			// when it's the grenade launcher.
 			weapons = [ "weapon_rifle_m60", "weapon_grenade_launcher" ],
+			// Special Class has no lesser version of what it carries, so a
+			// disarmed FOLLOWER of this class settles for rifle-class weapons
+			// instead and trades up the moment an M60 or a Grenade Launcher is
+			// within reach. Requested 2026-08-11, and it is what makes taking
+			// an M60 off a follower survivor-like rather than a special case:
+			// without a fallback list the only alternatives were handing it a
+			// free M60 or leaving it on a pistol for the chapter, because
+			// almost no map has a spare M60 lying about.
+			weapons_fallback = [
+				"weapon_rifle", "weapon_rifle_ak47", "weapon_rifle_desert", "weapon_rifle_sg552",
+				"weapon_smg", "weapon_smg_silenced", "weapon_smg_mp5"
+			],
 			combat_range = 2800,
 			assist_damage = 20.0,
 			assist_interval = 0.06
@@ -1063,6 +1599,14 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 		weapon_autoshotgun = { clip = 10, reserve = 40 },
 		weapon_shotgun_spas = { clip = 10, reserve = 40 },
 		weapon_rifle_m60 = { clip = 150, reserve = 0 },
+		// Tier-1 SMGs. Not spawn loadouts for any class - see the "weapons"
+		// pools above, which is what PickWeaponForType rolls from - but a
+		// disarmed Rifle Class follower will settle for one until it finds a
+		// real rifle (weapons_fallback), and it needs correct ammunition while
+		// it carries one.
+		weapon_smg = { clip = 50, reserve = 650 },
+		weapon_smg_silenced = { clip = 50, reserve = 650 },
+		weapon_smg_mp5 = { clip = 50, reserve = 650 },
 		// Break-action single-shot - clip is always 1, a handful of spare
 		// grenades carried in reserve.
 		weapon_grenade_launcher = { clip = 1, reserve = 6 }
@@ -1115,6 +1659,7 @@ IncludeScript( "cf_soldier/placement" );
 IncludeScript( "cf_soldier/lifecycle" );
 IncludeScript( "cf_soldier/finale" );
 IncludeScript( "cf_soldier/defib" );
+IncludeScript( "cf_soldier/errands" );
 IncludeScript( "cf_soldier/movement" );
 IncludeScript( "cf_soldier/events" );
 
@@ -1291,6 +1836,6 @@ cf_soldier_spawner.slot_ceiling = savedSettings.slot_ceiling;
 cf_soldier_spawner.slot_ceiling_source = savedSettings.slot_ceiling_source;
 cf_soldier_spawner.slot_reserve_override = savedSettings.slot_reserve;
 
-cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers Core 3.0.4 stable loaded: spawned soldiers use direct positional custom WAV voices for spawn, idle, contact, pain, death, and revival; native survivor scenes remain muted and normal survivors remain voiced. Multiplayer chat/menu commands are restricted to the local server host and configured Admin System admins; dedicated servers without Admin System deny player-issued commands while server-console CF* functions remain available. Hard return-to-post teleports wait until a thrown or falling soldier has landed and remained standing for 0.75 seconds, and mortal distance protection yields while airborne so real fall damage still applies before protection can resume after landing; spawn model conversion stays hidden, native sidearms are removed without drops, and soldier weapons disappear on death. Mortal soldiers ignore cross-floor Tanks, dodge only very close or short-range approaching same-ground Tanks, and fire real weapons while moving before returning to post. Stationary Rifle, Marksman, Shotgun, and Special Class bots fight infected. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Debug logs are " + ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" ) + " (saved); use !cfdebug on/off. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove. Aim at a soldier and press E to make it follow you - a follower is handed to native survivor AI, travels with you to the next map at the health it ended the last one on, and keeps the round alive while it can still revive you; !cffollowstop sends them all back to holding position. Soldiers take laser sights from a nearby upgrade box. A follower glows blue like a survivor bot wherever the game allows teammate outlines (never on Expert or Realism). Soldier appearance comes from a separately installed Model Pack - enable exactly one in the Add-ons list." );
+cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers Core 3.2.1 stable loaded: spawned soldiers use direct positional custom WAV voices for spawn, idle, contact, pain, death, and revival; native survivor scenes remain muted and normal survivors remain voiced. Multiplayer chat/menu commands are restricted to the local server host and configured Admin System admins; dedicated servers without Admin System deny player-issued commands while server-console CF* functions remain available. Hard return-to-post teleports wait until a thrown or falling soldier has landed and remained standing for 0.75 seconds, and mortal distance protection yields while airborne so real fall damage still applies before protection can resume after landing; spawn model conversion stays hidden, native sidearms are removed without drops, and soldier weapons disappear on death. Mortal soldiers ignore cross-floor Tanks, dodge only very close or short-range approaching same-ground Tanks, and fire real weapons while moving before returning to post. Stationary Rifle, Marksman, Shotgun, and Special Class bots fight infected. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Debug logs are " + ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" ) + " (saved); use !cfdebug on/off. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove. Aim at a soldier and press E to make it follow you - a follower is handed to native survivor AI, travels with you to the next map at the health it ended the last one on, and keeps the round alive while it can still revive you; !cffollowstop sends them all back to holding position. Soldiers take laser sights from a nearby upgrade box. A follower glows blue like a survivor bot wherever the game allows teammate outlines (never on Expert or Realism). A follower that dies and is defibrillated comes back following you again, instead of returning to the post it held before it started following. A defibrillator hold on a soldier's body mirrors the game's own progress bar, so it starts, cancels and completes exactly like reviving a real survivor. A following soldier now steps out of formation to collect a first aid kit or defibrillator it walks past, instead of only taking one it happens to touch, and uses a defibrillator it is carrying on any dead survivor - player, bot or soldier. A follower prefers a first aid kit when nobody is dead and a defibrillator when somebody is, falling back to the other only when its first choice is nowhere to be found, and trades a carried first aid kit for a defibrillator when there is a body to revive. Errands are cancelled by any fight and never apply to a soldier holding a post. A follower that gets separated from you and stops making progress with nothing to fight - shut out by a saferoom door, stuck on geometry - is brought to your side after 8 seconds. A soldier holding a post that sees a survivor pinned now commits to that attacker until the pin ends and lets its own aim do the work, instead of re-deciding several times a second and firing nothing, and shoots through a wall of common infected to reach that attacker rather than giving up on the rescue and shoots that attacker straight through any commons standing in the firing lane. A soldier that has its weapon taken away by another addon - the drop-on-immobilization mods that disarm a survivor whenever a Special Infected pins them - is handed a pistol immediately so it is never left standing unarmed in a T-pose, and takes its own weapon back off the ground once it is on its feet again, or is issued a fresh one carrying the same ammunition when the dropped one is out of reach. A FOLLOWING soldier instead keeps the pistol and goes and finds a weapon of its own class - any rifle, any sniper, any shotgun, an M60 or a Grenade Launcher - taking it off the floor or out of a weapon spawner and keeping it for good, and a Rifle Class follower will settle for an SMG until a real rifle is within reach. A follower now stays on the survivor team for the whole finale escape - it keeps its name, its outline and its native AI, and it boards the rescue vehicle with you instead of going quiet the moment the vehicle is announced; only the soldiers holding a post are taken off the boarding roster early, and only on a map whose boarding volume this addon cannot identify. Soldier appearance comes from a separately installed Model Pack - enable exactly one in the Add-ons list." );
 
 
