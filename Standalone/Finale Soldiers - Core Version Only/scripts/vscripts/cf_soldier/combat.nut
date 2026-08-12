@@ -7,7 +7,7 @@
 // model that produces a dodge destination and the fire-while-moving burst.
 //
 // Targeting is deliberately NOT a separate module (plan §4): FindChasingTank
-// and EvaluateHazardThreat are edited together with AimSoldierAtTarget and
+// and EvaluateHazardThreat are edited together with AcquireRescueTarget and
 // FireExpertAssist, so splitting them would just spread one concern.
 //
 // Reads the hazard_* and tank_* tuning fields from the controller and the
@@ -91,8 +91,28 @@ cf_soldier_spawner.GetTargetAimPoints <- function( target )
 	return points;
 }
 
-cf_soldier_spawner.TraceVisibleAimPoint <- function( observer, target, aimPoint )
+// A blocked shot is not automatically a lost cause. Common infected are
+// bodies a soldier can shoot its way through in about a second; geometry,
+// a Witch, and a survivor are not. v1.6.6 - a Witch is deliberately NOT
+// shootable here: opening fire on one to clear a firing lane starts a much
+// worse fight than the pin it was trying to end.
+cf_soldier_spawner.IsShootableBlocker <- function( entity )
 {
+	if ( entity == null || !entity.IsValid() )
+		return false;
+
+	return entity.GetClassname() == "infected" && entity.GetHealth() > 0;
+}
+
+// Traces one aim point and reports the outcome in full: the world point when
+// the shot is clear, and otherwise WHAT stopped it. Returns
+// { point, blocker, blockerPoint, targetPoint } - point is null on a blocked
+// trace, blocker is set only for something worth shooting to clear the lane,
+// and targetPoint is the point on the target this trace was aiming for, kept
+// so a penetrating weapon can still fire at it through the blocker.
+cf_soldier_spawner.TraceAimPoint <- function( observer, target, aimPoint )
+{
+	local result = { point = null, blocker = null, blockerPoint = null, targetPoint = aimPoint };
 	local trace =
 	{
 		start = observer.EyePosition(),
@@ -102,36 +122,85 @@ cf_soldier_spawner.TraceVisibleAimPoint <- function( observer, target, aimPoint 
 	};
 
 	if ( !TraceLine( trace ) )
-		return null;
+		return result;
 
 	if ( !( "hit" in trace ) || !trace.hit )
-		return aimPoint;
+	{
+		result.point = aimPoint;
+		return result;
+	}
 
 	// The previous combat build treated every hit as an obstruction. A
 	// correct shot trace normally hits the target itself, which is visible.
 	if ( ( "enthit" in trace ) && trace.enthit == target )
-		return ( "pos" in trace ) ? trace.pos : aimPoint;
+	{
+		result.point = ( "pos" in trace ) ? trace.pos : aimPoint;
+		return result;
+	}
 
 	if ( ( "fraction" in trace ) && trace.fraction >= 0.995 )
-		return aimPoint;
+	{
+		result.point = aimPoint;
+		return result;
+	}
 
-	return null;
+	if ( ( "enthit" in trace ) && cf_soldier_spawner.IsShootableBlocker( trace.enthit ) )
+	{
+		result.blocker = trace.enthit;
+		result.blockerPoint = ( "pos" in trace ) ? trace.pos : null;
+	}
+
+	return result;
 }
 
-cf_soldier_spawner.GetVisibleAimPoint <- function( observer, target )
+cf_soldier_spawner.TraceVisibleAimPoint <- function( observer, target, aimPoint )
 {
+	return cf_soldier_spawner.TraceAimPoint( observer, target, aimPoint ).point;
+}
+
+// Full firing solution for one target: a clear aim point if there is one,
+// otherwise the common infected standing in the way and where the shot would
+// hit it. A clear shot at ANY of the target's aim points wins outright - the
+// blocker is only reported when every point is blocked.
+cf_soldier_spawner.GetAimSolution <- function( observer, target )
+{
+	local solution = { point = null, blocker = null, blockerPoint = null, targetPoint = null };
 	if ( observer == null || !observer.IsValid() || !cf_soldier_spawner.IsValidEnemyTarget( target ) )
-		return null;
+		return solution;
 
 	local points = cf_soldier_spawner.GetTargetAimPoints( target );
 	foreach ( point in points )
 	{
-		local visiblePoint = cf_soldier_spawner.TraceVisibleAimPoint( observer, target, point );
-		if ( visiblePoint != null )
-			return visiblePoint;
+		local traced = cf_soldier_spawner.TraceAimPoint( observer, target, point );
+		if ( traced.point != null )
+		{
+			solution.point = traced.point;
+			solution.blocker = null;
+			solution.blockerPoint = null;
+			solution.targetPoint = traced.point;
+			return solution;
+		}
+
+		// Keep the first blocker found. The aim points are ordered head-first,
+		// so this is the body standing in front of the most valuable shot.
+		if ( solution.blocker == null && traced.blocker != null && traced.blockerPoint != null )
+		{
+			solution.blocker = traced.blocker;
+			solution.blockerPoint = traced.blockerPoint;
+			solution.targetPoint = traced.targetPoint;
+		}
 	}
 
-	return null;
+	return solution;
+}
+
+// Unchanged meaning: a point only when the shot is genuinely clear. Tank
+// chase acquisition and IsTargetVisible both depend on that strictness, so
+// they are deliberately NOT given the blocker-aware behavior - a Tank behind
+// a crowd is not a Tank this soldier needs to dodge yet.
+cf_soldier_spawner.GetVisibleAimPoint <- function( observer, target )
+{
+	return cf_soldier_spawner.GetAimSolution( observer, target ).point;
 }
 
 cf_soldier_spawner.IsTargetVisible <- function( observer, target )
@@ -600,18 +669,28 @@ cf_soldier_spawner.AddNearestCandidate <- function( candidates, target, distance
 		candidates.remove( limit );
 }
 
-cf_soldier_spawner.FindFirstVisibleCandidate <- function( observer, candidates )
+// Returns { entity, solution } for the best attacker this soldier can act on,
+// candidates being nearest-first. A clear shot always wins; an attacker walled
+// off by common infected is taken only when nothing better exists, because
+// shooting the wall is slower than shooting the pinner.
+cf_soldier_spawner.FindFirstEngageableCandidate <- function( observer, candidates )
 {
+	local blocked = null;
+
 	foreach ( candidate in candidates )
 	{
-		if ( cf_soldier_spawner.IsTargetVisible( observer, candidate.entity ) )
-			return candidate.entity;
+		local solution = cf_soldier_spawner.GetAimSolution( observer, candidate.entity );
+		if ( solution.point != null )
+			return { entity = candidate.entity, solution = solution };
+
+		if ( blocked == null && solution.blocker != null )
+			blocked = { entity = candidate.entity, solution = solution };
 	}
 
-	return null;
+	return blocked;
 }
 
-cf_soldier_spawner.FindVisiblePinnedThreat <- function( observer, maxRange = 5000 )
+cf_soldier_spawner.FindPinnedRescueTarget <- function( observer, maxRange = 5000 )
 {
 	local origin = observer.GetOrigin();
 	local maxRangeSqr = maxRange * maxRange;
@@ -631,17 +710,89 @@ cf_soldier_spawner.FindVisiblePinnedThreat <- function( observer, maxRange = 500
 			cf_soldier_spawner.AddNearestCandidate( candidates, attacker, distanceSqr, 8 );
 	}
 
-	return cf_soldier_spawner.FindFirstVisibleCandidate( observer, candidates );
+	return cf_soldier_spawner.FindFirstEngageableCandidate( observer, candidates );
 }
 
-cf_soldier_spawner.AimSoldierAtTarget <- function( soldier, target, urgent = false, aimPoint = null )
+// Latched wrapper around FindPinnedRescueTarget. Live-reported 2026-08-11: a
+// stationary soldier with a pinned survivor in plain sight sweeps left and
+// right without firing until the survivor goes down.
+//
+// Root cause is not target selection quality, it is target CHURN. A pinner is
+// mostly behind the survivor it is holding, so GetVisibleAimPoint flickers
+// between a visible point and null from tick to tick as both bodies animate.
+// The rescue branch re-picked from scratch every 0.05s, so one occluded tick
+// dropped the target entirely, issued BOT_CMD_RESET, and the next tick issued
+// BOT_CMD_ATTACK again. A commanded bot restarts its acquire-settle-fire cycle
+// on every new command, so at 20 Hz it never reached the fire step - it only
+// ever re-aimed. That is the observed "undecided" sweep.
+//
+// Same shape of fix, and the same tuning idea, as FindChasingTank's own chase
+// latch: hold the acquired attacker for rescue_target_grace so ordinary
+// occlusion cannot end the engagement.
+//
+// v1.6.6, live-reported 2026-08-11: with a horde up, or after a Boomer pulls a
+// crowd onto the pinned survivor, the rescue "sometimes has trouble". A wall of
+// common infected between soldier and pinner blocked every aim point, so the
+// engagement was not merely unshootable for a tick - it ended. The latch ran
+// out, BOT_CMD_RESET fired, and the pin stopped being a priority at exactly the
+// moment it mattered most. Blocked-by-commons is now a first-class outcome:
+// the engagement is held, and the caller shoots the body in the way.
+//
+// Returns { entity, aimPoint, blocker, blockerPoint }:
+//   aimPoint    - clear shot at the attacker, or null
+//   blocker     - the common infected standing in the firing lane, or null
+//   blockerPoint- where the shot lands on that blocker
+// All three can be null on a tick the attacker is behind real geometry; the
+// engagement still holds until the latch expires.
+cf_soldier_spawner.AcquireRescueTarget <- function( observer, scope, now )
 {
-	if ( soldier == null || !soldier.IsValid() || !cf_soldier_spawner.IsValidEnemyTarget( target ) )
-		return;
+	local latched = ( "cf_soldier_rescue_target" in scope ) ? scope.cf_soldier_rescue_target : null;
+	local latchUntil = ( "cf_soldier_rescue_until" in scope ) ? scope.cf_soldier_rescue_until : 0.0;
 
-	if ( aimPoint == null )
-		aimPoint = cf_soldier_spawner.GetVisibleAimPoint( soldier, target );
-	if ( aimPoint == null )
+	// Prefer the latched attacker while it is still a live threat, so a second
+	// pinned survivor elsewhere cannot steal aim mid-engagement.
+	if ( latched != null && cf_soldier_spawner.IsValidEnemyTarget( latched ) && now < latchUntil )
+	{
+		local solution = cf_soldier_spawner.GetAimSolution( observer, latched );
+		// A shootable wall counts as live contact, same as a clear shot - the
+		// soldier is working on the problem either way.
+		if ( solution.point != null || solution.blocker != null )
+			scope.cf_soldier_rescue_until <- now + cf_soldier_spawner.rescue_target_grace;
+		return { entity = latched, aimPoint = solution.point, blocker = solution.blocker,
+			blockerPoint = solution.blockerPoint, targetPoint = solution.targetPoint };
+	}
+
+	local found = cf_soldier_spawner.FindPinnedRescueTarget( observer, 5000 );
+	if ( found == null )
+	{
+		scope.cf_soldier_rescue_target <- null;
+		scope.cf_soldier_rescue_until <- 0.0;
+		return null;
+	}
+
+	scope.cf_soldier_rescue_target <- found.entity;
+	scope.cf_soldier_rescue_until <- now + cf_soldier_spawner.rescue_target_grace;
+	return { entity = found.entity, aimPoint = found.solution.point,
+		blocker = found.solution.blocker, blockerPoint = found.solution.blockerPoint,
+		targetPoint = found.solution.targetPoint };
+}
+
+// AimSoldierAtTarget lived here until v1.6.5. It was the combat-aim entry
+// point - snap this soldier's eyes at an enemy every tick - and its only
+// remaining caller was the pinned-survivor rescue branch, where it was half
+// the cause of the reported left/right sweeping: script aim and native bot aim
+// pulling the same head in two directions while a BOT_CMD_ATTACK was also in
+// effect. Deleted rather than left unused, because "aim the soldier at an
+// enemy from script" is now a mistake by construction: whenever a soldier is
+// commanded onto a target, native AI owns the eyes. SnapSoldierAimToPoint
+// below is the surviving, non-combat half and is unchanged.
+
+// Turns the soldier's eyes toward a world point by at most maxStep degrees on
+// each axis this tick. Used by the errand layer to face a
+// survivor_death_model, which is not an enemy at all.
+cf_soldier_spawner.SnapSoldierAimToPoint <- function( soldier, aimPoint, maxStep )
+{
+	if ( soldier == null || !soldier.IsValid() || aimPoint == null )
 		return;
 
 	local direction = aimPoint - soldier.EyePosition();
@@ -652,7 +803,6 @@ cf_soldier_spawner.AimSoldierAtTarget <- function( soldier, target, urgent = fal
 	local desiredPitch = -atan2( direction.z, flatLength ) * 57.2957795;
 	local desiredYaw = atan2( direction.y, direction.x ) * 57.2957795;
 	local currentAngles = soldier.EyeAngles();
-	local maxStep = urgent ? 180.0 : 90.0;
 	local pitchDelta = cf_soldier_spawner.NormalizeAngleDelta( desiredPitch - currentAngles.x );
 	local yawDelta = cf_soldier_spawner.NormalizeAngleDelta( desiredYaw - currentAngles.y );
 
@@ -721,6 +871,14 @@ cf_soldier_spawner.FireExpertAssist <- function( soldier, target, config, scope,
 	// (which no longer exists on those three classes' configs at all).
 	local weaponName = ( "cf_soldier_weapon" in scope ) ? scope.cf_soldier_weapon : cf_soldier_spawner.PickWeaponForType( null, config );
 	local weapon = cf_soldier_spawner.FindSoldierWeapon( soldier, weaponName );
+	// Fall back to whatever is actually in the soldier's hands. FindSoldierWeapon
+	// matches on classname, so a server-side addon that hands a soldier a
+	// different gun (a shop/buy menu, an admin give) used to silently disable
+	// assist fire outright - the branch simply returned and the pinned survivor
+	// went down with a soldier watching. A live weapon with ammo is enough here:
+	// the assist is aimed hitscan damage, it does not depend on which model.
+	if ( weapon == null || !weapon.IsValid() )
+		weapon = soldier.GetActiveWeapon();
 	if ( weapon == null || !weapon.IsValid() )
 		return;
 	if ( cf_soldier_spawner.IsWeaponReloading( soldier, weapon ) )
