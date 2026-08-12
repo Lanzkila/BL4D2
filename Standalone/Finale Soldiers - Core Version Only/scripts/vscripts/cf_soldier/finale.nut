@@ -73,7 +73,7 @@ cf_soldier_spawner.FindRescueTrigger <- function()
 	if ( targetName != null )
 		return Entities.FindByName( null, targetName );
 
-	local candidate = null;
+	local candidates = [];
 	for ( local trigger; trigger = Entities.FindByClassname( trigger, "trigger_multiple" ); )
 	{
 		try
@@ -81,15 +81,80 @@ cf_soldier_spawner.FindRescueTrigger <- function()
 			if ( NetProps.GetPropInt( trigger, "m_iEntireTeam" ) != 2 || NetProps.GetPropInt( trigger, "m_bAllowIncapTouch" ) != 0 )
 				continue;
 
-			if ( candidate != null )
-				return null;
-
-			candidate = trigger;
+			candidates.append( trigger );
 		}
 		catch ( error ) {}
 	}
 
-	return candidate;
+	if ( candidates.len() == 1 )
+		return candidates[0];
+	if ( candidates.len() == 0 )
+		return null;
+
+	// v1.7.0. More than one entire-team volume matched, which used to end the
+	// search outright ("can't tell which one is the rescue - assume none").
+	// That is the common shape of a CUSTOM finale, not a rare one: a campaign
+	// re-uses the same whole-team gate pattern for an elevator, a scan room, a
+	// door, and the escape itself. Two real examples, both read out of the
+	// map's own compiled entity lump:
+	//
+	//   quarantine (Necro Virus Facility) - "scan room trigger multiple" plus
+	//     an unnamed volume at the outro that fires the map's outro relay.
+	//   ec05_quarry (Energy Crisis) - "trigger_elevator" plus
+	//     "stadium_exit_right_escape_trigger", the actual boarding volume.
+	//
+	// A targetname is the one piece of evidence available that separates the
+	// escape from the scenery, so ambiguity now falls through to a name test
+	// before giving up. It only decides between candidates that ALREADY passed
+	// the entire-team/incap test, and still returns null unless exactly one of
+	// them is named like an escape - a wrong pick here would make the boarding
+	// watch wait on a volume the survivors never enter, so a guess is worse
+	// than no answer.
+	local named = [];
+	foreach ( trigger in candidates )
+	{
+		local name = cf_soldier_spawner.GetProgressionEntityName( trigger );
+		if ( name == "" )
+			continue;
+
+		foreach ( keyword in [ "escape", "rescue", "boarding", "chopper", "heli", "extract" ] )
+		{
+			if ( name.find( keyword ) != null )
+			{
+				named.append( trigger );
+				break;
+			}
+		}
+	}
+
+	// The boarding watch calls this every 0.25s, so both outcomes are logged
+	// only when the answer actually changes - otherwise a map with no
+	// identifiable volume writes four identical lines a second for the whole
+	// escape and buries everything else in the log.
+	if ( named.len() == 1 )
+	{
+		cf_soldier_spawner.LogRescueTriggerResult( "picked \""
+			+ cf_soldier_spawner.GetProgressionEntityName( named[0] ) + "\" out of "
+			+ candidates.len() + " entire-team volumes." );
+		return named[0];
+	}
+
+	cf_soldier_spawner.LogRescueTriggerResult( candidates.len()
+		+ " entire-team volumes matched and " + named.len()
+		+ " are named like an escape - no single boarding volume can be identified on this map." );
+	return null;
+}
+
+// See FindRescueTrigger's own comment - a per-result de-duplicating log, not a
+// general throttle: a genuine change of answer still prints immediately.
+cf_soldier_spawner.LogRescueTriggerResult <- function( message )
+{
+	if ( ( "rescue_trigger_last_log" in cf_soldier_spawner )
+		&& cf_soldier_spawner.rescue_trigger_last_log == message )
+		return;
+
+	cf_soldier_spawner.rescue_trigger_last_log <- message;
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] rescue trigger: " + message );
 }
 
 // Point-in-box test against the trigger's world-space bounds, padded
@@ -244,9 +309,19 @@ cf_soldier_spawner.ResetProgressionBypass <- function()
 	cf_soldier_spawner.progression_scan_next = 0.0;
 	cf_soldier_spawner.progression_hook_scan_next = 0.0;
 	cf_soldier_spawner.progression_finale_started = false;
+	cf_soldier_spawner.progression_finale_started_by_use = false;
 	cf_soldier_spawner.progression_vehicle_ready = false;
+	cf_soldier_spawner.progression_vehicle_leaving = false;
+	// v1.7.0: a new map gets to report its own trigger search once, rather than
+	// inheriting the previous map's de-duplication key.
+	cf_soldier_spawner.rescue_trigger_last_log <- "";
 }
 
+// v1.7.0-exp1 dropped the mortal_mode test here and in ArmProgressionBypass,
+// reasoning that a follower is on team 2 whatever the !cfmortal toggle says and
+// so was the one soldier the bypass refused to help. **That was exactly
+// backwards and it destroyed the followers it meant to protect** - see
+// ApplyProgressionBypassTeamNow for the full account. -exp2 restores the test.
 cf_soldier_spawner.IsProgressionBypassActive <- function()
 {
 	return cf_soldier_spawner.mortal_mode
@@ -256,6 +331,38 @@ cf_soldier_spawner.IsProgressionBypassActive <- function()
 // Apply the temporary team-4 state immediately instead of waiting for each
 // soldier's next guard tick. The per-soldier cf_soldier_mortal flag is NOT
 // changed, so normal team 2 vulnerability returns automatically afterward.
+//
+// v1.7.0-exp2: A FOLLOWER IS NEVER TOUCHED BY THE PROGRESSION BYPASS. This is
+// the rule -exp1 was missing, and getting it wrong is what the author reported
+// as "now it's buggy, keeps converting them! you destroyed the following
+// soldiers."
+//
+// What -exp1 did: it dropped the mortal_mode gate on the bypass so that a
+// follower - which is forced mortal/team 2 whatever the !cfmortal toggle says -
+// would be covered by it. With Mortal Soldiers OFF, which is the author's own
+// setting, that turned a system that had been completely inert into one running
+// against the followers, and moving a follower to team 4 costs it precisely the
+// name and AI this whole version exists to keep. It was self-defeating.
+//
+// The captured log shows it never even lapsed. Two reasons alternated at the
+// poll rate on `quarantine`, before the finale had started:
+//
+//   progression bypass active: real survivor near finale radio ...
+//   progression bypass active: all real survivors inside entire-team trigger ...
+//   progression bypass active: real survivor near finale radio ...
+//   ... 86 times
+//
+// and because the continuous-arm ceiling keyed its clock on the reason STRING,
+// two alternating reasons reset that clock on every single poll and the 3-second
+// cap could never engage. Followers sat on team 4 permanently. That ceiling is
+// fixed in ArmProgressionBypass as well, but the ceiling was only ever the
+// backstop - the rule below is the actual answer.
+//
+// And the rule is the same one the boarding watch already follows: the bypass
+// exists for a soldier that CANNOT satisfy a whole-team volume, because
+// MakeStationary locks it to its post. A follower can - native survivor AI walks
+// it in with the team, and if it falls behind, the left-behind recovery brings it
+// to the player. It never needed this, so it never gets it.
 cf_soldier_spawner.ApplyProgressionBypassTeamNow <- function()
 {
 	for ( local soldier; soldier = Entities.FindByClassname( soldier, "player" ); )
@@ -269,6 +376,9 @@ cf_soldier_spawner.ApplyProgressionBypassTeamNow <- function()
 		if ( !( "cf_soldier_bot" in scope ) )
 			continue;
 		if ( !( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] ) )
+			continue;
+		// v1.7.0-exp2, the rule this function's comment is about.
+		if ( ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"] )
 			continue;
 
 		// Preserve the existing safety behavior: team-changing a downed soldier
@@ -284,6 +394,7 @@ cf_soldier_spawner.ApplyProgressionBypassTeamNow <- function()
 
 cf_soldier_spawner.ArmProgressionBypass <- function( reason, duration )
 {
+	// v1.7.0-exp2: mortal_mode restored - see IsProgressionBypassActive.
 	if ( !cf_soldier_spawner.mortal_mode || !cf_soldier_spawner.HasLiveMortalSoldiers() )
 		return false;
 
@@ -304,6 +415,27 @@ cf_soldier_spawner.ArmProgressionBypass <- function( reason, duration )
 	// it could ever reach 3 seconds - the cap never actually engaged for
 	// that specific reason, exactly the one seen repeating indefinitely
 	// in a live console.log.
+	//
+	// v1.7.0-exp2 removed the `reason != previous` half of this test, so that
+	// two alternating reasons could no longer reset the clock every poll and
+	// hold the window open forever. **v1.7.0-exp3 PUTS IT BACK.** The removal
+	// was correct in the abstract and wrong in practice, and the trade it made
+	// is the wrong way round:
+	//
+	//   - what an unbounded window costs: a player lingering by a used radio
+	//     keeps a soldier holding a post immortal for as long as they stand
+	//     there. Cosmetic, and the shipped behaviour for months.
+	//   - what a working ceiling cost: The Parish bridge (c5m5), live-reported
+	//     2026-08-12 - "it converts back and now can't progress because it is
+	//     still mortal all the way." A blocked campaign.
+	//
+	// The reason the ceiling looked necessary in -exp2 was the 86-line runaway
+	// on `quarantine`, and that runaway was only DAMAGING because -exp1 had put
+	// followers inside the bypass. With followers excluded (see
+	// ApplyProgressionBypassTeamNow) an unbounded window can only ever reach a
+	// soldier holding a post, which is exactly the pre-1.7.0 situation. The
+	// follower exclusion is the real fix; this ceiling was a second, unrequested
+	// change riding along with it, and it broke a map.
 	if ( cf_soldier_spawner.progression_bypass_reason != reason
 		|| ( !wasActive && ( now - cf_soldier_spawner.progression_bypass_until ) > cf_soldier_spawner.progression_bypass_max_continuous ) )
 		cf_soldier_spawner.progression_bypass_reason_since = now;
@@ -418,8 +550,48 @@ cf_soldier_spawner.HandleProgressionUseEvent <- function( params, isActualUse )
 
 	// Once the finale has already started, using its radio/props should not
 	// make the soldiers immortal during the actual holdout fight.
+	//
+	// v1.7.0-exp4. That early-out used to be unconditional, and it turned one
+	// refused button press into a permanently unstartable finale. Live-reported
+	// 2026-08-12 on The Parish bridge: "I spawned the mortal soldier inside the
+	// safehouse and it says wait for the survivors to trigger the lowering
+	// bridge."
+	//
+	// The trap is that the latch below cannot tell a use that STARTED the finale
+	// from a use the map REFUSED. A team-2 mortal soldier standing in the start
+	// safe room is an unaccounted-for survivor, so trigger_finale answers "Wait
+	// for the other survivors" - and the +use still fires as a game event, so the
+	// latch sets anyway. From that moment the soldier is stranded: this early-out
+	// blocks every retry from arming, and the radio-proximity pre-arm is disabled
+	// too (it is gated on !progression_finale_started in UpdateProgressionBypass).
+	// Nothing can ever move that soldier off team 2 again, so the answer is "wait
+	// for the other survivors" forever. Nothing about the addon looks broken from
+	// the outside; the soldier simply never converts again.
+	//
+	// So a real +use on a trigger_finale, while the only evidence the finale ever
+	// started is an earlier +use of the same kind, is now read as what it plainly
+	// is - the player trying again because the first attempt did nothing. The
+	// latch is dropped, the pre-arm comes back, and this press gets its window.
+	//
+	// Narrow on purpose. It requires an ACTUAL press (an aim-hint cannot do it),
+	// and it will not touch a latch backed by real evidence: the native
+	// finale_start event clears progression_finale_started_by_use, and a ready
+	// rescue vehicle is proof on its own. That keeps the c5m5 flood this latch was
+	// written for suppressed for the case that actually mattered - a player
+	// standing near a spent radio during the holdout, doing nothing.
 	if ( cf_soldier_spawner.progression_finale_started && classname.tolower() == "trigger_finale" )
-		return;
+	{
+		local latchIsOnlyAnEarlierPress = cf_soldier_spawner.progression_finale_started_by_use
+			&& !cf_soldier_spawner.progression_vehicle_ready;
+		if ( !isActualUse || !latchIsOnlyAnEarlierPress )
+			return;
+
+		cf_soldier_spawner.progression_finale_started = false;
+		cf_soldier_spawner.progression_finale_started_by_use = false;
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] progression: trigger_finale used AGAIN with no sign the finale ever started"
+			+ " - the earlier press was refused (a mortal soldier in the safe room reads as a survivor who has not arrived)."
+			+ " Dropping the finale-started latch and re-enabling the radio pre-arm so this press can convert the soldiers." );
+	}
 
 	local label = isActualUse ? "survivor used " : "survivor targeted ";
 	cf_soldier_spawner.ArmProgressionBypass(
@@ -444,9 +616,16 @@ cf_soldier_spawner.HandleProgressionUseEvent <- function( params, isActualUse )
 	// only the post-trigger perpetual re-arm is. Deliberately keyed on a
 	// real +use (isActualUse), not the mere aim-hint use_target, so
 	// merely looking at the radio can't prematurely disable the pre-arm.
+	//
+	// v1.7.0-exp4 records HOW the latch was set. A +use is only ever a guess that
+	// the finale started - the map may have refused the press outright - so it is
+	// marked provisional here and the block above is allowed to withdraw it on the
+	// next press. A latch from the native finale_start event is real evidence and
+	// clears this flag, making it permanent.
 	if ( isActualUse && classname.tolower() == "trigger_finale" )
 	{
 		cf_soldier_spawner.progression_finale_started = true;
+		cf_soldier_spawner.progression_finale_started_by_use = true;
 		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] progression: trigger_finale used - latching finale-started (native finale_start may not fire on gauntlet finales); radio-proximity pre-arm now disabled." );
 	}
 }
@@ -498,6 +677,12 @@ cf_soldier_spawner.HasEligibleMortalSoldierOutsideTrigger <- function( trigger )
 			continue;
 		if ( !( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] ) )
 			continue;
+		// v1.7.0-exp2: a follower standing outside the volume is not a reason to
+		// arm anything - the bypass would skip it anyway (see
+		// ApplyProgressionBypassTeamNow), so counting it here only opened a
+		// window that could not do any work and flooded the log doing it.
+		if ( ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"] )
+			continue;
 		if ( soldier.IsIncapacitated() || cf_soldier_spawner.GetPinnedAttacker( soldier ) != null )
 			continue;
 
@@ -540,6 +725,15 @@ cf_soldier_spawner.FindBlockingEntireTeamTrigger <- function()
 {
 	// Finale rescue boarding already has its own safer permanent conversion
 	// path in cf_autospawn. Never compete with it once the vehicle is ready.
+	//
+	// v1.7.0-exp1 deleted this early-out so that an entire-team gate met during
+	// a gauntlet escape would still be handled for the followers it had just
+	// stopped converting. -exp2 puts it back, because followers are no longer
+	// eligible for the bypass at all (see ApplyProgressionBypassTeamNow) and
+	// posted soldiers are already permanently converted by the time the vehicle
+	// is ready - so with followers out of scope there is nothing left for it to
+	// do here except add risk and log noise. A follower that ends up outside the
+	// outro volume is walked in by native AI, exactly as it boards the rescue.
 	if ( cf_soldier_spawner.progression_vehicle_ready )
 		return null;
 
@@ -634,6 +828,8 @@ cf_soldier_spawner.HookProgressionEntireTeamTriggers <- function()
 			{
 				try
 				{
+					// Restored in v1.7.0-exp2 alongside its twin in
+					// FindBlockingEntireTeamTrigger - read that comment.
 					if ( cf_soldier_spawner.progression_vehicle_ready )
 						return;
 					if ( !cf_soldier_spawner.AreAllRealSurvivorsInsideProgressionTrigger( self ) )
@@ -660,6 +856,7 @@ cf_soldier_spawner.HookProgressionEntireTeamTriggers <- function()
 // runs only once per 0.1 seconds regardless of soldier count.
 cf_soldier_spawner.UpdateProgressionBypass <- function()
 {
+	// v1.7.0-exp2: restored, exactly as it was before -exp1 moved it.
 	if ( !cf_soldier_spawner.mortal_mode )
 	{
 		cf_soldier_spawner.progression_bypass_until = 0.0;
@@ -719,7 +916,11 @@ cf_soldier_spawner.UpdateProgressionBypass <- function()
 // True while at least one alive mortal soldier exists anywhere - the
 // entity-scope scan (not just spawned[]) for the usual script-reload
 // reason: restarts wipe spawned[] but not real player entities.
-cf_soldier_spawner.HasLiveMortalSoldiers <- function()
+// excludeFollowers (v1.7.0) narrows it to soldiers HOLDING A POST - the ones the
+// boarding watch still has to convert by force on a map whose rescue volume it
+// cannot identify. Kept as an argument on this function rather than a second
+// near-identical scan, since every caller wants the same walk.
+cf_soldier_spawner.HasLiveMortalSoldiers <- function( excludeFollowers = false )
 {
 	for ( local player; player = Entities.FindByClassname( player, "player" ); )
 	{
@@ -730,6 +931,8 @@ cf_soldier_spawner.HasLiveMortalSoldiers <- function()
 		if ( !( "cf_soldier_bot" in scope ) )
 			continue;
 		if ( !( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] ) )
+			continue;
+		if ( excludeFollowers && ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"] )
 			continue;
 		if ( !IsPlayerABot( player ) || player.IsDead() )
 			continue;
@@ -890,12 +1093,28 @@ cf_soldier_spawner.NearestRealSurvivorDistanceSqr <- function( soldier )
 // engine-level player entities - a mortal soldier that predates a restart
 // can be standing on the map, alive, team 2, with zero tracking in
 // spawned[]. Scanning spawned[] alone would silently miss it here.
-cf_soldier_spawner.ConvertLiveMortalSoldiers <- function( reason )
+// v1.7.0 adds includeFollowers, defaulting to the old all-inclusive behavior.
+// Passing false converts only the soldiers HOLDING A POST, which is the whole
+// point of the distinction: MakeStationary locks a posted soldier to its spot,
+// so it can never walk into a boarding volume and has to be taken off the
+// roster by force. A FOLLOWER has none of that - it is a team-2 survivor bot
+// running native AI, and native AI drives it into the rescue vehicle by itself.
+//
+// Live-reported 2026-08-12 against "Necro Virus Facility" (map quarantine),
+// with the same shape confirmed by source against "Energy Crisis" (ec05_quarry)
+// - both are maps where FindRescueTrigger cannot single out a boarding volume,
+// so the watch's immediate fallback converted the entire squad at vehicle-ready
+// and the reporter watched their followers go quiet mid-run: no name (the
+// nameplate and health bar are team-2 HUD elements), no follow AI, no orders
+// obeyed, recoverable only by toggling hold and follow again. That is precisely
+// this conversion landing on a soldier that never needed it.
+cf_soldier_spawner.ConvertLiveMortalSoldiers <- function( reason, includeFollowers = true )
 {
-	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] converting live mortal soldiers back to immortal team 4 (" + reason + ")." );
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] converting live mortal soldiers back to immortal team 4 (" + reason + ")"
+		+ ( includeFollowers ? "." : " - followers excluded, they board on their own." ) );
 	local convertedCount = 0;
 
-	local ConvertMortalSoldier = function( soldier )
+	local ConvertMortalSoldier = function( soldier, convertFollowers )
 	{
 		if ( !IsPlayerABot( soldier ) )
 			return false;
@@ -911,9 +1130,30 @@ cf_soldier_spawner.ConvertLiveMortalSoldiers <- function( reason )
 		// (guard-think team re-assert, CleanupSoldier, repeat runs of this
 		// scan) treat it as a plain immortal soldier from here on.
 		local scope = soldier.GetScriptScope();
+		local following = ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"];
+		if ( following && !convertFollowers )
+		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG]   mortal soldier entIndex=" + soldier.GetEntityIndex()
+				+ " is following - left on team 2 with its name and native AI intact; it can reach the rescue on its own." );
+			return false;
+		}
+
 		scope["cf_soldier_mortal"] <- false;
 		NetProps.SetPropInt( soldier, "m_iTeamNum", 4 );
 		NetProps.SetPropInt( soldier, "m_iInitialTeamNum", 4 );
+
+		// v1.7.0. A team write on its own does not change which AI a bot is
+		// running - ToggleSoldierFollow's own comment spells that out, and it is
+		// why the follow handover is team-then-RESET rather than a team write
+		// alone. Converting a follower without the reset left it on team 4 while
+		// still running survivor-follow AI: no nameplate, no leader it is allowed
+		// to follow, nothing to fall back on. The reset makes it re-read team 4
+		// and hold where it stands like any other immortal soldier, which is at
+		// least a soldier that fights. Only issued for a follower - a posted
+		// soldier is already running the team-4 holdout AI this would re-select.
+		if ( following )
+			CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
+
 		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG]   converted mortal soldier entIndex=" + soldier.GetEntityIndex()
 			+ " to team 4 - off the boarding roster, keeps fighting until the normal sweep." );
 		return true;
@@ -928,7 +1168,7 @@ cf_soldier_spawner.ConvertLiveMortalSoldiers <- function( reason )
 		if ( !( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] ) )
 			continue;
 
-		if ( ConvertMortalSoldier( soldier ) )
+		if ( ConvertMortalSoldier( soldier, includeFollowers ) )
 			convertedCount++;
 	}
 
@@ -948,7 +1188,7 @@ cf_soldier_spawner.ConvertLiveMortalSoldiers <- function( reason )
 		if ( !( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] ) )
 			continue;
 
-		if ( ConvertMortalSoldier( player ) )
+		if ( ConvertMortalSoldier( player, includeFollowers ) )
 			convertedCount++;
 	}
 
