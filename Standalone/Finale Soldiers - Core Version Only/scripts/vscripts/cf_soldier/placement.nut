@@ -212,31 +212,48 @@ cf_soldier_spawner.NeedsCrouchAt <- function( origin )
 // returned untouched rather than guessing any further down.
 cf_soldier_spawner.SnapDefibRevivalToGround <- function( origin )
 {
-	// Range history: 56 -> 200 -> 512 units, each widened after live-test
-	// evidence showed the previous range wasn't enough (console.log
-	// SLIDEDEBUG captures, 2026-07-23 - one real revival was observed
-	// ~95 units above true ground, 56 units only partially corrected
-	// it). Settled on 512 to exactly match GetForwardSpawnOrigin's own
-	// downward trace range below - that function verifies a fresh,
-	// unconfirmed spawn point (owner position + 120 units forward) the
-	// exact same way, and has never been reported as landing on a wrong
-	// surface for a normal admin spawn. This starts from an
-	// ALREADY-REAL revival position (not a guessed one), so matching
-	// that already-proven range here carries no more risk than it
-	// already carries there - it's the same trace this codebase
-	// already trusts, just applied to a second spawn scenario.
+	// Range history: 56 -> 200 -> 512 -> 128 units. The widening to 512 was
+	// justified by matching GetForwardSpawnOrigin's range, on the reasoning
+	// that this starts from an already-real revival position rather than a
+	// guessed one and so carried no extra risk. Live-reported 2026-08-08:
+	// it does. A defibbed soldier was landing "at least 300-500 units" from
+	// its own body, and sometimes next to the reviver instead.
+	//
+	// Two separate faults, both fixed here.
+	//
+	// 1. `"pos" in groundTrace` was never a hit test. The comment on
+	//    TraceStoppedOnSomething directly below this function spells this
+	//    out - TraceLine fills `pos` with the trace's END POINT whether or
+	//    not anything was hit, so a corpse lying over a gap, a stairwell, or
+	//    a railing edge with no floor inside the trace range returned
+	//    `origin - 512` and the revival was teleported the full range
+	//    straight down. That is exactly the class of bug this same file
+	//    already fixed once for the crosshair spawn (soldiers created
+	//    hanging in the sky, 2026-07-27); this call site was simply never
+	//    updated to use the real test.
+	//
+	// 2. Even on a genuine hit, 512 units is not a correction, it is a
+	//    relocation. The evidence that motivated widening past 56 was a
+	//    revival ~95 units above true ground, so 128 covers the real case
+	//    with margin. Anything further down is a DIFFERENT surface - the
+	//    floor below a walkway, the ground under a bridge - and the corpse's
+	//    own position is the better answer.
 	local groundTrace =
 	{
 		start = origin + Vector( 0, 0, 8 ),
-		end = origin - Vector( 0, 0, 512 ),
+		end = origin - Vector( 0, 0, 128 ),
 		mask = 16387
 	};
 	TraceLine( groundTrace );
 
-	if ( "pos" in groundTrace )
-		return groundTrace.pos + Vector( 0, 0, cf_soldier_spawner.floor_offset );
+	if ( !cf_soldier_spawner.TraceStoppedOnSomething( groundTrace ) )
+	{
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] defib revival ground snap found no floor within 128 units of "
+			+ origin + " - leaving the revival where the body actually is." );
+		return origin;
+	}
 
-	return origin;
+	return groundTrace.pos + Vector( 0, 0, cf_soldier_spawner.floor_offset );
 }
 
 // Did this trace actually stop on something, or did it run its full
@@ -286,6 +303,76 @@ cf_soldier_spawner.TraceStoppedOnSomething <- function( trace )
 // floor WAS found, just the wrong one, above the aim point. A small
 // headroom keeps the trace below whatever was actually aimed at while
 // still absorbing a point resting a unit or two inside the floor.
+// v1.5.29. Where a CARRIED-OVER follower comes back, as distinct from where a
+// manually spawned one goes.
+//
+// The restore used GetForwardSpawnOrigin, the crosshair placement. That is
+// right for !cfrifle, which is a deliberate "put one there" - it was made to
+// follow the crosshair on purpose in v1.3.8. It is wrong for a squad returning
+// on its own: nobody is aiming to place anything, so whatever the player
+// happened to be looking at when the queue fired is where the soldier appeared.
+// Live-reported 2026-08-08: leave the saferoom before the queue finishes and
+// the remaining soldiers materialise wherever you were pointing, at range.
+//
+// A returning follower should simply turn up next to you. Candidates are tried
+// BEHIND the player first, then to either side, then in front - behind is
+// usually the open ground already walked through, and is the least likely to
+// put a body in the way of where the player is going.
+//
+// Each candidate must be on real ground and reachable in a straight line from
+// the player, so a soldier cannot be placed through a wall or inside scenery.
+// If none qualify - a tight corner, a lift, a doorway - the player's own
+// position is used, which is always valid: the two overlap for a moment and the
+// engine pushes them apart, which is far better than a body in the geometry.
+cf_soldier_spawner.GetCarryoverSpawnOrigin <- function( owner )
+{
+	local ownerOrigin = owner.GetOrigin();
+
+	// Flattened, so a player looking at the floor or the sky still gets a
+	// sensible ring of candidates around them rather than one pushed into the
+	// ground or the ceiling.
+	local forward = owner.EyeAngles().Forward();
+	local flat = Vector( forward.x, forward.y, 0 );
+	if ( flat.Length() < 0.01 )
+		flat = Vector( 1, 0, 0 );
+	flat.Norm();
+	local side = Vector( -flat.y, flat.x, 0 );
+
+	local distance = cf_soldier_spawner.carryover_spawn_distance;
+	local candidates = [
+		ownerOrigin - flat * distance,
+		ownerOrigin + side * distance,
+		ownerOrigin - side * distance,
+		ownerOrigin + flat * distance
+	];
+
+	foreach ( candidate in candidates )
+	{
+		local grounded = cf_soldier_spawner.GroundSpawnPoint( candidate, 128 );
+		if ( grounded == null )
+			continue;
+
+		// Chest height on both ends: a straight line at floor level would clip
+		// every kerb and step, and reject perfectly good ground.
+		local reachTrace =
+		{
+			start = ownerOrigin + Vector( 0, 0, 40 ),
+			end = grounded + Vector( 0, 0, 40 ),
+			mask = 1174421507, // TRACE_MASK_SHOT
+			ignore = owner
+		};
+		TraceLine( reachTrace );
+		if ( cf_soldier_spawner.TraceStoppedOnSomething( reachTrace ) )
+			continue; // something solid in between - almost certainly a wall
+
+		return grounded;
+	}
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: no clear spot around the player for a returning"
+		+ " follower - placing it on the player's own position and letting the engine separate them." );
+	return ownerOrigin;
+}
+
 cf_soldier_spawner.GroundSpawnPoint <- function( point, searchDown, headroom = 96 )
 {
 	local groundTrace =
