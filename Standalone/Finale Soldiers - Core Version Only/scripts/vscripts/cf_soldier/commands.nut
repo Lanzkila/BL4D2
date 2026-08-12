@@ -64,6 +64,12 @@ cf_soldier_spawner.IsSpawnerChatCommand <- function( text )
 	case "/cfremove":
 	case "!cfammo":
 	case "/cfammo":
+	// v1.5.25: this allow-list gates the dispatch switch in events.nut - a
+	// command missing from here is silently dropped before it is ever reached,
+	// with no error and no output, which is exactly how the first build of
+	// !cfreclaim behaved. Any new command needs an entry in BOTH places.
+	case "!cfreclaim":
+	case "/cfreclaim":
 	case "!cfmortal":
 	case "/cfmortal":
 	case "!cfdebug":
