@@ -4,18 +4,18 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `12-08-2026 18:40`
+### 🕒 LAST UPDATE: `12-08-2026 23:23`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_autospawn.nut` (76K) — _12/08/2026 23:23_
 - 🔩 `Standalone/Crazy Special/Jockey/scripts/vscripts/crazyjockeys.nut` (124K) — _12/08/2026 18:40_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/minigun.nut` (4.0K) — _12/08/2026 18:10_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/scavenge.nut` (4.0K) — _12/08/2026 18:05_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/witch.nut` (4.0K) — _12/08/2026 17:58_
-- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/density.nut` (4.0K) — _12/08/2026 17:51_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
