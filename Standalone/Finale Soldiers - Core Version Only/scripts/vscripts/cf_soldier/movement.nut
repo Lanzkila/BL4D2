@@ -103,6 +103,125 @@ cf_soldier_spawner.UpdateReturnTeleportReadiness <- function( soldier, scope, no
 		>= cf_soldier_spawner.return_teleport_settle_time;
 }
 
+// A follower that has stopped getting anywhere is brought to its leader.
+//
+// Live-reported 2026-08-10: arriving at a safehouse, one soldier of a squad
+// regularly stays outside and will not come in until the player opens the door
+// for it. Left 4 Bots 2 is configured here to close the saferoom door behind
+// the team (close_saferoom_door = 1, behind_range 400) and its accounting does
+// not know our soldiers exist, so a follower still on its way in gets shut out
+// - but the door is only the case that was noticed. The real gap is more
+// general: a STATIONARY soldier has had stall detection and a teleport home
+// since v1.2.x, and a follower has never had any recovery at all. It is handed
+// to native survivor AI and left alone, which is right almost always and
+// leaves nothing whatsoever to rescue it when native pathing cannot finish the
+// job - a closed door, a lift, a drop it will not take, a nav seam.
+//
+// Deliberately mechanism-agnostic. Rather than detect doors and open them,
+// which would mean fighting another addon's deliberate behaviour and would
+// only cover the one symptom, this notices "separated from the leader and
+// getting no closer" and fixes it the way the walk-back machine already fixes
+// a stuck stationary soldier.
+//
+// Four gates, all required, so an ordinary lagging follower is never yanked:
+//
+//   1. genuinely separated - inside follow_stuck_distance it is just walking
+//   2. no real progress toward the leader for follow_stuck_time
+//   3. nothing visible to fight; a follower holding a chokepoint is doing its
+//      job, so any visible threat resets the timer rather than counting toward
+//      it. This is what keeps a firefight from ever triggering a teleport.
+//   4. grounded and settled, the same UpdateReturnTeleportReadiness gate hard
+//      return teleports already use, so a thrown or falling soldier is never
+//      caught mid-air
+//
+// Arrives beside the leader via GetCarryoverSpawnOrigin - the placement a
+// returning squad already uses, which tries behind the player first and checks
+// real ground and a clear line before accepting a spot.
+cf_soldier_spawner.UpdateFollowerStuckRecovery <- function( soldier, scope, now, owner, canTeleport )
+{
+	if ( !cf_soldier_spawner.follower_stuck_recovery || soldier == null || !soldier.IsValid()
+		|| scope == null || owner == null || !owner.IsValid() )
+		return;
+
+	// v1.7.1. Once the rescue vehicle has physically left, the leader is no longer
+	// standing anywhere a soldier can usefully be brought to. This recovery walks a
+	// left-behind follower to a spot beside its owner, and with the owner aboard a
+	// departing chopper that spot is in mid-air - so the soldier teleports up next
+	// to you and immediately falls out of the sky. Live-observed on Energy Crisis,
+	// firing twice AFTER finale_win:
+	//
+	//   UpdateFollowerStuckRecovery: entIndex=8 made no progress toward its leader
+	//   for 8s at 3997 units - bringing it in to (vector : (-6183.43 ...
+	//
+	// Purely cosmetic - the finale completes either way - but there is nothing this
+	// can accomplish after the vehicle is gone, so it simply stops. Deliberately
+	// keyed on vehicle_LEAVING and not on progression_vehicle_ready: a gauntlet
+	// finale announces the vehicle ready at the start of the run, and switching the
+	// recovery off for a whole gauntlet would strand a follower shut out by a door
+	// for the entire escape - exactly the case this feature exists for.
+	if ( cf_soldier_spawner.progression_vehicle_leaving )
+		return;
+
+	if ( !( "cf_soldier_follow_stuck_since" in scope ) )
+	{
+		scope["cf_soldier_follow_stuck_since"] <- 0.0;
+		scope["cf_soldier_follow_stuck_distSqr"] <- -1.0;
+	}
+
+	local distSqr = ( soldier.GetOrigin() - owner.GetOrigin() ).LengthSqr();
+	local stuckDistance = cf_soldier_spawner.follow_stuck_distance;
+
+	// An errand owns the soldier's movement on purpose and has its own timeout,
+	// so it is left to finish or expire rather than being second-guessed here.
+	local onErrand = ( "cf_soldier_errand_type" in scope ) && scope["cf_soldier_errand_type"] != null;
+
+	if ( onErrand || distSqr < stuckDistance * stuckDistance
+		|| NetProps.GetPropInt( soldier, "m_hasVisibleThreats" ) )
+	{
+		scope["cf_soldier_follow_stuck_since"] <- 0.0;
+		scope["cf_soldier_follow_stuck_distSqr"] <- distSqr;
+		return;
+	}
+
+	// Closing on the leader by any meaningful amount counts as progress and
+	// restarts the clock. Same margin the walk-back stall detector uses.
+	local margin = cf_soldier_spawner.walkback_progress_margin * cf_soldier_spawner.walkback_progress_margin;
+	local previous = scope["cf_soldier_follow_stuck_distSqr"];
+	if ( previous < 0 || distSqr < previous - margin )
+	{
+		scope["cf_soldier_follow_stuck_since"] <- now;
+		scope["cf_soldier_follow_stuck_distSqr"] <- distSqr;
+		return;
+	}
+
+	if ( scope["cf_soldier_follow_stuck_since"] <= 0.0 )
+	{
+		scope["cf_soldier_follow_stuck_since"] <- now;
+		return;
+	}
+
+	if ( ( now - scope["cf_soldier_follow_stuck_since"] ) < cf_soldier_spawner.follow_stuck_time )
+		return;
+
+	if ( !canTeleport )
+		return;
+
+	local destination = cf_soldier_spawner.GetCarryoverSpawnOrigin( owner );
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] UpdateFollowerStuckRecovery: entIndex=" + soldier.GetEntityIndex()
+		+ " made no progress toward its leader for " + cf_soldier_spawner.follow_stuck_time
+		+ "s at " + sqrt( distSqr ).tointeger() + " units - bringing it in to " + destination + "." );
+
+	soldier.SetOrigin( destination );
+	NetProps.SetPropVector( soldier, "m_vecAbsVelocity", Vector() );
+	soldier.SetVelocity( Vector( 0, 0, 0 ) );
+	// Native survivor AI has to re-read the world from the new position, the
+	// same handover ToggleSoldierFollow performs when a follow starts.
+	CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
+
+	scope["cf_soldier_follow_stuck_since"] <- 0.0;
+	scope["cf_soldier_follow_stuck_distSqr"] <- -1.0;
+}
+
 // Guards the soldier's marked spawn spot instead of freezing it solid.
 // Cold Front's own soldier_rifle/sniper/mg NPCs (cf_l4d1_bot_script.nut,
 // the actual map's source for these same models) do NO manual
@@ -187,6 +306,12 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 	scope["cf_soldier_hold_origin"] <- holdOrigin;
 	scope["cf_soldier_hold_angles"] <- player.GetAngles();
 	scope["cf_soldier_had_rescue_target"] <- false;
+	// Pinned-survivor rescue latch (v1.6.5) - see AcquireRescueTarget and the
+	// rescue branch in CFSoldierGuardThink.
+	scope["cf_soldier_rescue_target"] <- null;
+	scope["cf_soldier_rescue_until"] <- 0.0;
+	scope["cf_soldier_rescue_commanded"] <- null;
+	scope["cf_soldier_rescue_command_time"] <- 0.0;
 	scope["cf_soldier_return_last_distSqr"] <- -1.0;
 	scope["cf_soldier_return_stall_ticks"] <- 0;
 	scope["cf_soldier_return_teleport_ready_since"] <- 0.0;
@@ -222,14 +347,47 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 	scope["cf_soldier_walkin_patient"] <- patientStallTimeout;
 	scope["CFSoldierGuardThink"] <- function()
 	{
+		// v1.6.10-exp3: SPECTATOR outranks every other exit here, including the
+		// human check below - that one calls CancelSoldierErrand, which issues a
+		// bot command, and a benched body must not be commanded either. See the
+		// full account on DisownRoundCarriedSoldier.
+		if ( NetProps.GetPropInt( self, "m_iTeamNum" ) == 1 )
+		{
+			cf_soldier_spawner.DisownRoundCarriedSoldier( self );
+			return -1;
+		}
+
 		// A mortal soldier can be taken over by a human. Detach immediately:
 		// none of the stationary movement/state machinery may touch a player.
 		if ( !IsPlayerABot( self ) )
 		{
 			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] Soldier bot was taken over by a human - detaching guard think." );
+			// Before anything else: an errand can be holding a forced attack
+			// input down, and this is the last tick that will ever run on this
+			// entity. Leaving it set would hand a real player a character that
+			// fires by itself.
+			cf_soldier_spawner.CancelSoldierErrand( self, this );
 			AddThinkToEnt( self, null );
 			return -1;
 		}
+
+		// v1.6.10: no round is running as far as this addon knows, which between
+		// a round_end and the next round_start_post_nav means the engine is
+		// taking this body through the scoreboard and into the next round.
+		// Touch NOTHING until then.
+		//
+		// In versus that window is the whole scoreboard, two script reloads and
+		// the restart - none of which reloads the map, so this soldier is a live
+		// connected player the entire time and this think keeps running on it.
+		// What it used to do during that window was fight the engine: the team
+		// re-assert further down wrote m_iTeamNum back to 2 every 0.25s while
+		// the engine was moving the same body to SPECTATOR, and the errand,
+		// glow, ammo and command paths all kept issuing orders to a bot the
+		// engine had already taken back. A slow idle tick keeps the think
+		// installed - so it resumes by itself when the next round starts on the
+		// same map - without the entity being written to at all.
+		if ( !cf_soldier_spawner.round_active )
+			return 1.0;
 
 		// Silence only this soldier's native survivor scenes. Re-registering
 		// also restores its g_rr rule after a response-scope rebuild.
@@ -491,7 +649,13 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 			// revived, regardless of still being far away.
 			if ( this.cf_soldier_mortal_pending )
 			{
-				local nearestSqr = cf_soldier_spawner.NearestRealSurvivorDistanceSqr( self );
+				// v1.5.28: a follower resolves straight to mortal, skipping the
+				// distance test - see the follower exemption further down. This
+				// is the same soldier coming back up from an incapacitation, and
+				// it would otherwise be handed a suspension the moment it stood
+				// up simply for being behind the team.
+				local followingNow = ( "cf_soldier_following" in this ) && this.cf_soldier_following;
+				local nearestSqr = followingNow ? null : cf_soldier_spawner.NearestRealSurvivorDistanceSqr( self );
 				local suspendSqr = cf_soldier_spawner.mortal_distance_suspend * cf_soldier_spawner.mortal_distance_suspend;
 				if ( nearestSqr != null && nearestSqr > suspendSqr )
 				{
@@ -538,9 +702,14 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		// once EVERYONE including the squad is down the round resolves
 		// normally.
 		//
-		// This does not endanger a finale: ConvertLiveMortalSoldiers still
-		// takes every mortal soldier, followers included, off the boarding
-		// roster when the rescue vehicle arrives.
+		// This does not endanger a finale. v1.7.0 changed how, so the old
+		// sentence here ("ConvertLiveMortalSoldiers takes every mortal soldier,
+		// followers included, off the boarding roster when the rescue vehicle
+		// arrives") no longer describes what happens: a follower now stays on
+		// team 2 through the escape and boards under native AI like the survivor
+		// bot it is. What keeps the finale unblockable is the layered set behind
+		// it - the reversible entire-team progression bypass, the wipe branch,
+		// the boarding watch's own all-aboard conversion, and its stall net.
 		if ( ( "cf_soldier_mortal" in this ) && this.cf_soldier_mortal && !self.IsIncapacitated()
 			&& !following
 			&& cf_soldier_spawner.AreAllRealSurvivorsDownOrDead() )
@@ -607,7 +776,31 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 				+ " airborne while distance-suspended - restored mortal team 2 until grounded and settled." );
 		}
 
-		if ( !self.IsIncapacitated() && !isPinned && eligibleForDistanceDodge )
+		// v1.5.28: a FOLLOWER is never distance-suspended, and any suspension it
+		// is carrying is undone here.
+		//
+		// The dodge below exists for a stationary soldier holding a post far
+		// from the team: team 4 stops the engine trying to catch it up to the
+		// group. A follower is the opposite case - it has been handed to native
+		// survivor AI precisely so it travels with you, and being caught up is
+		// what it is supposed to do. Suspending one turns it immortal for
+		// exactly as long as it is lagging behind, which is when it is most
+		// likely to be fighting something. Live-reported 2026-08-08: "when you
+		// get so far away it becomes immortal, still using the stationary
+		// soldiers' behaviour."
+		//
+		// ToggleSoldierFollow already clears the flag when follow starts, so
+		// this catches the other order: a soldier suspended while holding, then
+		// told to follow, or one that somehow acquires the flag afterwards.
+		if ( following && ( "cf_soldier_distance_suspended" in this ) && this.cf_soldier_distance_suspended )
+		{
+			this.cf_soldier_mortal <- true;
+			this.cf_soldier_distance_suspended <- false;
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CFSoldierGuardThink: entIndex=" + self.GetEntityIndex()
+				+ " is following - cleared its distance suspension and restored mortal team 2." );
+		}
+
+		if ( !following && !self.IsIncapacitated() && !isPinned && eligibleForDistanceDodge )
 		{
 			local nearestSqr = cf_soldier_spawner.NearestRealSurvivorDistanceSqr( self );
 			if ( nearestSqr != null )
@@ -642,9 +835,14 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		// same calculation restores team 2 automatically. Never team-change a
 		// downed or actively pinned soldier (same safety rule as the existing
 		// mortal toggle and distance-suspend paths).
+		// v1.7.0-exp2 adds the !following term, the second half of the rule on
+		// ApplyProgressionBypassTeamNow: the immediate writer there skips
+		// followers, and without the same test here the guard think would put
+		// back on its next tick exactly what that function refused to do. A
+		// follower's team must depend on nothing but its own follow state.
 		cf_soldier_spawner.UpdateProgressionBypass();
 		local progressionBypass = cf_soldier_spawner.IsProgressionBypassActive()
-			&& !self.IsIncapacitated() && !isPinned;
+			&& !following && !self.IsIncapacitated() && !isPinned;
 		local desiredTeam = ( ( "cf_soldier_mortal" in this ) && this.cf_soldier_mortal && !progressionBypass ) ? 2 : 4;
 		if ( NetProps.GetPropInt( self, "m_iTeamNum" ) != desiredTeam )
 		{
@@ -669,11 +867,18 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		if ( isPinned )
 		{
 			cf_soldier_spawner.CancelHazardCommands( self, this );
+			cf_soldier_spawner.CancelSoldierErrand( self, this );
 			if ( this.cf_soldier_had_rescue_target )
 			{
 				CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = self } );
 				this.cf_soldier_had_rescue_target = false;
 			}
+			// Drop the rescue latch too, or this soldier resumes commanding a
+			// stale attacker the moment its own pin ends.
+			this.cf_soldier_rescue_target <- null;
+			this.cf_soldier_rescue_until <- 0.0;
+			this.cf_soldier_rescue_commanded <- null;
+			this.cf_soldier_rescue_command_time <- 0.0;
 			this.cf_soldier_return_last_distSqr = -1.0;
 			this.cf_soldier_return_stall_ticks = 0;
 			return 0.05;
@@ -682,6 +887,7 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		if ( self.IsIncapacitated() )
 		{
 			cf_soldier_spawner.CancelHazardCommands( self, this );
+			cf_soldier_spawner.CancelSoldierErrand( self, this );
 			this.cf_soldier_return_last_distSqr = -1.0;
 			this.cf_soldier_return_stall_ticks = 0;
 			return 0.1;
@@ -711,25 +917,90 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 			// A visible Hunter, Smoker, Jockey, or Charger currently pinning any
 			// survivor is the one thing native AI won't prioritize on its own -
 			// force it, same as before. Everything else is left to native AI.
-			local rescueTarget = cf_soldier_spawner.FindVisiblePinnedThreat( self, 5000 );
-			if ( rescueTarget != null )
+			//
+			// v1.6.5, live-reported 2026-08-11 ("aiming left and right, not
+			// shooting... until the survivor gets incapped"). Three per-tick
+			// behaviours here were fighting each other and each other's target:
+			//
+			//   1. the target was re-picked from scratch every 0.05s with no
+			//      latch, so one occluded trace behind the held survivor ended
+			//      the engagement (see AcquireRescueTarget)
+			//   2. BOT_CMD_ATTACK was re-issued every tick, and a commanded bot
+			//      restarts its acquire-settle-fire cycle on each new command,
+			//      so it never got far enough to actually fire
+			//   3. SnapEyeAngles ran every tick on top of that, so script aim
+			//      and native aim pulled the same head in two directions
+			//
+			// Fixed the way the Tank path already was (HandleHazardBehavior's
+			// own comment): latch the target, command the bot ONCE per target,
+			// and let native AI own the eyes from there. Expert assist damage
+			// stays - that is the part that closes a pin quickly, and it needs
+			// only a traceable aim point, not control of the soldier's head.
+			local rescue = cf_soldier_spawner.AcquireRescueTarget( self, this, now );
+			if ( rescue != null )
 			{
-				local aimPoint = cf_soldier_spawner.GetVisibleAimPoint( self, rescueTarget );
-				if ( aimPoint != null )
+				// v1.6.6: re-assert on a slow beat as well as on a target change.
+				// v1.6.5 commanded once per target and never again, which is
+				// correct for a lone SI but leaves nothing to restore rescue
+				// priority if native AI drops the order under horde pressure -
+				// live-reported as "trouble rescuing when a horde is coming".
+				// rescue_command_refresh is deliberately far longer than the
+				// bot's own acquire-settle-fire cycle, so re-asserting cannot
+				// bring back the 20 Hz command spam that caused the v1.6.5 sweep.
+				local commanded = ( "cf_soldier_rescue_commanded" in this ) ? this.cf_soldier_rescue_commanded : null;
+				local commandedAt = ( "cf_soldier_rescue_command_time" in this ) ? this.cf_soldier_rescue_command_time : 0.0;
+				if ( commanded != rescue.entity
+					|| ( now - commandedAt ) >= cf_soldier_spawner.rescue_command_refresh )
 				{
-					cf_soldier_spawner.AimSoldierAtTarget( self, rescueTarget, true, aimPoint );
-					CommandABot( { cmd = DirectorScript.BOT_CMD_ATTACK, target = rescueTarget, bot = self } );
-					cf_soldier_spawner.FireExpertAssist( self, rescueTarget, combatConfig, this, aimPoint, true );
-					this.cf_soldier_had_rescue_target = true;
-					this.cf_soldier_return_last_distSqr = -1.0;
-					this.cf_soldier_return_stall_ticks = 0;
-					return 0.05;
+					CommandABot( { cmd = DirectorScript.BOT_CMD_ATTACK, target = rescue.entity, bot = self } );
+					this.cf_soldier_rescue_commanded <- rescue.entity;
+					this.cf_soldier_rescue_command_time <- now;
 				}
+
+				// A clear shot goes to the attacker. Otherwise the assist goes
+				// into whatever common infected is standing in the firing lane,
+				// so the soldier opens the lane instead of standing there with
+				// no legal target - which is what a real player does. Both null
+				// means real geometry is in the way: keep the engagement, skip
+				// this tick's shot.
+				if ( rescue.aimPoint != null )
+				{
+					cf_soldier_spawner.FireExpertAssist( self, rescue.entity, combatConfig, this, rescue.aimPoint, true );
+				}
+				else if ( rescue.blocker != null && rescue.blockerPoint != null )
+				{
+					// v1.6.7: shoot the attacker through the wall rather than
+					// dismantling the wall first. Live-reported 2026-08-11: with a horde
+					// up, soldiers had to kill every common between them and the pinner
+					// before the rescue could land, which on Expert is longer than a
+					// pinned survivor has.
+					//
+					// A Marksman-only version of this was built first, since only sniper
+					// rifles penetrate commons in the base game. Both were played and the
+					// author picked all-class penetration outright - see
+					// rescue_penetrate_commons for the reasoning and the off switch.
+					local penetrates = ( "rescue_penetrate_commons" in cf_soldier_spawner )
+						&& cf_soldier_spawner.rescue_penetrate_commons;
+					if ( penetrates && rescue.targetPoint != null )
+						cf_soldier_spawner.FireExpertAssist( self, rescue.entity, combatConfig, this, rescue.targetPoint, true );
+					else
+						cf_soldier_spawner.FireExpertAssist( self, rescue.blocker, combatConfig, this, rescue.blockerPoint, true );
+				}
+
+				this.cf_soldier_had_rescue_target = true;
+				this.cf_soldier_return_last_distSqr = -1.0;
+				this.cf_soldier_return_stall_ticks = 0;
+				return 0.05;
 			}
 			else if ( this.cf_soldier_had_rescue_target )
 			{
+				// Only reached once the latch has fully expired, so a released
+				// or killed pinner hands control back cleanly instead of the old
+				// RESET/ATTACK flapping every other tick.
 				CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = self } );
 				this.cf_soldier_had_rescue_target = false;
+				this.cf_soldier_rescue_commanded <- null;
+				this.cf_soldier_rescue_command_time <- 0.0;
 			}
 		}
 
@@ -769,6 +1040,7 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 			{
 				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CFSoldierGuardThink: entIndex=" + self.GetEntityIndex()
 					+ " lost its follow owner (died or left the server) - auto-releasing." );
+				cf_soldier_spawner.CancelSoldierErrand( self, this );
 				cf_soldier_spawner.ToggleSoldierFollow( self, null );
 				// Falls through to the normal atPost/walk-back logic below
 				// this same tick - cf_soldier_hold_origin was just set to
@@ -816,6 +1088,45 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 				// thing. With several, a follower may drift toward a different
 				// survivor - inherent to using native flocking, and the accepted
 				// trade for behavior this good.
+				//
+				// The single, deliberate exception to HANDS OFF: errands. A
+				// follower will step out of formation to take a first aid kit
+				// or a defibrillator it is walking past, and to use a
+				// defibrillator it is carrying on a dead survivor. Native AI
+				// does neither - it only picks an item up when it happens to
+				// touch it, which is the whole reported problem - and Left 4
+				// Bots 2, which does both, cannot reach our soldiers because
+				// this think function occupies the one think slot they have.
+				// See cf_soldier/errands.nut.
+				//
+				// Wrapped because an uncaught error in a think function kills
+				// that think permanently, and this one owns everything else a
+				// soldier does. The errand layer is the newest and least
+				// proven part of it, so it is the only part allowed to fail
+				// without taking the soldier down with it: report it, switch
+				// the feature off for the rest of the session, and carry on.
+				// Nothing else in the follow branch can rescue a soldier that
+				// native pathing has left behind - see this function's own
+				// header comment. Runs before errands so a stuck soldier is
+				// brought in rather than sent shopping from wherever it is
+				// wedged.
+				if ( "UpdateFollowerStuckRecovery" in cf_soldier_spawner )
+					cf_soldier_spawner.UpdateFollowerStuckRecovery( self, this, now, followOwner, canTeleportHome );
+
+				if ( ( "UpdateFollowerErrands" in cf_soldier_spawner )
+					&& cf_soldier_spawner.follower_errands )
+				{
+					try
+					{
+						cf_soldier_spawner.UpdateFollowerErrands( self, this, now, followOwner );
+					}
+					catch ( error )
+					{
+						cf_soldier_spawner.follower_errands = false;
+						printl( "[CF Finale Soldiers] Follower errands disabled for the rest of this session after an error: " + error );
+						cf_soldier_spawner.CancelSoldierErrand( self, this );
+					}
+				}
 				return 0.2;
 			}
 		}
@@ -1051,6 +1362,7 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner )
 		// attack input. Both have to go before native AI can be handed the
 		// wheel, or the leftovers fight it.
 		cf_soldier_spawner.CancelHazardCommands( soldier, scope );
+		cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
 
 		// Hand the soldier over to native survivor AI, exactly the way Cold
 		// Front's own follower NPC does it in cf_npc_script.nut's
@@ -1090,6 +1402,11 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner )
 		cf_soldier_spawner.RefreshCarryoverRecord();
 		return;
 	}
+
+	// Errands are a follower-only behavior, so a soldier going back to its post
+	// takes no half-finished one with it - the move order and any forced attack
+	// input have to be released before the team/reset handover below.
+	cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
 
 	scope["cf_soldier_following"] <- false;
 	scope["cf_soldier_hold_origin"] <- soldier.GetOrigin();
