@@ -110,6 +110,12 @@ if ( !( "cf_autospawn" in getroottable() ) )
 	finale_spawned = false,
 	finale_despawn_pending = false,
 	finale_mortal_watch_active = false,
+
+	// v1.7.0 boarding-watch state: the last-resort net described on
+	// UpdateFinaleFollowerStall.
+	finale_stall_samples = null,
+	finale_stall_since = 0.0,
+
 	FINALE_CLUSTER_TOLERANCE = 1500,
 
 	// Exact per-map finale-side detection, for random-pick finales where the
@@ -1223,9 +1229,91 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		if ( cf_autospawn.finale_mortal_watch_active )
 			return;
 
+		cf_autospawn.finale_stall_samples = null;
+		cf_autospawn.finale_stall_since = 0.0;
 		cf_autospawn.finale_mortal_watch_active = true;
 		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] boarding watch started - mortal soldiers stay damageable until the real survivors board." );
 		cf_autospawn.MortalBoardingWatchThink();
+	},
+
+	// v1.7.0 last-resort net, and the price of letting followers stay on team 2
+	// through an escape this addon cannot see the shape of.
+	//
+	// The failure it guards against is narrow but unrecoverable: on a map with
+	// no identifiable boarding volume and no entire-team gate at the escape,
+	// the engine's own departure check is "every survivor inside the rescue
+	// vehicle", a follower counts as one of those survivors, and if that
+	// follower physically cannot get there - stuck on geometry, shut behind
+	// something, dead-ended by a nav gap - nothing else in this addon would
+	// ever notice and the campaign would never end.
+	//
+	// A timer from vehicle-ready is the obvious net and is wrong: a gauntlet
+	// finale declares the vehicle ready at the START of the run (Necro Virus
+	// Facility fires FinaleEscapeVehicleReadyForSurvivors 3.1 seconds after the
+	// scan-room button), so any timeout short enough to be useful would fire
+	// mid-gauntlet and reintroduce the exact bug this version removes.
+	//
+	// What actually distinguishes "waiting in the chopper" from "still playing"
+	// is that the real survivors have STOPPED MOVING. A team fighting for its
+	// life moves constantly, even standing its ground; a team sitting in a
+	// rescue vehicle waiting on a straggler does not move at all. So the clock
+	// only runs while no conscious real survivor has drifted more than
+	// finale_follower_stall_move from where this pass first sampled them, and
+	// any real movement anywhere resets it. Deliberately does NOT re-sample
+	// while stalled - slow drift has to accumulate against the original
+	// position rather than being forgiven a little at a time.
+	//
+	// Returns true exactly once the stall has held for
+	// finale_follower_stall_convert seconds.
+	function UpdateFinaleFollowerStall()
+	{
+		local now = Time();
+		local samples = {};
+		local moved = false;
+		local anyConscious = false;
+
+		for ( local player; player = Entities.FindByClassname( player, "player" ); )
+		{
+			if ( !cf_soldier_spawner.IsRealProgressionSurvivor( player ) )
+				continue;
+
+			anyConscious = true;
+			local id = player.GetPlayerUserId();
+			local origin = player.GetOrigin();
+			samples[id] <- origin;
+
+			if ( cf_autospawn.finale_stall_samples == null
+				|| !( id in cf_autospawn.finale_stall_samples ) )
+			{
+				moved = true;
+				continue;
+			}
+
+			local driftSqr = ( origin - cf_autospawn.finale_stall_samples[id] ).LengthSqr();
+			if ( driftSqr > cf_soldier_spawner.finale_follower_stall_move * cf_soldier_spawner.finale_follower_stall_move )
+				moved = true;
+		}
+
+		// Nobody conscious to measure. That is a wipe, which the caller has its
+		// own branch for - never let it read as a stall.
+		if ( !anyConscious )
+			moved = true;
+
+		if ( moved )
+		{
+			cf_autospawn.finale_stall_samples = samples;
+			cf_autospawn.finale_stall_since = now;
+			return false;
+		}
+
+		if ( ( now - cf_autospawn.finale_stall_since ) < cf_soldier_spawner.finale_follower_stall_convert )
+			return false;
+
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] boarding watch: no real survivor has moved more than "
+			+ cf_soldier_spawner.finale_follower_stall_move + " units for "
+			+ cf_soldier_spawner.finale_follower_stall_convert
+			+ "s with the vehicle ready - treating that as the team waiting to leave and taking the followers off the roster." );
+		return true;
 	},
 
 	// The whole decision body is wrapped in try/catch: an uncaught script
@@ -1258,9 +1346,55 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			local trigger = cf_soldier_spawner.FindRescueTrigger();
 			if ( trigger == null )
 			{
-				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] boarding watch: no rescue trigger identified on this map - converting mortal soldiers now (v1.2.7 fallback behavior)." );
-				cf_autospawn.finale_mortal_watch_active = false;
-				cf_soldier_spawner.ConvertLiveMortalSoldiers( "vehicle ready, trigger unknown - immediate fallback" );
+				// v1.7.0. This branch used to convert the WHOLE squad on the
+				// first tick, which is v1.2.7's behavior and correct for a
+				// soldier holding a post - MakeStationary means it can never
+				// board, so nothing is lost by taking it off the roster early.
+				// Applied to a follower it was destructive: a follower is a
+				// team-2 survivor bot that native AI walks into the rescue by
+				// itself, and team 4 costs it its nameplate, its follow AI and
+				// its orders for the rest of the map.
+				//
+				// So the posted soldiers convert, the followers are left alone
+				// and watched. Three things end the wait, in descending order of
+				// how much they mean: the map's own entire-team gate is handled
+				// reversibly by the progression bypass (see
+				// FindBlockingEntireTeamTrigger), a wipe converts immediately,
+				// and the stall net below covers the one case nothing else can
+				// see - a real team parked in a rescue vehicle this addon cannot
+				// locate, waiting on a follower that will never arrive.
+				//
+				// Re-tested every tick rather than latched after one pass:
+				// SpawnFinaleSaved runs immediately before this watch starts and
+				// fills its squad through an ASYNCHRONOUS queue, so posted
+				// FinaleSpawn soldiers routinely appear several ticks after the
+				// first one - a one-shot pass would convert nothing and then
+				// leave every one of them on team 2 blocking the escape. The
+				// conversion is idempotent (it clears each soldier's mortal flag,
+				// so a second pass skips it), and the guard in front of it means
+				// neither the call nor its log line repeats for nothing.
+				if ( cf_soldier_spawner.HasLiveMortalSoldiers( true ) )
+				{
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] boarding watch: no rescue trigger identified on this map - converting the soldiers holding a post now; followers stay on team 2 and board with you." );
+					cf_soldier_spawner.ConvertLiveMortalSoldiers( "vehicle ready, trigger unknown - posted soldiers only", false );
+				}
+
+				if ( cf_soldier_spawner.AreAllRealSurvivorsDownOrDead() )
+				{
+					cf_autospawn.finale_mortal_watch_active = false;
+					cf_soldier_spawner.ConvertLiveMortalSoldiers( "vehicle ready, trigger unknown - every real survivor is down or dead" );
+					return;
+				}
+
+				if ( cf_autospawn.UpdateFinaleFollowerStall() )
+				{
+					cf_autospawn.finale_mortal_watch_active = false;
+					cf_soldier_spawner.ConvertLiveMortalSoldiers( "vehicle ready, trigger unknown - the real team has not moved for "
+						+ cf_soldier_spawner.finale_follower_stall_convert + "s" );
+					return;
+				}
+
+				EntFire( "worldspawn", "RunScriptCode", "cf_autospawn.MortalBoardingWatchThink()", 0.25 );
 				return;
 			}
 
@@ -1439,6 +1573,12 @@ if ( !( "cf_autospawn" in getroottable() ) )
 		function OnGameEvent_round_start_post_nav( params )
 		{
 			cf_soldier_spawner.DebugLog( "[CF AutoSpawn][DEBUG] round_start_post_nav fired - calling CleanupAllSpawned()." );
+			// v1.6.10: this handler is the one thing that says a round is really
+			// running, so it is what lifts the stand-down every per-tick soldier
+			// think starts under. Set BEFORE the cleanup below, so a soldier
+			// spawned this round gets a working guard think from its very first
+			// tick. See round_active.
+			cf_soldier_spawner.round_active = true;
 			cf_soldier_spawner.CleanupAllSpawned();
 			cf_autospawn.HookFinaleSideDetector();
 			cf_autospawn.spawn_queue = [];
@@ -1516,6 +1656,11 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			cf_autospawn.finale_mortal_watch_active = false;
 			cf_autospawn.finale_despawn_pending = true;
 			cf_autospawn.DespawnFinale();
+			// v1.7.1: and then the followers, whatever spawned them - DespawnFinale
+			// only takes the FinaleSpawn squad. See RemoveEscapedFollowers for why
+			// this moment is the safe one and why a soldier still on the survivor
+			// team is deliberately left standing.
+			cf_soldier_spawner.RemoveEscapedFollowers();
 			cf_autospawn.FinishFinaleDespawnWhenReady();
 		},
 
