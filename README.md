@@ -4,18 +4,18 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `12-08-2026 23:30`
+### 🕒 LAST UPDATE: `12-08-2026 23:31`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut` (136K) — _12/08/2026 23:31_
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/finale.nut` (52K) — _12/08/2026 23:30_
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/events.nut` (24K) — _12/08/2026 23:29_
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/commands.nut` (32K) — _12/08/2026 23:27_
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/combat.nut` (36K) — _12/08/2026 23:26_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier_spawner.nut` (96K) — _12/08/2026 23:24_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
