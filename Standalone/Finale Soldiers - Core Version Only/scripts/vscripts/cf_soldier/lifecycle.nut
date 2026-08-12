@@ -116,6 +116,47 @@ cf_soldier_spawner.ExpireSpawn <- function( id )
 // the request in the meantime, the entity below is a stranger (an engine
 // roster backfill that merely landed inside our 2.0s window) and must be
 // left completely alone.
+// v1.5.10 diagnostic. One line describing everything that distinguishes one
+// survivor entity from another, so two of them can be compared side by side in
+// the log rather than by eye in-game.
+//
+// Exists for the 2026-08-08 report that the leaked bot carries "the same name
+// and health as the soldier". Nothing in the spawn path should apply either to
+// a rejected entity - the name goes on with SetFakeClientConVarValue and the
+// health with the carryover restore, both targeting the entity that was
+// actually claimed - so if they really do match, something is writing to the
+// wrong entity and that is its own bug.
+//
+// m_szNetname is the DISPLAYED name (what SetFakeClientConVarValue changes);
+// GetPlayerName() reads the underlying client name and is known unreliable for
+// soldiers (see RecordDeadSoldier). Both are printed because the difference
+// between them is itself informative. The netprop read is wrapped because an
+// engine build without it must not turn a diagnostic into an error.
+cf_soldier_spawner.DescribePlayerForDebug <- function( player )
+{
+	if ( player == null || !player.IsValid() )
+		return "<invalid>";
+
+	local netname = "<unreadable>";
+	try
+	{
+		netname = NetProps.GetPropString( player, "m_szNetname" );
+	}
+	catch ( error ) {}
+
+	return "entIndex=" + player.GetEntityIndex()
+		+ " userid=" + player.GetPlayerUserId()
+		+ " netname=\"" + netname + "\""
+		+ " clientName=\"" + player.GetPlayerName() + "\""
+		+ " team=" + NetProps.GetPropInt( player, "m_iTeamNum" )
+		+ " character=" + NetProps.GetPropInt( player, "m_survivorCharacter" )
+		+ " health=" + player.GetHealth() + "/" + player.GetMaxHealth()
+		+ " isBot=" + IsPlayerABot( player )
+		+ " isSpawnedSoldier=" + cf_soldier_spawner.IsSpawnedSoldier( player )
+		+ " inSpawnedList=" + ( cf_soldier_spawner.spawned.find( player ) != null )
+		+ " model=" + player.GetModelName();
+}
+
 cf_soldier_spawner.DiscardMismatchedSpawnBot <- function( spawnId, userid, entIndex )
 {
 	local mismatchKey = spawnId.tostring() + ":" + entIndex;
@@ -132,9 +173,25 @@ cf_soldier_spawner.DiscardMismatchedSpawnBot <- function( spawnId, userid, entIn
 		}
 	}
 
-	if ( !stillPending )
-		return;
-
+	// v1.5.8: this used to `return` here, and that was the leak.
+	//
+	// Live-captured 2026-08-08 (c8m2_subway -> c8m3_sewers, one human and no
+	// survivor bots): the request for character 4 was answered first by
+	// userid=8/entIndex=2 reporting character 0, then 2 - rejected both times,
+	// deferred discard armed - and then by userid=9/entIndex=3 on character 4,
+	// which was accepted and became the soldier. That acceptance removed the
+	// request from pending_spawns, so when this check fired 0.25s later it
+	// found nothing pending and returned. userid=8 was never removed and never
+	// rolled back: an untracked survivor bot holding a real player slot, which
+	// is the v1.3.9 leak arriving through a different door. The player saw a
+	// duplicate survivor standing next to the restored soldier.
+	//
+	// "No longer pending" has two meanings and they need opposite handling:
+	// the request was CANCELLED (nothing to clean up), or a DIFFERENT entity
+	// SATISFIED it - in which case this entity is definitively garbage. The
+	// early return treated both as the former. The removal decision is made
+	// below on the entity's own merits either way; only the rollback, which
+	// genuinely does need a live request, is now conditional on stillPending.
 	local player = GetPlayerFromUserID( userid );
 	if ( player == null || !player.IsValid() || player.GetEntityIndex() != entIndex )
 		return;
@@ -169,26 +226,89 @@ cf_soldier_spawner.DiscardMismatchedSpawnBot <- function( spawnId, userid, entIn
 	//
 	// The request is still rolled back - it genuinely was not satisfied - so
 	// bookkeeping is identical, minus the removal.
+	// v1.5.8 narrows this from "character 0-3 is protected" to "every real
+	// survivor identity is protected", because removal now runs in cases the
+	// early return above used to shield it from, and getting this wrong is a
+	// crash rather than a leak.
+	//
+	// 0-7 is the full set of survivor identities across both casts - 0-3 the
+	// L4D2 four, 4-7 the L4D1 four - and a bot standing on any of them is a
+	// member of the map's own roster. The old test only covered 0-3, which
+	// happened to be enough while the early return was doing most of the
+	// work, but is not a safe basis for a removal that now fires more often.
+	// The control run on 2026-08-08 makes the risk concrete: with the three
+	// survivor bots present, the SAME character-4 request was answered by
+	// three separate rejects on characters 3, 1 and 2 (userids 24, 25, 26) -
+	// every one of them a real teammate. Removing one of those is precisely
+	// the crash of 2026-08-06 on Dam It Complete.
+	//
+	// What is left to remove is character 8 and anything outside the valid
+	// range: 8 is this addon's own soldier marker (see
+	// SuppressSpawnedBotNameplate) and is never a roster identity, which is
+	// exactly what the leaked entity was reading by the time it was caught.
+	// A future leak that parks itself on a roster character will be left
+	// alone and logged rather than removed - a slot held is recoverable, a
+	// deleted teammate is not.
+	// v1.5.9: REMOVAL IS OFF. Do not turn it back on without reading this.
+	//
+	// v1.5.8 widened the protected range from 0-3 to 0-7 and let removal run
+	// even when the request had already been satisfied, on the reasoning that
+	// character 8 is this addon's own marker and never a roster identity, so
+	// an entity wearing it must be ours to delete. It removed exactly the
+	// right entity - the live capture shows it correctly identifying
+	// userid=8/entIndex=2/character=8 as the leak - and the game crashed to
+	// desktop moments later. Dump left4dead2_crash_202608 8081840_1.mdmp:
+	// 0xC0000005 at address 0x2, a dereference through a freed pointer, in
+	// native code that VScript cannot produce by itself.
+	//
+	// That is the same death as 2026-08-06 on Dam It Complete, and together
+	// the two cases say something the first one alone did not: the survivor
+	// character is NOT the discriminator. That entity was on 8, outside every
+	// roster identity, and deleting it still killed the game. What actually
+	// matters is that the ENGINE created it and is still holding references
+	// to it across the transition - the roster, the transition bookkeeping,
+	// whatever else. Any character-based test is guessing at the wrong thing.
+	//
+	// So the leak is detected and logged, and deliberately left standing. It
+	// costs a player slot until the next round boundary, which is recoverable
+	// and visible in !cfslots. A crash is neither.
+	//
+	// The real fix is upstream and is not a removal at all: do not let the
+	// mismatch happen. The engine only answers a character-4 request with the
+	// wrong character while it is still placing its own survivors - with a
+	// full roster it answers correctly on the first try, same map, same
+	// session. Gating the carryover restore until the roster has settled
+	// would mean no reject is ever created and nothing ever needs deleting.
 	local mismatchCharacter = NetProps.GetPropInt( player, "m_survivorCharacter" );
-	if ( mismatchCharacter >= 0 && mismatchCharacter <= 3 )
 	{
 		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] DiscardMismatchedSpawnBot: spawn id=" + spawnId
-			+ " matched a bot on survivor character " + mismatchCharacter + " (userid=" + userid
-			+ ", entIndex=" + entIndex + ") - that is one of the map's own survivors, not our leak."
-			+ " Left alone; rolling the request back only." );
-		cf_soldier_spawner.RollbackSpawn( spawnId, "Soldier not created - the game was still placing its own survivors."
-			+ " Try again in a moment." );
+			+ " found an engine-created bot on survivor character " + mismatchCharacter + " (userid=" + userid
+			+ ", entIndex=" + entIndex + ", requestStillPending=" + stillPending + ")."
+			+ ( ( mismatchCharacter >= 0 && mismatchCharacter <= 7 )
+				? " That is one of the map's own survivors."
+				: " That is very likely a leaked slot of ours - see this function's own comment for why it is still not removed." )
+			+ ( stillPending ? " Rolling the request back." : " The request was already satisfied by another entity." ) );
+
+		// v1.5.10: the leftover and every tracked soldier, described the same
+		// way on adjacent lines. Team is the field to read first - a soldier
+		// earns its nameplate, health bar and HUD panel slot by being on team
+		// 2, and the leaked bot is missing from the HUD, so the expectation is
+		// that these two differ there. Name and health are printed to settle
+		// whether they genuinely match the soldier's or only appear to.
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][LEAKDEBUG] leftover : "
+			+ cf_soldier_spawner.DescribePlayerForDebug( player ) );
+		foreach ( tracked in cf_soldier_spawner.spawned )
+		{
+			if ( tracked != null && tracked.IsValid() )
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][LEAKDEBUG] soldier  : "
+					+ cf_soldier_spawner.DescribePlayerForDebug( tracked ) );
+		}
+
+		if ( stillPending )
+			cf_soldier_spawner.RollbackSpawn( spawnId, "Soldier not created - the game was still placing its own survivors."
+				+ " Try again in a moment." );
 		return;
 	}
-
-	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] DiscardMismatchedSpawnBot: spawn id=" + spawnId
-		+ " left an untracked bot behind (userid=" + userid + ", entIndex=" + entIndex + ", character="
-		+ NetProps.GetPropInt( player, "m_survivorCharacter" ) + ") - removing it and rolling the request back"
-		+ " so it cannot hold a player slot for the rest of the session." );
-
-	cf_soldier_spawner.CleanupSoldier( player );
-	cf_soldier_spawner.RollbackSpawn( spawnId, "Soldier not created - the engine placed the new bot on the wrong"
-		+ " survivor character slot, so it was removed instead of being left standing. Try again in a moment." );
 }
 
 // The overhead survivor label is driven by survivor-character presentation,
@@ -353,6 +473,17 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 	// live-failed predecessors.
 	local spawnSource = ( "source" in spawnData ) ? spawnData.source : "manual";
 	local isMortal = cf_soldier_spawner.mortal_mode;
+	// v1.6.10-exp2: one caller overrides the global toggle, and it does so to
+	// AVOID a write rather than to make one. A carried-over body adopted with no
+	// follow owner - the versus round where the human is on the infected team -
+	// arrives on team 2 and is going to hold a post rather than follow. A
+	// stationary soldier is normally team 4, and writing that onto a body the
+	// engine carried across a map change is the operation class behind every
+	// crash on ReleaseAdoptedSoldier's list. Mortal means the post is held on
+	// team 2 instead, so the line below writes the team the body already has.
+	// See AdoptCarriedFollower.
+	if ( ( "forceMortal" in spawnData ) && spawnData.forceMortal != null )
+		isMortal = spawnData.forceMortal;
 	local initialTeam = isMortal ? 2 : 4;
 	NetProps.SetPropInt( player, "m_iTeamNum", initialTeam );
 	NetProps.SetPropInt( player, "m_iInitialTeamNum", initialTeam );
@@ -787,10 +918,306 @@ cf_soldier_spawner.Spawn <- function( soldierType = "rifle", forcedWeapon = null
 	cf_soldier_spawner.SpawnFromOwner( cf_soldier_spawner.GetSpawnOwner(), soldierType, forcedWeapon );
 }
 
-cf_soldier_spawner.CleanupSoldier <- function( soldier )
+// v1.5.15. An ADOPTED soldier must never be killed.
+//
+// Adoption (v1.5.11) takes over an entity the ENGINE created and carried across
+// a chapter change. It is a real transitioned survivor that the engine still
+// holds references to - which is exactly the thing v1.5.8 deleted and crashed
+// on. Adoption quietly made that entity reachable by every ordinary removal
+// path: !cfremove, mark removal, round cleanup, and the defibrillator fallback
+// freeing a slot. Live-reported 2026-08-08, twice: !cfremove after a chapter
+// change, and defibbing an adopted soldier - both CTD, both
+// 0xC0000005 at address 0x2, the same freed-pointer dereference.
+//
+// So removal releases it instead: strip the soldier identity, hand the entity
+// back to the engine as the survivor bot it always was, and let it live. The
+// player loses the ability to delete that particular body, which is a fair
+// price for not crashing, and the slot was never ours to reclaim anyway.
+cf_soldier_spawner.ReleaseAdoptedSoldier <- function( soldier )
+{
+	if ( soldier == null || !soldier.IsValid() || !soldier.ValidateScriptScope() )
+		return;
+
+	local scope = soldier.GetScriptScope();
+	cf_soldier_spawner.StopDirectSoldierVoice( soldier, scope );
+	cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
+	// An adopted body stays alive forever (see this function's own comment), so
+	// a forced attack input left set by an errand would never be released by
+	// anything else - it would stand there firing for the rest of the map.
+	cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+	cf_soldier_spawner.ClearReviveLinks( soldier );
+	AddThinkToEnt( soldier, null );
+
+	// v1.5.16: the soldier's weapon has to go with the soldier identity.
+	// Live-reported 2026-08-08 - a released soldier stood there as Francis with
+	// a rifle floating through his chest. The weapon was issued to a soldier
+	// model and stays bone-merged to bones the restored survivor model does not
+	// have, so it renders in the wrong place. The v1.5.15 release path returned
+	// before CleanupSoldier's own DestroySoldierInventoryWeapons ever ran, which
+	// is what left it behind. The bot picks a weapon back up on its own.
+	cf_soldier_spawner.DestroySoldierInventoryWeapons( soldier );
+
+	// Same rename CleanupSoldier applies to any soldier it retires. Without it
+	// the released survivor keeps standing there called "Cpl. Nguyen", which is
+	// the other half of what made this look half-converted.
+	SetFakeClientConVarValue( soldier, "name", "Survivor" );
+
+	// v1.5.18: this used to hand the entity back as a VISIBLE survivor, which
+	// was not what "remove" means to anyone. Live-reported 2026-08-08: a
+	// survivor standing in the saferoom called "Survivor", holding a first aid
+	// kit, never picking up a weapon. That is not a removal, it is a leftover.
+	//
+	// So it now gets EVERY step of CleanupSoldier's normal removal except the
+	// final Kill - the one operation that crashes on a body the engine owns.
+	// Identity stripped, handed off the survivor team, velocity zeroed, and
+	// parked at cleanup_origin far below the map, exactly as a normal soldier
+	// is in the 0.1s before it is deleted. The difference is that this one is
+	// never deleted; it simply stays parked out of the world.
+	//
+	// Visually that is a removal: the soldier disappears when you remove it and
+	// nothing is left standing. What it does not do is give the player slot
+	// back, because reclaiming that slot requires the Kill. `!cfslots` will
+	// keep counting it until the map changes.
+	CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
+	// TEAM 4. DO NOT CHANGE THIS TO SPECTATOR. Twice tried, twice crashed.
+	//
+	// The temptation: a retired body on team 4 still counts as a survivor, so
+	// removing carried-over soldiers leaves the four-survivor roster full and
+	// the game restores only one bot. Live 2026-08-08, after removing two:
+	// "3/31 - 1 human(s), 2 survivor bot(s), 0 soldier(s)" on a server with no
+	// real bots. The retired bodies had simply moved from the soldier column to
+	// the survivor column. It is a real problem and it looks trivially fixable
+	// by moving them off the survivor team.
+	//
+	// It is not. Both attempts ended in 0xC0000005 at address 0x2:
+	//
+	//   v1.5.21  moved every retired body to spectator. Crashed on
+	//            defibrillate-then-remove. Diagnosis at the time was that the
+	//            defibrillator path retires a CORPSE, and moving a dead player
+	//            to spectator was the unsupported transition.
+	//   v1.5.23  moved only LIVE bodies, corpses left on team 4. Crashed on the
+	//            same sequence, with the final retirement logged against a live
+	//            entity. That killed the corpse-specific theory.
+	//
+	// What both share is changing the TEAM of a body the engine created and
+	// carried across a chapter change. That is the operation to avoid, exactly
+	// as Kill is - and it is unsafe on a live body and a corpse alike.
+	//
+	// The roster limitation therefore stands: retired bodies occupy survivor
+	// places until the map changes. Any future attempt needs a mechanism that
+	// is not a team write and not a Kill, and it needs to be justified by more
+	// than "the roster count looks wrong", because the cost of being wrong here
+	// is the player's session.
+	NetProps.SetPropInt( soldier, "m_iTeamNum", 4 );
+	NetProps.SetPropInt( soldier, "m_iInitialTeamNum", 4 );
+	NetProps.SetPropVector( soldier, "m_vecAbsVelocity", Vector() );
+	soldier.SetVelocity( Vector( 0, 0, 0 ) );
+	soldier.SetOrigin( cf_soldier_spawner.cleanup_origin );
+
+	// Belt and braces on top of the parking spot: if anything ever teleports a
+	// stray survivor back into play, it must not reappear as a visible body.
+	local EF_NODRAW = 32;
+	NetProps.SetPropInt( soldier, "m_fEffects",
+		NetProps.GetPropInt( soldier, "m_fEffects" ) | EF_NODRAW );
+
+	// v1.5.19: and the glow with it. EF_NODRAW hides the MODEL, not the
+	// teammate outline the client draws through walls from this prop - which
+	// is why a retired soldier showed up live on 2026-08-08 as a blue survivor
+	// silhouette floating across the map with no body attached to it. Zeroing
+	// this is normally forbidden on a live soldier, because the same prop
+	// carries the nameplate and the over-head health bar; on a retired body
+	// losing all three is exactly the point.
+	NetProps.SetPropInt( soldier, "m_bSurvivorGlowEnabled", 0 );
+
+	soldier.SetContext( "who", "", 0 );
+	soldier.SetContext( "cfsoldier", "", 0 );
+	soldier.__KeyValueFromString( "targetname", "" );
+
+	// v1.5.17: deliberately does NOT remove this soldier from
+	// cf_soldier_spawner.spawned. CleanupSoldier has never touched that array -
+	// every caller owns its own list bookkeeping - and removing it here broke
+	// exactly that contract. RemoveAll walks `spawned` backwards by index and
+	// calls spawned.remove(i) itself right after CleanupSoldier, so a release
+	// that had already removed the entry left it deleting the wrong element,
+	// or none: with a single soldier, len went 1 -> 0 inside CleanupSoldier and
+	// the caller's own remove(0) threw "idx out of range" (live-reported
+	// 2026-08-08, with i=0 and removedCount=0 in the callstack locals). The
+	// throw aborted the loop, which is why the removal reported 0 and left the
+	// soldier standing.
+
+	// v1.5.20: cf_soldier_adopted is deliberately NOT in this list and must
+	// never be added to it. It is the only thing standing between this entity
+	// and a Kill, and CleanupSoldier can be called on the same body more than
+	// once - the defibrillator path alone calls it twice. Clearing the flag on
+	// the first pass would send the second pass down the normal path and
+	// delete a body the engine owns, which is the crash this whole mechanism
+	// exists to prevent. A retired body stays flagged for the rest of the map.
+	foreach ( slotName in [ "cf_soldier_bot", "cf_soldier_mortal",
+		"cf_soldier_following", "cf_soldier_follow_owner", "cf_soldier_hold_origin",
+		"cf_soldier_hold_angles", "CFSoldierGuardThink",
+		"cf_soldier_adopted_previous_model", "cf_soldier_adopted_previous_character" ] )
+	{
+		if ( slotName in scope )
+			delete scope[ slotName ];
+	}
+
+	// v1.5.19: parking it once is not enough. The engine rescues survivors it
+	// considers stranded or out of bounds, and a body at -10000 qualifies, so
+	// it was being warped back into the level and then walked around by native
+	// AI - invisible, but shoving, blocking and glowing. Live-reported
+	// 2026-08-08 as "a weird invisible soldier sliding along the path".
+	//
+	// A keeper think re-asserts the whole retirement a couple of times a
+	// second, so however the entity gets moved it is put straight back. This
+	// is the same freeze pattern the defibrillator get-up already uses, and it
+	// is attached AFTER the scope cleanup above so nothing deletes it.
+	scope.rawset( "CFRetiredSoldierKeepThink", function()
+	{
+		if ( self == null || !self.IsValid() )
+			return -1;
+
+		// v1.6.10-exp3: benched at a round end. Re-asserting team 4 onto a
+		// SPECTATOR body is the crash this whole mechanism exists to avoid, and
+		// a retired body is as exposed to it as a live one - it is still a
+		// connected player, so the round end takes it through the same move.
+		// Detach for good; there is no state in which it becomes a soldier
+		// again, so waking up on it is only another chance to write to it.
+		if ( NetProps.GetPropInt( self, "m_iTeamNum" ) == 1 )
+		{
+			cf_soldier_spawner.DisownRoundCarriedSoldier( self );
+			return -1;
+		}
+
+		// v1.6.10: nothing is running yet. Stand down until the next round
+		// starts rather than re-asserting anything mid-handover.
+		if ( !cf_soldier_spawner.round_active )
+			return 1.0;
+
+		local NODRAW = 32;
+		NetProps.SetPropInt( self, "m_fEffects",
+			NetProps.GetPropInt( self, "m_fEffects" ) | NODRAW );
+		NetProps.SetPropInt( self, "m_bSurvivorGlowEnabled", 0 );
+		// v1.5.24: team 4, always - see the retirement above for why spectator
+		// is a closed dead end rather than an untried idea.
+		NetProps.SetPropInt( self, "m_iTeamNum", 4 );
+		NetProps.SetPropVector( self, "m_vecAbsVelocity", Vector() );
+		self.SetVelocity( Vector( 0, 0, 0 ) );
+		self.SetOrigin( cf_soldier_spawner.cleanup_origin );
+		return 0.5;
+	} );
+	AddThinkToEnt( soldier, "CFRetiredSoldierKeepThink" );
+
+	// v1.5.25: remembered so !cfreclaim has something to act on.
+	if ( cf_soldier_spawner.retired_bodies.find( soldier ) == null )
+		cf_soldier_spawner.retired_bodies.append( soldier );
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] retired an adopted soldier (entIndex="
+		+ soldier.GetEntityIndex() + ") - stripped, hidden and parked at " + cf_soldier_spawner.cleanup_origin
+		+ " with no Kill, because the engine owns that body and deleting it crashes the game."
+		+ " Its player slot stays used until the map changes; see ReleaseAdoptedSoldier." );
+}
+
+// v1.5.25. EXPERIMENTAL, opt-in, and expected to be able to crash the game.
+//
+// Retired bodies keep their survivor roster place until the map changes, so
+// removing carried-over soldiers can leave the game restoring fewer bots than
+// expected. Two attempts to fix that automatically both crashed
+// (0xC0000005 at 0x2) - see ReleaseAdoptedSoldier for the full account - and
+// the conclusion was that neither a Kill nor a team write is safe on a body the
+// engine carried across a chapter change.
+//
+// v1.5.26: BOTH DESTRUCTIVE FORMS ARE GONE. The question they existed to answer
+// has been answered, deliberately and in isolation, and the answer is no.
+//
+// Tested live 2026-08-08, one operation per session, on two parked bodies:
+//
+//   !cfreclaim team   crashed immediately. 0xC0000005 at 0x2.
+//   !cfreclaim kill   crashed immediately. 0xC0000005 at 0x2.
+//
+// Both printed their "completed" line before dying, which is not survival - the
+// kill is a 0.1s delayed EntFire and the team write lands its damage a tick
+// later, so the script finishes and the engine dies immediately after. The
+// player could not type a follow-up command in either case.
+//
+// That closes it. A body the engine carried across a chapter change cannot be
+// deleted and cannot be re-teamed, and the roster place it occupies cannot be
+// recovered by any means available to VScript. Five crashes across five builds
+// (v1.5.8, v1.5.15, v1.5.21, v1.5.23, and these two tests) all say the same
+// thing. The limitation is permanent unless some entirely different mechanism
+// turns up, and it is not worth another session to re-confirm.
+//
+// What remains is the report-only form: how many bodies are parked and what
+// state each is in, touching nothing.
+//
+//   !cfreclaim   report what is parked and what it is on
+//
+// UNDOCUMENTED on purpose, like !cfdebugnearby and !cfdebugglow. It answers a
+// troubleshooting question - "why did only one survivor bot come back after I
+// removed my soldiers" - and nothing more. Listing it in COMMANDS.txt or the
+// workshop description would advertise a limitation most players will never
+// meet, and point them at a command that cannot do anything about it.
+cf_soldier_spawner.ReclaimRetiredBodies <- function( requester )
+{
+	local live = [];
+	foreach ( body in cf_soldier_spawner.retired_bodies )
+	{
+		if ( body != null && body.IsValid() )
+			live.append( body );
+	}
+
+	if ( live.len() == 0 )
+	{
+		cf_soldier_spawner.PrivatePrint( requester, "No retired soldier bodies are parked on this map." );
+		return;
+	}
+
+	cf_soldier_spawner.PrivatePrint( requester, live.len()
+		+ " retired body/bodies parked. Each one holds a player slot and a survivor roster place until the map changes." );
+	foreach ( body in live )
+	{
+		cf_soldier_spawner.PrivatePrint( requester, "  entIndex=" + body.GetEntityIndex()
+			+ " team=" + NetProps.GetPropInt( body, "m_iTeamNum" )
+			+ " character=" + NetProps.GetPropInt( body, "m_survivorCharacter" )
+			+ " isSurvivor=" + body.IsSurvivor() );
+	}
+	cf_soldier_spawner.PrivatePrint( requester, "Nothing can reclaim these - deleting or re-teaming one crashes the game. They clear on the next map." );
+}
+
+// immediateKill (v1.6.10-exp4): the Kill below is normally deferred 0.1s so the
+// teleport and the team write land first and the removal is never seen. The
+// round-end retirement passes true instead, because that 0.1s is a race it
+// cannot afford: the engine benches every survivor to SPECTATOR within a few
+// frames of the round ending, and a Kill that arrives after the bench is the
+// crash this whole area exists to avoid. Nobody is watching a body vanish
+// during a round end anyway.
+cf_soldier_spawner.CleanupSoldier <- function( soldier, immediateKill = false )
 {
 	if ( soldier == null || !soldier.IsValid() )
 		return;
+
+	// v1.6.10-exp3: before even the adopted check, because this one outranks it.
+	// A body the engine benched at a round end is past every removal path we
+	// have - ReleaseAdoptedSoldier included, which writes team 4 and then keeps
+	// a think re-writing it. Everything below this point either commands the
+	// bot, re-teams it or deletes it, and all three crash on a spectator body.
+	// This is the guard that would have prevented the v1.6.9 crash at source.
+	if ( NetProps.GetPropInt( soldier, "m_iTeamNum" ) == 1 )
+	{
+		cf_soldier_spawner.DisownRoundCarriedSoldier( soldier );
+		return;
+	}
+
+	// v1.5.15: before anything else, and before the human check below, because
+	// this entity is not ours to destroy no matter who is driving it.
+	if ( soldier.ValidateScriptScope() )
+	{
+		local adoptScope = soldier.GetScriptScope();
+		if ( ( "cf_soldier_adopted" in adoptScope ) && adoptScope["cf_soldier_adopted"] )
+		{
+			cf_soldier_spawner.ReleaseAdoptedSoldier( soldier );
+			return;
+		}
+	}
 
 	// A team-2 mortal soldier may have been taken over by a human. This is
 	// the central cleanup safety boundary for every caller: never unlink,
@@ -842,6 +1269,7 @@ cf_soldier_spawner.CleanupSoldier <- function( soldier )
 		local scope = soldier.GetScriptScope();
 		cf_soldier_spawner.StopDirectSoldierVoice( soldier, scope );
 		cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
+		cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
 		if ( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] )
 			scope["cf_soldier_mortal"] = false;
 	}
@@ -859,7 +1287,142 @@ cf_soldier_spawner.CleanupSoldier <- function( soldier )
 	NetProps.SetPropInt( soldier, "m_bSurvivorGlowEnabled", 1 );
 	NetProps.SetPropInt( soldier, "m_survivorCharacter", 8 );
 	soldier.SetModel( "models/survivors/survivor_biker.mdl" );
-	DoEntFire( "!self", "Kill", "", 0.1, null, soldier );
+	DoEntFire( "!self", "Kill", "", immediateKill ? 0.0 : 0.1, null, soldier );
+}
+
+// v1.6.10-exp4. Retires the whole squad at round_end, while every soldier is
+// still a LIVE team-2 survivor.
+//
+// This is the change three failed builds converged on. v1.6.9, -exp2 and -exp3
+// all crashed identically - 0xC0000005, EIP 0, the same three server.dll return
+// addresses - and -exp3 crashed while doing essentially nothing at the boundary
+// at all: the four bodies were disowned without a single write to them, and the
+// game still died about half a second later. Whatever is wrong is therefore not
+// an operation this addon performs after the round ends. It is already wrong by
+// the time the round ends.
+//
+// The dumps say what kind of wrong. In all three the faulting call is a virtual
+// call through a pointer that is not an object: 0xBA411B20 and 0x9FC10010 are
+// not even mapped in their dumps, and v1.6.9's 0x34E70010 is mapped but its
+// first dword is 0x3FB85AA8 - a float, not a code pointer. Meanwhile EBX holds
+// the same real server object in all three, vtable server.dll+0x663074. That is
+// the shape of the engine walking a list of survivors and finding one entry that
+// no longer refers to anything.
+//
+// A soldier is a survivor-team player that this addon put there by writing
+// m_iTeamNum directly. That is the only way VScript can do it and it is what
+// every follower has always been, but it means the engine's own team bookkeeping
+// was never told - and a versus round restart re-enumerates exactly that
+// bookkeeping, because it does NOT reload the map. The one configuration with
+// positive evidence of surviving a versus round restart is a squad that was
+// never on the survivor team: five team-4 holdouts came through one earlier in
+// the same campaign and were cleaned up afterwards with no crash.
+//
+// So the squad leaves the survivor team before the round ends rather than after.
+// At this moment each soldier is still live, still team 2, and the ordinary
+// removal path - the one that has run on every !cfremove and every round start
+// since v1.2.x without incident - applies to it normally.
+//
+// Anything already benched is past that and is only let go of. The team each
+// soldier is found on is still logged either way.
+//
+// v1.6.10-exp5: the ordering this depended on is now CONFIRMED. Four separate
+// versus round ends in the -exp4 capture, four soldiers each, every one of them
+// "team=2 following=true - still live, removing normally" and zero already
+// benched. round_end fires before the engine's own SPECTATOR switch, with room
+// to spare, and the versus crash did not recur. This is no longer an assumption.
+//
+// Gated by InPlaceRoundRestartMode - a campaign is not exposed to the crash and
+// has its own established handling that this must not override.
+// v1.6.10-exp5. Is this a mode where a round restart hands the SAME player
+// entities to the next round, so the engine re-enumerates a survivor list this
+// addon has written into directly with m_iTeamNum?
+//
+// Versus and scavenge restart that way and that is what the round-end
+// retirement exists for. A campaign wipe also keeps the bodies, but it is not
+// exposed to the crash - it has never produced it in any version - and it has
+// its own established handling that predates all of this: the soldiers stay
+// standing through the wipe and round_start_post_nav destroys them, which is
+// both what looks right and what gives their player slots back.
+//
+// v1.6.10-exp6: this is now the single gate for BOTH versus-only behaviours -
+// the round-end retirement and the orphan-sweep disown. -exp5 gated only the
+// first and left the second running everywhere, which cost a campaign four
+// player slots per wipe. See the orphan loop in CleanupAllSpawned.
+//
+// Written as "everything EXCEPT the campaign modes" rather than a list of versus
+// modes on purpose. The two failures are not equal - getting it wrong towards
+// versus handling costs a cosmetic vanish and some slots, getting it wrong away
+// from it costs the player's session - so an unrecognised mode, a mutation, or
+// an unreadable convar all fall on the versus side.
+cf_soldier_spawner.InPlaceRoundRestartMode <- function()
+{
+	local gamemode = null;
+	try { gamemode = Convars.GetStr( "mp_gamemode" ); } catch ( error ) {}
+
+	if ( gamemode == null )
+		return true;
+
+	local mode = gamemode.tolower();
+	return !( mode == "coop" || mode == "realism" );
+}
+
+cf_soldier_spawner.RetireSquadAtRoundEnd <- function()
+{
+	if ( !cf_soldier_spawner.InPlaceRoundRestartMode() )
+	{
+		local gamemode = "<unreadable>";
+		try { gamemode = Convars.GetStr( "mp_gamemode" ); } catch ( error ) {}
+		if ( cf_soldier_spawner.spawned.len() > 0 )
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] round end: leaving "
+				+ cf_soldier_spawner.spawned.len() + " soldier(s) standing - mp_gamemode=" + gamemode
+				+ " reloads the map on a restart, so there is no survivor list to go stale and no reason"
+				+ " to make them vanish as the team goes down. round_start_post_nav cleans them up." );
+		return;
+	}
+
+	local retired = 0;
+	local benched = 0;
+
+	for ( local i = cf_soldier_spawner.spawned.len() - 1; i >= 0; i-- )
+	{
+		local soldier = cf_soldier_spawner.spawned[i];
+		if ( soldier == null || !soldier.IsValid() )
+		{
+			cf_soldier_spawner.spawned.remove( i );
+			continue;
+		}
+
+		local team = NetProps.GetPropInt( soldier, "m_iTeamNum" );
+		local following = false;
+		if ( soldier.ValidateScriptScope() )
+		{
+			local scope = soldier.GetScriptScope();
+			following = ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"];
+		}
+
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] round end: retiring entIndex="
+			+ soldier.GetEntityIndex() + " team=" + team + " following=" + following
+			+ ( ( team == 1 ) ? " - ALREADY BENCHED, letting go instead." : " - still live, removing normally." ) );
+
+		if ( team == 1 )
+		{
+			cf_soldier_spawner.DisownRoundCarriedSoldier( soldier );
+			benched++;
+		}
+		else
+		{
+			cf_soldier_spawner.CleanupSoldier( soldier, true );
+			retired++;
+		}
+
+		cf_soldier_spawner.spawned.remove( i );
+	}
+
+	if ( retired > 0 || benched > 0 )
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] round end: " + retired
+			+ " soldier(s) removed while still live, " + benched + " already benched and let go."
+			+ " The squad returns from the carryover record." );
 }
 
 // Deliberately does NOT touch character4_freed - unlike every other field
@@ -928,6 +1491,80 @@ cf_soldier_spawner.RemoveAll <- function()
 	cf_soldier_spawner.Print( "Removed " + removedCount + " manually spawned soldier(s)." );
 }
 
+// v1.7.1. Sweeps away the FOLLOWERS once the rescue vehicle has left, whatever
+// spawned them - the counterpart to RemoveAllBySource below, which only ever
+// takes the FinaleSpawn squad.
+//
+// Cosmetic, and the author asked for it by name. A follower that made it into
+// the chopper has been converted to team 4 by the boarding watch a moment
+// earlier, so the vehicle neither carries it nor counts it as rescued: it is
+// just a bot standing in a volume that then flies away, and it drops out. The
+// one left behind is no better - the stuck recovery used to teleport it up to
+// the departing leader (gated off in the same version) and it fell from there.
+// Removing them instead is tidier than either.
+//
+// Why this is safe, given that deleting a soldier mid-finale is the operation
+// with the worst crash history in this addon:
+//
+//   TIMING. This runs on finale_vehicle_leaving, which is AFTER the engine has
+//   committed to departing - not at "all real survivors aboard", which is the
+//   window before the decision is locked and is where the teleport-then-delete
+//   build died. It is the same moment RemoveAllBySource has been safely deleting
+//   FinaleSpawn soldiers since v1.2.x.
+//
+//   TEAM. Only team-4 bodies are touched. A soldier still on the survivor team
+//   is one the boarding watch deliberately left alone (a map whose escape volume
+//   could not be identified - see ConvertLiveMortalSoldiers), and deleting a
+//   team-2 entity the finale's tracking has registered is precisely the
+//   forbidden operation. Those are skipped and swept by round_start_post_nav
+//   like any other leftover, which means on such a map the squad stays standing
+//   through the outro. Accepted: making it uniform would need a team write on a
+//   body that may already be registered as boarded, and v1.7.0 stopped doing
+//   that on purpose.
+//
+// CleanupSoldier owns the rest of the safety: it disowns a benched (team 1)
+// body rather than killing it, refuses outright on an adopted carried-over
+// body, and defers the Kill so nothing is seen vanishing.
+cf_soldier_spawner.RemoveEscapedFollowers <- function()
+{
+	local removedCount = 0;
+	local leftOnSurvivorTeam = 0;
+
+	for ( local i = cf_soldier_spawner.spawned.len() - 1; i >= 0; i-- )
+	{
+		local soldier = cf_soldier_spawner.spawned[i];
+		if ( soldier == null || !soldier.IsValid() )
+		{
+			cf_soldier_spawner.spawned.remove( i );
+			continue;
+		}
+
+		if ( !soldier.ValidateScriptScope() )
+			continue;
+
+		local scope = soldier.GetScriptScope();
+		if ( !( ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"] ) )
+			continue;
+
+		if ( NetProps.GetPropInt( soldier, "m_iTeamNum" ) == 2 )
+		{
+			leftOnSurvivorTeam++;
+			continue;
+		}
+
+		cf_soldier_spawner.CleanupSoldier( soldier );
+		cf_soldier_spawner.spawned.remove( i );
+		removedCount++;
+	}
+
+	if ( removedCount > 0 || leftOnSurvivorTeam > 0 )
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] escape sweep: removed " + removedCount
+			+ " follower(s) as the rescue vehicle left; left " + leftOnSurvivorTeam
+			+ " still on the survivor team untouched (removing one of those mid-finale is unsafe)." );
+
+	return removedCount;
+}
+
 // Removes every currently-spawned soldier matching sourceFilter, regardless
 // of position. Used by FinaleSpawn to sweep its whole squad away as a group
 // once the rescue vehicle leaves.
@@ -954,19 +1591,27 @@ cf_soldier_spawner.RemoveAllBySource <- function( sourceFilter )
 		// tracking has registered is the exact operation that crashed
 		// the game in the teleport-then-delete build. The corpse is
 		// swept safely by the next round_start_post_nav cleanup (or
-		// discarded with the map when the campaign ends). Alive
-		// soldiers here are always team 4 by now (the boarding watch
-		// converts them before vehicle_leaving can even fire), so
-		// removing them is the same live-proven path as ever.
-		if ( soldier.IsDead() && soldier.ValidateScriptScope() )
+		// discarded with the map when the campaign ends).
+		//
+		// v1.7.0 widens that from "dead mortal" to "on the survivor team
+		// at all, alive or not". The sentence this replaces said alive
+		// soldiers are always team 4 by now because the boarding watch
+		// converted them before vehicle_leaving could fire - that is no
+		// longer true by design. A FOLLOWER is now deliberately left on
+		// team 2 for the whole escape so it keeps its name and its AI and
+		// boards under its own power, which means one can still be alive,
+		// still team 2, and very possibly sitting inside the rescue
+		// vehicle the engine has just registered it into when this sweep
+		// runs. Killing that is the same forbidden operation as deleting
+		// the corpse, aimed at a live entity instead. Let go of it and let
+		// the next round_start_post_nav cleanup take it.
+		if ( NetProps.GetPropInt( soldier, "m_iTeamNum" ) == 2 )
 		{
-			local scope = soldier.GetScriptScope();
-			if ( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] )
-			{
-				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] RemoveAllBySource: leaving dead mortal soldier entIndex=" + soldier.GetEntityIndex() + " untouched (corpse deletion mid-finale is unsafe)." );
-				cf_soldier_spawner.spawned.remove( i );
-				continue;
-			}
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] RemoveAllBySource: leaving survivor-team soldier entIndex=" + soldier.GetEntityIndex()
+				+ " untouched (" + ( soldier.IsDead() ? "corpse" : "alive, boarding or aboard" )
+				+ " - removing a team-2 entity mid-finale is unsafe). round_start_post_nav sweeps it." );
+			cf_soldier_spawner.spawned.remove( i );
+			continue;
 		}
 
 		cf_soldier_spawner.CleanupSoldier( soldier );
@@ -975,6 +1620,122 @@ cf_soldier_spawner.RemoveAllBySource <- function( sourceFilter )
 	}
 
 	return removedCount;
+}
+
+// v1.6.10. Was this leftover soldier body on the survivor team when the round
+// boundary hit?
+//
+// It matters because that is exactly the class of body the engine takes
+// ownership of. A versus round does not reload the map: the engine ends the
+// round, moves every survivor-team player to SPECTATOR, reloads the scripts and
+// starts the next round with those same player entities still connected. A
+// team-4 holdout soldier is never part of that - the engine has no interest in
+// it, it simply keeps standing there, and the ordinary destructive cleanup has
+// removed those safely since v1.2.x. A team-2 soldier IS part of it, and
+// deleting or re-teaming one is the operation that has now crashed this addon
+// six times (see ReleaseAdoptedSoldier for the first five).
+//
+// Three signals, any one of which is enough, because by the time the sweep runs
+// the engine has already moved the body off team 2:
+//
+//   cf_soldier_following   a follower is forced mortal/team 2 for as long as it
+//                          follows - see ToggleSoldierFollow.
+//   cf_soldier_mortal      a stationary soldier under !cfmortal is team 2 too.
+//   team 1 or 2 now        spectator (where the round end just put it) or still
+//                          survivor, whatever the scope happens to say.
+cf_soldier_spawner.WasSurvivorTeamSoldierBody <- function( soldier )
+{
+	if ( soldier == null || !soldier.IsValid() )
+		return false;
+
+	local team = NetProps.GetPropInt( soldier, "m_iTeamNum" );
+	if ( team == 1 || team == 2 )
+		return true;
+
+	if ( !soldier.ValidateScriptScope() )
+		return false;
+
+	local scope = soldier.GetScriptScope();
+	if ( ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"] )
+		return true;
+	if ( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] )
+		return true;
+
+	return false;
+}
+
+// v1.6.10-exp3. Stops owning a soldier body that a round boundary has taken out
+// of play, doing the absolute minimum to the entity: the think comes off and
+// our scope markers are deleted. Nothing else. No Kill, no team write, no
+// teleport, no rename, and - the one that matters most - no bot command.
+//
+// THE RULE THIS ENFORCES: once the engine has moved a soldier to SPECTATOR at a
+// round end, that body is finished. It is not ours, it is not coming back, and
+// every operation this addon knows how to perform on a soldier is now unsafe on
+// it.
+//
+// Two builds were needed to establish that, and both crashed identically -
+// 0xC0000005 with EIP at 0, and byte-for-byte the same three server.dll return
+// addresses (0x23c516 / 0x247423 / 0x335f35):
+//
+//   v1.6.9    CleanupSoldier ran its ordinary removal on the spectator bodies:
+//             a bot reset, m_iTeamNum written from SPECTATOR to 4, and a
+//             delayed Kill.
+//   -exp2     ReclaimRoundCarriedSoldier took them back over instead. No Kill
+//             and no cleanup team write at all - but MakeStationary rebuilt and
+//             re-attached the guard think, and the think's own team re-assert
+//             then wrote m_iTeamNum 2 onto a SPECTATOR body a fraction of a
+//             second later. Same crash, from the opposite direction.
+//
+// The captured -exp2 log is what settles the design question underneath it. All
+// four reclaims completed and logged, and the round-2 roster the engine built
+// alongside them was four BRAND NEW survivor bots (entIndex 13-16, characters
+// 2/0/3/1) - it did not reuse the soldier bodies at entIndex 5-8 and never
+// intended to. There was nothing to reclaim. A body the engine benched at the
+// round end stays benched for the rest of the map, so the only correct thing to
+// do with it is let go of it.
+//
+// The squad still comes back: the carryover record is intact and
+// RestoreCarriedFollowers spawns it fresh through the ordinary path, on new
+// bodies that are actually in the round.
+//
+// Deliberately NOT called here: CancelSoldierErrand and MakeStationary, both of
+// which issue CommandABot, and ReleaseAdoptedSoldier, which writes a team and
+// keeps a think writing it. A latched forced-attack button is left set on
+// purpose - a spectator has no weapon and no body to fire it with, so it does
+// nothing, and clearing it is not worth one more write to an entity in this
+// state.
+cf_soldier_spawner.DisownRoundCarriedSoldier <- function( soldier )
+{
+	if ( soldier == null || !soldier.IsValid() || !soldier.ValidateScriptScope() )
+		return false;
+
+	local scope = soldier.GetScriptScope();
+	local following = ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"];
+
+	// Pure netprop clears on both sides of a revive link, and the one thing here
+	// worth doing: it protects a REAL player who happened to be mid-revive on
+	// this soldier when the round ended from being left with a stuck progress
+	// bar and weapon switch.
+	cf_soldier_spawner.ClearReviveLinks( soldier );
+	AddThinkToEnt( soldier, null );
+
+	foreach ( slotName in [ "cf_soldier_bot", "cf_soldier_mortal",
+		"cf_soldier_following", "cf_soldier_follow_owner", "cf_soldier_hold_origin",
+		"cf_soldier_hold_angles", "CFSoldierGuardThink", "CFRetiredSoldierKeepThink" ] )
+	{
+		if ( slotName in scope )
+			delete scope[ slotName ];
+	}
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] round carryover: disowned a soldier body"
+		+ " (entIndex=" + soldier.GetEntityIndex() + " team="
+		+ NetProps.GetPropInt( soldier, "m_iTeamNum" ) + ", was "
+		+ ( following ? "following" : "holding a post" )
+		+ ") - the round boundary benched it and the engine built a fresh roster without it."
+		+ " Killing, re-teaming or commanding it from here crashes the game; the squad comes back"
+		+ " through the carryover record instead." );
+	return true;
 }
 
 // Kills every currently-tracked soldier (manual, auto, and finale alike)
@@ -991,6 +1752,10 @@ cf_soldier_spawner.RemoveAllBySource <- function( sourceFilter )
 // for the cf_soldier_bot flag in its own entity script scope (same check
 // IsSpawnedSoldier already does), since that scope data is attached to the
 // entity itself and survives a script reload even though this table does not.
+//
+// v1.6.10: "kills" is no longer unconditional - a leftover body that rode a
+// round boundary on the survivor team is let go of, not deleted. See the orphan
+// loop below and DisownRoundCarriedSoldier.
 cf_soldier_spawner.CleanupAllSpawned <- function()
 {
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CleanupAllSpawned: " + cf_soldier_spawner.spawned.len() + " tracked entry(ies)." );
@@ -1009,6 +1774,7 @@ cf_soldier_spawner.CleanupAllSpawned <- function()
 	cf_soldier_spawner.spawned = [];
 
 	local orphanCount = 0;
+	local disownedCount = 0;
 	for ( local player; player = Entities.FindByClassname( player, "player" ); )
 	{
 		if ( player == null || !player.IsValid() || !player.ValidateScriptScope() )
@@ -1017,12 +1783,47 @@ cf_soldier_spawner.CleanupAllSpawned <- function()
 		if ( "cf_soldier_bot" in player.GetScriptScope() )
 		{
 			orphanCount++;
+
+			// v1.6.10. An orphan is by definition a body that outlived the
+			// script instance that made it, which on a versus round restart
+			// means the engine carried it through the round end. If it was on
+			// the survivor team when that happened, the engine owns it and the
+			// destructive cleanup below - a team write and a delayed Kill - is
+			// the exact sequence that crashed the game on 2026-08-11, one round
+			// after three followers reached the safe room (0xC0000005, EIP 0,
+			// a call through a freed object's vtable).
+			//
+			// A team-4 holdout orphan is untouched by any of that and still
+			// takes the ordinary path, which has removed them safely since
+			// v1.2.x and is what stops them accumulating across restarts.
+			//
+			// v1.6.10-exp6: AND ONLY IN A MODE THAT NEEDS IT. Live-reported
+			// 2026-08-11 against -exp5: after a campaign wipe the player was
+			// told "no free player slot (9 in use, 0 soldier(s))" and the squad
+			// came back as duplicate Bills. The four soldiers had been disowned
+			// by this sweep, and a campaign restart hands the bodies straight
+			// back to the survivor team on stock characters - so they returned
+			// as ordinary bots holding four of the nine slots, with nothing left
+			// tracking them and no way to get the slots back until the map
+			// changed. Killing them here is the behaviour every version before
+			// v1.6.10 had, it is proven safe in a campaign, and the slot budget
+			// depends on it.
+			if ( cf_soldier_spawner.InPlaceRoundRestartMode()
+				&& cf_soldier_spawner.WasSurvivorTeamSoldierBody( player )
+				&& cf_soldier_spawner.DisownRoundCarriedSoldier( player ) )
+			{
+				disownedCount++;
+				continue;
+			}
+
 			cf_soldier_spawner.CleanupSoldier( player );
 		}
 	}
 
 	if ( orphanCount > 0 )
-		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CleanupAllSpawned: also found " + orphanCount + " orphaned soldier(s) via entity script scope (survived a script reload)." );
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CleanupAllSpawned: also found " + orphanCount
+			+ " orphaned soldier(s) via entity script scope (survived a script reload); " + disownedCount
+			+ " of them rode a round boundary on the survivor team and were disowned rather than killed." );
 
 	cf_soldier_spawner.ResetSpawnState();
 	// Genuine round boundary (called from cf_autospawn.nut's
@@ -1384,8 +2185,509 @@ cf_soldier_spawner.ResolveCarryoverOwner <- function()
 // means nothing here; making it manual keeps it out of the new map's marked
 // layout (which spawns in full alongside it) and leaves it removable with
 // !cfremove like any other hand-placed soldier.
-cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20 )
+// v1.5.11. Take over a follower the ENGINE already carried across, instead of
+// spawning a second copy of it.
+//
+// The carryover file was designed on the assumption that soldiers do not
+// survive a chapter change. That holds for one holding a post - it is on team 4
+// and the engine does not transition it - but it is false for a follower, which
+// is on team 2 and is a teammate as far as the engine is concerned. Live-proven
+// 2026-08-08: on arrival the engine restored the previous chapter's soldier -
+// name "Pvt. Whitfield", 42/100 HP, team 2, character 8, exactly as it ended the
+// last map - into a player slot, while the restore was busy building another
+// one. Two soldiers, one name, the game disambiguating the second as
+// "(1)Pvt. Whitfield". That leftover was never a stray bot, which is also why
+// deleting it in v1.5.8 crashed the game on a freed pointer.
+//
+// Identified by an untracked survivor bot sitting on character 8 - no roster
+// identity, so not a real teammate - preferring one that also still carries the
+// display name the record remembers. v1.5.11 required that name and v1.6.10-exp2
+// demoted it to a preference; see the function body for the versus capture that
+// forced the change.
+//
+// Everything after that is the ordinary setup path. SetupSoldier applies model,
+// identity, weapon, health, post and follow to whatever entity it is handed, so
+// adoption is the normal spawn minus the request for a new body. `owner` may be
+// null, which adopts the body as a soldier holding a post rather than a
+// follower - the versus round where the human is playing infected.
+cf_soldier_spawner.AdoptCarriedFollower <- function( record, owner )
 {
+	local wanted = ( ( "display_name" in record ) && record.display_name != null )
+		? record.display_name : null;
+
+	// v1.6.10-exp2: THE NAME IS NO LONGER REQUIRED, and requiring it is what
+	// made this whole path dead in versus.
+	//
+	// Live-captured 2026-08-11 on c8m2_subway -> c8m3_sewers: four followers
+	// transitioned across and every one of them arrived called "Survivor" -
+	// "Survivor", "(1)Survivor", "(2)Survivor", "(3)Survivor" in the round-end
+	// team switch. The engine restores a transitioned survivor's character,
+	// health and team; the NAME is ours, written with SetFakeClientConVarValue,
+	// and it does not survive the map change. So did the model. Matching on the
+	// name meant nothing was ever recognised - zero conceals and zero adoptions
+	// in the entire log - and the restore fell through to its no-owner drop,
+	// leaving four stray survivors wearing stock models with blank nameplates.
+	//
+	// What DOES survive is character 8, which the same log shows settling on
+	// every one of them (player_spawn reports character 3, then 8, for each
+	// userid in turn). No stock survivor uses it and no other addon has reason
+	// to, so an untracked survivor bot sitting on character 8 is one of ours by
+	// construction. The name is now a PREFERENCE rather than a requirement: it
+	// still picks the right body out of several when it survived - a co-op
+	// transition, where it has always worked - and a character-8 body with the
+	// wrong name is accepted rather than abandoned.
+	local adopted = null;
+	local fallback = null;
+	for ( local candidate; candidate = Entities.FindByClassname( candidate, "player" ); )
+	{
+		if ( candidate == null || !candidate.IsValid() || !candidate.IsSurvivor()
+			|| !IsPlayerABot( candidate ) )
+			continue;
+		if ( cf_soldier_spawner.IsSpawnedSoldier( candidate ) )
+			continue;
+		if ( cf_soldier_spawner.spawned.find( candidate ) != null )
+			continue;
+		if ( NetProps.GetPropInt( candidate, "m_survivorCharacter" ) != 8 )
+			continue;
+
+		local netname = null;
+		try
+		{
+			netname = NetProps.GetPropString( candidate, "m_szNetname" );
+		}
+		catch ( error ) {}
+
+		if ( wanted != null && netname == wanted )
+		{
+			adopted = candidate;
+			break;
+		}
+
+		// First character-8 body that nothing else claimed. Records are drained
+		// one per pass and SetupSoldier flags each adopted body as ours, so the
+		// next record's sweep cannot pick the same one twice.
+		if ( fallback == null )
+			fallback = candidate;
+	}
+
+	if ( adopted == null )
+		adopted = fallback;
+
+	if ( adopted == null )
+		return false;
+
+	local normalizedType = cf_soldier_spawner.NormalizeType( record.soldier_type );
+	local config = cf_soldier_spawner.soldier_configs[ normalizedType ];
+
+	// v1.6.10-exp2: no owner means nobody to follow, which in versus is the
+	// whole first round of every chapter - the human is on the infected team.
+	// The soldier is set up exactly as normal and simply holds the post it
+	// arrived on, and the player takes it back with E next round when they are
+	// a survivor again. forceMortal keeps that post on team 2, the team the
+	// body already arrived on, rather than writing team 4 over an engine-carried
+	// body - see SetupSoldier.
+	local holdingOnly = ( owner == null || !owner.IsValid() );
+
+	// Same shape SpawnAtPosition builds, so SetupSoldier cannot tell the
+	// difference. origin/angles are the entity's own, because adoption must
+	// leave it exactly where the engine put it - it is already standing in the
+	// saferoom with the team. suppressSpawnVoice because this soldier did not
+	// just arrive; it walked in with you.
+	cf_soldier_spawner.spawn_count++;
+	local spawnData =
+	{
+		id = cf_soldier_spawner.spawn_count,
+		soldier_type = normalizedType,
+		method = ( Director.GetSurvivorSet() == 1 ) ? "admin" : "passing",
+		character = config.character,
+		origin = adopted.GetOrigin(),
+		angles = adopted.GetAngles(),
+		source = "manual",
+		postOrigin = null,
+		crouch = false,
+		patientWalkIn = false,
+		deferThink = false,
+		weapon = ( "weapon" in record ) ? record.weapon : null,
+		suppressSpawnVoice = true,
+		followOwner = holdingOnly ? null : owner,
+		forceMortal = holdingOnly ? true : null,
+		displayName = wanted,
+		health = ( "health" in record ) ? record.health : null
+	};
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: adopting the "
+		+ ( holdingOnly ? "carried soldier as a post holder (no human survivor to follow this round)"
+			: "follower the engine already carried across" )
+		+ " (entIndex=" + adopted.GetEntityIndex() + " userid=" + adopted.GetPlayerUserId()
+		+ " name=\"" + ( ( wanted != null ) ? wanted : "?" ) + "\") instead of spawning a second one." );
+	// v1.5.15: recorded BEFORE SetupSoldier overwrites them, so releasing this
+	// entity later can hand it back looking like the survivor it was. The flag
+	// itself is what keeps every removal path from killing an entity the
+	// engine owns - see ReleaseAdoptedSoldier.
+	if ( adopted.ValidateScriptScope() )
+	{
+		local adoptScope = adopted.GetScriptScope();
+		adoptScope.rawset( "cf_soldier_adopted", true );
+		adoptScope.rawset( "cf_soldier_adopted_previous_model", adopted.GetModelName() );
+		adoptScope.rawset( "cf_soldier_adopted_previous_character",
+			NetProps.GetPropInt( adopted, "m_survivorCharacter" ) );
+	}
+
+	local adoptedUserid = adopted.GetPlayerUserId();
+	cf_soldier_spawner.SetupSoldier( adoptedUserid, spawnData );
+	// v1.5.13: visible again, now that it looks like a soldier. Deliberately
+	// WITHOUT restorePresentation - SetupSoldier has just written the soldier's
+	// own character and glow, and restoring the stock survivor values saved at
+	// conceal time would undo exactly that.
+	cf_soldier_spawner.RevealCarriedFollower( adoptedUserid, false );
+	// v1.5.12: SetupSoldier's own weapon write can be undone moments later by
+	// the engine restoring this survivor's transitioned inventory - see
+	// EnsureAdoptedSoldierLoadout. Only the adoption path needs this; a
+	// normally spawned soldier has no transitioned inventory to be given back.
+	EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.EnsureAdoptedSoldierLoadout("
+		+ adoptedUserid + ",0)", 0.5 );
+	return true;
+}
+
+// v1.5.13. Hide a carried-over follower for the few seconds between the engine
+// putting it down as an ordinary survivor and the addon converting it back into
+// a soldier - the same trick the normal spawn path already uses, applied to the
+// adoption window.
+//
+// Deliberately NOT ConcealSpawnedBot: that one schedules its own reveal 0.5s
+// later, which is right for a ~0.1s conversion and far too short here, where the
+// wait for the roster to settle is measured in seconds. The scope keys are the
+// same ones, though, so RevealSpawnedBot handles the undo either way.
+//
+// Conceal ids are negative, from a counter of their own, so they can never
+// collide with a spawn id and cause SetupSoldier's own reveal to fire early.
+// v1.5.14. Hiding the player does not hide what it is holding: a weapon or item
+// is its own entity, bone-merged onto the player, and keeps drawing after
+// EF_NODRAW is set on the body. Live-reported 2026-08-08 - the squad was
+// correctly invisible, with their guns floating in the saferoom.
+//
+// Only weapons this function actually changed are recorded, and only those are
+// put back, exactly like the player's own cf_soldier_spawn_added_nodraw flag -
+// a weapon that was already hidden by something else must stay that way.
+//
+// Re-runnable on purpose. The engine wipes and rebuilds an adopted survivor's
+// inventory during this very window (v1.5.12 proved it: every slot empty a
+// moment after setup), so weapons that did not exist at conceal time can appear
+// mid-window and need hiding too.
+cf_soldier_spawner.HideCarriedFollowerWeapons <- function( player )
+{
+	if ( player == null || !player.IsValid() || !player.ValidateScriptScope() )
+		return;
+
+	local EF_NODRAW = 32;
+	local scope = player.GetScriptScope();
+	if ( !( "cf_soldier_conceal_hidden_weapons" in scope ) )
+		scope.rawset( "cf_soldier_conceal_hidden_weapons", [] );
+
+	local hidden = scope["cf_soldier_conceal_hidden_weapons"];
+	for ( local slot = 0; slot < 5; slot++ )
+	{
+		local held = NetProps.GetPropEntityArray( player, "m_hMyWeapons", slot );
+		if ( held == null || !held.IsValid() )
+			continue;
+
+		local effects = NetProps.GetPropInt( held, "m_fEffects" );
+		if ( ( effects & EF_NODRAW ) != 0 )
+			continue; // already invisible - not ours to reveal later
+
+		NetProps.SetPropInt( held, "m_fEffects", effects | EF_NODRAW );
+		hidden.append( held );
+	}
+}
+
+cf_soldier_spawner.RestoreCarriedFollowerWeapons <- function( player )
+{
+	if ( player == null || !player.IsValid() || !player.ValidateScriptScope() )
+		return;
+
+	local scope = player.GetScriptScope();
+	if ( !( "cf_soldier_conceal_hidden_weapons" in scope ) )
+		return;
+
+	local EF_NODRAW = 32;
+	foreach ( held in scope["cf_soldier_conceal_hidden_weapons"] )
+	{
+		// Most of these are legitimately gone by now - SetupSoldier destroys
+		// the inventory it inherits, and the engine destroys its own copies
+		// while rebuilding. Only what still exists needs putting back.
+		if ( held == null || !held.IsValid() )
+			continue;
+
+		local effects = NetProps.GetPropInt( held, "m_fEffects" );
+		NetProps.SetPropInt( held, "m_fEffects", effects & ~EF_NODRAW );
+	}
+
+	delete scope["cf_soldier_conceal_hidden_weapons"];
+}
+
+cf_soldier_spawner.ConcealCarriedFollower <- function( player )
+{
+	if ( player == null || !player.IsValid() || !IsPlayerABot( player )
+		|| !player.ValidateScriptScope() )
+		return;
+
+	local scope = player.GetScriptScope();
+	if ( "cf_soldier_spawn_conceal_id" in scope )
+		return; // already concealed by this or any other path
+
+	cf_soldier_spawner.carryover_conceal_seq++;
+	local concealId = -cf_soldier_spawner.carryover_conceal_seq;
+	local userid = player.GetPlayerUserId();
+
+	local EF_NODRAW = 32;
+	local effects = NetProps.GetPropInt( player, "m_fEffects" );
+	scope.rawset( "cf_soldier_spawn_conceal_id", concealId );
+	scope.rawset( "cf_soldier_spawn_added_nodraw", ( effects & EF_NODRAW ) == 0 );
+	scope.rawset( "cf_soldier_spawn_previous_character",
+		NetProps.GetPropInt( player, "m_survivorCharacter" ) );
+	scope.rawset( "cf_soldier_spawn_previous_glow",
+		NetProps.GetPropInt( player, "m_bSurvivorGlowEnabled" ) );
+	if ( ( effects & EF_NODRAW ) == 0 )
+		NetProps.SetPropInt( player, "m_fEffects", effects | EF_NODRAW );
+
+	cf_soldier_spawner.carryover_concealed[ userid.tostring() ] <- concealId;
+	// v1.5.14: the body alone is not enough - see HideCarriedFollowerWeapons.
+	cf_soldier_spawner.HideCarriedFollowerWeapons( player );
+
+	local sinceTransition = Time() - cf_soldier_spawner.carryover_transition_time;
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: concealed a carried follower (userid=" + userid
+		+ " entIndex=" + player.GetEntityIndex() + ") " + sinceTransition
+		+ "s after the transition - hidden until it is converted back into a soldier." );
+
+	// Unconditional backstop. If adoption never happens - record dropped, out
+	// of attempts, anything - this still runs and puts the survivor back
+	// exactly as the engine left it. An invisible, solid survivor blocking a
+	// saferoom door is a worse bug than the one being fixed here.
+	EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.RevealCarriedFollower("
+		+ userid + ",true)", cf_soldier_spawner.carryover_conceal_timeout );
+}
+
+// restorePresentation: true puts the stock survivor identity back (the abort
+// path), false leaves the soldier presentation SetupSoldier has just applied
+// alone and only makes the entity visible again (the adoption path).
+cf_soldier_spawner.RevealCarriedFollower <- function( userid, restorePresentation = false )
+{
+	local key = userid.tostring();
+	if ( !( key in cf_soldier_spawner.carryover_concealed ) )
+		return;
+
+	local concealId = cf_soldier_spawner.carryover_concealed[ key ];
+	delete cf_soldier_spawner.carryover_concealed[ key ];
+
+	local player = GetPlayerFromUserID( userid );
+	if ( player == null || !player.IsValid() )
+		return;
+
+	// v1.5.14: before the body, so nothing is briefly visible holding an
+	// invisible gun. Anything SetupSoldier has already destroyed is skipped.
+	cf_soldier_spawner.RestoreCarriedFollowerWeapons( player );
+	cf_soldier_spawner.RevealSpawnedBot( player, concealId, restorePresentation );
+}
+
+// Sweep the pending records against the survivors currently on the map and hide
+// any that are already recognisable, as early as they become recognisable.
+//
+// Matched on the display name ALONE, unlike AdoptCarriedFollower's stricter
+// name + character 8 + untracked test. That is the whole point: character 8 is
+// the LAST thing the engine settles, so waiting for it would mean concealing at
+// the moment we adopt, hiding nothing. The name arrives with the transitioned
+// client state, earlier. A random "Sgt./Cpl./Pvt. + surname" is not something a
+// real teammate can be called, so the name on its own is still unambiguous - and
+// the entity must be an untracked survivor bot regardless.
+cf_soldier_spawner.ConcealCarriedFollowerCandidates <- function( pending )
+{
+	if ( pending == null || pending.len() == 0 )
+		return;
+
+	for ( local candidate; candidate = Entities.FindByClassname( candidate, "player" ); )
+	{
+		if ( candidate == null || !candidate.IsValid() || !candidate.IsSurvivor()
+			|| !IsPlayerABot( candidate ) )
+			continue;
+		if ( cf_soldier_spawner.IsSpawnedSoldier( candidate ) )
+			continue;
+		if ( cf_soldier_spawner.spawned.find( candidate ) != null )
+			continue;
+
+		local netname = null;
+		try
+		{
+			netname = NetProps.GetPropString( candidate, "m_szNetname" );
+		}
+		catch ( error ) { continue; }
+
+		// v1.6.10-exp2: character 8 is now a match on its own, because on a
+		// versus chapter transition the name is the one thing that does NOT
+		// come across - all four followers arrived called "Survivor" in the
+		// 2026-08-11 capture, so the name sweep below hid nothing at all and
+		// the stock-survivor phase was on screen for the entire round.
+		//
+		// The comment above is still right that character 8 settles late, which
+		// is why the name test is kept ahead of it rather than replaced: where
+		// the name survives it hides the body sooner. Where it does not, this
+		// hides it from the moment the engine settles the character, which is
+		// still far better than not at all. Adoption applies exactly the same
+		// two tests, so anything hidden here is something adoption will claim.
+		if ( NetProps.GetPropInt( candidate, "m_survivorCharacter" ) == 8 )
+		{
+			cf_soldier_spawner.ConcealCarriedFollower( candidate );
+			if ( candidate.GetPlayerUserId().tostring() in cf_soldier_spawner.carryover_concealed )
+				cf_soldier_spawner.HideCarriedFollowerWeapons( candidate );
+			continue;
+		}
+
+		if ( netname == null )
+			continue;
+
+		foreach ( record in pending )
+		{
+			if ( !( "display_name" in record ) || record.display_name == null )
+				continue;
+			if ( record.display_name != netname )
+				continue;
+
+			// No-ops if this one is already hidden.
+			cf_soldier_spawner.ConcealCarriedFollower( candidate );
+
+			// v1.5.14: run EVERY pass, not just on the first conceal. The
+			// engine rebuilds this survivor's inventory during the window, so
+			// a weapon that did not exist a moment ago can appear already
+			// visible on a body that is not - which is the floating gun.
+			if ( candidate.GetPlayerUserId().tostring() in cf_soldier_spawner.carryover_concealed )
+				cf_soldier_spawner.HideCarriedFollowerWeapons( candidate );
+			break;
+		}
+	}
+}
+
+// v1.5.12. Re-assert an adopted soldier's loadout after the engine has finished
+// restoring the transitioned survivor's own inventory.
+//
+// SetupSoldier clears the inventory and gives the soldier its weapon, which is
+// correct and sufficient for a bot the engine created seconds ago with nothing
+// in its hands. An ADOPTED soldier is not that: it is a survivor that
+// transitioned, and the engine restores the inventory it crossed the map with -
+// on its own schedule, which can land after our setup has already run. The
+// result live-reported 2026-08-08: a soldier holding the first aid kit it
+// carried across, with no primary at all, standing in front of a Smoker without
+// drawing anything, because there was nothing to draw.
+//
+// Re-asserting once is not enough when the collision is a race, so this repeats
+// briefly and then stops. It only ever acts on an entity already confirmed to be
+// one of ours, and only ever restores the weapon that soldier's own scope
+// already says it should be carrying.
+cf_soldier_spawner.EnsureAdoptedSoldierLoadout <- function( userid, attempt = 0 )
+{
+	local player = GetPlayerFromUserID( userid );
+	if ( player == null || !player.IsValid() || !IsPlayerABot( player )
+		|| player.IsDead() || player.IsDying() || !player.ValidateScriptScope() )
+		return;
+	if ( !cf_soldier_spawner.IsSpawnedSoldier( player ) )
+		return;
+
+	local scope = player.GetScriptScope();
+	if ( !( "cf_soldier_weapon" in scope ) )
+		return;
+
+	local weaponName = scope["cf_soldier_weapon"];
+	local soldierType = cf_soldier_spawner.NormalizeType(
+		( "cf_soldier_type" in scope ) ? scope["cf_soldier_type"] : "rifle" );
+	local config = cf_soldier_spawner.soldier_configs[ soldierType ];
+
+	if ( cf_soldier_spawner.FindSoldierWeapon( player, weaponName ) == null )
+	{
+		// Logged with the whole inventory, because "what did the engine put
+		// back, and when" is the only open question left about this path.
+		local carried = "";
+		for ( local slot = 0; slot < 5; slot++ )
+		{
+			local held = NetProps.GetPropEntityArray( player, "m_hMyWeapons", slot );
+			carried += " [" + slot + "]="
+				+ ( ( held != null && held.IsValid() ) ? held.GetClassname() : "-" );
+		}
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] adopted soldier userid=" + userid
+			+ " is missing its " + weaponName + " on pass " + attempt + " - inventory was:" + carried
+			+ ". Re-issuing it." );
+		cf_soldier_spawner.RestoreSoldierWeapon( player, weaponName, config );
+	}
+
+	// Cheap and idempotent, so it runs on every pass rather than only after a
+	// re-issue: the engine can also leave the soldier holding the right weapon
+	// but with the medkit still selected, which looks identical in game.
+	player.SwitchToItem( weaponName );
+
+	if ( attempt < 5 )
+		EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.EnsureAdoptedSoldierLoadout("
+			+ userid + "," + ( attempt + 1 ) + ")", 0.5 );
+}
+
+// v1.6.10-exp8. One line per soldier as the squad comes back, so the wait reads
+// as progress rather than as nothing happening.
+//
+// Deliberately not a countdown on a timer. How long a restore takes is not
+// knowable in advance - it depends on the roster settling, on free player slots,
+// and on how many spawns get refused and retried - so a ticking number would be
+// a guess presented as a fact. What IS known exactly is how many records are
+// still in the queue, and that is what gets reported.
+//
+// Silent on the last one: the soldier arriving in front of the player is its own
+// announcement, and "0 remaining" after four lines is noise.
+cf_soldier_spawner.AnnounceCarryoverProgress <- function( remaining )
+{
+	if ( remaining <= 0 )
+		return;
+
+	cf_soldier_spawner.Print( remaining + " more soldier(s) still returning to you..." );
+}
+
+// chainToken (v1.6.10-exp7): null from a real caller - round_start_post_nav and
+// player_transitioned - and the chain's own token on every self-reschedule.
+//
+// Live-reported 2026-08-11: a campaign wipe restart sometimes brought back only
+// two of four soldiers. The capture shows why, twice over:
+//
+//   carryover: respawned a rifle follower ... 2 left to place.
+//   carryover: out of attempts with 2 follower(s) still unplaced - dropping them.
+//
+// First, there was never one retry chain. player_transitioned fires once per
+// transitioning survivor and round_start_post_nav fires too, and each started
+// its own chain that then re-scheduled itself forever - the log shows five
+// identical "still settling" lines per tick. They all share carryover_pending,
+// so they were not duplicating soldiers, but each carried its own attempt
+// counter and ANY one of them reaching zero threw away the whole remaining
+// queue. Records were dropped at 9245 while another chain was still placing a
+// soldier at 9251.
+//
+// Second, the budget was being spent on success. Each placement raises
+// player_spawn, which re-stamps carryover_roster_activity, so the next record
+// waits the full 1.5s settle again - about four passes per soldier, plus the
+// spawn itself. Twenty passes does not cover four soldiers, and the two that
+// fell off the end were simply the last two in the queue.
+//
+// So: exactly one chain lives at a time, and the budget limits FUTILE waiting
+// rather than total work - a pass that actually placed a soldier hands the next
+// one a full allowance, because the queue demonstrably moved.
+cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20, chainToken = null )
+{
+	if ( chainToken == null )
+	{
+		// A real caller. Supersede whatever was in flight rather than running
+		// alongside it; the queue is shared, so the newest chain picks up
+		// exactly where the old one had got to.
+		cf_soldier_spawner.carryover_chain++;
+		chainToken = cf_soldier_spawner.carryover_chain;
+	}
+	else if ( chainToken != cf_soldier_spawner.carryover_chain )
+	{
+		// Superseded. Silent - this fires several times per restore by design.
+		return;
+	}
+
 	local pending = cf_soldier_spawner.carryover_pending;
 	if ( pending == null )
 	{
@@ -1405,7 +2707,7 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20 )
 			if ( attemptsLeft > 0 )
 			{
 				EntFire( "worldspawn", "RunScriptCode",
-					"cf_soldier_spawner.RestoreCarriedFollowers(" + ( attemptsLeft - 1 ) + ")", 0.5 );
+					"cf_soldier_spawner.RestoreCarriedFollowers(" + ( attemptsLeft - 1 ) + "," + chainToken + ")", 0.5 );
 			}
 			return;
 		}
@@ -1439,7 +2741,7 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20 )
 			if ( attemptsLeft > 0 )
 			{
 				EntFire( "worldspawn", "RunScriptCode",
-					"cf_soldier_spawner.RestoreCarriedFollowers(" + ( attemptsLeft - 1 ) + ")", 0.5 );
+					"cf_soldier_spawner.RestoreCarriedFollowers(" + ( attemptsLeft - 1 ) + "," + chainToken + ")", 0.5 );
 				return;
 			}
 
@@ -1482,6 +2784,15 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20 )
 		cf_soldier_spawner.ClearCarryover();
 		cf_soldier_spawner.carryover_restored = true;
 		cf_soldier_spawner.carryover_pending = pending;
+
+		// v1.6.10-exp8: say so. A restore takes a few seconds by design - the
+		// roster has to settle before the first soldier can be placed safely -
+		// and until now that was silent, so an empty saferoom looked like the
+		// squad had been lost rather than like it was on its way. Announced once,
+		// here at claim time, because this block runs exactly once per map load.
+		cf_soldier_spawner.carryover_placed_any = false;
+		if ( pending.len() > 0 )
+			cf_soldier_spawner.Print( "Bringing back " + pending.len() + " soldier(s) from your squad - stand by..." );
 	}
 
 	if ( pending.len() == 0 )
@@ -1497,22 +2808,36 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20 )
 	local owner = cf_soldier_spawner.ResolveCarryoverOwner();
 	if ( attemptsLeft > 0 )
 	{
-		if ( owner == null || cf_soldier_spawner.GetSpawnOwner() == null
-			|| cf_soldier_spawner.CountPendingSoldierOrphans() > 0
-			|| cf_soldier_spawner.spawn_busy )
+		// v1.5.11: wait for the survivor roster to stop changing before doing
+		// anything at all. The engine restores transitioned teammates - which
+		// includes a following soldier, a team-2 survivor - over several ticks
+		// after arrival, and acting mid-rebuild is what produced the duplicate
+		// (see AdoptCarriedFollower). Quiet also means adoption can actually
+		// SEE the carried-over soldier; run any earlier and it does not exist
+		// yet, and the restore would spawn a second one exactly as before.
+		// v1.5.13: hide anything already recognisable before waiting again, so
+		// the stock-survivor phase is not on screen for the whole settle.
+		cf_soldier_spawner.ConcealCarriedFollowerCandidates( pending );
+
+		// v1.6.10-exp8: the full wait is the first record's alone. Once one
+		// soldier is down, the engine's roster rebuild is over by definition and
+		// the only thing still re-stamping the clock is our own spawns. See
+		// carryover_roster_settle_after_first.
+		local settleNeeded = cf_soldier_spawner.carryover_placed_any
+			? cf_soldier_spawner.carryover_roster_settle_after_first
+			: cf_soldier_spawner.carryover_roster_settle;
+
+		local rosterQuietFor = Time() - cf_soldier_spawner.carryover_roster_activity;
+		if ( rosterQuietFor < settleNeeded )
 		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: survivor roster still settling ("
+				+ rosterQuietFor + "s quiet, needs " + settleNeeded
+				+ "s) - waiting before restoring." );
 			EntFire( "worldspawn", "RunScriptCode",
-				"cf_soldier_spawner.RestoreCarriedFollowers(" + ( attemptsLeft - 1 ) + ")", 0.5 );
+				"cf_soldier_spawner.RestoreCarriedFollowers(" + ( attemptsLeft - 1 ) + "," + chainToken + ")", 0.5 );
 			return;
 		}
-	}
 
-	if ( owner == null )
-	{
-		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: no live human survivor to follow - dropping "
-			+ pending.len() + " record(s)." );
-		cf_soldier_spawner.carryover_pending = null;
-		return;
 	}
 
 	// The record is NOT consumed until the spawn is actually accepted (v1.5.2).
@@ -1523,9 +2848,61 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20 )
 	// on exactly the map change the feature exists for.
 	local record = pending[0];
 
+	// v1.5.11: adopt before spawning. If the engine already carried this
+	// follower across, taking it over consumes the record without creating a
+	// second body - and without needing a single player slot, which also means
+	// it cannot be refused by the slot budget on a full server.
+	//
+	// v1.6.10-exp2: and before the owner/slot gate below, not after it, because
+	// adoption needs neither. The gate used to run first and time out into the
+	// no-owner drop, which on a versus chapter change threw away four records
+	// while the four bodies they described were standing in the saferoom - see
+	// the drop below.
+	if ( cf_soldier_spawner.AdoptCarriedFollower( record, owner ) )
+	{
+		pending.remove( 0 );
+		cf_soldier_spawner.carryover_placed_any = true;
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: adopted a " + record.soldier_type
+			+ " soldier on " + Director.GetMapName() + ", " + pending.len() + " left to place." );
+		cf_soldier_spawner.AnnounceCarryoverProgress( pending.len() );
+
+		if ( pending.len() > 0 )
+			EntFire( "worldspawn", "RunScriptCode",
+				"cf_soldier_spawner.RestoreCarriedFollowers(20," + chainToken + ")", 0.6 );
+		else
+			cf_soldier_spawner.carryover_pending = null;
+		return;
+	}
+
+	if ( attemptsLeft > 0 )
+	{
+		if ( owner == null || cf_soldier_spawner.GetSpawnOwner() == null
+			|| cf_soldier_spawner.CountPendingSoldierOrphans() > 0
+			|| cf_soldier_spawner.spawn_busy )
+		{
+			EntFire( "worldspawn", "RunScriptCode",
+				"cf_soldier_spawner.RestoreCarriedFollowers(" + ( attemptsLeft - 1 ) + "," + chainToken + ")", 0.5 );
+			return;
+		}
+	}
+
+	// Reached only when there is nothing to adopt either - no body came across
+	// and there is no human survivor to stage a fresh spawn against. Spawning
+	// genuinely needs an owner (SpawnAtPosition places relative to one), so
+	// there is nothing left to do with these records.
+	if ( owner == null )
+	{
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: no live human survivor to follow and"
+			+ " nothing carried across to adopt - dropping " + pending.len() + " record(s)." );
+		cf_soldier_spawner.carryover_pending = null;
+		return;
+	}
+
 	local accepted = cf_soldier_spawner.SpawnAtPosition(
 		record.soldier_type,
-		cf_soldier_spawner.GetForwardSpawnOrigin( owner ),
+		// v1.5.29: near the player, not at the crosshair - see
+		// GetCarryoverSpawnOrigin.
+		cf_soldier_spawner.GetCarryoverSpawnOrigin( owner ),
 		owner.GetAngles(),
 		owner,
 		"manual",
@@ -1548,27 +2925,34 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20 )
 				+ record.soldier_type + " follower - keeping the record and retrying ("
 				+ ( attemptsLeft - 1 ) + " attempt(s) left)." );
 			EntFire( "worldspawn", "RunScriptCode",
-				"cf_soldier_spawner.RestoreCarriedFollowers(" + ( attemptsLeft - 1 ) + ")", 0.5 );
+				"cf_soldier_spawner.RestoreCarriedFollowers(" + ( attemptsLeft - 1 ) + "," + chainToken + ")", 0.5 );
 			return;
 		}
 
 		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: out of attempts with "
 			+ pending.len() + " follower(s) still unplaced - dropping them." );
+		// v1.6.10-exp8: and say so. This is the failure the author reported as
+		// "only 2 spawns" - it used to happen in complete silence, which is why
+		// it read as random rather than as something giving up.
+		cf_soldier_spawner.Print( pending.len() + " soldier(s) could not be brought back - no free player slot."
+			+ " Use !cfslots to see what is using them." );
 		cf_soldier_spawner.carryover_pending = null;
 		return;
 	}
 
 	pending.remove( 0 );
+	cf_soldier_spawner.carryover_placed_any = true;
 
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: respawned a " + record.soldier_type
 		+ " follower on " + Director.GetMapName() + " at "
 		+ ( ( ( "health" in record ) && record.health != null ) ? record.health + " HP" : "full health" )
 		+ ", " + pending.len() + " left to place." );
+	cf_soldier_spawner.AnnounceCarryoverProgress( pending.len() );
 
 	if ( pending.len() > 0 )
 	{
 		EntFire( "worldspawn", "RunScriptCode",
-			"cf_soldier_spawner.RestoreCarriedFollowers(" + attemptsLeft + ")", 0.6 );
+			"cf_soldier_spawner.RestoreCarriedFollowers(20," + chainToken + ")", 0.6 );
 	}
 	else
 	{
