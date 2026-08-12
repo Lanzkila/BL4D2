@@ -4,18 +4,18 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `12-08-2026 17:02`
+### 🕒 LAST UPDATE: `12-08-2026 17:49`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/limit.nut` (4.0K) — _12/08/2026 17:49_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/ghost.nut` (4.0K) — _12/08/2026 17:02_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/common.nut` (4.0K) — _12/08/2026 16:05_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/fallen.nut` (4.0K) — _12/08/2026 15:52_
 - ⚙️ `Standalone/Traps/ems/landmine_item/settings.cfg` (4.0K) — _12/08/2026 09:44_
-- ⚙️ `Standalone/Traps/ems/oxygen_to_radio/settings.cfg` (4.0K) — _12/08/2026 09:44_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
