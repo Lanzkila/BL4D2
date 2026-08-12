@@ -77,7 +77,25 @@ cf_soldier_spawner.RecordDeadSoldier <- function( userid )
 		// v1.2.8: same persistence pattern as display_name above - a
 		// revived soldier must keep the SAME weapon it originally
 		// rolled, not re-roll on every revival.
-		weapon = ( "cf_soldier_weapon" in scope ) ? scope["cf_soldier_weapon"] : cf_soldier_spawner.PickWeaponForType( soldierType, cf_soldier_spawner.soldier_configs[ soldierType ] )
+		weapon = ( "cf_soldier_weapon" in scope ) ? scope["cf_soldier_weapon"] : cf_soldier_spawner.PickWeaponForType( soldierType, cf_soldier_spawner.soldier_configs[ soldierType ] ),
+		// v1.5.5: a soldier that died mid-follow resumes following the same
+		// player once revived - see ResumeFollowAfterRevival. Both slots are
+		// still intact on the scope at death (nothing in the death path
+		// clears them), and both revival paths clear them again before
+		// re-applying, so these are the only surviving copy of the
+		// soldier's follow intent while it is dead.
+		was_following = ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"],
+		follow_owner = ( "cf_soldier_follow_owner" in scope ) ? scope["cf_soldier_follow_owner"] : -1,
+		// v1.5.15: adoption survives death. ReviveByDefib may replace the
+		// entity scope outright, and an adopted soldier that came back without
+		// this flag would be killable again by !cfremove - which crashes the
+		// game, because the engine owns that body. Kept out here with the rest
+		// of the identity for exactly the same reason everything else is.
+		adopted = ( "cf_soldier_adopted" in scope ) && scope["cf_soldier_adopted"],
+		adopted_previous_model = ( "cf_soldier_adopted_previous_model" in scope )
+			? scope["cf_soldier_adopted_previous_model"] : null,
+		adopted_previous_character = ( "cf_soldier_adopted_previous_character" in scope )
+			? scope["cf_soldier_adopted_previous_character"] : null
 	};
 
 	// Confirmed live 2026-07-22: this DOES control the native "Your
@@ -108,6 +126,83 @@ cf_soldier_spawner.RecordDeadSoldier <- function( userid )
 	// nothing to restore precisely when the round restarts.
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] recorded dead mortal soldier userid=" + userid
 		+ " type=" + soldierType + " for possible defibrillator restoration." );
+}
+
+// Can this player be handed a follower right now? Mirrors the two ways
+// CFSoldierGuardThink's own follow branch decides an owner has been lost
+// (died, or gone from the server), plus incapacitated - a soldier assigned to
+// a downed owner would have nothing sensible to walk toward.
+cf_soldier_spawner.CanOwnFollower <- function( player )
+{
+	return player != null && player.IsValid() && player.IsSurvivor()
+		&& !player.IsDead() && !player.IsDying() && !player.IsIncapacitated();
+}
+
+// v1.5.5. Follow is deliberately not part of what the revival paths restore
+// on their own: both bring a soldier back holding position, because a
+// preserved-but-stale follow flag would have it chasing a userid that may no
+// longer exist (see RestoreDefibrillatedSoldier's oldGuardSlots comment).
+// A soldier that was genuinely following when it died gets that follow
+// RE-APPLIED here instead, from the copy RecordDeadSoldier saved outside the
+// entity scope.
+//
+// Called last on both paths, after the guard think is attached and post state
+// is settled, so ToggleSoldierFollow's team-2 + BOT_CMD_RESET handoff is the
+// final thing to touch the bot rather than being overwritten by the restore
+// that would otherwise follow it.
+//
+// Only re-follows an owner who can actually be followed. Applying it to a
+// dead or absent owner would just make the guard think's own lost-owner
+// branch auto-release on the very next tick, which re-parks the soldier's
+// post at the corpse - strictly worse than leaving it holding position.
+// Falls back to the reviver, who is by definition standing right there and
+// is usually who the player means anyway.
+//
+// HasCommandAccess is deliberately NOT re-checked: this is not a new follow
+// request, it is the continuation of one that was already granted. It also
+// prints its own denial message, which would be noise on a revival nobody
+// asked a permission question about.
+cf_soldier_spawner.ResumeFollowAfterRevival <- function( soldier, wasFollowing, ownerUserid, reviverUserid )
+{
+	if ( !wasFollowing )
+		return;
+	if ( soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier )
+		|| soldier.IsDead() || soldier.IsDying() || !soldier.ValidateScriptScope() )
+		return;
+
+	// ToggleSoldierFollow is a toggle - calling it on a soldier already
+	// flagged as following would STOP it instead. Both revival paths reach
+	// here with the flag clear (the native one deletes the slot, the
+	// fallback spawns an entirely fresh bot), so this only guards the case
+	// of a future caller reaching this helper from somewhere else.
+	local scope = soldier.GetScriptScope();
+	if ( ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"] )
+		return;
+
+	local owner = ( ownerUserid >= 0 ) ? GetPlayerFromUserID( ownerUserid ) : null;
+	if ( !cf_soldier_spawner.CanOwnFollower( owner ) )
+	{
+		owner = ( reviverUserid >= 0 ) ? GetPlayerFromUserID( reviverUserid ) : null;
+		// A soldier can now be the reviver itself (see cf_soldier/errands.nut),
+		// and a soldier is a perfectly valid survivor by every test
+		// CanOwnFollower makes. Following one is not a sensible fallback
+		// though: the leader would be a bot that is itself following somebody,
+		// so refuse it and leave the revived soldier holding position instead.
+		if ( owner != null && owner.IsValid() && owner.ValidateScriptScope()
+			&& ( "cf_soldier_bot" in owner.GetScriptScope() ) )
+			owner = null;
+		if ( !cf_soldier_spawner.CanOwnFollower( owner ) )
+		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] revived soldier was following userid=" + ownerUserid
+				+ ", but neither that owner nor the reviver (userid=" + reviverUserid
+				+ ") can be followed right now - left holding position instead." );
+			return;
+		}
+	}
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] revived soldier resuming follow on userid=" + owner.GetPlayerUserId()
+		+ " (original owner userid=" + ownerUserid + ")." );
+	cf_soldier_spawner.ToggleSoldierFollow( soldier, owner );
 }
 
 // Returns a lower-is-better score when the recorded death position is
@@ -195,6 +290,103 @@ cf_soldier_spawner.IsManualDefibHoldStillValid <- function( reviver, targetKey )
 	return ( reviver.EyePosition() - deathOrigin ).LengthSqr() <= ( maxRange * maxRange );
 }
 
+// v1.5.6. "Is this player still holding a defibrillator" answered from the
+// INVENTORY rather than from GetActiveWeapon().
+//
+// Live-confirmed 2026-08-08 (console.log, c8m2_subway): a hold was cancelled
+// mid-progress with pressed=true, a valid weapon, and a still-valid target -
+// every logged condition passing - which leaves the active weapon's classname
+// as the only thing that can have failed, and sameWeapon=false alongside it.
+// Four lines later the engine logged `Bad sequence ... v_molotov.mdl`, in a
+// window where a third-party shop addon was handing out items. Something
+// switched the player's active weapon out from under an in-progress defib.
+//
+// The defibrillator does not leave the inventory when that happens, so this
+// keeps answering yes through a switch the player never asked for, while
+// still answering no the moment the item is genuinely gone (thrown, dropped,
+// or consumed by the engine's own use).
+cf_soldier_spawner.FindCarriedDefibrillator <- function( player )
+{
+	if ( player == null || !player.IsValid() )
+		return null;
+
+	// m_hMyWeapons is the engine's own per-player weapon array. L4D2 gives a
+	// survivor five slots (primary, secondary, throwable, item, pills); the
+	// defibrillator lives in the item slot, but scan all of them rather than
+	// hard-coding an index another addon could have shuffled.
+	for ( local i = 0; i < 5; i++ )
+	{
+		local carried = NetProps.GetPropEntityArray( player, "m_hMyWeapons", i );
+		if ( carried != null && carried.IsValid()
+			&& carried.GetClassname() == "weapon_defibrillator" )
+			return carried;
+	}
+
+	return null;
+}
+
+// v1.5.7. The engine's OWN progress bar, read straight off the player.
+//
+// This is the answer to "why does tap-cancel-tap fail on a real survivor but
+// used to work on a soldier": a real survivor's defib is timed by exactly one
+// clock, the engine's, and that clock resets when the attack is released. A
+// soldier corpse had two - the engine's, and this addon's parallel one - and
+// only one of them was listening to the button. Reading the engine's bar
+// removes the second clock entirely rather than trying to keep it in sync.
+//
+// m_flProgressBarStartTime / m_flProgressBarDuration are what drive the
+// on-screen bar for every timed survivor action. Returns null when no bar is
+// running right now, which is NOT the same as the props being unavailable -
+// availability is decided once and cached on engine_progress_props_ok, so a
+// build where these cannot be read falls back to the accumulated-held-time
+// timer instead of failing.
+//
+// Caveat worth knowing: this bar is shared with the player's other timed
+// actions (healing, reviving a teammate). A hold only exists while IN_ATTACK
+// is down, a defibrillator is carried, and the aim is on a recorded soldier
+// corpse, so an overlap is not realistically reachable - but if one ever
+// happened, the bar being mirrored would be the wrong action's.
+cf_soldier_spawner.ReadEngineUseProgress <- function( player )
+{
+	if ( cf_soldier_spawner.engine_progress_props_ok == false )
+		return null;
+	if ( player == null || !player.IsValid() )
+		return null;
+
+	local startTime = 0.0;
+	local duration = 0.0;
+	try
+	{
+		startTime = NetProps.GetPropFloat( player, "m_flProgressBarStartTime" );
+		duration = NetProps.GetPropFloat( player, "m_flProgressBarDuration" );
+	}
+	catch ( error )
+	{
+		if ( cf_soldier_spawner.engine_progress_props_ok == null )
+			printl( "[CF Finale Soldiers] Engine progress-bar netprops are not readable on this build ("
+				+ error + ") - defibrillator holds will use the addon's own timer instead." );
+		cf_soldier_spawner.engine_progress_props_ok = false;
+		return null;
+	}
+
+	if ( cf_soldier_spawner.engine_progress_props_ok == null )
+	{
+		cf_soldier_spawner.engine_progress_props_ok = true;
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] engine progress-bar netprops are readable - defibrillator holds will mirror the game's own bar." );
+	}
+
+	// No bar running: both fields sit at zero (or the start time is stale
+	// from a finished action, which the duration test catches).
+	if ( duration <= 0.0 || startTime <= 0.0 )
+		return null;
+
+	local elapsed = Time() - startTime;
+	if ( elapsed < 0.0 )
+		return null;
+
+	return { start_time = startTime, duration = duration, elapsed = elapsed };
+}
+
 cf_soldier_spawner.RemoveRecordedSoldierDeathModel <- function( saved )
 {
 	local deathOrigin = ( "death_origin" in saved ) ? saved.death_origin : saved.origin;
@@ -249,6 +441,28 @@ cf_soldier_spawner.ManualDefibSoldier <- function( reviver, key, heldWeapon = nu
 	if ( soldier == null || !soldier.IsValid() || !( soldier.IsDead() || soldier.IsDying() ) || !IsPlayerABot( soldier ) )
 		return false;
 
+	// v1.5.15 refused this path for an ADOPTED soldier, on the reasoning that
+	// such a body is an ordinary team-2 survivor the engine's own defibrillator
+	// lookup resolves, so the native defibrillator_used path would handle it.
+	//
+	// v1.5.20: that was wrong, and the cost was a soldier that could not be
+	// revived at all. Live-captured 2026-08-08 - the hold completes, the engine
+	// consumes the charge, this function refuses, and defibrillator_used never
+	// fires. Two charges spent on one body and nothing came back. An adopted
+	// body is no more resolvable by the native lookup than any other soldier's,
+	// which is precisely why this fallback exists.
+	//
+	// It is safe to run now for the reason the refusal was written in the first
+	// place: CleanupSoldier no longer kills an adopted body, it retires it -
+	// stripped, hidden and held out of the world. So this path proceeds, the
+	// old body is retired rather than deleted, and the replacement is an
+	// ordinary addon-spawned soldier that carries no engine ownership at all
+	// and can later be removed normally.
+	//
+	// The one thing that does NOT happen is the slot being freed. The retired
+	// body keeps it, so on a server with no headroom the replacement spawn can
+	// be refused - a revival that fails to appear, rather than a crash.
+
 	local weapon = heldWeapon;
 	if ( weapon == null || !weapon.IsValid() )
 	{
@@ -282,14 +496,41 @@ cf_soldier_spawner.ManualDefibSoldier <- function( reviver, key, heldWeapon = nu
 	// is the soldier's real death location, used below (v1.2.2) so the
 	// replacement spawns here and walks back to its post instead of
 	// popping into existence already standing there.
-	local deathOrigin = soldier.GetOrigin();
+	//
+	// v1.5.6: the RECORDED death position wins over the dead entity's current
+	// one. Live-reported 2026-08-08: "randomly when you defib the soldier they
+	// teleport at least 300-500 units from its body, sometimes it teleports
+	// the body to the reviver."
+	//
+	// A dead player entity is not pinned to where it died - it can slide,
+	// settle, or be relocated by the engine while the corpse lies there, and
+	// GetOrigin() reports where the ENTITY is now, not where the body the
+	// player is aiming at is. Everything else in this path already agrees on
+	// the recorded position instead: ScoreManualDefibTarget and
+	// IsManualDefibHoldStillValid both aim-test and range-test against
+	// saved.death_origin, and RemoveRecordedSoldierDeathModel finds the
+	// visible survivor_death_model near it. Spawning the replacement anywhere
+	// else meant the revival could appear a long way from the body the player
+	// had the paddles on. Falls back to the live origin only for a record that
+	// somehow predates the field.
+	local savedRecord = cf_soldier_spawner.dead_soldiers[ key ];
+	local liveOrigin = soldier.GetOrigin();
+	local deathOrigin = ( "death_origin" in savedRecord ) ? savedRecord.death_origin : liveOrigin;
+	// Angles stay off the live entity: the record's `angles` field is the
+	// soldier's POST facing, not the direction its body came to rest in, and
+	// which way a revived soldier happens to face matters far less than
+	// where it stands.
 	local deathAngles = soldier.GetAngles();
+	local originDriftSqr = ( liveOrigin - deathOrigin ).LengthSqr();
+	if ( originDriftSqr > 4096 ) // 64 units
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] dead entity for userid=" + key + " has drifted "
+			+ sqrt( originDriftSqr ).tointeger() + " units from its recorded death position ("
+			+ liveOrigin + " vs " + deathOrigin + ") - reviving at the recorded one, which is where the body is." );
 
 	local oldIndex = cf_soldier_spawner.spawned.find( soldier );
 	if ( oldIndex != null )
 		cf_soldier_spawner.spawned.remove( oldIndex );
 	cf_soldier_spawner.CleanupSoldier( soldier );
-
 	cf_soldier_spawner.pending_manual_defibs[ key ] <-
 	{
 		spawn_id = null,
@@ -298,7 +539,9 @@ cf_soldier_spawner.ManualDefibSoldier <- function( reviver, key, heldWeapon = nu
 		reviver_userid = reviver.GetPlayerUserId(),
 		weapon = weapon,
 		death_origin = deathOrigin,
-		death_angles = deathAngles
+		death_angles = deathAngles,
+		was_following = ( "was_following" in savedRecord ) && savedRecord.was_following,
+		follow_owner = ( "follow_owner" in savedRecord ) ? savedRecord.follow_owner : -1
 	};
 	EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.SpawnManualDefibReplacement(\"" + key + "\")", 0.2 );
 	return true;
@@ -361,7 +604,28 @@ cf_soldier_spawner.SpawnManualDefibReplacement <- function( key )
 	// reusing a slot rather than claiming a new one. Letting the infected
 	// reserve refuse it would mean a defibrillator that quietly does nothing
 	// mid-horde - exactly when the reserve is most in use.
-	cf_soldier_spawner.SpawnAtPosition( saved.soldier_type, spawnOrigin, spawnAngles, reviver, saved.source, saved.origin, false, true, true, ( "weapon" in saved ) ? saved.weapon : null, true, true );
+	// v1.5.27: come back on the same health a real survivor does.
+	//
+	// The two revival paths disagreed. The NATIVE one never touches health, so
+	// the engine applies its own defibrillator value and a soldier revived that
+	// way already matches a survivor. This fallback builds a whole replacement
+	// body instead, and passed no health at all - so it arrived at full, which
+	// is both inconsistent with the other path and better than the game gives
+	// anyone else.
+	//
+	// Read from the engine rather than hardcoded, so a server that tunes
+	// defibrillator_health gets soldiers that follow it. Falls back to 50, the
+	// stock value, if the convar cannot be read on this build.
+	local reviveHealth = 50.0;
+	try
+	{
+		local configured = Convars.GetFloat( "defibrillator_health" );
+		if ( configured != null && configured > 0.0 )
+			reviveHealth = configured;
+	}
+	catch ( error ) {}
+
+	cf_soldier_spawner.SpawnAtPosition( saved.soldier_type, spawnOrigin, spawnAngles, reviver, saved.source, saved.origin, false, true, true, ( "weapon" in saved ) ? saved.weapon : null, true, true, null, null, reviveHealth.tointeger() );
 	local spawnId = cf_soldier_spawner.spawn_count;
 	if ( spawnId <= beforeSpawnId )
 	{
@@ -473,9 +737,20 @@ cf_soldier_spawner.FinishReplacementGetUp <- function( userid )
 	AddThinkToEnt( player, null );
 	local soldierType = "rifle";
 	local weaponName = null;
+	// v1.5.5: parked on this scope by ConfirmReplacementDefib - see there for
+	// why it cannot be read from the pending/dead records at this point.
+	local resumeFollow = false;
+	local followOwner = -1;
+	local followReviver = -1;
 	if ( player.ValidateScriptScope() )
 	{
 		local scope = player.GetScriptScope();
+		if ( "cf_soldier_defib_resume_follow" in scope )
+			resumeFollow = scope["cf_soldier_defib_resume_follow"];
+		if ( "cf_soldier_defib_follow_owner" in scope )
+			followOwner = scope["cf_soldier_defib_follow_owner"];
+		if ( "cf_soldier_defib_reviver" in scope )
+			followReviver = scope["cf_soldier_defib_reviver"];
 		if ( "cf_soldier_type" in scope )
 			soldierType = cf_soldier_spawner.NormalizeType( scope["cf_soldier_type"] );
 		// v1.2.8: SetupSoldier already rolled/reused the correct weapon
@@ -498,7 +773,13 @@ cf_soldier_spawner.FinishReplacementGetUp <- function( userid )
 			"cf_soldier_defib_getup_origin", "cf_soldier_defib_getup_angles",
 			"cf_soldier_defib_getup_visual",
 			"cf_soldier_defib_previous_render_mode", "cf_soldier_defib_previous_render_color",
-			"CFDefibGetUpWaitThink"
+			"CFDefibGetUpWaitThink",
+			// v1.5.5 handoff slots, already read into locals above. Cleared
+			// with the rest of the get-up scaffolding so a LATER death of
+			// this same soldier re-derives its follow intent from the fresh
+			// RecordDeadSoldier snapshot rather than from this stale copy.
+			"cf_soldier_defib_resume_follow", "cf_soldier_defib_follow_owner",
+			"cf_soldier_defib_reviver"
 		];
 		foreach ( slotName in slots )
 		{
@@ -529,6 +810,10 @@ cf_soldier_spawner.FinishReplacementGetUp <- function( userid )
 	// simply re-attaching it by name resumes the exact same, still-
 	// correct walk-back-to-post state instead of re-initializing it.
 	AddThinkToEnt( player, "CFSoldierGuardThink" );
+	// v1.5.5: last, deliberately - ToggleSoldierFollow's team-2 +
+	// BOT_CMD_RESET handoff has to be the final thing applied to this bot,
+	// and the guard think it hands over to has to already be attached.
+	cf_soldier_spawner.ResumeFollowAfterRevival( player, resumeFollow, followOwner, followReviver );
 }
 
 cf_soldier_spawner.ConfirmReplacementDefib <- function( userid, attempt = 0 )
@@ -582,7 +867,22 @@ cf_soldier_spawner.ConfirmReplacementDefib <- function( userid, attempt = 0 )
 		// revival of this same soldier keeps its original inherited name
 		// instead of drifting back to that discarded fresh roll.
 		if ( replacement.ValidateScriptScope() )
-			replacement.GetScriptScope().rawset( "cf_soldier_display_name", pending.display_name );
+		{
+			local replacementScope = replacement.GetScriptScope();
+			replacementScope.rawset( "cf_soldier_display_name", pending.display_name );
+			// v1.5.5: the follow intent has to be parked on the replacement's
+			// own scope here, because both the pending_manual_defibs and
+			// dead_soldiers records are deleted immediately below while the
+			// get-up animation still has ~2s to run - and FinishReplacementGetUp,
+			// which is where the follow can finally be re-applied, is handed
+			// only the replacement's userid, not this key. Read back and
+			// cleared there.
+			replacementScope.rawset( "cf_soldier_defib_resume_follow",
+				( "was_following" in pending ) && pending.was_following );
+			replacementScope.rawset( "cf_soldier_defib_follow_owner",
+				( "follow_owner" in pending ) ? pending.follow_owner : -1 );
+			replacementScope.rawset( "cf_soldier_defib_reviver", pending.reviver_userid );
+		}
 
 		delete cf_soldier_spawner.pending_manual_defibs[ key ];
 		delete cf_soldier_spawner.dead_soldiers[ key ];
@@ -641,80 +941,157 @@ cf_soldier_spawner.DefibFallbackThink <- function()
 			if ( duration <= 0.0 )
 				duration = 3.0;
 
-			if ( Time() - hold.started_at >= duration )
+			// Mid-hold: only precise aim is required to START a hold (targetKey
+			// above still uses FindManualDefibTarget tight cone) - continuing one
+			// just needs the same target to still be a valid, in-range corpse, not
+			// pixel-perfect aim maintained for the full ~3s. See
+			// IsManualDefibHoldStillValid own comment for why the stricter check
+			// was cancelling holds on ordinary aim wobble.
+			//
+			// v1.5.6: the active-weapon classname test is gone, replaced by the
+			// inventory scan - see FindCarriedDefibrillator for the live evidence
+			// that an outside weapon switch was killing otherwise good holds.
+			local carriedDefib = cf_soldier_spawner.FindCarriedDefibrillator( reviver );
+			local holdStillValid = cf_soldier_spawner.IsManualDefibHoldStillValid( reviver, hold.target_key );
+
+			local blockedReason = null;
+			if ( !pressed )
+				blockedReason = "attack released";
+			else if ( !holdStillValid )
+				blockedReason = "target no longer a valid in-range corpse";
+
+			// The defibrillator leaving the inventory mid-hold, while the attack
+			// is still down and the corpse is still a valid target, is not a
+			// failure - it is the NATIVE engine finishing its own use and spending
+			// the charge. That is the most common way a real revival ends (three
+			// of the five captured on 2026-08-08), so it completes immediately
+			// here rather than counting as a blocked tick. Letting our own timer
+			// keep running after the game has already paid for the revival is part
+			// of what made this feel invented rather than driven by the engine.
+			local engineConsumed = ( blockedReason == null ) && ( carriedDefib == null );
+
+			if ( blockedReason != null )
 			{
-				delete cf_soldier_spawner.defib_fallback_holds[ pressKey ];
-				local weaponStillHeld = weapon != null && weapon.IsValid()
-					&& weapon.GetClassname() == "weapon_defibrillator";
-				// A valid held weapon requires IN_ATTACK to still be down. If
-				// the engine consumed it exactly at completion, allow the saved
-				// handle to be null and avoid charging a second item. Uses the
-				// loose in-range check (not FindManualDefibTarget's tight
-				// aim-cone) so a hold that's been dead-on for the whole duration
-				// doesn't fail right at the finish line over minor aim drift on
-				// this last tick specifically.
-				local stillValid = cf_soldier_spawner.IsManualDefibHoldStillValid( reviver, hold.target_key );
-				// DIAGNOSTIC 2026-07-22 (temporary): live-reported "sometimes 1
-				// defib works, sometimes needs 2" - weaponStillHeld==false here
-				// means the NATIVE engine already consumed this defibrillator's
-				// charge on its own at hold-completion, independent of whatever
-				// our manual system does next. Logging every completion
-				// unconditionally to see exactly which combination is occurring
-				// when a defib gets "wasted."
-				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold completed for target=" + hold.target_key
+				// v1.5.6: a blocked tick does not cancel outright. Both remaining
+				// conditions are sampled 20x/sec and have been seen to blink for a
+				// single tick with the player doing nothing - IN_ATTACK reading low
+				// across a weapon switch (live-confirmed 2026-08-08), the corpse
+				// settling. Native L4D2 own defib does not abort on one bad frame
+				// either. The block has to PERSIST: at 0.05s per tick that is a
+				// fifth of a second, far below any deliberate release.
+				hold.blocked_ticks++;
+				if ( hold.blocked_ticks < cf_soldier_spawner.defib_hold_grace_ticks )
+				{
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold BLOCKED but tolerated (" + hold.blocked_ticks
+						+ "/" + cf_soldier_spawner.defib_hold_grace_ticks + ") for target=" + hold.target_key
+						+ " reviver=" + reviver.GetPlayerUserId() + " reason=" + blockedReason
+						+ " heldProgress=" + hold.progress + "/" + duration );
+					continue;
+				}
+
+				// A hold cancelled here consumes nothing - the player still has the
+				// defibrillator and can start again. Distinct from a completion,
+				// which does spend it.
+				//
+				// v1.5.6: logs the active weapon CLASSNAME and the specific blocking
+				// reason. The old line printed four conditions that all came back
+				// passing on a cancelled hold - the one that could actually have
+				// failed was the only one not printed.
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold CANCELLED mid-progress for target=" + hold.target_key
 					+ " reviver=" + reviver.GetPlayerUserId()
-					+ " pressed=" + pressed + " weaponStillHeld=" + weaponStillHeld
-					+ " stillValid=" + stillValid );
-				if ( stillValid && ( pressed || !weaponStillHeld ) )
-				{
-					local revived = cf_soldier_spawner.ManualDefibSoldier( reviver, hold.target_key, hold.weapon );
-					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] ManualDefibSoldier returned " + revived
-						+ ( weaponStillHeld ? "" : " (native engine had already consumed the defib charge before this call)" ) );
-				}
-				else
-				{
-					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold completed but did NOT attempt revival - stillValid=" + stillValid + " pressed=" + pressed + " weaponStillHeld=" + weaponStillHeld );
-				}
+					+ " reason=" + blockedReason
+					+ " afterBlockedTicks=" + hold.blocked_ticks
+					+ " heldProgress=" + hold.progress + "/" + duration
+					+ " pressed=" + pressed
+					+ " activeWeapon=" + ( ( weapon != null && weapon.IsValid() ) ? weapon.GetClassname() : "none" )
+					+ " sameWeapon=" + ( weapon == hold.weapon )
+					+ " carriesDefib=" + ( carriedDefib != null )
+					+ " stillValid=" + holdStillValid );
+				delete cf_soldier_spawner.defib_fallback_holds[ pressKey ];
 				continue;
 			}
 
-			// Mid-hold: only precise aim is required to START a hold
-			// (targetKey above still uses FindManualDefibTarget's tight
-			// cone) - continuing one just needs the same target to still be
-			// a valid, in-range corpse, not pixel-perfect aim maintained for
-			// the full ~3s duration. See IsManualDefibHoldStillValid's own
-			// comment for why the stricter check was cancelling holds on
-			// ordinary aim wobble.
-			//
-			// Dropped the `weapon != hold.weapon` exact-entity-reference
-			// check too - live-confirmed 2026-07-22 (console.log:
-			// "sameWeapon=false" while pressed=true and stillValid=true)
-			// that GetActiveWeapon() can return a different weapon
-			// REFERENCE for what's still functionally the same held
-			// defibrillator (plausible with several corpses' worth of
-			// dropped items nearby causing a pickup/reindex), cancelling
-			// an otherwise-valid hold the player never actually released.
-			// "Still holding a defibrillator" is now sufficient to
-			// continue, same leniency already applied to aim/range above.
-			if ( !pressed || weapon == null || !weapon.IsValid()
-				|| weapon.GetClassname() != "weapon_defibrillator"
-				|| !cf_soldier_spawner.IsManualDefibHoldStillValid( reviver, hold.target_key ) )
+			// Progress is ACCUMULATED HELD TIME, not wall clock since the hold
+			// started. Live-reported 2026-08-08: "I defib then cancel, defib then
+			// cancel, and it revives him anyway - I never finished the bar."
+			// Confirmed in that session log against target=16, which shows four
+			// full cancel cycles and then a completion. The elapsed test was
+			// Time() - hold.started_at >= duration, so wall time kept accruing
+			// through every tolerated blocked tick and through the gaps between
+			// taps: tapping the attack key for three seconds earned exactly the
+			// same credit as holding it. Only healthy ticks add time now, so a
+			// hold that is not being held makes no progress at all.
+			local now = Time();
+			hold.blocked_ticks = 0;
+
+			// v1.5.7: when the engine is running its own progress bar, THAT is
+			// the timer - mirrored, not raced. See ReadEngineUseProgress. The
+			// accumulated-held-time timer below it stays as the fallback for
+			// the case the whole fallback path exists to cover: the engine
+			// failing to resolve a soldier's body at all, where there is no
+			// native bar to mirror because the engine never started one.
+			local engineBar = cf_soldier_spawner.ReadEngineUseProgress( reviver );
+			if ( engineBar != null )
 			{
-				// DIAGNOSTIC 2026-07-22 (temporary): a hold cancelled here means
-				// the player has to re-hold with the SAME still-equipped
-				// defibrillator (no item consumed yet) - distinct from a
-				// completed-but-failed hold at the block above, which DOES
-				// consume/waste an item. Logging which specific condition
-				// broke it to see if this path is still firing despite the
-				// looser IsManualDefibHoldStillValid check.
-				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold CANCELLED mid-progress for target=" + hold.target_key
-					+ " reviver=" + reviver.GetPlayerUserId()
-					+ " pressed=" + pressed
-					+ " weaponValid=" + ( weapon != null && weapon.IsValid() )
-					+ " sameWeapon=" + ( weapon == hold.weapon )
-					+ " stillValid=" + cf_soldier_spawner.IsManualDefibHoldStillValid( reviver, hold.target_key ) );
-				delete cf_soldier_spawner.defib_fallback_holds[ pressKey ];
+				if ( !hold.saw_engine_bar )
+				{
+					hold.saw_engine_bar = true;
+					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold for target=" + hold.target_key
+						+ " picked up the engine's own progress bar (duration=" + engineBar.duration
+						+ ") - mirroring it instead of timing this hold independently." );
+				}
+				hold.progress = engineBar.elapsed;
+				duration = engineBar.duration;
 			}
+			else if ( hold.saw_engine_bar && !engineConsumed )
+			{
+				// The bar was running and has stopped, while the attack is
+				// still down and the corpse is still valid. The engine ended
+				// its own use this tick. If it had COMPLETED, the charge would
+				// be gone and engineConsumed would have caught it above, so
+				// this is the engine cancelling - which is exactly the signal
+				// that used to be missing. Nothing left to mirror.
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold CANCELLED for target=" + hold.target_key
+					+ " reviver=" + reviver.GetPlayerUserId()
+					+ " - the engine dropped its own progress bar at " + hold.progress + "/" + duration
+					+ " with the charge unspent." );
+				delete cf_soldier_spawner.defib_fallback_holds[ pressKey ];
+				continue;
+			}
+			else if ( !engineConsumed )
+			{
+				// No native bar to mirror: accumulate HELD time. A starved
+				// think (level load, a long hitch) must not award the whole
+				// gap as though the player had held through it.
+				local delta = now - hold.last_tick;
+				if ( delta < 0.0 || delta > 0.5 )
+					delta = 0.0;
+				hold.progress += delta;
+			}
+			hold.last_tick = now;
+
+			if ( !engineConsumed && hold.progress < duration )
+				continue;
+
+			delete cf_soldier_spawner.defib_fallback_holds[ pressKey ];
+
+			// Reaching here means the attack was down and the target was valid on
+			// this very tick, so the old stillValid/pressed guard that used to
+			// wrap the revival is now structurally guaranteed and is gone with it.
+			local weaponStillHeld = weapon != null && weapon.IsValid()
+				&& weapon.GetClassname() == "weapon_defibrillator";
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] hold completed for target=" + hold.target_key
+				+ " reviver=" + reviver.GetPlayerUserId()
+				+ " via=" + ( engineConsumed ? "native charge consumed" : "held the full duration" )
+				+ " timing=" + ( hold.saw_engine_bar ? "engine bar" : "addon held-time fallback" )
+				+ " heldProgress=" + hold.progress + "/" + duration
+				+ " wallClock=" + ( now - hold.started_at )
+				+ " weaponStillHeld=" + weaponStillHeld
+				+ " activeWeapon=" + ( ( weapon != null && weapon.IsValid() ) ? weapon.GetClassname() : "none" )
+				+ " carriesDefib=" + ( carriedDefib != null ) );
+			local revived = cf_soldier_spawner.ManualDefibSoldier( reviver, hold.target_key, hold.weapon );
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] ManualDefibSoldier returned " + revived
+				+ ( engineConsumed ? " (native engine had already consumed the defib charge before this call)" : "" ) );
 			continue;
 		}
 
@@ -725,7 +1102,21 @@ cf_soldier_spawner.DefibFallbackThink <- function()
 			{
 				target_key = targetKey,
 				started_at = Time(),
-				weapon = weapon
+				weapon = weapon,
+				// v1.5.6: accumulated HELD time, and the timestamp of the last tick
+				// that counted, so progress can only be earned while the hold is
+				// actually healthy - see the accrual comment above.
+				progress = 0.0,
+				last_tick = Time(),
+				// v1.5.7: set once this hold has seen the engine's own progress
+				// bar, which both switches the timing authority to it and makes
+				// the bar later disappearing a meaningful cancel signal rather
+				// than just an absence.
+				saw_engine_bar = false,
+				// v1.5.6: consecutive ticks this hold has spent blocked, reset
+				// to zero the moment it is healthy again - see the grace
+				// window in the mid-hold branch above.
+				blocked_ticks = 0
 			};
 		}
 	}
@@ -759,7 +1150,10 @@ cf_soldier_spawner.EnsureDefibFallbackThinker <- function()
 // delay so the engine finishes rebuilding the survivor first, then reapply
 // every piece of soldier state that native resurrection resets: identity,
 // team, assigned post, model, weapon, tracking, and guard think.
-cf_soldier_spawner.RestoreDefibrillatedSoldier <- function( userid, attempt = 0 )
+// reviverUserid (v1.5.5): defibrillator_used.userid, carried through every
+// retry so ResumeFollowAfterRevival has a fallback owner if the soldier's
+// original one is gone. Defaults to -1 for any caller that does not have it.
+cf_soldier_spawner.RestoreDefibrillatedSoldier <- function( userid, attempt = 0, reviverUserid = -1 )
 {
 	local key = userid.tostring();
 	if ( !( key in cf_soldier_spawner.dead_soldiers ) )
@@ -769,7 +1163,7 @@ cf_soldier_spawner.RestoreDefibrillatedSoldier <- function( userid, attempt = 0 
 	if ( player == null || !player.IsValid() || player.IsDead() || player.IsDying() || !player.IsSurvivor() )
 	{
 		if ( attempt < 5 )
-			EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.RestoreDefibrillatedSoldier(" + userid + ", " + ( attempt + 1 ) + ")", 0.1 );
+			EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.RestoreDefibrillatedSoldier(" + userid + ", " + ( attempt + 1 ) + ", " + reviverUserid + ")", 0.1 );
 		else
 			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] defibrillator restoration timed out for userid=" + userid + "." );
 		return;
@@ -785,6 +1179,10 @@ cf_soldier_spawner.RestoreDefibrillatedSoldier <- function( userid, attempt = 0 
 	}
 
 	local saved = cf_soldier_spawner.dead_soldiers[ key ];
+	// v1.5.5: captured before the record is deleted at the end of this
+	// function, and applied only once everything else below has settled.
+	local wasFollowing = ( "was_following" in saved ) && saved.was_following;
+	local followOwner = ( "follow_owner" in saved ) ? saved.follow_owner : -1;
 	local soldierType = cf_soldier_spawner.NormalizeType( saved.soldier_type );
 	local config = cf_soldier_spawner.soldier_configs[ soldierType ];
 	// v1.2.8: reuse the originally-rolled weapon (see RecordDeadSoldier)
@@ -851,6 +1249,18 @@ cf_soldier_spawner.RestoreDefibrillatedSoldier <- function( userid, attempt = 0 
 			( "spawn_post" in saved ) ? saved.spawn_post : saved.origin );
 		scope.rawset( "cf_soldier_display_name", displayName );
 		scope.rawset( "cf_soldier_weapon", weaponName );
+		// v1.5.15: re-flag an adopted soldier, whether or not ReviveByDefib
+		// kept the old scope. Without this the revived body looks like an
+		// ordinary spawned soldier to CleanupSoldier, which would kill an
+		// entity the engine owns - see ReleaseAdoptedSoldier.
+		if ( ( "adopted" in saved ) && saved.adopted )
+		{
+			scope.rawset( "cf_soldier_adopted", true );
+			if ( ( "adopted_previous_model" in saved ) && saved.adopted_previous_model != null )
+				scope.rawset( "cf_soldier_adopted_previous_model", saved.adopted_previous_model );
+			if ( ( "adopted_previous_character" in saved ) && saved.adopted_previous_character != null )
+				scope.rawset( "cf_soldier_adopted_previous_character", saved.adopted_previous_character );
+		}
 		scope.rawset( "cf_soldier_missing_weapon_ticks", 0 );
 		scope.rawset( "cf_soldier_removing", false );
 		scope.rawset( "cf_soldier_next_assist_shot", 0.0 );
@@ -886,8 +1296,15 @@ cf_soldier_spawner.RestoreDefibrillatedSoldier <- function( userid, attempt = 0 
 			// writes any of these, so a preserved scope would bring a dead
 			// follower back still flagged as following - chasing an owner
 			// userid that may no longer even be on the server, from a post
-			// this revival just re-derived. A revived soldier always comes
-			// back holding position; re-aim and press E to resume.
+			// this revival just re-derived.
+			//
+			// v1.5.5: still cleared unconditionally here. A soldier that was
+			// genuinely following gets it RE-APPLIED at the very end of this
+			// function from the record RecordDeadSoldier saved outside the
+			// scope, once the owner has been re-verified as someone who can
+			// still be followed - see ResumeFollowAfterRevival. Clearing
+			// first is what makes that re-apply a clean start rather than a
+			// toggle on top of stale state.
 			"cf_soldier_following",
 			"cf_soldier_follow_owner",
 			"CFSoldierGuardThink"
@@ -912,6 +1329,11 @@ cf_soldier_spawner.RestoreDefibrillatedSoldier <- function( userid, attempt = 0 
 	// soldier left if every other one died. Its own stale follow state was
 	// already cleared with the other guard slots above.
 	cf_soldier_spawner.EnsureFollowInputThinker();
+	// v1.5.5: last, deliberately - MakeStationary above has just rebuilt this
+	// soldier's post and guard think, and ToggleSoldierFollow's team-2 +
+	// BOT_CMD_RESET handoff has to be the final thing applied on top of that
+	// rather than being overwritten by it.
+	cf_soldier_spawner.ResumeFollowAfterRevival( player, wasFollowing, followOwner, reviverUserid );
 
 	delete cf_soldier_spawner.dead_soldiers[ key ];
 	printl( "[CF Finale Soldiers] Defibrillated soldier restored: " + displayName + " (" + config.name + ")." );
