@@ -4,7 +4,7 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `12-08-2026 23:35`
+### 🕒 LAST UPDATE: `12-08-2026 23:36`
 
 </div>
 
@@ -13,9 +13,6 @@
 
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/errands.nut` (48K) — _12/08/2026 23:34_
 - 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/weapon.nut` (48K) — _12/08/2026 23:33_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/placement.nut` (52K) — _12/08/2026 23:32_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/movement.nut` (76K) — _12/08/2026 23:32_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut` (136K) — _12/08/2026 23:31_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
@@ -26,7 +23,7 @@
 - 🚀 `Standalone/Traps/scripts/vscripts/director_base_addon.nut` (4.0K) — _12/08/2026 09:40_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1885`
+### 📊 TOTAL FILES TRACKED: `1882`
 
 <div align='center'>
 
