@@ -789,3 +789,529 @@
 
 </details>
 
+<details>
+<summary><b>🗑️ Junk Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_junk/barrel_fire.mdl` |
+| 2 | `props_junk/dumpster.mdl` |
+| 3 | `props_junk/dumpster_2.mdl` |
+| 4 | `props_junk/metalbucket01a.mdl` |
+| 5 | `props_junk/metalbucket02a.mdl` |
+| 6 | `props_junk/petfoodbag01.mdl` |
+| 7 | `props_junk/plasticcrate01a.mdl` |
+| 8 | `props_junk/pooh_bucket_01.mdl` |
+| 9 | `props_junk/trashbin01a.mdl` |
+| 10 | `props_junk/trashcluster01a.mdl` |
+| 11 | `props_junk/trashcluster01a_corner.mdl` |
+| 12 | `props_junk/trashcluster01b.mdl` |
+| 13 | `props_junk/trashcluster01b_corner.mdl` |
+| 14 | `props_junk/trashdumpster01a.mdl` |
+| 15 | `props_junk/trashdumpster02.mdl` |
+| 16 | `props_junk/wheebarrow01a.mdl` |
+| 17 | `props_junk/wood_crate001a.mdl` |
+| 18 | `props_junk/wood_crate001a_damagedmax.mdl` |
+| 19 | `props_junk/wood_crate002a.mdl` |
+| 20 | `props_junk/wood_pallet001a.mdl` |
+
+</details>
+
+<details>
+<summary><b>🛍️ Mall Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_mall/clothing_pile01.mdl` |
+| 2 | `props_mall/clothing_pile02.mdl` |
+| 3 | `props_mall/clothing_pile04.mdl` |
+| 4 | `props_mall/clothing_pile05.mdl` |
+| 5 | `props_mall/clothing_pile06.mdl` |
+| 6 | `props_mall/clothing_tshirts.mdl` |
+| 7 | `props_mall/column_01.mdl` |
+| 8 | `props_mall/column_02.mdl` |
+| 9 | `props_mall/column_03.mdl` |
+| 10 | `props_mall/column_04.mdl` |
+| 11 | `props_mall/column_05.mdl` |
+| 12 | `props_mall/elevator_structure.mdl` |
+| 13 | `props_mall/mall_bench.mdl` |
+| 14 | `props_mall/mall_bench2.mdl` |
+| 15 | `props_mall/mall_counter_corner.mdl` |
+| 16 | `props_mall/mall_counter_entrance.mdl` |
+| 17 | `props_mall/mall_counter_entrance_02.mdl` |
+| 18 | `props_mall/mall_counter_long.mdl` |
+| 19 | `props_mall/mall_directory.mdl` |
+| 20 | `props_mall/mall_display_03.mdl` |
+| 21 | `props_mall/mall_display_04.mdl` |
+| 22 | `props_mall/mall_display_05.mdl` |
+| 23 | `props_mall/mall_display_07.mdl` |
+| 24 | `props_mall/mall_display_08.mdl` |
+| 25 | `props_mall/mall_display_11.mdl` |
+| 26 | `props_mall/mall_escalator.mdl` |
+| 27 | `props_mall/mall_escalator2.mdl` |
+| 28 | `props_mall/mall_kiosk.mdl` |
+| 29 | `props_mall/mall_kioskb.mdl` |
+| 30 | `props_mall/mall_kioskc.mdl` |
+| 31 | `props_mall/mall_register.mdl` |
+| 32 | `props_mall/temp_structure_128.mdl` |
+| 33 | `props_mall/temp_structure_256.mdl` |
+| 34 | `props_mall/temp_structure_corner.mdl` |
+
+</details>
+
+<details>
+<summary><b>🏭 Mill Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_mill/boiler_01.mdl` |
+| 2 | `props_mill/brickwall_broken01.mdl` |
+| 3 | `props_mill/brickwall_broken01_b.mdl` |
+| 4 | `props_mill/brickwall_broken02.mdl` |
+| 5 | `props_mill/brickwall_broken03.mdl` |
+| 6 | `props_mill/brickwall_broken03_b.mdl` |
+| 7 | `props_mill/brickwall_broken04.mdl` |
+| 8 | `props_mill/brickwall_broken04_b.mdl` |
+| 9 | `props_mill/brickwall_broken05_b.mdl` |
+| 10 | `props_mill/cane_carrier01.mdl` |
+| 11 | `props_mill/company_sign01.mdl` |
+| 12 | `props_mill/company_sign02.mdl` |
+| 13 | `props_mill/elevator01_cage.mdl` |
+| 14 | `props_mill/elevator01_cagedoor.mdl` |
+| 15 | `props_mill/elevator01_framework.mdl` |
+| 16 | `props_mill/grinder_cutter01.mdl` |
+| 17 | `props_mill/grinder_ramp01.mdl` |
+| 18 | `props_mill/grinder_rollers01.mdl` |
+| 19 | `props_mill/rollup_door01.mdl` |
+| 20 | `props_mill/tank_large01.mdl` |
+| 21 | `props_mill/tank_medium01.mdl` |
+| 22 | `props_mill/tank_medium02.mdl` |
+| 23 | `props_mill/wood_stack.mdl` |
+
+</details>
+
+<details>
+<summary><b>📦 Misc Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_misc/bodybag_01/bodybag_01.mdl` |
+| 2 | `props_misc/bodybag_02/bodybag_02.mdl` |
+| 3 | `props_misc/bodybag_03/bodybag_03.mdl` |
+| 4 | `props_misc/bodybag_04/bodybag_04.mdl` |
+| 5 | `props_misc/bodybag_05/bodybag_05.mdl` |
+| 6 | `props_misc/fairground_tent_board.mdl` |
+| 7 | `props_misc/fairground_tent_closed.mdl` |
+| 8 | `props_misc/fairground_tent_open.mdl` |
+| 9 | `props_misc/gazebo.mdl` |
+| 10 | `props_misc/military_sign01.mdl` |
+| 11 | `props_misc/military_sign01_2.mdl` |
+| 12 | `props_misc/military_sign02.mdl` |
+| 13 | `props_misc/military_sign02_2.mdl` |
+| 14 | `props_misc/standing_tarp_narrow.mdl` |
+| 15 | `props_misc/standing_tarp_short.mdl` |
+| 16 | `props_misc/standing_tarp_tall.mdl` |
+| 17 | `props_misc/tarp_hanging.mdl` |
+| 18 | `props_misc/triage_tent.mdl` |
+| 19 | `props_misc/wrongway_sign01_optimized.mdl` |
+
+</details>
+
+<details>
+<summary><b>🔧 Pipes Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_pipes/concrete_pipe001a.mdl` |
+| 2 | `props_pipes/concrete_pipe_filler02.mdl` |
+| 3 | `props_pipes/pipeset32d_corner128r_001a.mdl` |
+| 4 | `props_pipes/pipeset32d_corner128d_001a.mdl` |
+| 5 | `props_pipes/pipeset32d_bend256d_001a.mdl` |
+| 6 | `props_pipes/pipeset32d_512_001a.mdl` |
+| 7 | `props_pipes/pipeset32d_256_001a.mdl` |
+| 8 | `props_pipes/pipeset32d_128_001a.mdl` |
+
+</details>
+
+<details>
+<summary><b>🏢 Rooftop Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_rooftop/acunit01.mdl` |
+| 2 | `props_rooftop/acunit2.mdl` |
+| 3 | `props_rooftop/acvent01.mdl` |
+| 4 | `props_rooftop/acvent02.mdl` |
+| 5 | `props_rooftop/acvent03.mdl` |
+| 6 | `props_rooftop/acvent04.mdl` |
+| 7 | `props_rooftop/acvent05.mdl` |
+| 8 | `props_rooftop/billboard01.mdl` |
+| 9 | `props_rooftop/billboard03.mdl` |
+| 10 | `props_rooftop/billboard06.mdl` |
+| 11 | `props_rooftop/rooftank01.mdl` |
+| 12 | `props_rooftop/satellitedish_large01.mdl` |
+| 13 | `props_rooftop/train_signalbox_01.mdl` |
+
+</details>
+
+<details>
+<summary><b>🛖 Shacks Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_shacks/instance_prop_swamphouse1.mdl` |
+| 2 | `props_shacks/instance_prop_swamphouse2.mdl` |
+| 3 | `props_shacks/instance_prop_swamphouse3.mdl` |
+| 4 | `props_shacks/instance_prop_swamphouse3b.mdl` |
+| 5 | `props_shacks/instance_prop_swamphouse4.mdl` |
+| 6 | `props_shacks/instance_prop_swamphouse4b.mdl` |
+| 7 | `props_shacks/instance_prop_swamphouse4c.mdl` |
+| 8 | `props_shacks/instance_prop_swamphouse4d.mdl` |
+| 9 | `props_shacks/screen01.mdl` |
+| 10 | `props_shacks/screen01_breakable.mdl` |
+| 11 | `props_shacks/screen02.mdl` |
+| 12 | `props_shacks/screen02_breakable.mdl` |
+| 13 | `props_shacks/screen03.mdl` |
+| 14 | `props_shacks/screen03_breakable.mdl` |
+| 15 | `props_shacks/shack_boat02.mdl` |
+| 16 | `props_shacks/shack_deck01.mdl` |
+| 17 | `props_shacks/shack_porch01.mdl` |
+| 18 | `props_shacks/shack_ramp01.mdl` |
+| 19 | `props_shacks/shack_small_beams01.mdl` |
+
+</details>
+
+<details>
+<summary><b>🪧 Signs Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_signs/beef_boy_stew.mdl` |
+| 2 | `props_signs/big_fashion_girl.mdl` |
+| 3 | `props_signs/boatyard_sign.mdl` |
+| 4 | `props_signs/burgersign.mdl` |
+| 5 | `props_signs/burgersign_beacon.mdl` |
+| 6 | `props_signs/clipps_classic_cuts.mdl` |
+| 7 | `props_signs/eastern_waterworks_sign.mdl` |
+| 8 | `props_signs/fancy_tramp.mdl` |
+| 9 | `props_signs/game_country.mdl` |
+| 10 | `props_signs/georgia_pork_barrell.mdl` |
+| 11 | `props_signs/highway_sign01.mdl` |
+| 12 | `props_signs/highway_sign01_airport.mdl` |
+| 13 | `props_signs/jazz_club.mdl` |
+| 14 | `props_signs/just_4_kidz.mdl` |
+| 15 | `props_signs/just_4_kidz_small.mdl` |
+| 16 | `props_signs/kappels_store_128.mdl` |
+| 17 | `props_signs/kappels_store_exterior.mdl` |
+| 18 | `props_signs/ladyshoes.mdl` |
+| 19 | `props_signs/liberty_mall.mdl` |
+| 20 | `props_signs/liberty_mall_interior_128.mdl` |
+| 21 | `props_signs/liberty_mall_interior_64.mdl` |
+| 22 | `props_signs/raisedbillboard.mdl` |
+
+</details>
+
+<details>
+<summary><b>🚦 Street Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_street/bus_stop.mdl` |
+| 2 | `props_street/electrical_box01.mdl` |
+| 3 | `props_street/electrical_box02.mdl` |
+| 4 | `props_street/firehydrant.mdl` |
+| 5 | `props_street/mail_dropbox.mdl` |
+| 6 | `props_street/manhole_cover_surround.mdl` |
+| 7 | `props_street/newspaper_dispensers.mdl` |
+| 8 | `props_street/police_barricade.mdl` |
+| 9 | `props_street/police_barricade2.mdl` |
+| 10 | `props_street/police_barricade3.mdl` |
+| 11 | `props_street/police_barricade4.mdl` |
+| 12 | `props_street/police_barricade_368in.mdl` |
+| 13 | `props_street/police_barricade_496in.mdl` |
+| 14 | `props_street/railing_street_128_01.mdl` |
+| 15 | `props_street/railing_street_256_01.mdl` |
+| 16 | `props_street/railing_street_512_01.mdl` |
+| 17 | `props_street/signdeercrossing01.mdl` |
+| 18 | `props_street/stopsign01.mdl` |
+| 19 | `props_street/watertower01.mdl` |
+| 20 | `props_street/trafficlight01.mdl` |
+| 21 | `props_street/trafficlight01_noskins.mdl` |
+| 22 | `props_street/trafficlight01_off.mdl` |
+| 23 | `props_street/trafficlightfallen01.mdl` |
+| 24 | `props_street/trashbin01.mdl` |
+| 25 | `props_street/barricade_door_01.mdl` |
+| 26 | `props_street/barricade_door_01_damaged.mdl` |
+| 27 | `props_street/barricade_unique.mdl` |
+
+</details>
+
+<details>
+<summary><b>🌾 Swamp Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_swamp/boardwalk_128.mdl` |
+| 2 | `props_swamp/boardwalk_256.mdl` |
+| 3 | `props_swamp/boardwalk_384.mdl` |
+| 4 | `props_swamp/boardwalk_rail_256.mdl` |
+| 5 | `props_swamp/boardwalk_tall_128.mdl` |
+| 6 | `props_swamp/boardwalk_tall_256.mdl` |
+| 7 | `props_swamp/boardwalk_tall_384.mdl` |
+| 8 | `props_swamp/ferry.mdl` |
+| 9 | `props_swamp/plank001a_192.mdl` |
+| 10 | `props_swamp/plank001b_192.mdl` |
+| 11 | `props_swamp/river_sign01.mdl` |
+| 12 | `props_swamp/winch.mdl` |
+
+</details>
+
+<details>
+<summary><b>⭐ Unique Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_unique/airport/airport_monitors.mdl` |
+| 2 | `props_unique/airport/atlas.mdl` |
+| 3 | `props_unique/airport/luggage1.mdl` |
+| 4 | `props_unique/airport/luggage2.mdl` |
+| 5 | `props_unique/airport/luggage3.mdl` |
+| 6 | `props_unique/airport/luggage4.mdl` |
+| 7 | `props_unique/airport/luggage_pile1.mdl` |
+| 8 | `props_unique/airport/phone_booth_airport.mdl` |
+| 9 | `props_unique/airport/temp_barricade.mdl` |
+| 10 | `props_unique/airport/trash_bin1.mdl` |
+| 11 | `props_unique/airportdeparturedesk01.mdl` |
+| 12 | `props_unique/airportdeparturepodium01.mdl` |
+| 13 | `props_unique/atm01.mdl` |
+| 14 | `props_unique/firepit_campground.mdl` |
+| 15 | `props_unique/grocerystorechiller01.mdl` |
+| 16 | `props_unique/guncabinet01_dlc3.mdl` |
+| 17 | `props_unique/guncabinet01_ldoor.mdl` |
+| 18 | `props_unique/guncabinet01_main.mdl` |
+| 19 | `props_unique/guncabinet01_rdoor.mdl` |
+| 20 | `props_unique/hospital05_rooftop_stair01.mdl` |
+| 21 | `props_unique/hospital05_rooftop_stair02.mdl` |
+| 22 | `props_unique/hospital05_rooftop_stair03.mdl` |
+| 23 | `props_unique/hospital/exam_table.mdl` |
+| 24 | `props_unique/hospital/hospital_bed.mdl` |
+| 25 | `props_unique/luggagecart01.mdl` |
+| 26 | `props_unique/mop01.mdl` |
+| 27 | `props_unique/processor_tank.mdl` |
+| 28 | `props_unique/rope_bridge.mdl` |
+| 29 | `props_unique/sandtower02.mdl` |
+| 30 | `props_unique/infectedbreakwall01_2x4core_main.mdl` |
+| 31 | `props_unique/infectedbreakwall01_2x4mainframe01_dm.mdl` |
+| 32 | `props_unique/infectedbreakwall01_mainframe_dm.mdl` |
+| 33 | `props_unique/ltrain_support_angled.mdl` |
+| 34 | `props_unique/ltrain_support_single.mdl` |
+| 35 | `props_unique/ltrain_support_straight.mdl` |
+| 36 | `props_unique/ltrain_support_wrecked.mdl` |
+| 37 | `props_unique/small_town/trainyard_tower.mdl` |
+| 38 | `props_unique/small_town/trainyard_tower_roof.mdl` |
+| 39 | `props_unique/spawn_apartment/boxes_rooftop.mdl` |
+| 40 | `props_unique/subwaycar_all_onetexture.mdl` |
+| 41 | `props_unique/subwaycar_all_onetexture_enddoor.mdl` |
+| 42 | `props_unique/wheelchair01.mdl` |
+| 43 | `props_unique/wooden_barricade.mdl` |
+| 44 | `props_unique/wooden_barricade_break1.mdl` |
+| 45 | `props_unique/wooden_barricade_break2.mdl` |
+| 46 | `props_unique/wooden_barricade_break3.mdl` |
+| 47 | `props_unique/wooden_barricade_gascans.mdl` |
+| 48 | `props_unique/zombiebreakwallcore01_main.mdl` |
+| 49 | `props_unique/zombiebreakwallcore01_steel.mdl` |
+| 50 | `props_unique/zombiebreakwallexteriorairport01_main.mdl` |
+| 51 | `props_unique/zombiebreakwallexteriorairport01frame.mdl` |
+
+</details>
+
+<details>
+<summary><b>🏙️ Urban Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_urban/air_conditioner001.mdl` |
+| 2 | `props_urban/bench001.mdl` |
+| 3 | `props_urban/bench002.mdl` |
+| 4 | `props_urban/big_wheel001.mdl` |
+| 5 | `props_urban/boat001.mdl` |
+| 6 | `props_urban/boat002.mdl` |
+| 7 | `props_urban/carport_01.mdl` |
+| 8 | `props_urban/fence001_128.mdl` |
+| 9 | `props_urban/fence001_256.mdl` |
+| 10 | `props_urban/fence001_64.mdl` |
+| 11 | `props_urban/fence002_128.mdl` |
+| 12 | `props_urban/fence002_128_breakable.mdl` |
+| 13 | `props_urban/fence002_256.mdl` |
+| 14 | `props_urban/fence003_128.mdl` |
+| 15 | `props_urban/fence_768_collapsed.mdl` |
+| 16 | `props_urban/fence_cover001_128.mdl` |
+| 17 | `props_urban/fence_cover001_256.mdl` |
+| 18 | `props_urban/fence_cover001_64.mdl` |
+| 19 | `props_urban/fence_gate001_128.mdl` |
+| 20 | `props_urban/fence_gate001_256.mdl` |
+| 21 | `props_urban/fire_escape_lower.mdl` |
+| 22 | `props_urban/fire_escape_platform.mdl` |
+| 23 | `props_urban/fire_escape_upper.mdl` |
+| 24 | `props_urban/fire_escape_wide_lower.mdl` |
+| 25 | `props_urban/fire_escape_wide_upper.mdl` |
+| 26 | `props_urban/fountain001.mdl` |
+| 27 | `props_urban/fridge001.mdl` |
+| 28 | `props_urban/fridge002.mdl` |
+| 29 | `props_urban/gate_wall001_256.mdl` |
+| 30 | `props_urban/gate_wall002_128.mdl` |
+| 31 | `props_urban/gate_wall003_128.mdl` |
+| 32 | `props_urban/gate_wall003_64.mdl` |
+| 33 | `props_urban/gate_wall_gate001_64.mdl` |
+| 34 | `props_urban/ice_machine001.mdl` |
+| 35 | `props_urban/outhouse001.mdl` |
+| 36 | `props_urban/plastic_chair001.mdl` |
+| 37 | `props_urban/plastic_chair001_debris.mdl` |
+| 38 | `props_urban/railroad_gate001.mdl` |
+| 39 | `props_urban/roof_tower001.mdl` |
+| 40 | `props_urban/stoop001_64.mdl` |
+| 41 | `props_urban/wood_fence001_128.mdl` |
+| 42 | `props_urban/wood_fence001_256.mdl` |
+| 43 | `props_urban/wood_fence001_64.mdl` |
+| 44 | `props_urban/wood_fence002_128.mdl` |
+| 45 | `props_urban/wood_fence002_256.mdl` |
+
+</details>
+
+<details>
+<summary><b>🚗 Vehicles Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_vehicles/airliner_finale_left.mdl` |
+| 2 | `props_vehicles/airliner_finale_right.mdl` |
+| 3 | `props_vehicles/airplane_piperwing.mdl` |
+| 4 | `props_vehicles/airplane_piperwreck.mdl` |
+| 5 | `props_vehicles/airport_baggage_cart2.mdl` |
+| 6 | `props_vehicles/airport_baggage_tractor.mdl` |
+| 7 | `props_vehicles/airport_catering_truck.mdl` |
+| 8 | `props_vehicles/airport_fuel_truck.mdl` |
+| 9 | `props_vehicles/ambulance.mdl` |
+| 10 | `props_vehicles/apc001.mdl` |
+| 11 | `props_vehicles/apc_tire001.mdl` |
+| 12 | `props_vehicles/army_truck.mdl` |
+| 13 | `props_vehicles/boat_cabin35ft.mdl` |
+| 14 | `props_vehicles/boat_covered.mdl` |
+| 15 | `props_vehicles/boat_fishing.mdl` |
+| 16 | `props_vehicles/boat_fishing02.mdl` |
+| 17 | `props_vehicles/boat_fishing02_static.mdl` |
+| 18 | `props_vehicles/boat_power.mdl` |
+| 19 | `props_vehicles/boat_rescue_tug.mdl` |
+| 20 | `props_vehicles/boat_ski.mdl` |
+| 21 | `props_vehicles/boat_smash.mdl` |
+| 22 | `props_vehicles/boxcar_tanktrap_door.mdl` |
+| 23 | `props_vehicles/boxcar_tanktrap_exterior.mdl` |
+| 24 | `props_vehicles/boxcar_tanktrap_interior.mdl` |
+| 25 | `props_vehicles/bridgecollapse_traina.mdl` |
+| 26 | `props_vehicles/bridgecollapse_trainb.mdl` |
+| 27 | `props_vehicles/bus01.mdl` |
+| 28 | `props_vehicles/bus01_2.mdl` |
+| 29 | `props_vehicles/c130.mdl` |
+| 30 | `props_vehicles/car001a_hatchback.mdl` |
+| 31 | `props_vehicles/car001a_phy.mdl` |
+| 32 | `props_vehicles/car001b_hatchback.mdl` |
+| 33 | `props_vehicles/car001b_phy.mdl` |
+| 34 | `props_vehicles/car002a.mdl` |
+| 35 | `props_vehicles/car002a_physics.mdl` |
+| 36 | `props_vehicles/car002b.mdl` |
+| 37 | `props_vehicles/car002b_physics.mdl` |
+| 38 | `props_vehicles/car003a.mdl` |
+| 39 | `props_vehicles/car003b.mdl` |
+| 40 | `props_vehicles/car004a.mdl` |
+| 41 | `props_vehicles/car004b.mdl` |
+| 42 | `props_vehicles/car005a.mdl` |
+| 43 | `props_vehicles/car005b.mdl` |
+| 44 | `props_vehicles/ceda_door_rotating.mdl` |
+| 45 | `props_vehicles/ceda_door_rotating_dm01_01.mdl` |
+| 46 | `props_vehicles/ceda_trailer_closed.mdl` |
+| 47 | `props_vehicles/cement_truck01.mdl` |
+| 48 | `props_vehicles/cement_truck01_windows.mdl` |
+| 49 | `props_vehicles/church_bus01.mdl` |
+| 50 | `props_vehicles/coalbarge_tapered.mdl` |
+| 51 | `props_vehicles/deliveryvan.mdl` |
+| 52 | `props_vehicles/deliveryvan_armored.mdl` |
+| 53 | `props_vehicles/deliveryvan_armored_glass.mdl` |
+| 54 | `props_vehicles/deliveryvan_glass.mdl` |
+| 55 | `props_vehicles/flatnose_truck.mdl` |
+| 56 | `props_vehicles/flatnose_truck_glass.mdl` |
+| 57 | `props_vehicles/floodlight_generator_nolight.mdl` |
+| 58 | `props_vehicles/floodlight_generator_pose01_static.mdl` |
+| 59 | `props_vehicles/floodlight_generator_pose02_static.mdl` |
+| 60 | `props_vehicles/freighter_windbreak.mdl` |
+| 61 | `props_vehicles/generatortrailer01.mdl` |
+| 62 | `props_vehicles/helicopter_rescue.mdl` |
+| 63 | `props_vehicles/helicopter_rescue_smashed.mdl` |
+| 64 | `props_vehicles/hmmwv.mdl` |
+| 65 | `props_vehicles/hmmwv_supply.mdl` |
+| 66 | `props_vehicles/longnose_truck.mdl` |
+| 67 | `props_vehicles/m119howitzer_static_01.mdl` |
+| 68 | `props_vehicles/pickup_truck_2004.mdl` |
+| 69 | `props_vehicles/pickup_truck_78.mdl` |
+| 70 | `props_vehicles/police_car_city.mdl` |
+| 71 | `props_vehicles/police_car_rural.mdl` |
+| 72 | `props_vehicles/racecar.mdl` |
+| 73 | `props_vehicles/racecar_damaged.mdl` |
+| 74 | `props_vehicles/racecar_stage_floor.mdl` |
+| 75 | `props_vehicles/sailboat.mdl` |
+| 76 | `props_vehicles/semi_trailer.mdl` |
+| 77 | `props_vehicles/semi_trailer_freestanding.mdl` |
+| 78 | `props_vehicles/semi_trailer_wrecked.mdl` |
+| 79 | `props_vehicles/tankertrailer.mdl` |
+| 80 | `props_vehicles/tanker001a.mdl` |
+| 81 | `props_vehicles/suv_2001.mdl` |
+| 82 | `props_vehicles/taxi_rural.mdl` |
+| 83 | `props_vehicles/tractor.mdl` |
+| 84 | `props_vehicles/tractor01.mdl` |
+| 85 | `props_vehicles/trafficjam01.mdl` |
+| 86 | `props_vehicles/trailer001a.mdl` |
+| 87 | `props_vehicles/trailer002a.mdl` |
+| 88 | `props_vehicles/train_box.mdl` |
+| 89 | `props_vehicles/train_box_open.mdl` |
+| 90 | `props_vehicles/train_box_small.mdl` |
+| 91 | `props_vehicles/train_boxcar_shell_door_01.mdl` |
+| 92 | `props_vehicles/train_engine_military.mdl` |
+| 93 | `props_vehicles/train_enginecar.mdl` |
+| 94 | `props_vehicles/train_flatcar.mdl` |
+| 95 | `props_vehicles/train_flatcar_small.mdl` |
+| 96 | `props_vehicles/train_orecar.mdl` |
+| 97 | `props_vehicles/train_tank.mdl` |
+| 98 | `props_vehicles/train_tank_small.mdl` |
+| 99 | `props_vehicles/truck001a.mdl` |
+| 100 | `props_vehicles/truck002a_cab.mdl` |
+| 101 | `props_vehicles/truck003a.mdl` |
+| 102 | `props_vehicles/van_interior.mdl` |
+| 103 | `props_vehicles/wagon001a.mdl` |
+| 104 | `props_vehicles/zapastl.mdl` |
+| 105 | `props_waterfront/tour_bus.mdl` |
+
+</details>
+
+<details>
+<summary><b>🏜️ Wasteland Props</b></summary>
+
+| No. | Model Path |
+| :--- | :--- |
+| 1 | `props_wasteland/barricade001a.mdl` |
+| 2 | `props_wasteland/controlroom_chair001a.mdl` |
+| 3 | `props_wasteland/controlroom_desk001b.mdl` |
+| 4 | `props_wasteland/coolingtank01.mdl` |
+| 5 | `props_wasteland/coolingtank02.mdl` |
+| 6 | `props_wasteland/exterior_fence001a.mdl` |
+| 7 | `props_wasteland/exterior_fence001b.mdl` |
+| 8 | `props_wasteland/exterior_fence002a.mdl` |
+| 9 | `props_wasteland/exterior_fence002b.mdl` |
+| 10 | `props_wasteland/exterior_fence002c.mdl` |
+| 11 | `props_wasteland/exterior_fence002e.mdl` |
+| 12 | `props_wasteland/exterior_fence003a.mdl` |
+| 13 | `props_wasteland/powertower01.mdl` |
+| 14 | `props_wasteland/rock_cliff01.mdl` |
+| 15 | `props_wasteland/rock_moss01.mdl` |
+| 16 | `props_wasteland/rock_moss02.mdl` |
+| 17 | `props_wasteland/rock_moss03.mdl` |
+
+</details>
