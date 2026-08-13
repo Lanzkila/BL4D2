@@ -4,13 +4,14 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `13-08-2026 08:53`
+### 🕒 LAST UPDATE: `13-08-2026 08:56`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Glow/survivor.nut` (4.0K) — _13/08/2026 08:55_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Glow/shealth.nut` (4.0K) — _13/08/2026 08:52_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Glow/itemg.nut` (4.0K) — _13/08/2026 08:48_
 
