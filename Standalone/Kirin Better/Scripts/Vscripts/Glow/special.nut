@@ -12,3 +12,6 @@ Convars.SetValue("cl_glow_ability_colorblind_g", 1.0)
 Convars.SetValue("cl_glow_ability_b", 1.0)
 Convars.SetValue("cl_glow_blur_scale", 3)
 Convars.SetValue("cl_glow_brightness", 1.5)
+// Convars.SetValue("cl_glow_infected_r", 0.3)                  // Mengawal rona merah pada glow zombi biasa
+// Convars.SetValue("cl_glow_infected_g", 0.4)                  // Mengawal rona hijau pada glow zombi biasa
+// Convars.SetValue("cl_glow_infected_b", 1.0)                  // Mengawal rona biru pada glow zombi biasa (Menghasilkan warna Biru Lembut/Indigo)
