@@ -40,6 +40,7 @@ IncludeScript( "glow/survivor" )
 IncludeScript( "glow/special" )
 IncludeScript( "glow/shealth" )
 IncludeScript("restore_checkpoint/restore_checkpoint");
+IncludeScript( "restarea" )
 
 DirectorOptions.ZombieDiscardRange <- 6000000
 DirectorOptions.ShouldIgnoreClearStateForSpawn <- 1
