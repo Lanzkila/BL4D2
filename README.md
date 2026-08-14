@@ -11,11 +11,11 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/director_base_addon.nut` (20K) — _14/08/2026 21:42_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/restarea.nut` (64K) — _14/08/2026 21:41_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Glow/special.nut` (4.0K) — _13/08/2026 09:11_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Glow/survivor.nut` (4.0K) — _13/08/2026 09:03_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Glow/shealth.nut` (4.0K) — _13/08/2026 08:52_
-- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Glow/itemg.nut` (4.0K) — _13/08/2026 08:48_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
