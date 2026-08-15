@@ -1,0 +1,23 @@
+GnomeTurretNick 0
+GnomeTurretCoach 0
+GnomeTurretEllis 0
+GnomeTurretRochelle 0
+GnomeTurretBill 0
+GnomeTurretLouis 0
+GnomeTurretFrancis 0
+GnomeTurretZoey 0
+.
+GnomeTurretAmmoNick 1000000000
+GnomeTurretAmmoCoach 1000000000
+GnomeTurretAmmoEllis 1000000000
+GnomeTurretAmmoRochelle 1000000000
+GnomeTurretAmmoBill 1e+009
+GnomeTurretAmmoLouis 1e+009
+GnomeTurretAmmoFrancis 1e+009
+GnomeTurretAmmoZoey 1e+009
+.
+.
+// =================================
+//Notes: This file is just for virtual inventory to save data in game.
+.
+ 
