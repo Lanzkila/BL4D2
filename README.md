@@ -4,18 +4,18 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `14-08-2026 21:42`
+### 🕒 LAST UPDATE: `16-08-2026 01:10`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📝 `sourcemod/gamedata/infected_spawner/explosives_items.txt` (4.0K) — _16/08/2026 01:10_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/director_base_addon.nut` (20K) — _14/08/2026 21:42_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/restarea.nut` (64K) — _14/08/2026 21:41_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Glow/special.nut` (4.0K) — _13/08/2026 09:11_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Glow/survivor.nut` (4.0K) — _13/08/2026 09:03_
-- 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Glow/shealth.nut` (4.0K) — _13/08/2026 08:52_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
