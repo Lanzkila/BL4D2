@@ -1,16 +1,13 @@
 "WeaponConfig"
 {
-    // --- PISTOLS ---
-    "pistol"
+    "pist"
     {
         "target"    "weapon_pistol"
     }
-    "deagle"
+    "mag"
     {
         "target"    "weapon_pistol_magnum"
     }
-
-    // --- MELEE ---
     "saw"
     {
         "target"    "chainsaw"
