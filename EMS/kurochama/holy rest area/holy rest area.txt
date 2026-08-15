@@ -1,0 +1,57 @@
+heal_amount = 1
+auto_revive_from_incap = 0
+auto_revive_from_death = 0
+auto_ammo_regen = 1
+medical_cabinet_sanctuary = 1
+zombie_exorcism = 1
+sanctuary_marker = 1
+divine_protection = 0
+finale_sanctuary = 0
+.
+.
+.
+// ====== TOGGLE SETTING INFO ======
+//heal_amount= How much heal amount per 0.5 second when staying in 'Holy Rest Area'. Black & white debuff is removed if health is restored above 75.
+0= Off, no healing.
+1 or above= On, heal amount is (1 * value) per 0.5 second.
+.
+//auto_revive_from_incap= When enabled, the incapped survivors will stand up automatically when they're in the 'Holy Rest Area'.
+0= Off.
+1= On.
+2= On, & the revive count is reset to 0.
+.
+//auto_revive_from_death= When enabled, survivors can rise from death without defib in 'Holy Rest Area'. However, it takes around 10-15 seconds after death before the dead survivor comes back to life.
+0= Off.
+1= On.
+.
+//auto_ammo_regen= Ammo will be refilled automatically in the 'Holy Rest Area'. Shotguns= Random 1-5 ammo per 0.5 second, others= Random 5-25 ammo per 0.5 second.
+0= Off.
+1= On.
+.
+//medical_cabinet_sanctuary= When enabled, medical cabinets can also deploy 'Holy Rest Area'.
+0= Off.
+1= On.
+.
+//zombie_exorcism= When enabled, zombies entering the 'Holy Rest Area' will be burned. The burn damage is equal to 10% of zombie's remaining health every 0.5 second.
+0= Off.
+1= On.
+.
+//sanctuary_marker= When enabled, the center point of the sanctuary will have some fireworks launched to the sky. This also affects the firework interval, in case if you want the firework to be fired less frequently
+0= Off.
+1= On, firework re-fire interval is (value * 0.5) second.
+.
+//divine_protection= When enabled, survivors get damage resist from any attacks other than friendlyfire & self damage. It's ineffective against instant-death & instant-incap damage. Max value = 100 (100% damage resis, no damage)
+0= Off.
+1= On, damage resist is (value * 1%).
+.
+//finale_sanctuary= When enabled, finale area near the radio/ switch to start the finale will become a sanctuary. You can also use 'sanctuary_marker' to mark the finale area with fireworks.
+0= Off.
+1= On.
+2= On, & scavenge spots (for gascan & cola) on the finale also become sanctuary spots.
+.
+.
+.
+// =================================
+//Notes: This file is generated automatically when using this mod for the first time. To make the changes in the cfg file take effect, press TAB + RELOAD when reloading your gun. To reset the this toggle back to the default, delete the file & then press TAB + RELOAD to reload your gun.
+.
+ 
