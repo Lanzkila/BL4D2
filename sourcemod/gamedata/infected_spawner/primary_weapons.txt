@@ -1,6 +1,5 @@
 "WeaponConfig"
 {
-    // --- RIFLES ---
     "ak"
     {
         "target"    "weapon_rifle_ak47"
@@ -17,8 +16,6 @@
     {
         "target"    "weapon_rifle_sg552"
     }
-
-    // --- SHOTGUNS ---
     "auto"
     {
         "target"    "weapon_autoshotgun"
@@ -35,8 +32,6 @@
     {
         "target"    "weapon_shotgun_spas"
     }
-
-    // --- SNIPERS ---
     "scout"
     {
         "target"    "weapon_sniper_scout"
@@ -45,21 +40,19 @@
     {
         "target"    "weapon_sniper_awp"
     }
-    "hunting"
+    "hunrif"
     {
         "target"    "weapon_hunting_rifle"
     }
-    "military"
+    "snimi"
     {
         "target"    "weapon_sniper_military"
     }
-
-    // --- SMG ---
     "smg"
     {
         "target"    "weapon_smg"
     }
-    "silenced"
+    "smgs"
     {
         "target"    "weapon_smg_silenced"
     }
@@ -67,8 +60,6 @@
     {
         "target"    "weapon_smg_mp5"
     }
-
-    // --- SPECIAL ---
     "m60"
     {
         "target"    "weapon_rifle_m60"
