@@ -4,7 +4,7 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `16-08-2026 01:17`
+### 🕒 LAST UPDATE: `16-08-2026 01:20`
 
 </div>
 
@@ -14,8 +14,6 @@
 - ⚙️ `cfg/sourcemod/Autosaferoom.cfg` (4.0K) — _16/08/2026 01:17_
 - ⚙️ `cfg/sourcemod/KirinBhop.cfg` (4.0K) — _16/08/2026 01:17_
 - ⚙️ `cfg/sourcemod/basevotes.cfg` (4.0K) — _16/08/2026 01:17_
-- ⚙️ `cfg/sourcemod/funcommands.cfg` (4.0K) — _16/08/2026 01:17_
-- ⚙️ `cfg/sourcemod/funvotes.cfg` (4.0K) — _16/08/2026 01:17_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
@@ -27,7 +25,7 @@
 - 🚀 `cfg/sourcemod/sm_warmode_off.cfg` (4.0K) — _16/08/2026 01:17_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1890`
+### 📊 TOTAL FILES TRACKED: `1888`
 
 <div align='center'>
 
