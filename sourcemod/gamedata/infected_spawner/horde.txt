@@ -1,8 +1,24 @@
 "HordeConfig"
 {
-   "horde"
+    "horde"
     {
+        "mode"      "single"
         "target"    "mob"
         "is_model"  "0"
+        "is_melee"  "0"
+    }
+    "panic_forever"
+    {
+        "mode"      "cvar_toggle"
+        "target"    "director_panic_forever"
+        "is_model"  "0"
+        "is_melee"  "0"
+    }
+    "run"
+    {
+        "mode"      "horde_run"
+        "target"    ""
+        "is_model"  "0"
+        "is_melee"  "0"
     }
 }
