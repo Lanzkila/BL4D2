@@ -1,0 +1,25 @@
+DemolitionShot 0
+GnomeTurretDamage 5000
+GnomeTurretAmmoBase 999999999
+.
+.
+// ====== TOGGLE SETTING INFO ======
+//DemolitionShot= When enabled, gnome turret will shoot demolition bullets that destroy common infected to pieces & stumble special infected, tank & witch. Demolition bullet is a variant of explosive bullet.
+0= Off, normal bullets.
+1= On, demolition bullets.
+.
+//GnomeTurretDamage= This controls gnome turret damage on each shot. Default value is 50. Minimum value is 1 even if you set it to 0. Max value is unlimited.
+0 or 1= Gnome turret deals 1 damage on zombies.
+higher than 1= Gnome turret deals (1 * value) damage on zombies. (Examples: value 500= It deals 500 damage on each shot).
+.
+//GnomeTurretAmmoBase= This controls gnome turret ammo. Default value is 300. Minimum value is 50, so setting the value to lower than 50 will make gnome turret have 50 ammo.
+Below 50= Gnome turret is 50.
+higher than 50= Gnome turret ammo (1 * value).
+.
+.
+// =================================
+//Notes: Press 'TAB + SHOVE' & shove any objects when carrying gnome to store gnome to virtual inventory. Press 'TAB + JUMP' to pick gnome from virtual inventory.
+//Notes 2: This cfg file is generated automatically when starting a campaign, & loaded on each stage & when installing the gnome turret on the ground.
+//Notes 3: Install the gnome turret on the ground to load settings of cfg file on the turret.
+.
+ 
