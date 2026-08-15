@@ -1,6 +1,5 @@
 "WeaponConfig"
 {
-    // --- EXPLOSIVES ---
     "pipe"
     {
         "target"    "weapon_pipe_bomb"
@@ -9,7 +8,7 @@
     {
         "target"    "weapon_molotov"
     }
-    "puke"
+    "vomi"
     {
         "target"    "weapon_vomitjar"
     }
@@ -17,20 +16,18 @@
     {
         "target"    "weapon_gascan"
     }
-    "propane"
+    "propa"
     {
         "target"    "weapon_propanetank"
     }
-    "oxygen"
+    "oxy"
     {
         "target"    "weapon_oxygentank"
     }
-    "firework"
+    "fire"
     {
         "target"    "weapon_fireworkcrate"
     }
-
-    // --- MEDICAL SUPPLIES ---
     "kit"
     {
         "target"    "weapon_first_aid_kit"
@@ -39,7 +36,7 @@
     {
         "target"    "weapon_defibrillator"
     }
-    "pills"
+    "pil"
     {
         "target"    "weapon_pain_pills"
     }
