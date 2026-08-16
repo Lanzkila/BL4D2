@@ -13,7 +13,6 @@
 
 - ⚙️ `cfg/listenserver.cfg` (4.0K) — _16/08/2026 23:41_
 - ⚙️ `cfg/sourcemod/l4d2_car_alarm_bots.cfg` (4.0K) — _16/08/2026 23:39_
-- ⚙️ `cfg/sourcemod/l4d_mini_gun.cfg` (4.0K) — _16/08/2026 23:39_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
@@ -25,7 +24,7 @@
 - 🚀 `cfg/sourcemod/alarmcars_location.l4d2.cfg` (4.0K) — _16/08/2026 23:37_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1895`
+### 📊 TOTAL FILES TRACKED: `1894`
 
 <div align='center'>
 
