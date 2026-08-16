@@ -4,27 +4,30 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `17-08-2026 00:06`
+### 🕒 LAST UPDATE: `17-08-2026 00:07`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
-- 📝 `EMS/left4bots2/cfg/weapons/c6m3_port/bill.txt` (4.0K) — _17/08/2026 00:05_
-- 📝 `EMS/left4bots2/cfg/convars.txt` (4.0K) — _17/08/2026 00:04_
+- 📝 `EMS/left4bots2/cfg/weapons/c6m3_port/coach.txt` (4.0K) — _17/08/2026 00:06_
+- 📝 `EMS/left4bots2/cfg/weapons/c6m3_port/ellis.txt` (4.0K) — _17/08/2026 00:06_
+- 📝 `EMS/left4bots2/cfg/weapons/c6m3_port/francis.txt` (4.0K) — _17/08/2026 00:06_
+- 📝 `EMS/left4bots2/cfg/weapons/c6m3_port/louis.txt` (4.0K) — _17/08/2026 00:06_
+- 📝 `EMS/left4bots2/cfg/weapons/c6m3_port/nick.txt` (4.0K) — _17/08/2026 00:06_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `EMS/left4bots2/cfg/weapons/c6m3_port/bill.txt` (4.0K) — _02/07/2026 08:40_
-- 🚀 `EMS/left4bots2/cfg/convars.txt` (4.0K) — _02/07/2026 08:42_
-- 🚀 `EMS/finale_soldier/vehicle_anchors.txt` (4.0K) — _17/08/2026 00:02_
-- 🚀 `EMS/finale_soldier/settings.txt` (4.0K) — _17/08/2026 00:02_
-- 🚀 `EMS/finale_soldier/campaign_config.txt` (4.0K) — _17/08/2026 00:01_
+- 🚀 `EMS/left4bots2/cfg/weapons/c6m3_port/coach.txt` (4.0K) — _02/07/2026 08:40_
+- 🚀 `EMS/left4bots2/cfg/weapons/c6m3_port/ellis.txt` (4.0K) — _02/07/2026 08:40_
+- 🚀 `EMS/left4bots2/cfg/weapons/c6m3_port/francis.txt` (4.0K) — _02/07/2026 08:40_
+- 🚀 `EMS/left4bots2/cfg/weapons/c6m3_port/louis.txt` (4.0K) — _02/07/2026 08:40_
+- 🚀 `EMS/left4bots2/cfg/weapons/c6m3_port/nick.txt` (4.0K) — _02/07/2026 08:40_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1876`
+### 📊 TOTAL FILES TRACKED: `1883`
 
 <div align='center'>
 
