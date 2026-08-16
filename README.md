@@ -4,30 +4,30 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `16-08-2026 23:39`
+### 🕒 LAST UPDATE: `16-08-2026 23:42`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- ⚙️ `cfg/listenserver.cfg` (4.0K) — _16/08/2026 23:41_
 - ⚙️ `cfg/sourcemod/l4d2_car_alarm_bots.cfg` (4.0K) — _16/08/2026 23:39_
 - ⚙️ `cfg/sourcemod/l4d_mini_gun.cfg` (4.0K) — _16/08/2026 23:39_
 - ⚙️ `cfg/sourcemod/alarmcars_models.cfg` (4.0K) — _16/08/2026 23:37_
 - ⚙️ `cfg/sourcemod/alarmcars_location.l4d2.cfg` (4.0K) — _16/08/2026 23:37_
-- 🔩 `Standalone/Kirin Variety Scripts/Scripts/Vscripts/director_base_addon.nut` (4.0K) — _16/08/2026 23:09_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `cfg/listenserver.cfg` (4.0K) — _16/08/2026 23:41_
 - 🚀 `cfg/sourcemod/l4d2_car_alarm_bots.cfg` (4.0K) — _16/08/2026 23:39_
 - 🚀 `cfg/sourcemod/l4d_mini_gun.cfg` (4.0K) — _07/07/2026 03:38_
 - 🚀 `cfg/sourcemod/alarmcars_models.cfg` (4.0K) — _16/08/2026 23:37_
 - 🚀 `cfg/sourcemod/alarmcars_location.l4d2.cfg` (4.0K) — _16/08/2026 23:37_
-- 🚀 `Standalone/Kirin Variety Scripts/Scripts/Vscripts/gnome_vs_zombies.nut` (32K) — _30/06/2026 22:19_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1896`
+### 📊 TOTAL FILES TRACKED: `1897`
 
 <div align='center'>
 
