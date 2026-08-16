@@ -1,0 +1,13 @@
+mortal=on
+// unlimitedammo off means a soldier disappears once its ammo is depleted, instead of staying disarmed
+unlimitedammo=on
+// debuglogs controls only lines explicitly tagged DEBUG; normal information remains visible
+debuglogs=off
+// slotceiling is this server's maxplayers, which VScript cannot read: auto means not known yet,
+// and it is filled in automatically the first time a soldier spawn fails for lack of a slot
+slotceiling=auto
+slotceilingsource=learned
+// infectedreserve is how many player slots soldiers leave free for special infected and the Tank;
+// auto derives it from z_max_player_zombies, 0 disables the reserve entirely
+infectedreserve=auto
+ 
