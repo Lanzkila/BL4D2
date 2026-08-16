@@ -1,0 +1,10 @@
+c2m5_concert=autospawn,finalespawn
+c13m4_cutthroatcreek=autospawn,finalespawn
+c4m5_milltown_escape=autospawn,finalespawn
+c3m4_plantation=autospawn,finalespawn
+c14m2_lighthouse=autospawn,finalespawn
+c12m5_cornfield=autospawn,finalespawn
+c10m5_houseboat=autospawn,finalespawn
+c8m5_rooftop=autospawn,finalespawn
+c5m5_bridge=autospawn,finalespawn
+ 
