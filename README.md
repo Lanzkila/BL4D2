@@ -4,7 +4,7 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `16-08-2026 23:42`
+### 🕒 LAST UPDATE: `16-08-2026 23:43`
 
 </div>
 
@@ -14,8 +14,6 @@
 - ⚙️ `cfg/listenserver.cfg` (4.0K) — _16/08/2026 23:41_
 - ⚙️ `cfg/sourcemod/l4d2_car_alarm_bots.cfg` (4.0K) — _16/08/2026 23:39_
 - ⚙️ `cfg/sourcemod/l4d_mini_gun.cfg` (4.0K) — _16/08/2026 23:39_
-- ⚙️ `cfg/sourcemod/alarmcars_models.cfg` (4.0K) — _16/08/2026 23:37_
-- ⚙️ `cfg/sourcemod/alarmcars_location.l4d2.cfg` (4.0K) — _16/08/2026 23:37_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
@@ -27,7 +25,7 @@
 - 🚀 `cfg/sourcemod/alarmcars_location.l4d2.cfg` (4.0K) — _16/08/2026 23:37_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1897`
+### 📊 TOTAL FILES TRACKED: `1895`
 
 <div align='center'>
 
