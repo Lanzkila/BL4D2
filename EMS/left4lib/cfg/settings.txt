@@ -1,0 +1,11 @@
+hooks_chat_hidenames = 0
+hooks_chatcommand_hide = 1
+hooks_chatcommand_trigger = "!"
+loglevel = 3
+nocrash_sb_all_bot_game = 1
+users_admin_notice = 1
+users_file_admins = "left4lib/cfg/admins.txt"
+users_file_friends = "left4lib/cfg/friends.txt"
+users_file_griefers = "left4lib/cfg/griefers.txt"
+users_full_kick_reason = "Sorry, the server is full at the moment. Try again later."
+users_max_human_players = -1 
