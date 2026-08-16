@@ -4,25 +4,30 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `16-08-2026 23:45`
+### 🕒 LAST UPDATE: `16-08-2026 23:46`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔌 `sourcemod/plugins/AmmoSpawn.smx` (20K) — _16/08/2026 23:46_
+- 🔌 `sourcemod/plugins/Anomaly.smx` (20K) — _16/08/2026 23:46_
+- 🔌 `sourcemod/plugins/Explosive Barrel.smx` (16K) — _16/08/2026 23:46_
+- 🔌 `sourcemod/plugins/FlareGun.smx` (32K) — _16/08/2026 23:46_
+- 🔌 `sourcemod/plugins/Hellwitch.smx` (40K) — _16/08/2026 23:46_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
-- 🚀 `cfg/listenserver.cfg` (4.0K) — _16/08/2026 23:41_
-- 🚀 `cfg/sourcemod/l4d2_car_alarm_bots.cfg` (4.0K) — _16/08/2026 23:39_
-- 🚀 `cfg/sourcemod/l4d_mini_gun.cfg` (4.0K) — _07/07/2026 03:38_
-- 🚀 `cfg/sourcemod/alarmcars_models.cfg` (4.0K) — _16/08/2026 23:37_
-- 🚀 `cfg/sourcemod/alarmcars_location.l4d2.cfg` (4.0K) — _16/08/2026 23:37_
+- 🚀 `sourcemod/plugins/AmmoSpawn.smx` (20K) — _16/08/2026 23:46_
+- 🚀 `sourcemod/plugins/Anomaly.smx` (20K) — _16/08/2026 23:46_
+- 🚀 `sourcemod/plugins/Explosive Barrel.smx` (16K) — _16/08/2026 23:46_
+- 🚀 `sourcemod/plugins/FlareGun.smx` (32K) — _16/08/2026 23:46_
+- 🚀 `sourcemod/plugins/Hellwitch.smx` (40K) — _16/08/2026 23:46_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1891`
+### 📊 TOTAL FILES TRACKED: `1901`
 
 <div align='center'>
 
