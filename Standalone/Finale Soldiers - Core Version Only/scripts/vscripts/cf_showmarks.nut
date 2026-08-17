@@ -1,7 +1,7 @@
 //-----------------------------------------------------
 // Finale Soldiers ShowMarks
 //-----------------------------------------------------
-// Debug/placement aid: draws a wireframe box + floating label over every
+// Debug/placement aid: places a visible color-coded marker prop over every
 // saved AutoSpawn/FinaleSpawn mark for the CURRENT map, plus every currently
 // alive manually-spawned soldier (!cfrifle/!cfsniper/!cfmg, not a saved
 // mark), so marks can be checked/placed without spawning a single soldier.
@@ -10,18 +10,17 @@
 //   !cfshowmarks         - toggle on/off
 //   !cfshowmarks on       - force on
 //   !cfshowmarks off      - force off
-//   !cfdelete             - deletes whatever box you're aiming at: a saved
+//   !cfdelete             - deletes whatever marker you're aiming at: a saved
 //                           AutoSpawn/FinaleSpawn mark (+ its spawned soldier
 //                           if any, same as !cfmarkremove) or a live
 //                           manually-spawned soldier directly. Meant to pair
-//                           with !cfshowmarks - turn boxes on, aim, delete -
+//                           with !cfshowmarks - turn markers on, aim, delete -
 //                           so a FinaleSpawn point can be pulled before the
 //                           real finale ever triggers it, without needing to
 //                           walk up close first (!cfmarkremove is proximity-
 //                           based, this is aim-based).
 //
-// Aim-based selection: marks aren't real entities, so this isn't a TraceLine
-// hit test - it projects each candidate's box-center onto the aim ray
+// Aim-based selection projects each logical candidate's center onto the aim ray
 // (eyeOrigin + forward * t) and keeps whichever candidate has the smallest
 // perpendicular distance, as a fraction of a tolerance radius that widens
 // slightly with distance (a forgiving "cone", not a fixed-radius sphere).
@@ -32,30 +31,35 @@
 // the +/- and scalar-* operators and .x/.y/.z fields, all already used
 // elsewhere in this codebase).
 //
-// Rendering: DebugDrawLine only (12 calls per box, wireframe cube) - this is
-// the one draw primitive this codebase has actually confirmed working on
-// this L4D2 build (see VSLib's DrawLine wrapper, same call shape, used
-// elsewhere in this project's other addons). DebugDrawText's existence on
-// this specific engine build is NOT confirmed anywhere in this project, so
-// every call to it is wrapped in try/catch - if it throws once, that's
-// logged a single time and label drawing quietly stops for the rest of the
-// session (boxes keep drawing regardless, so the feature degrades to
-// "boxes only" instead of spamming the console or breaking the redraw loop).
+// Rendering follows the server topology. Single-player and listen-server hosts
+// retain the original tall local wire boxes and labels. A dedicated server has
+// no local client on which those debug overlays can render, so only there the
+// module falls back to ordinary networked prop_dynamic entities. The shipped
+// striped-barricade model is precached, spawned non-solid, color-modulated, and
+// given a matching glow. Green is AutoSpawn, orange FinaleSpawn, blue manual
+// soldiers, yellow vehicle anchor.
 //
-// Redraws on a short repeating tick (~0.3s) while active, since debug lines
-// expire after their own duration - same self-rescheduling EntFire pattern
-// cf_autospawn.nut already uses for its watch loops. Reads marks with
+// Synchronizes on a short repeating tick (~0.3s) while active, reusing marker
+// entities instead of recreating them. Reads marks with
 // forceReload so a hand-edit or a fresh !cfmark/!cfmarkremove shows up on
 // the very next tick, no toggle-off/on needed.
 
 if ( !( "cf_showmarks" in getroottable() ) )
 	::cf_showmarks <- null;
 
+// A script reload must not strand props whose old handles are about to be
+// replaced with a fresh table.
+EntFire( "cf_showmarks_networked_marker", "Kill", "", 0 );
+
 ::cf_showmarks =
 {
 	active = false,
+	use_networked_fallback = false,
 	text_supported = true,
 	text_warned = false,
+	networked_marker_warned = false,
+	networked_sync_logged = false,
+	networked_markers = [],
 
 	TICK_INTERVAL = 0.3,
 	DRAW_DURATION = 0.4,
@@ -74,6 +78,9 @@ if ( !( "cf_showmarks" in getroottable() ) )
 	// trigger floor. Distinct color so it's never confused with a real
 	// soldier spawn point.
 	COLOR_VEHICLE = [ 255, 255, 0 ],
+	MARKER_NAME = "cf_showmarks_networked_marker",
+	MARKER_CLASS = "prop_dynamic",
+	MARKER_MODEL = "models/props_placeable/striped_barricade.mdl",
 
 	// !cfdelete aim tuning. AIM_BASE_TOLERANCE is the perpendicular-distance
 	// radius (units) counted as "aimed at" right next to the player;
@@ -82,6 +89,11 @@ if ( !( "cf_showmarks" in getroottable() ) )
 	AIM_MAX_DISTANCE = 3000,
 	AIM_BASE_TOLERANCE = 40,
 	AIM_CONE_SLOPE = 0.06,
+
+	function UseNetworkedFallback()
+	{
+		return !Director.IsSinglePlayerGame() && GetListenServerHost() == null;
+	},
 
 	function DrawWireBox( origin, color )
 	{
@@ -110,14 +122,14 @@ if ( !( "cf_showmarks" in getroottable() ) )
 			DebugDrawLine( corners[ edge[0] ], corners[ edge[1] ], r, g, b, true, dur );
 	},
 
-	function DrawLabel( origin, text )
+	function DrawLabel( origin, label )
 	{
 		if ( !cf_showmarks.text_supported )
 			return;
 
 		try
 		{
-			DebugDrawText( origin + Vector( 0, 0, cf_showmarks.LABEL_HEIGHT_OFFSET ), text, false, cf_showmarks.DRAW_DURATION );
+			DebugDrawText( origin + Vector( 0, 0, cf_showmarks.LABEL_HEIGHT_OFFSET ), label, false, cf_showmarks.DRAW_DURATION );
 		}
 		catch ( error )
 		{
@@ -130,10 +142,110 @@ if ( !( "cf_showmarks" in getroottable() ) )
 		}
 	},
 
-	function DrawMark( origin, color, label )
+	function DrawLocalMark( wanted )
 	{
-		cf_showmarks.DrawWireBox( origin, color );
-		cf_showmarks.DrawLabel( origin, label );
+		cf_showmarks.DrawWireBox( wanted.origin, wanted.color );
+		cf_showmarks.DrawLabel( wanted.origin, wanted.label );
+	},
+
+	function ColorString( color )
+	{
+		return color[0] + " " + color[1] + " " + color[2];
+	},
+
+	function KillNetworkedMarker( marker )
+	{
+		if ( marker != null && marker.IsValid() )
+			DoEntFire( "!self", "Kill", "", 0, null, marker );
+	},
+
+	function CleanupNetworkedMarkers()
+	{
+		foreach ( entry in cf_showmarks.networked_markers )
+			cf_showmarks.KillNetworkedMarker( entry.entity );
+		cf_showmarks.networked_markers = [];
+	},
+
+	function SpawnNetworkedMarker( origin, color )
+	{
+		local colorText = cf_showmarks.ColorString( color );
+		local marker = SpawnEntityFromTable( cf_showmarks.MARKER_CLASS, {
+			targetname = cf_showmarks.MARKER_NAME,
+			origin = origin.ToKVString(),
+			angles = "0 0 0",
+			model = cf_showmarks.MARKER_MODEL,
+			solid = 0,
+			spawnflags = 256,
+			disableshadows = 1,
+			disablereceiveshadows = 1,
+			fademindist = -1,
+			fademaxdist = 0,
+			fadescale = 0,
+			renderamt = 255,
+			rendercolor = colorText,
+			rendermode = 1,
+			glowstate = 3,
+			glowrange = 0,
+			glowcolor = colorText
+		} );
+
+		if ( marker != null && marker.IsValid() )
+		{
+			DoEntFire( "!self", "DisableCollision", "", 0, null, marker );
+			return marker;
+		}
+
+		if ( !cf_showmarks.networked_marker_warned )
+		{
+			cf_showmarks.networked_marker_warned = true;
+			cf_soldier_spawner.DebugLog( "[CF ShowMarks][DEBUG] Could not create networked prop marker." );
+		}
+		return null;
+	},
+
+	function SyncNetworkedMarkers( desired )
+	{
+		for ( local i = 0; i < desired.len(); i++ )
+		{
+			local wanted = desired[i];
+			local colorKey = cf_showmarks.ColorString( wanted.color );
+			local entry = ( i < cf_showmarks.networked_markers.len() ) ? cf_showmarks.networked_markers[i] : null;
+			local marker = ( entry != null ) ? entry.entity : null;
+
+			if ( marker == null || !marker.IsValid() || entry.color != colorKey )
+			{
+				cf_showmarks.KillNetworkedMarker( marker );
+				marker = cf_showmarks.SpawnNetworkedMarker( wanted.origin, wanted.color );
+				local replacement = { entity = marker, color = colorKey };
+				if ( i < cf_showmarks.networked_markers.len() )
+					cf_showmarks.networked_markers[i] = replacement;
+				else
+					cf_showmarks.networked_markers.append( replacement );
+			}
+			else
+			{
+				marker.SetOrigin( wanted.origin );
+			}
+		}
+
+		for ( local i = cf_showmarks.networked_markers.len() - 1; i >= desired.len(); i-- )
+		{
+			cf_showmarks.KillNetworkedMarker( cf_showmarks.networked_markers[i].entity );
+			cf_showmarks.networked_markers.remove( i );
+		}
+
+		if ( !cf_showmarks.networked_sync_logged && cf_soldier_spawner.debug_enabled )
+		{
+			local live = 0;
+			foreach ( entry in cf_showmarks.networked_markers )
+			{
+				if ( entry.entity != null && entry.entity.IsValid() )
+					live++;
+			}
+			cf_showmarks.networked_sync_logged = true;
+			cf_soldier_spawner.DebugLog( "[CF ShowMarks][DEBUG] networked props desired=" + desired.len()
+				+ " live=" + live + " model=" + cf_showmarks.MARKER_MODEL + "." );
+		}
 	},
 
 	function Tick()
@@ -143,6 +255,7 @@ if ( !( "cf_showmarks" in getroottable() ) )
 
 		try
 		{
+			local desired = [];
 			local map = cf_autospawn.MapName();
 			local points = cf_autospawn.LoadMarks( map, true );
 
@@ -151,7 +264,7 @@ if ( !( "cf_showmarks" in getroottable() ) )
 				local isFinale = ( "finale" in point ) && point.finale;
 				local color = isFinale ? cf_showmarks.COLOR_FINALESPAWN : cf_showmarks.COLOR_AUTOSPAWN;
 				local label = ( isFinale ? "FinaleSpawn" : "AutoSpawn" ) + " (" + point.type + ")";
-				cf_showmarks.DrawMark( point.origin, color, label );
+				desired.append( { origin = point.origin, color = color, label = label } );
 			}
 
 			foreach ( soldier in cf_soldier_spawner.spawned )
@@ -170,7 +283,11 @@ if ( !( "cf_showmarks" in getroottable() ) )
 						soldierType = scope["cf_soldier_type"];
 				}
 
-				cf_showmarks.DrawMark( soldier.GetOrigin(), cf_showmarks.COLOR_MANUALSPAWN, "ManualSpawn (" + soldierType + ")" );
+				desired.append( {
+					origin = soldier.GetOrigin(),
+					color = cf_showmarks.COLOR_MANUALSPAWN,
+					label = "ManualSpawn (" + soldierType + ")"
+				} );
 			}
 
 			// Walk-from-Vehicle Spawn line only - GetVehicleAnchor doesn't
@@ -187,8 +304,16 @@ if ( !( "cf_showmarks" in getroottable() ) )
 					local isMarked = ( key != null ) && ( key in overrides );
 					local label = "VehicleAnchor" + ( vehicleAnchor.needsCrouch ? " (crouch)" : "" )
 						+ ( isMarked ? " (marked)" : " (auto-detected)" );
-					cf_showmarks.DrawMark( vehicleAnchor.origin, cf_showmarks.COLOR_VEHICLE, label );
+					desired.append( { origin = vehicleAnchor.origin, color = cf_showmarks.COLOR_VEHICLE, label = label } );
 				}
+			}
+
+			if ( cf_showmarks.use_networked_fallback )
+				cf_showmarks.SyncNetworkedMarkers( desired );
+			else
+			{
+				foreach ( wanted in desired )
+					cf_showmarks.DrawLocalMark( wanted );
 			}
 		}
 		catch ( error )
@@ -211,11 +336,21 @@ if ( !( "cf_showmarks" in getroottable() ) )
 
 		if ( enabled )
 		{
-			cf_soldier_spawner.Print( "ShowMarks ON - drawing boxes/labels over saved AutoSpawn/FinaleSpawn marks and live manual soldiers for this map." );
+			cf_showmarks.use_networked_fallback = cf_showmarks.UseNetworkedFallback();
+			cf_showmarks.text_supported = true;
+			cf_showmarks.text_warned = false;
+			cf_showmarks.networked_marker_warned = false;
+			cf_showmarks.networked_sync_logged = false;
+			cf_showmarks.CleanupNetworkedMarkers();
+			if ( cf_showmarks.use_networked_fallback )
+				cf_soldier_spawner.Print( "ShowMarks ON - dedicated-server fallback uses networked markers: green AutoSpawn, orange FinaleSpawn, blue manual soldiers, yellow vehicle anchor." );
+			else
+				cf_soldier_spawner.Print( "ShowMarks ON - local host uses tall wire boxes/labels: green AutoSpawn, orange FinaleSpawn, blue manual soldiers, yellow vehicle anchor." );
 			cf_showmarks.Tick();
 		}
 		else
 		{
+			cf_showmarks.CleanupNetworkedMarkers();
 			cf_soldier_spawner.Print( "ShowMarks OFF." );
 		}
 	},
@@ -431,6 +566,9 @@ if ( !( "cf_showmarks" in getroottable() ) )
 		}
 	}
 }
+
+if ( !IsModelPrecached( cf_showmarks.MARKER_MODEL ) )
+	PrecacheModel( cf_showmarks.MARKER_MODEL );
 
 __CollectEventCallbacks( ::cf_showmarks.events, "OnGameEvent_", "GameEventCallbacks", RegisterScriptGameEventListener );
 

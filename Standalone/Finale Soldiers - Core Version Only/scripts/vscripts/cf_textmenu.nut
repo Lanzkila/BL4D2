@@ -1,16 +1,18 @@
 //-----------------------------------------------------
 // Finale Soldiers - Text Menu (Feature 3)
 //-----------------------------------------------------
-// A self-contained on-screen menu, no shared client-content files
-// involved (unlike the native show_menu/clientmenu.txt approach tried
+// A self-contained typed-chat menu with a best-effort scripted-HUD mirror,
+// with no shared client-content files involved (unlike the native
+// show_menu/clientmenu.txt approach tried
 // earlier, which collided head-on with Admin Menu 2.0's own
 // clientmenu.txt - only one addon's copy of that single global file can
-// ever be mounted at a time). This version is rendered entirely from
-// server-side VScript via VSLib.HUD.Item (bundled under cf_vslib/, see
-// that folder's shim.nut for what is and isn't included and why) using
-// the same native scripted-HUD-panel primitives (HUDSetLayout/HUDPlace)
-// every approach so far has used - there is nothing here for another
-// addon's own content to collide with.
+// ever be mounted at a time). When the active mode initialized scripted HUD,
+// the current page is rendered through VSLib.HUD.Item (bundled under
+// cf_vslib/, see that folder's shim.nut for what is and isn't included and
+// why). A plain dedicated server without Admin System's scripted-mode
+// bootstrap instead sends the page privately through ClientPrint. The two
+// presentation paths are exclusive, so a working HUD is not duplicated in
+// chat.
 //
 // Selection is driven by typing the shown number (1-9, 0) in chat and
 // pressing Enter. Physical number-key presses are not part of the button
@@ -22,8 +24,8 @@
 // disabled. The existing player_say handler provides a safe input path
 // without mutating any client setting.
 //
-// !cfmenu (or console cf_menu) opens it. It's a single shared on-screen
-// panel (a real limitation of this native HUD system, not a design
+// !cfmenu (or console cf_menu) opens it. Its optional HUD is a single shared
+// on-screen panel (a real limitation of this native HUD system, not a design
 // choice - confirmed by VSLib's own doc comment on its Menu class:
 // "Panel displays for all users... but is navigated by a single
 // person"), so only one player drives it at a time; a second !cfmenu
@@ -609,21 +611,62 @@ if ( !( "cf_textmenu" in getroottable() ) )
 		return text;
 	},
 
-
-	function Show( owner, userid, menuName )
+	// A plain dedicated server has g_ModeScript and can build a VSLib HUD item,
+	// but does not activate scripted HUD unless Admin System's scripted-mode
+	// bootstrap is present. Single-player/listen hosts already have the local
+	// HUD path. Only a dedicated server without that bootstrap uses chat.
+	function PrintCurrentMenuToChat( owner )
 	{
-		local item = cf_textmenu.EnsureItem();
-		if ( item == null )
+		local body = cf_textmenu.RenderBody();
+		foreach ( line in split( body, "\n" ) )
 		{
-			cf_textmenu.PrivatePrint( owner, "Menu HUD isn't ready yet - try again in a moment." );
+			if ( line.len() > 0 )
+				cf_textmenu.PrivatePrint( owner, line );
+		}
+	},
+
+	function HasDedicatedHudBootstrap()
+	{
+		if ( !( "AdminSystem" in getroottable() ) )
+			return false;
+
+		return "IsAdmin" in AdminSystem;
+	},
+
+	function UseChatFallback()
+	{
+		if ( cf_textmenu.item == null )
+			return true;
+
+		if ( Director.IsSinglePlayerGame() || GetListenServerHost() != null )
+			return false;
+
+		return !cf_textmenu.HasDedicatedHudBootstrap();
+	},
+
+	function Refresh( owner )
+	{
+		if ( !cf_textmenu.UseChatFallback() )
+		{
+			cf_textmenu.ResizeToContent( cf_textmenu.item );
+			cf_textmenu.item.Show();
 			return;
 		}
 
+		if ( cf_textmenu.item != null )
+			cf_textmenu.item.Hide();
+		cf_textmenu.PrintCurrentMenuToChat( owner );
+	},
+
+
+	function Show( owner, userid, menuName )
+	{
 		cf_textmenu.active_userid = userid;
 		cf_textmenu.state[ userid ] <- { menu = menuName, page = 0, pages = {} };
-		cf_textmenu.ResizeToContent( item );
-		item.Show();
-
+		cf_textmenu.EnsureItem();
+		if ( cf_textmenu.UseChatFallback() )
+			cf_textmenu.PrivatePrint( owner, "Menu opened - type a shown number in chat and press Enter: 1-7 select, 8 Back, 9 Next, 0 Exit. Your keybinds are unchanged." );
+		cf_textmenu.Refresh( owner );
 	},
 
 	function CloseActive( userid )
@@ -658,7 +701,6 @@ if ( !( "cf_textmenu" in getroottable() ) )
 			return;
 		}
 
-		cf_textmenu.PrivatePrint( owner, "Menu opened - type a shown number in chat and press Enter: 1-7 select, 8 Back, 9 Next, 0 Exit. Your keybinds are unchanged." );
 		cf_textmenu.Show( owner, userid, "main" );
 	},
 
@@ -707,8 +749,7 @@ if ( !( "cf_textmenu" in getroottable() ) )
 				cf_textmenu.PrivatePrint( owner, "Already at the first menu page." );
 			}
 
-			if ( cf_textmenu.item != null )
-				cf_textmenu.ResizeToContent( cf_textmenu.item );
+			cf_textmenu.Refresh( owner );
 			return;
 		}
 
@@ -719,8 +760,7 @@ if ( !( "cf_textmenu" in getroottable() ) )
 			else
 				cf_textmenu.PrivatePrint( owner, "No next page on this menu." );
 
-			if ( cf_textmenu.item != null )
-				cf_textmenu.ResizeToContent( cf_textmenu.item );
+			cf_textmenu.Refresh( owner );
 			return;
 		}
 
@@ -753,8 +793,7 @@ if ( !( "cf_textmenu" in getroottable() ) )
 			stateEntry.return_page <- page;
 			stateEntry.menu = "confirm";
 			stateEntry.page <- 0;
-			if ( cf_textmenu.item != null )
-				cf_textmenu.ResizeToContent( cf_textmenu.item );
+			cf_textmenu.Refresh( owner );
 			return;
 		}
 
@@ -768,8 +807,7 @@ if ( !( "cf_textmenu" in getroottable() ) )
 				local pparts = split( pending, ":" );
 				cf_textmenu.RunCommand( owner, pparts[1], pparts.len() > 2 ? pparts[2] : null );
 			}
-			if ( cf_textmenu.item != null )
-				cf_textmenu.ResizeToContent( cf_textmenu.item );
+			cf_textmenu.Refresh( owner );
 			return;
 		}
 
@@ -777,8 +815,7 @@ if ( !( "cf_textmenu" in getroottable() ) )
 		{
 			stateEntry.menu = ( "return_menu" in stateEntry ) ? stateEntry.return_menu : "main";
 			stateEntry.page <- ( "return_page" in stateEntry ) ? stateEntry.return_page : 0;
-			if ( cf_textmenu.item != null )
-				cf_textmenu.ResizeToContent( cf_textmenu.item );
+			cf_textmenu.Refresh( owner );
 			return;
 		}
 
@@ -805,14 +842,14 @@ if ( !( "cf_textmenu" in getroottable() ) )
 				cf_textmenu.showmarks_auto_enabled = true;
 			}
 
-			if ( cf_textmenu.item != null )
-				cf_textmenu.ResizeToContent( cf_textmenu.item );
+			cf_textmenu.Refresh( owner );
 			return;
 		}
 
 		cf_textmenu.RunCommand( owner, parts[1], parts.len() > 2 ? parts[2] : null );
 		// Stays on the same menu/page - RenderBody() picks up any state
 		// changes (e.g. ammo mode) the next time the HUD redraws.
+		cf_textmenu.Refresh( owner );
 	},
 
 	function IsAllDigits( text )
@@ -922,4 +959,4 @@ if ( !( "CFOpenMenu" in getroottable() ) )
 
 __CollectEventCallbacks( ::cf_textmenu.events, "OnGameEvent_", "GameEventCallbacks", RegisterScriptGameEventListener );
 
-cf_soldier_spawner.LogBanner( "textmenu", "Type !cfmenu for the safe typed-chat menu. Optional direct numpad setup: type !cfnumpad, read the warning, then confirm." );
+cf_soldier_spawner.LogBanner( "textmenu", "Type !cfmenu for the safe menu. Local games and dedicated servers with Admin System use the HUD; plain dedicated servers use the private-chat fallback. Optional direct numpad setup: type !cfnumpad, read the warning, then confirm." );
