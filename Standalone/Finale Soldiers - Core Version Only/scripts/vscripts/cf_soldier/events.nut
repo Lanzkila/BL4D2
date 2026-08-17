@@ -1,7 +1,7 @@
 //-----------------------------------------------------
 // Finale Soldiers - events
 //-----------------------------------------------------
-// The engine entry layer: all 17 OnGameEvent_* handlers, kept in one table
+// The engine entry layer: all 20 OnGameEvent_* handlers, kept in one table
 // because this is the one place the game calls INTO the addon rather than the
 // addon calling out.
 //
@@ -109,7 +109,32 @@ cf_soldier_spawner.events <-
 			cf_soldier_spawner.PlaySoldierVoice( player, "death", true );
 			cf_soldier_spawner.RecordDeadSoldier( params["userid"] );
 			cf_soldier_spawner.DestroyDeadSoldierWeapons( player );
+			cf_soldier_spawner.BeginHumanBillDeath( params["userid"] );
 		}
+	},
+
+	function OnGameEvent_defibrillator_begin( params )
+	{
+		// The semantic event gives us the exact corpse the native trace chose,
+		// which is more precise than the fallback thinker's aim scan. Route its
+		// saved display name before the progress bar is shown. When the native
+		// character-8 lookup reports the live representative instead of the
+		// corpse (the bug this build fixes), `subject` is NOT in dead_soldiers.
+		// Leave the fallback thinker's active alias alone in that case; its next
+		// tick clears the alias when no recorded corpse is being aimed at.
+		local targetKey = ( "subject" in params ) ? params["subject"].tostring() : null;
+		if ( targetKey != null && ( targetKey in cf_soldier_spawner.dead_soldiers ) )
+			cf_soldier_spawner.UpdateDefibHudNames( targetKey );
+	},
+
+	function OnGameEvent_defibrillator_interrupted( params )
+	{
+		cf_soldier_spawner.UpdateDefibHudNames( null );
+	},
+
+	function OnGameEvent_defibrillator_used_fail( params )
+	{
+		cf_soldier_spawner.UpdateDefibHudNames( null );
 	},
 
 	function OnGameEvent_defibrillator_used( params )
@@ -119,6 +144,8 @@ cf_soldier_spawner.events <-
 
 		local subject = params["subject"];
 		local subjectKey = subject.tostring();
+		cf_soldier_spawner.UpdateDefibHudNames( null );
+		cf_soldier_spawner.FinishHumanBillDefib( subject );
 		if ( subjectKey in cf_soldier_spawner.dead_soldiers )
 		{
 			cf_soldier_spawner.dead_soldiers[ subjectKey ].rawset( "native_defib_started", true );
@@ -154,6 +181,7 @@ cf_soldier_spawner.events <-
 			local rosterPlayer = GetPlayerFromUserID( params["userid"] );
 			if ( rosterPlayer != null && rosterPlayer.IsValid() && rosterPlayer.IsSurvivor() )
 				cf_soldier_spawner.carryover_roster_activity = Time();
+			cf_soldier_spawner.FinishHumanBillDefib( params["userid"] );
 		}
 
 		if ( !( "userid" in params ) || !cf_soldier_spawner.allow_npc_spawn )
@@ -489,8 +517,10 @@ cf_soldier_spawner.events <-
 		// for the new round.
 		cf_soldier_spawner.character4_freed = false;
 		cf_soldier_spawner.character4_expected_holder = null;
+		cf_soldier_spawner.character4_human_vacated_userid = null;
 		cf_soldier_spawner.character4_classic_vacated = false;
 		cf_soldier_spawner.dead_soldiers = {};
+		cf_soldier_spawner.human_bill_defib_records = {};
 		// v1.5.13: REVEAL, then clear - never clear alone. RevealCarriedFollower
 		// keys off this table, so emptying it first would make every pending
 		// reveal a no-op and strand an invisible, solid survivor, which is the

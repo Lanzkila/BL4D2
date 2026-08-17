@@ -12,13 +12,152 @@
 // Attaches to the cf_soldier_spawner root-table object; calls resolve at call
 // time, so include order does not matter (see docs/REFACTOR_MODULE_PLAN.md).
 
-// Multiplayer command gate. The listen-server host always passes without
-// requiring another addon. If Admin System is mounted, its configured admins
-// pass too. A dedicated server with no Admin System has no local host, so
-// player-issued commands fail closed; server-console CF* functions still work.
+// Dedicated-server administrator list. FileToString/StringToFile paths are
+// relative to left4dead2/ems/, matching every other persisted Finale Soldiers
+// file. The file stays server-owned and is never sent to connecting clients.
+cf_soldier_spawner.AdminListPath <- function()
+{
+	return "finale_soldier/finale_admins.txt";
+}
+
+cf_soldier_spawner.IsAdminListWhitespace <- function( character )
+{
+	// ASCII space plus tab/newline/form-feed/carriage-return. split( "\n" )
+	// removes line feeds, but treating the whole ASCII whitespace range alike
+	// keeps CRLF and hand-edited padding harmless.
+	return character == 32 || ( character >= 9 && character <= 13 );
+}
+
+cf_soldier_spawner.TrimAdminListLine <- function( line )
+{
+	local start = 0;
+	local finish = line.len();
+	while ( start < finish && cf_soldier_spawner.IsAdminListWhitespace( line[start] ) )
+		start++;
+	while ( finish > start && cf_soldier_spawner.IsAdminListWhitespace( line[finish - 1] ) )
+		finish--;
+	return line.slice( start, finish );
+}
+
+cf_soldier_spawner.StripAdminListBom <- function( line )
+{
+	// Depending on how this engine exposes a UTF-8 file to Squirrel, the BOM
+	// may appear as one decoded code point or as its three original bytes.
+	if ( line.len() > 0 && line[0] == 0xFEFF )
+		return line.slice( 1 );
+	if ( line.len() >= 3 && line[0] == 0xEF && line[1] == 0xBB && line[2] == 0xBF )
+		return line.slice( 3 );
+	return line;
+}
+
+// Accepts only a complete Steam2 ID. The universe prefix is normalized so
+// STEAM_0 and STEAM_1 entries identify the same account; no substring or
+// account-number-only match can authorize a player.
+cf_soldier_spawner.NormalizeSteam2Id <- function( value )
+{
+	if ( value == null || value.len() < 11 )
+		return null;
+
+	local prefix = value.slice( 0, 8 );
+	if ( prefix != "STEAM_0:" && prefix != "STEAM_1:" )
+		return null;
+	if ( value[8] != '0' && value[8] != '1' )
+		return null;
+	if ( value[9] != ':' )
+		return null;
+	for ( local index = 10; index < value.len(); index++ )
+	{
+		if ( value[index] < '0' || value[index] > '9' )
+			return null;
+	}
+
+	return "STEAM_1:" + value.slice( 8 );
+}
+
+cf_soldier_spawner.GetPlayerSteam2Id <- function( player )
+{
+	try
+	{
+		return cf_soldier_spawner.NormalizeSteam2Id( player.GetNetworkIDString() );
+	}
+	catch ( error )
+	{
+		printl( "[CF Finale Soldiers] Could not resolve a valid Steam2 ID; command access denied." );
+	}
+	return null;
+}
+
+cf_soldier_spawner.IsBuiltInAdmin <- function( normalizedPlayerId )
+{
+	try
+	{
+		// Deliberately read on every authorization attempt. All callers are
+		// event-driven or E-key edge-detected, and a saved server-side edit
+		// should take effect without this addon keeping its own stale cache.
+		local contents = FileToString( cf_soldier_spawner.AdminListPath() );
+		if ( contents == null )
+			return false;
+
+		local lineNumber = 0;
+		foreach ( rawLine in split( contents, "\n" ) )
+		{
+			lineNumber++;
+			local line = rawLine;
+			if ( lineNumber == 1 )
+				line = cf_soldier_spawner.StripAdminListBom( line );
+			line = cf_soldier_spawner.TrimAdminListLine( line );
+			if ( line.len() == 0 || ( line.len() >= 2 && line.slice( 0, 2 ) == "//" ) )
+				continue;
+
+			local configuredId = cf_soldier_spawner.NormalizeSteam2Id( line );
+			if ( configuredId == null )
+			{
+				// Report the location, never the configured text or any Steam ID.
+				printl( "[CF Finale Soldiers] Ignoring malformed finale_admins.txt line "
+					+ lineNumber + "." );
+				continue;
+			}
+			if ( configuredId == normalizedPlayerId )
+				return true;
+		}
+	}
+	catch ( error )
+	{
+		printl( "[CF Finale Soldiers] Could not read finale_admins.txt; command access denied." );
+	}
+
+	return false;
+}
+
+// Seed a commented, deny-all template during controller load, never from the
+// authorization path. FileToString may also return null for an empty file; in
+// that case replacing it with comments preserves the same deny-all result.
+cf_soldier_spawner.EnsureAdminListTemplate <- function()
+{
+	try
+	{
+		if ( FileToString( cf_soldier_spawner.AdminListPath() ) != null )
+			return;
+
+		StringToFile(
+			cf_soldier_spawner.AdminListPath(),
+			"// Finale Soldiers administrators\n"
+			+ "// Add one Steam2 ID per line. Example: STEAM_1:0:12345678\n"
+		);
+	}
+	catch ( error )
+	{
+		printl( "[CF Finale Soldiers] Could not create finale_admins.txt; dedicated-server commands remain denied." );
+	}
+}
+
+// Multiplayer command gate. A single-player human and the listen-server host
+// pass automatically. Dedicated-server humans must have a valid engine-owned
+// Steam2 identity and may then pass through either the built-in list or the
+// optional Admin System bridge. Server-console CF* functions remain separate.
 cf_soldier_spawner.HasCommandAccess <- function( player )
 {
-	if ( player == null || IsPlayerABot( player ) )
+	if ( player == null || !player.IsValid() || IsPlayerABot( player ) )
 		return false;
 
 	if ( Director.IsSinglePlayerGame() )
@@ -28,12 +167,35 @@ cf_soldier_spawner.HasCommandAccess <- function( player )
 	if ( host != null && host == player )
 		return true;
 
-	if ( "AdminSystem" in getroottable() && "IsAdmin" in AdminSystem )
+	local normalizedPlayerId = cf_soldier_spawner.GetPlayerSteam2Id( player );
+	if ( normalizedPlayerId != null && cf_soldier_spawner.IsBuiltInAdmin( normalizedPlayerId ) )
+		return true;
+
+	if ( normalizedPlayerId != null
+		&& "AdminSystem" in getroottable() && "IsAdmin" in AdminSystem )
 	{
 		try
 		{
-			// AdminSystem.IsAdmin prints its own private denial message.
-			return AdminSystem.IsAdmin( player );
+			// Admin System rebuilds its root table whenever its additive
+			// director_base_addon entry point runs. On the second execution in
+			// a round this can replace an already-loaded Admins table with an
+			// empty one after OnRoundStart has passed. Ask Admin System to reload
+			// its own configured file only when that reset-empty state is seen;
+			// its IsAdmin function remains the authorization authority.
+			if ( "Admins" in AdminSystem && AdminSystem.Admins.len() == 0
+				&& "LoadAdmins" in AdminSystem )
+			{
+				AdminSystem.LoadAdmins();
+			}
+
+			// AdminSystem.IsAdmin expects the VSLib.Player wrapper its own chat
+			// triggers receive, not the raw engine player returned by
+			// GetPlayerFromUserID. Passing the raw entity makes IsAdmin throw on
+			// its first wrapper-only call (IsServerHost) and denies every admin.
+			// Admin System bundles VSLib; a missing/broken wrapper still reaches
+			// the fail-closed catch below.
+			if ( AdminSystem.IsAdmin( ::VSLib.Player( player ) ) )
+				return true;
 		}
 		catch ( error )
 		{
@@ -43,7 +205,7 @@ cf_soldier_spawner.HasCommandAccess <- function( player )
 
 	cf_soldier_spawner.PrivatePrint(
 		player,
-		"Only the local server host or a configured Admin System admin can use Finale Soldiers commands."
+		"Only the local server host or an administrator listed in ems/finale_soldier/finale_admins.txt (or recognized by Admin System) can use Finale Soldiers commands."
 	);
 	return false;
 }

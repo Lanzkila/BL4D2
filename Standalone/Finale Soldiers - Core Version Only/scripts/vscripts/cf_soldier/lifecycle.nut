@@ -1831,7 +1831,9 @@ cf_soldier_spawner.CleanupAllSpawned <- function()
 	// the new round.
 	cf_soldier_spawner.character4_freed = false;
 	cf_soldier_spawner.character4_expected_holder = null;
+	cf_soldier_spawner.character4_human_vacated_userid = null;
 	cf_soldier_spawner.character4_classic_vacated = false;
+	cf_soldier_spawner.human_bill_defib_records = {};
 }
 
 // Matches a soldier against `origin` by the BEST of two positions: where it is

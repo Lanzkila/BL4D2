@@ -882,6 +882,7 @@ cf_soldier_spawner.PrepareAdminStyleExtraBotSpawn <- function()
 					{
 						vacated = true;
 						cf_soldier_spawner.character4_expected_holder = player.GetPlayerUserId();
+						cf_soldier_spawner.character4_human_vacated_userid = player.GetPlayerUserId();
 						cf_soldier_spawner.character4_classic_vacated = true;
 						break;
 					}
@@ -1034,9 +1035,19 @@ cf_soldier_spawner.PrepareAdminStyleExtraBotSpawn <- function()
 					{
 						if ( !IsPlayerABot( player ) )
 						{
+							// A human Bill that has already died was deliberately
+							// returned to character 0 by the defib identity fix.
+							// Never claim the dead entity back onto character 4 before
+							// its body can be defibrillated.
+							if ( player.IsDead() || player.IsDying() )
+							{
+								cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] PrepareAdminStyleExtraBotSpawn: leaving dead human character-0 holder untouched while its defib body is pending." );
+								continue;
+							}
 							NetProps.SetPropInt( player, "m_survivorCharacter", 4 );
 							humanVacated = true;
 							cf_soldier_spawner.character4_expected_holder = player.GetPlayerUserId();
+							cf_soldier_spawner.character4_human_vacated_userid = player.GetPlayerUserId();
 							break;
 						}
 
