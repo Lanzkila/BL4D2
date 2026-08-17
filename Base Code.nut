@@ -1,4 +1,4 @@
-::custom_infected_model <-
+::custom_infected_model <- // Nama Custom Model
 {
     custom_model = "models/infected/path_model_kau.mdl",
 
