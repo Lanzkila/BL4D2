@@ -4,28 +4,30 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `18-08-2026 07:49`
+### 🕒 LAST UPDATE: `18-08-2026 07:50`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_vslib/hud.nut` (20K) — _18/08/2026 07:48_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_vslib/shim.nut` (4.0K) — _18/08/2026 07:48_
-- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_vslib/timer.nut` (12K) — _18/08/2026 07:48_
+- 🔌 `sourcemod/plugins/BotTrigger.smx` (12K) — _18/08/2026 07:50_
+- 🔌 `sourcemod/plugins/Closet.smx` (24K) — _18/08/2026 07:50_
+- 🔌 `sourcemod/plugins/KirinMenu.smx` (84K) — _18/08/2026 07:50_
+- 🔌 `sourcemod/plugins/Lamp.smx` (32K) — _18/08/2026 07:50_
+- 🔌 `sourcemod/plugins/Minigun.smx` (16K) — _18/08/2026 07:50_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `sourcemod/plugins/BotTrigger.smx` (12K) — _18/08/2026 07:50_
+- 🚀 `sourcemod/plugins/Closet.smx` (24K) — _18/08/2026 07:50_
+- 🚀 `sourcemod/plugins/Lamp.smx` (32K) — _18/08/2026 07:50_
+- 🚀 `sourcemod/plugins/Minigun.smx` (16K) — _18/08/2026 07:50_
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/defib.nut` (80K) — _04/08/2026 22:15_
-- 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/weapons.nut` (48K) — _04/08/2026 22:18_
-- 🚀 `EMS/left4lib/cfg/settings.txt` (4.0K) — _17/08/2026 00:09_
-- 🚀 `EMS/left4bots2/cfg/weapons/bill.txt` (4.0K) — _02/07/2026 08:40_
-- 🚀 `EMS/left4bots2/cfg/weapons/coach.txt` (4.0K) — _02/07/2026 08:40_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1905`
+### 📊 TOTAL FILES TRACKED: `1909`
 
 <div align='center'>
 
