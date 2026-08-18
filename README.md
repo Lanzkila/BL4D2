@@ -4,7 +4,7 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `18-08-2026 08:11`
+### 🕒 LAST UPDATE: `18-08-2026 08:23`
 
 </div>
 
@@ -15,7 +15,6 @@
 - 🔩 `Base Code.nut` (4.0K) — _18/08/2026 07:58_
 - 🔌 `sourcemod/plugins/BotTrigger.smx` (12K) — _18/08/2026 07:50_
 - 🔌 `sourcemod/plugins/Closet.smx` (24K) — _18/08/2026 07:50_
-- 🔌 `sourcemod/plugins/KirinMenu.smx` (84K) — _18/08/2026 07:50_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
@@ -27,7 +26,7 @@
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/defib.nut` (80K) — _04/08/2026 22:15_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1909`
+### 📊 TOTAL FILES TRACKED: `1908`
 
 <div align='center'>
 
