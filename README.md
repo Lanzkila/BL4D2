@@ -22,7 +22,7 @@
 - 🚀 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/defib.nut` (80K) — _04/08/2026 22:15_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1894`
+### 📊 TOTAL FILES TRACKED: `1892`
 
 <div align='center'>
 
