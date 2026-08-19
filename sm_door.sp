@@ -128,7 +128,7 @@ public Menu_SpawnDoor(Handle:menu, MenuAction:action, param1, param2)
 			PrintToChat(param1, "\x01You spawned a \x04Metaldoor!");
 			
 			//Log
-			GetClientAuthString(param1, SteamId, 255);
+			GetClientAuthId(param1, AuthId_Steam2, SteamId, sizeof(SteamId));
 			GetClientName(param1, Name, 255);
 			LogAction(param1, param1, "Client %s <%s> spawned a metaldoor!", SteamId, Name);
 			PrintToServer("Client %s <%s> spawned a metaldoor!", SteamId, Name);
@@ -150,7 +150,7 @@ public Menu_SpawnDoor(Handle:menu, MenuAction:action, param1, param2)
 			PrintToChat(param1, "\x01You spawned a \x04Saferoom-Door!");
 			
 			//Log
-			GetClientAuthString(param1, SteamId, 255);
+			GetClientAuthId(param1, AuthId_Steam2, SteamId, sizeof(SteamId));
 			GetClientName(param1, Name, 255);
 			LogAction(param1, param1, "Client %s <%s> spawned a saferoom-door!", SteamId, Name);
 			PrintToServer("Client %s <%s> spawned a saferoom-door!", SteamId, Name);
@@ -172,7 +172,7 @@ public Menu_SpawnDoor(Handle:menu, MenuAction:action, param1, param2)
 			PrintToChat(param1, "\x01You spawned a \x04Wooden Door!");
 			
 			//Log
-			GetClientAuthString(param1, SteamId, 255);
+			GetClientAuthId(param1, AuthId_Steam2, SteamId, sizeof(SteamId));
 			GetClientName(param1, Name, 255);
 			LogAction(param1, param1, "Client %s <%s> spawned a wooden door!", SteamId, Name);
 			PrintToServer("Client %s <%s> spawned a wooden door!", SteamId, Name);
@@ -194,7 +194,7 @@ public Menu_SpawnDoor(Handle:menu, MenuAction:action, param1, param2)
 			PrintToChat(param1, "\x01You spawned a \x04Metal-Door with Window!");
 			
 			//Log
-			GetClientAuthString(param1, SteamId, 255);
+			GetClientAuthId(param1, AuthId_Steam2, SteamId, sizeof(SteamId));
 			GetClientName(param1, Name, 255);
 			LogAction(param1, param1, "Client %s <%s> spawned a Metal-Door with Window!", SteamId, Name);
 			PrintToServer("Client %s <%s> spawned a Metal-Door with Window!", SteamId, Name);
@@ -302,7 +302,7 @@ public Action:Command_Spawndoor(Client, args)
 	PrintToChat(Client, "\x01You spawned a \x04door!");
 	
 	//Log
-	GetClientAuthString(Client, SteamId, 255);
+	GetClientAuthId(Client, AuthId_Steam2, SteamId, sizeof(SteamId));
 	GetClientName(Client, Name, 255);
 	LogAction(Client, Client, "Client %s <%s> spawned a door!", SteamId, Name);
 	PrintToServer("Client %s <%s> spawned a door!", SteamId, Name);
