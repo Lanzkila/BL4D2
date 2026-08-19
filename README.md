@@ -11,11 +11,11 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📦 `Standalone/Player Infection in Campaign/sourcemod version/vpk/myl4d2addons_infectionv2_8p.vpk` (1.1M) — _19/08/2026 08:41_
 - 📝 `Standalone/Player Infection in Campaign/sourcemod version/scripts/gamemodes.txt` (20K) — _19/08/2026 08:40_
 - 🔩 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/infection.nut` (12K) — _19/08/2026 08:40_
 - 🔩 `Standalone/Player Infection in Campaign/sourcemod version/scripts/vscripts/tankruninfection.nut` (16K) — _19/08/2026 08:40_
 - 📝 `Standalone/Player Infection in Campaign/sourcemod version/modes/tankruninfection.txt` (4.0K) — _19/08/2026 08:38_
-- 📦 `Standalone/Player Infection in Campaign/vpk/myl4d2addons_infectionv2_4p.vpk` (880K) — _19/08/2026 08:37_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
