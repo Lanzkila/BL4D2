@@ -4,18 +4,18 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `19-08-2026 08:35`
+### 🕒 LAST UPDATE: `19-08-2026 08:36`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📝 `Standalone/Player Infection in Campaign/scripts/gamemodes.txt` (16K) — _19/08/2026 08:36_
 - 📝 `Standalone/Player Infection in Campaign/modes/dash.txt` (4.0K) — _19/08/2026 08:35_
 - 📝 `Standalone/Player Infection in Campaign/modes/gunbrain.txt` (4.0K) — _19/08/2026 08:35_
 - 📝 `Standalone/Player Infection in Campaign/modes/holdout.txt` (4.0K) — _19/08/2026 08:35_
 - 📝 `Standalone/Player Infection in Campaign/modes/l4d1coop.txt` (4.0K) — _19/08/2026 08:35_
-- 📝 `Standalone/Player Infection in Campaign/modes/l4d1survival.txt` (4.0K) — _19/08/2026 08:35_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
