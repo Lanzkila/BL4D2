@@ -10,10 +10,11 @@ if (!IncludeScript("left4lib_utils"))
 	error("[INFECTION][ERROR] Failed to include 'left4lib_utils', please make sure the 'Left 4 Lib' addon is installed and enabled!\n");
 
 local is_game_lost = false;
+local is_transition = false;
 local left_safe_room = false;
 local is_infected = {};
 
-local SAVE_LOCATION = "infection_savedata"
+local SAVE_LOCATION = "infection_savedata";
 local savedata = { // data that stays across map loads
 	character_map = {},
 	saferoom_state = {}
@@ -64,9 +65,9 @@ function GetUserFromCharacterName(characterName)
 			}
 		}
 	} else if (team == 3) {
-		if (is_game_lost)
+		if (is_game_lost || is_transition)
 		{
-			printl("[Infection] Game has been lost, cancelling infect");
+			printl("[Infection] Cancelling infect due to game lost or saferoom transition");
 			return;
 		}
 	}
@@ -82,6 +83,39 @@ function GetUserFromCharacterName(characterName)
 	{
 		printl("[Infection] Switching player " + player.GetPlayerName() + " to team " + team);
 		Left4Utils.ClientCommand(player, "jointeam " + team);
+	}
+}
+
+::Infection.AttemptSwapTeam <- function(args)
+{
+	local userid = args.userid;
+	local player = GetPlayerFromUserID(userid);
+
+	printl("[Infection] Attempt swap team for " + userid);
+
+	if (player == null)
+		return;
+	
+	if (userid in is_infected)
+	{
+		if (player.GetZombieType() >= 1 && player.GetZombieType() <= 8) // only possible zombies
+			return;
+		
+		::Infection.SwitchTeam({player = player, team = 3});
+		Left4Timers.AddTimer("Queue_" + userid, 1, ::Infection.AttemptSwapTeam, args, false);		
+	} else {
+		if (player.IsSurvivor())
+			return;
+
+		local characterName = null;
+
+		if (userid in savedata.character_map)
+			characterName = savedata.character_map[userid];
+
+		::Infection.SwitchTeam({player = player, team = 2, characterName = characterName});
+		Left4Timers.AddTimer("Queue_" + userid, 1, ::Infection.AttemptSwapTeam, args, false);
+
+		printl("[Infection] Survivor swap " + player.GetPlayerName() + "-" + userid + " to " + characterName);
 	}
 }
 
@@ -144,33 +178,18 @@ function SetDifficultyCvars(args) {
 	if (extraSurvivors > 0)
 		tankHealth += 1000 * extraSurvivors;
 
-	// set convar with versus value adjusted
-	Convars.SetValue("z_tank_health", tankHealth / versus_mod);
+	// set convar with versus value adjusted (Director.GetGameMode())
+	tankHealth /= versus_mod;
+	Convars.SetValue("z_tank_health", tankHealth);
+
 	printl("[Infection] Update difficulty convars to " + difficulty + ": " + tankHealth + " Tank HP (" + extraSurvivors + ")");
 }
 
-::Infection.SwapToSurvivor <- function(args)
-{
-	local userid = args.userid;
-	local player = GetPlayerFromUserID(userid);
-
-	if (player == null)
-		return;
-	
-	local characterName = null;
-
-	if (userid in savedata.character_map)
-		characterName = savedata.character_map[userid];
-
-	printl("[Infection] Survivor swap " + player.GetPlayerName() + "-" + userid + " (surv: " + player.IsSurvivor() + ") to " + characterName);
-	::Infection.SwitchTeam({ player = player, team = 2, characterName = characterName })
-}
-
-function SwapOnRoundStart(args) // switch everyone to their proper characters on survivor team
+function SwapOnRoundStart(args) // switch everyone to their proper characters
 {
 	foreach(player in ::Left4Utils.GetHumanPlayers()) 
 	{
-		::Infection.SwapToSurvivor({userid = player.GetPlayerUserId()});
+		::Infection.AttemptSwapTeam({userid = player.GetPlayerUserId()});
 	}
 }
 
@@ -217,10 +236,11 @@ function LoadPlayerSave(args)
 // events
 function OnGameEvent_round_start_post_nav(event) 
 {
-	printl("[Infection] Mod running!");
+	printl("[Infection] Round start!");
 
 	is_game_lost = false;
 	left_safe_room = false;
+	is_transition = false;
 	is_infected = {};
 
 	local loadedData = {};
@@ -251,8 +271,10 @@ function OnGameEvent_round_start_post_nav(event)
 	Convars.SetValue("versus_force_start_time", 300);
 
 	// functions
-	Left4Timers.AddTimer(null, 0.1, SwapOnRoundStart, {}, false);
-	Left4Timers.AddTimer("InfectionDifficulty", 30, SetDifficultyCvars, {}, false);
+	Left4Timers.AddTimer(null, 0.5, SwapOnRoundStart, {}, false);
+	SetDifficultyCvars({});
+	Left4Timers.AddTimer(null, 15, SetDifficultyCvars, {}, false);
+	Left4Timers.AddTimer(null, 45, SetDifficultyCvars, {}, false);
 }
 
 function OnGameEvent_player_left_safe_area(event)
@@ -261,17 +283,13 @@ function OnGameEvent_player_left_safe_area(event)
 		return;
 	
 	left_safe_room = true;
-	Left4Timers.AddTimer("InfectionDifficulty", 1, SetDifficultyCvars, {}, false);
+	printl("[Infection] Left saferoom");
+	Left4Timers.AddTimer(null, 3, SetDifficultyCvars, {}, false);
 }
 
 function OnGameEvent_difficulty_changed(event)
 {
 	SetDifficultyCvars({});
-}
-
-function OnGameEvent_survival_round_start(event)
-{
-	Left4Timers.AddTimer("InfectionDifficulty", 1, SetDifficultyCvars, {}, false);
 }
 
 function OnGameEvent_player_team(event) // save current character being played
@@ -287,12 +305,11 @@ function OnGameEvent_player_team(event) // save current character being played
 			if (event.userid in is_infected)
 				delete is_infected[event.userid];
 
-			Left4Timers.AddTimer(null, 0.5, SavePlayerCharacter, { plr = event.userid }, false);
-			Left4Timers.AddTimer(null, 0.3, LoadPlayerSave, { userid = event.userid }, false);
-		} else if (event.team == 3 && !(event.userid in is_infected)) { // infected, swap to survivor if not actually infected
-			Left4Timers.AddTimer(null, 0.5, ::Infection.SwapToSurvivor, {userid = event.userid}, false);
-		} else if (event.team <= 1) // spectator? switch just in case
-			Left4Timers.AddTimer(null, 0.5, ::Infection.SwapToSurvivor, {userid = event.userid}, false);
+			Left4Timers.AddTimer("LoadSave_" + event.userid, 0.3, LoadPlayerSave, { userid = event.userid }, false);
+			Left4Timers.AddTimer("SaveChar_" + event.userid, 0.5, SavePlayerCharacter, { plr = event.userid }, false);
+		} else {
+			Left4Timers.AddTimer("PlayerTeamSwap_" + event.userid, 0.5, ::Infection.AttemptSwapTeam, { userid = event.userid }, false);
+		}
 	}
 }
 
@@ -344,6 +361,7 @@ function OnGameEvent_mission_lost(event)
 function OnGameEvent_map_transition(event) // save all players state
 {
 	printl("[Infection] Saving survivor inventories..");
+	is_transition = true;
 
 	foreach (entity in ::Left4Utils.GetAllSurvivors())
 	{
@@ -386,4 +404,16 @@ function OnGameEvent_map_transition(event) // save all players state
 
 	SaveTable(SAVE_LOCATION, savedata);
 	printl("[Infection] Finished saving inventories..");
+}
+
+function OnGameEvent_survival_round_start(event)
+{
+	Left4Timers.AddTimer("InfectionDifficulty", 1, SetDifficultyCvars, {}, false);
+}
+
+function OnGameEvent_finale_vehicle_leaving(event)
+{
+	// on vehicle leaving, set everyone to survivor
+	is_infected = {};
+	SwapOnRoundStart({});
 }
