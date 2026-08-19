@@ -4,18 +4,18 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `19-08-2026 08:37`
+### 🕒 LAST UPDATE: `19-08-2026 08:39`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 📝 `Standalone/Player Infection in Campaign/sourcemod version/modes/tankruninfection.txt` (4.0K) — _19/08/2026 08:38_
 - 📦 `Standalone/Player Infection in Campaign/vpk/myl4d2addons_infectionv2_4p.vpk` (880K) — _19/08/2026 08:37_
 - 🔩 `Standalone/Player Infection in Campaign/scripts/vscripts/director_base_addon.nut` (4.0K) — _19/08/2026 08:36_
 - 🔩 `Standalone/Player Infection in Campaign/scripts/vscripts/infection.nut` (12K) — _19/08/2026 08:36_
 - 🔩 `Standalone/Player Infection in Campaign/scripts/vscripts/tankruninfection.nut` (16K) — _19/08/2026 08:36_
-- 📝 `Standalone/Player Infection in Campaign/scripts/gamemodes.txt` (16K) — _19/08/2026 08:36_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
