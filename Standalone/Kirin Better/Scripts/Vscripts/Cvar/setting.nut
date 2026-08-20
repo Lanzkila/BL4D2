@@ -13,3 +13,4 @@ Convars.SetValue("sv_ragdoll_maxcount_survivor", 2)
 Convars.SetValue("z_shotgun_bonus_damage_range", 200)
 Convars.SetValue("z_shotgun_bonus_damage_multiplier", 20)
 Convars.SetValue("mat_hdr_uncapexposure", 1);
+Convars.SetValue("survivor_respawn_with_guns", 2)
