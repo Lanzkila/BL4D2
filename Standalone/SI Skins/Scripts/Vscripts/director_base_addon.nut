@@ -2,6 +2,7 @@ Convars.SetValue("mp_weapon_famas_price", Director.GetSurvivorSet()) //Frame 1 O
 Convars.SetValue("mp_weapon_fiveseven_price", 1 - Director.GetSurvivorSet()) //Frame 0 Online
 IncludeScript ("crown_gibbing_extended")
 IncludeScript("interneted_relentlesswitch", getroottable());
+IncludeScript("fiftycenthuntress")
 
 ChCh_SpecialBile <-
 {
