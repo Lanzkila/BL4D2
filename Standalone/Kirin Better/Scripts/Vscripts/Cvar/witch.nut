@@ -1,5 +1,5 @@
 Convars.SetValue("z_witch_health", 40000)
-Convars.SetValue("z_witch_speed", 550)
+Convars.SetValue("z_witch_speed", 350) // Diturunkan dari 550
 Convars.SetValue("z_witch_damage", 15) // Ditetapkan pada angka selamat (tidak langsung mati sekali pukul)
 Convars.SetValue("z_witch_burn_time", 3)
 Convars.SetValue("z_witch_flashlight_range", 400)
@@ -20,7 +20,7 @@ Convars.SetValue("z_witch_speed_inured", 300)
 Convars.SetValue("z_witch_max_retreat_range", 2000)
 Convars.SetValue("z_witch_retreat_min_duration", 60)
 Convars.SetValue("z_witch_retreat_exit_range", 1000)
-Convars.SetValue("z_witch_retreat_exit_hidden_duration", 10)
+Convars.SetValue("z_witch_retreat_exit_hidden_duration", 60) // Dinaikkan dari 10
 Convars.SetValue("z_witch_discard_range", 2000)
 Convars.SetValue("z_witch_wander_personal_space", 540)
 Convars.SetValue("z_witch_wander_personal_time", 5)
