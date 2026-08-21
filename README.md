@@ -11,23 +11,23 @@
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Kirin Survivor Ladder/scripts/vscripts/director_base_addon.nut` (4.0K) — _22/08/2026 04:25_
 - 🔩 `Standalone/Kirin Survivor Ladder/scripts/vscripts/kirin_survivor_infected_ladders.nut` (4.0K) — _22/08/2026 04:25_
 - 📝 `Standalone/Kirin Survivor Ladder/addoninfo.txt` (4.0K) — _22/08/2026 04:12_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/setting.nut` (4.0K) — _20/08/2026 17:32_
 - 🔗 `sourcemod/scripting/include/gvazdas_navmesh_utils.inc` (16K) — _20/08/2026 17:18_
-- 🔗 `sourcemod/scripting/include/l4d_path_to_goal.inc` (112K) — _20/08/2026 17:18_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
 
+- 🚀 `Standalone/Kirin Survivor Ladder/scripts/vscripts/director_base_addon.nut` (4.0K) — _22/08/2026 04:25_
 - 🚀 `Standalone/Kirin Survivor Ladder/scripts/vscripts/kirin_survivor_infected_ladders.nut` (4.0K) — _22/08/2026 04:25_
 - 🚀 `Standalone/Kirin Survivor Ladder/addoninfo.txt` (4.0K) — _22/08/2026 04:12_
 - 🚀 `Standalone/SI Skins/Scripts/Vscripts/fiftycenthuntress.nut` (4.0K) — _20/08/2026 09:08_
 - 🚀 `Standalone/Kirin Better/Scripts/melee/cricket_bat.txt` (8.0K) — _20/08/2026 08:58_
-- 🚀 `Standalone/Kirin Better/Scripts/melee/crowbar.txt` (4.0K) — _20/08/2026 08:59_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1911`
+### 📊 TOTAL FILES TRACKED: `1912`
 
 <div align='center'>
 
