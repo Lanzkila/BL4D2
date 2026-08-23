@@ -26,13 +26,13 @@
 	users_admin_notice = 1
 	
 	// File containing the L4U list of users with the ADMIN level
-	users_file_admins = "left4bots2/left4lib/cfg/admins.txt"
+	users_file_admins = "left4lib/cfg/admins.txt"
 	
 	// File containing the L4U list of users with the FRIEND level
-	users_file_friends = "left4bots2/left4lib/cfg/friends.txt"
+	users_file_friends = "left4lib/cfg/friends.txt"
 	
 	// File containing the L4U list of users with the GRIEFER level
-	users_file_griefers = "left4bots2/left4lib/cfg/griefers.txt"
+	users_file_griefers = "left4lib/cfg/griefers.txt"
 	
 	// Kick reason for the joining player exceeding users_max_human_players
 	users_full_kick_reason = "Sorry, the server is full at the moment. Try again later."

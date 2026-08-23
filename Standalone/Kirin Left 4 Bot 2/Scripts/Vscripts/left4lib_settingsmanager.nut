@@ -35,9 +35,9 @@ if (!("Left4Lib" in getroottable()))
 		}
 		
 		Logger.Info("Loading settings...");
-		Left4Utils.LoadSettingsFromFileNew("left4bots2/left4lib/cfg/settings.txt", "Left4Lib.Settings.", Logger);
+		Left4Utils.LoadSettingsFromFileNew("left4lib/cfg/settings.txt", "Left4Lib.Settings.", Logger);
 		Logger.LogLevel(Settings.loglevel);
-		Left4Utils.SaveSettingsToFileNew("left4bots2/left4lib/cfg/settings.txt", Settings, Logger);
+		Left4Utils.SaveSettingsToFileNew("left4lib/cfg/settings.txt", Settings, Logger);
 		Left4Utils.PrintSettingsNew(Settings, Logger, "[Settings] ");
 
 		Left4Lib.Initialized = true;
@@ -45,7 +45,7 @@ if (!("Left4Lib" in getroottable()))
 	
 	::Left4Lib.SaveSettings <- function ()
 	{
-		Left4Utils.SaveSettingsToFileNew("left4bots2/left4lib/cfg/settings.txt", Settings, Logger);
+		Left4Utils.SaveSettingsToFileNew("left4lib/cfg/settings.txt", Settings, Logger);
 		Logger.Info("Settings Saved");
 	}
 

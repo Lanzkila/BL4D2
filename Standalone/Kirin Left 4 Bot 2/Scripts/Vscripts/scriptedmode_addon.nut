@@ -71,7 +71,3 @@ function ScriptMode_Init( modename, mapname )
 
 	return true;
 }
-
-printl("Competitive-Bots+ Infected is Running.");
-IncludeScript("cbplus_s");,
-IncludeScript("cbplus_i");

@@ -1,3 +1,23 @@
+// Left 4 Lib must initialize its shared hook hub before Left 4 Bots 2 starts.
+if ("L4LSecondRun" in getroottable())
+{
+	printl("[L4L] Second Run");
+
+	if ("HooksHub" in getroottable())
+	{
+		::HooksHub.Init();
+		::HooksHub.DbgPrintFuncs();
+
+		delete ::L4LSecondRun;
+	}
+}
+else
+{
+	printl("[L4L] First Run");
+	::L4LSecondRun <- 1;
+}
+
+// Start Left 4 Bots 2 after the bundled Left 4 Lib bootstrap is ready.
 IncludeScript("left4bots");
 
 //if (!("ShouldAvoidItem" in DirectorScript.GetDirectorOptions()))
@@ -14,32 +34,5 @@ IncludeScript("left4bots");
 	}
 }
 
-if ("L4LSecondRun" in getroottable())
-{
-	printl("[L4L] Second Run");
-	
-	if ("HooksHub" in getroottable())
-	{
-		::HooksHub.Init();
-		::HooksHub.DbgPrintFuncs();
-		
-		delete ::L4LSecondRun;
-	}
-}
-else
-{
-	printl("[L4L] First Run");
-	::L4LSecondRun <- 1;
-}
-
-::ExceptionMaps <- [ ]
-
-if( ExceptionMaps.find( Director.GetMapName().tolower() ) != null ){
-	return
-}
-
-::BLLB <- {}
-IncludeScript("BLLB/BLLB_utils", BLLB)
-IncludeScript("BLLB/BLLB_itemdata", BLLB)
-IncludeScript("BLLB/BLLB_main", BLLB)
-
+if (Left4Bots.Settings.should_hurry)
+	DirectorScript.GetDirectorOptions().cm_ShouldHurry <- 1;
