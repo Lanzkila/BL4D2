@@ -4,18 +4,18 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `22-08-2026 04:25`
+### 🕒 LAST UPDATE: `23-08-2026 08:24`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Lux's Survivor Legs script/scripts/vscripts/entlegs_scr.nut` (16K) — _23/08/2026 08:24_
 - 🔩 `Standalone/Kirin Survivor Ladder/scripts/vscripts/director_base_addon.nut` (4.0K) — _22/08/2026 04:25_
 - 🔩 `Standalone/Kirin Survivor Ladder/scripts/vscripts/kirin_survivor_infected_ladders.nut` (4.0K) — _22/08/2026 04:25_
 - 📝 `Standalone/Kirin Survivor Ladder/addoninfo.txt` (4.0K) — _22/08/2026 04:12_
 - 🔩 `Standalone/Kirin Better/Scripts/Vscripts/Cvar/setting.nut` (4.0K) — _20/08/2026 17:32_
-- 🔗 `sourcemod/scripting/include/gvazdas_navmesh_utils.inc` (16K) — _20/08/2026 17:18_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
