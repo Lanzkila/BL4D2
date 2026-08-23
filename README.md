@@ -4,7 +4,7 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `23-08-2026 08:28`
+### 🕒 LAST UPDATE: `23-08-2026 08:29`
 
 </div>
 
@@ -13,8 +13,6 @@
 
 - 🔩 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/director_base_addon.nut` (4.0K) — _23/08/2026 08:28_
 - 🔩 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4lib_settings.nut` (4.0K) — _23/08/2026 08:28_
-- 🔩 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4lib_settingsmanager.nut` (4.0K) — _23/08/2026 08:28_
-- 🔩 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/scriptedmode_addon.nut` (4.0K) — _23/08/2026 08:28_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
@@ -26,7 +24,7 @@
 - 🚀 `Standalone/Kirin Better/Scripts/melee/cricket_bat.txt` (8.0K) — _20/08/2026 08:58_
 
 ---
-### 📊 TOTAL FILES TRACKED: `1910`
+### 📊 TOTAL FILES TRACKED: `1907`
 
 <div align='center'>
 
