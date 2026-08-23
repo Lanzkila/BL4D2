@@ -4,15 +4,15 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `23-08-2026 08:29`
+### 🕒 LAST UPDATE: `24-08-2026 03:39`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
+- 🔩 `Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/director_base_addon.nut` (4.0K) — _24/08/2026 03:39_
 - 🔩 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/director_base_addon.nut` (4.0K) — _23/08/2026 08:28_
-- 🔩 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4lib_settings.nut` (4.0K) — _23/08/2026 08:28_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
