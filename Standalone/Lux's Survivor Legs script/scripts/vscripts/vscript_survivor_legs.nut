@@ -21,7 +21,7 @@ survivorlegs <-
 	{
 		LegsOffsetX = 0.0,
 		LegsOffsetY = 0.0,
-		LegsOffsetZ = -20.0,
+		LegsOffsetZ = -10.0,
 		LegsRotationPitch = -89.0,
 		LegsRotationYaw = 0.0,
 		LegsRotationRoll = 0.0,
