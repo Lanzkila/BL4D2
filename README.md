@@ -4,16 +4,17 @@
 
 **Status:** _Kirin Engine Active_ ⚙️
 
-### 🕒 LAST UPDATE: `23-08-2026 08:26`
+### 🕒 LAST UPDATE: `23-08-2026 08:28`
 
 </div>
 
 ---
 ### 🕒 RECENT UPDATES (5 Terakhir):
 
-- 🔩 `Standalone/Lux's Survivor Legs script/scripts/vscripts/vscript_survivor_legs.nut` (40K) — _23/08/2026 08:25_
-- 📝 `Standalone/Lux's Survivor Legs script/scripts/vscripts/legacy_lux_anims.txt` (96K) — _23/08/2026 08:25_
-- 🔩 `Standalone/Lux's Survivor Legs script/scripts/vscripts/entlegs_scr.nut` (16K) — _23/08/2026 08:24_
+- 🔩 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/director_base_addon.nut` (4.0K) — _23/08/2026 08:28_
+- 🔩 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4lib_settings.nut` (4.0K) — _23/08/2026 08:28_
+- 🔩 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/left4lib_settingsmanager.nut` (4.0K) — _23/08/2026 08:28_
+- 🔩 `Standalone/Kirin Left 4 Bot 2/Scripts/Vscripts/scriptedmode_addon.nut` (4.0K) — _23/08/2026 08:28_
 
 ---
 ### ⬆️ RECENT UPLOADS (5 Terakhir):
