@@ -1,0 +1,273 @@
+name: ADL4D2 Backup File Tracker
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '**/*.vpk'
+      - '**/*.txt'
+      - '**/*.nut'
+      - '**/*.cfg'
+      - '**/*.zip'
+      - '**/*.rar'
+      - '**/*.smx'
+      - '**/*.sp'
+      - '**/*.vtf'
+      - '**/*.vmt'
+      - '**/*.bat'
+      - '**/*.vdf'
+      - '**/*.inc'
+      - '.github/workflows/bl4d2.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: adl4d2-backup-tracker-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update-readme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build ADL4D2 Backup dashboard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TZ='Asia/Kuala_Lumpur'
+
+          TRACKED_FIND=(
+            -name '*.vpk' -o -name '*.txt' -o -name '*.nut' -o -name '*.cfg'
+            -o -name '*.zip' -o -name '*.rar' -o -name '*.smx' -o -name '*.sp'
+            -o -name '*.vtf' -o -name '*.vmt' -o -name '*.bat' -o -name '*.vdf'
+            -o -name '*.inc'
+          )
+
+          get_emoji() {
+            case "$1" in
+              *.smx) echo '🔌' ;;
+              *.sp)  echo '📜' ;;
+              *.inc) echo '🔗' ;;
+              *.nut) echo '🔩' ;;
+              *.cfg) echo '⚙️' ;;
+              *.txt) echo '📝' ;;
+              *.vdf) echo '📑' ;;
+              *.vpk) echo '📦' ;;
+              *.zip|*.rar) echo '🗜️' ;;
+              *.vtf|*.vmt) echo '🖼️' ;;
+              *.bat) echo '🌀' ;;
+              *) echo '📄' ;;
+            esac
+          }
+
+          get_time_ago() {
+            local ts="${1:-}"
+            [[ -z "$ts" ]] && { echo 'recently'; return; }
+            local now diff
+            now=$(date +%s)
+            diff=$((now - ts))
+            (( diff < 60 )) && { echo 'just now'; return; }
+            (( diff < 3600 )) && { echo "$((diff / 60)) mins ago"; return; }
+            (( diff < 86400 )) && { echo "$((diff / 3600)) hours ago"; return; }
+            (( diff < 2592000 )) && { echo "$((diff / 86400)) days ago"; return; }
+            (( diff < 31536000 )) && { echo "$((diff / 2592000)) months ago"; return; }
+            echo "$((diff / 31536000)) years ago"
+          }
+
+          file_size() {
+            numfmt --to=iec-i --suffix=B "$(stat -c '%s' "$1")"
+          }
+
+          file_link() {
+            local f="$1"
+            local encoded="${f// /%20}"
+            printf 'https://github.com/%s/blob/%s/%s' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$encoded"
+          }
+
+          TOTAL=$(find . -type f \( "${TRACKED_FIND[@]}" \) -not -path './.git/*' | wc -l | tr -d ' ')
+          TOTAL_BYTES=$(find . -type f \( "${TRACKED_FIND[@]}" \) -not -path './.git/*' -printf '%s\n' | awk '{s+=$1} END {print s+0}')
+          TOTAL_SIZE=$(numfmt --to=iec-i --suffix=B "$TOTAL_BYTES")
+
+          SP_TOTAL=$(find . -type f -name '*.sp' -not -path './.git/*' | wc -l | tr -d ' ')
+          SMX_TOTAL=$(find . -type f -name '*.smx' -not -path './.git/*' | wc -l | tr -d ' ')
+          INC_TOTAL=$(find . -type f -name '*.inc' -not -path './.git/*' | wc -l | tr -d ' ')
+          NUT_TOTAL=$(find . -type f -name '*.nut' -not -path './.git/*' | wc -l | tr -d ' ')
+          CFG_TOTAL=$(find . -type f \( -name '*.cfg' -o -name '*.txt' -o -name '*.vdf' \) -not -path './.git/*' | wc -l | tr -d ' ')
+          PKG_TOTAL=$(find . -type f \( -name '*.vpk' -o -name '*.zip' -o -name '*.rar' \) -not -path './.git/*' | wc -l | tr -d ' ')
+          ASSET_TOTAL=$(find . -type f \( -name '*.vtf' -o -name '*.vmt' \) -not -path './.git/*' | wc -l | tr -d ' ')
+          TOOL_TOTAL=$(find . -type f -name '*.bat' -not -path './.git/*' | wc -l | tr -d ' ')
+
+          COMMIT_MESSAGE=$(git log -1 --format='%s')
+          COMMIT_AUTHOR=$(git log -1 --format='%an')
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+
+          {
+            echo "<div align='center'>"
+            echo
+            echo '# 🪞 ADL4D2 BACKUP • MOD & DATA VAULT'
+            echo
+            echo '**Backup / Mirror • Left 4 Dead 2 • SourceMod • VScript • Addon Assets**'
+            echo
+            echo "[![Tracker](https://img.shields.io/github/actions/workflow/status/$GITHUB_REPOSITORY/bl4d2.yml?label=ADL4D2%20BACKUP&logo=githubactions)](https://github.com/$GITHUB_REPOSITORY/actions)"
+            echo "![Tracked Files](https://img.shields.io/badge/Tracked%20Files-$TOTAL-informational)"
+            echo "![Vault Size](https://img.shields.io/badge/Vault%20Size-${TOTAL_SIZE// /%20}-blueviolet)"
+            echo
+            echo '</div>'
+            echo
+            echo '---'
+            echo
+            echo '## 🪞 Backup Vault Overview'
+            echo
+            echo "| Status | Details |"
+            echo "| :-- | :-- |"
+            echo "| 🟢 Backup Engine | **Active** |"
+            echo "| 🪞 Repository Role | **ADL4D2 Backup / Mirror** |"
+            echo "| 🕒 Last Update | \`$(date +'%d %b %Y • %H:%M MYT')\` |"
+            echo "| 📦 Tracked Files | **$TOTAL** |"
+            echo "| 💾 Tracked Size | **$TOTAL_SIZE** |"
+            echo "| 🔖 Latest Commit | [\`$SHORT_SHA\`](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA) — $COMMIT_MESSAGE |"
+            echo "| 👤 Commit Author | **$COMMIT_AUTHOR** |"
+            echo
+            echo '## 🧩 Component Inventory'
+            echo
+            echo '| Component | Files | Purpose |'
+            echo '| :-- | --: | :-- |'
+            echo "| 📜 SourcePawn | **$SP_TOTAL** | \`.sp\` source |"
+            echo "| 🔌 SourceMod Plugins | **$SMX_TOTAL** | compiled \`.smx\` |"
+            echo "| 🔗 Includes | **$INC_TOTAL** | \`.inc\` libraries |"
+            echo "| 🔩 VScript | **$NUT_TOTAL** | \`.nut\` scripts |"
+            echo "| ⚙️ Config & Data | **$CFG_TOTAL** | \`.cfg\` / \`.txt\` / \`.vdf\` |"
+            echo "| 📦 Packages | **$PKG_TOTAL** | \`.vpk\` / \`.zip\` / \`.rar\` |"
+            echo "| 🖼️ Materials | **$ASSET_TOTAL** | \`.vtf\` / \`.vmt\` |"
+            echo "| 🌀 Tools | **$TOOL_TOTAL** | \`.bat\` helpers |"
+            echo
+          } > README.md
+
+          # GitHub Latest Release
+          RELEASE_JSON=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" 2>/dev/null || true)
+          if [[ -n "$RELEASE_JSON" ]]; then
+            TAG=$(jq -r '.tag_name // "untagged"' <<< "$RELEASE_JSON")
+            NAME=$(jq -r '.name // .tag_name // "Latest Release"' <<< "$RELEASE_JSON")
+            URL=$(jq -r '.html_url' <<< "$RELEASE_JSON")
+            PUBLISHED=$(jq -r '.published_at // empty' <<< "$RELEASE_JSON")
+            if [[ -n "$PUBLISHED" ]]; then
+              PUBLISHED_LOCAL=$(date -d "$PUBLISHED" +'%d %b %Y • %H:%M MYT')
+            else
+              PUBLISHED_LOCAL='Unknown'
+            fi
+            {
+              echo '## 🚀 Latest GitHub Release'
+              echo
+              echo "> 📦 **[$NAME ($TAG)]($URL)**  "
+              echo "> 🕒 Published: **$PUBLISHED_LOCAL**"
+              echo
+            } >> README.md
+          fi
+
+          # Latest package tracked in git (more reliable than checkout mtime).
+          LATEST_PACKAGE=''
+          while IFS= read -r f; do
+            if [[ -f "$f" ]]; then
+              LATEST_PACKAGE="$f"
+              break
+            fi
+          done < <(git log -n 100 --name-only --pretty=format: -- '*.vpk' '*.zip' '*.rar' | sed '/^$/d' | awk '!seen[$0]++')
+          if [[ -n "${LATEST_PACKAGE:-}" ]]; then
+            PACKAGE_TS=$(git log -1 --format='%at' -- "$LATEST_PACKAGE")
+            PACKAGE_DATE=$(TZ='Asia/Kuala_Lumpur' date -d "@$PACKAGE_TS" +'%d %b %Y • %H:%M MYT')
+            PACKAGE_SIZE=$(file_size "$LATEST_PACKAGE")
+            PACKAGE_URL=$(file_link "$LATEST_PACKAGE")
+            {
+              echo '## 📦 Latest Package'
+              echo
+              echo "> $(get_emoji "$LATEST_PACKAGE") **[$LATEST_PACKAGE]($PACKAGE_URL)** • $PACKAGE_SIZE  "
+              echo "> 🕒 Updated: **$PACKAGE_DATE**"
+              echo
+            } >> README.md
+          fi
+
+          echo '## 🕒 Recent Updates' >> README.md
+          echo >> README.md
+          echo '| Type | File | Size | Updated |' >> README.md
+          echo '| :--: | :-- | --: | :-- |' >> README.md
+          RECENT_COUNT=0
+          while IFS= read -r f; do
+            [[ -f "$f" ]] || continue
+            SIZE=$(file_size "$f")
+            TS=$(git log -1 --format='%at' -- "$f")
+            AGO=$(get_time_ago "$TS")
+            URL=$(file_link "$f")
+            echo "| $(get_emoji "$f") | [\`$f\`]($URL) | $SIZE | _${AGO}_ |" >> README.md
+            RECENT_COUNT=$((RECENT_COUNT + 1))
+            (( RECENT_COUNT >= 7 )) && break
+          done < <(git log -n 100 --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.vmt' '*.bat' '*.vdf' '*.inc' | sed '/^$/d' | awk '!seen[$0]++')
+          (( RECENT_COUNT == 0 )) && echo '| — | _No tracked updates yet_ | — | — |' >> README.md
+
+          {
+            echo
+            echo '## ⬆️ Recent Uploads'
+            echo
+            echo '| Type | File | Size | Added |'
+            echo '| :--: | :-- | --: | :-- |'
+          } >> README.md
+          UPLOAD_COUNT=0
+          while IFS= read -r f; do
+            [[ -f "$f" ]] || continue
+            SIZE=$(file_size "$f")
+            TS=$(git log --follow --format='%at' -- "$f" | tail -n 1)
+            AGO=$(get_time_ago "$TS")
+            URL=$(file_link "$f")
+            echo "| 🚀 | [\`$f\`]($URL) | $SIZE | _${AGO}_ |" >> README.md
+            UPLOAD_COUNT=$((UPLOAD_COUNT + 1))
+            (( UPLOAD_COUNT >= 7 )) && break
+          done < <(git log --diff-filter=A -n 100 --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.vmt' '*.bat' '*.vdf' '*.inc' | sed '/^$/d' | awk '!seen[$0]++')
+          (( UPLOAD_COUNT == 0 )) && echo '| — | _No tracked uploads yet_ | — | — |' >> README.md
+
+          {
+            echo
+            echo '## ⚖️ Largest Tracked Files'
+            echo
+            echo '| File | Size |'
+            echo '| :-- | --: |'
+          } >> README.md
+          while IFS=$'\t' read -r BYTES F; do
+            [[ -z "${BYTES:-}" || -z "${F:-}" ]] && continue
+            F="${F#./}"
+            SIZE=$(numfmt --to=iec-i --suffix=B "$BYTES")
+            URL=$(file_link "$F")
+            echo "| $(get_emoji "$F") [\`$F\`]($URL) | **$SIZE** |" >> README.md
+          done < <(find . -type f \( "${TRACKED_FIND[@]}" \) -not -path './.git/*' -printf '%s\t%p\n' | sort -nr | sed -n '1,5p')
+
+          {
+            echo
+            echo '---'
+            echo
+            echo "<div align='center'>"
+            echo
+            echo '_ADL4D2 backup repository tracked by **Kirin Engine** ⚙️_'
+            echo
+            echo '</div>'
+          } >> README.md
+
+      - name: Commit & push README
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --local user.email 'action@github.com'
+          git config --local user.name 'Kirin-Bot'
+          git add README.md
+          if git diff --cached --quiet; then
+            echo 'No README changes to commit.'
+          else
+            git commit -m 'ADL4D2 Backup Tracker: Update mirror dashboard [skip ci]'
+            git push origin main
+          fi
