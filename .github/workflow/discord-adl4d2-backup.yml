@@ -1,0 +1,284 @@
+name: ADL4D2 Backup Discord Tracker
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '**/*.vpk'
+      - '**/*.txt'
+      - '**/*.nut'
+      - '**/*.cfg'
+      - '**/*.zip'
+      - '**/*.rar'
+      - '**/*.smx'
+      - '**/*.sp'
+      - '**/*.vtf'
+      - '**/*.vmt'
+      - '**/*.bat'
+      - '**/*.vdf'
+      - '**/*.inc'
+
+concurrency:
+  group: adl4d2-backup-discord-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  discord-notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Send ADL4D2 Backup update to Discord
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Shared Discord channel webhook.
+          URL="https://discord.com/api/webhooks/1482793910261776399/jOW1SjJ9XNE_tPSgHmbpzmSEOdfvJKtcLceW175Lzit4PGfzPI3a5403WR8Fy6jVDe2G"
+
+          BEFORE="${{ github.event.before }}"
+          AFTER="${{ github.event.after }}"
+
+          if [[ -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            DIFF_BASE=$(git hash-object -t tree /dev/null)
+          else
+            DIFF_BASE="$BEFORE"
+          fi
+
+          if [[ -z "$AFTER" || "$AFTER" =~ ^0+$ ]]; then
+            AFTER="$GITHUB_SHA"
+          fi
+
+          is_tracked() {
+            case "$1" in
+              *.vpk|*.txt|*.nut|*.cfg|*.zip|*.rar|*.smx|*.sp|*.vtf|*.vmt|*.bat|*.vdf|*.inc) return 0 ;;
+              *) return 1 ;;
+            esac
+          }
+
+          short_path() {
+            local value="$1"
+            value="${value//\`/\'}"
+            if (( ${#value} > 72 )); then
+              printf '%s…' "${value:0:71}"
+            else
+              printf '%s' "$value"
+            fi
+          }
+
+          ADDED=0
+          MODIFIED=0
+          DELETED=0
+          RENAMED=0
+          TRACKED_CHANGED=0
+
+          SOURCEMOD_CHANGED=0
+          VSCRIPT_CHANGED=0
+          CONFIG_CHANGED=0
+          PACKAGE_CHANGED=0
+          ASSET_CHANGED=0
+          TOOL_CHANGED=0
+
+          SP_CHANGED=0
+          SMX_CHANGED=0
+          NUT_CHANGED=0
+          VPK_CHANGED=0
+
+          CHANGED_FILES=""
+          SHOWN_FILES=0
+          MAX_SHOWN=10
+
+          while IFS=$'\t' read -r STATUS PATH_A PATH_B; do
+            [[ -z "${STATUS:-}" ]] && continue
+
+            DISPLAY_PATH="$PATH_A"
+            CATEGORY_PATH="$PATH_A"
+
+            if [[ "$STATUS" == R* ]]; then
+              if ! is_tracked "$PATH_A" && ! is_tracked "${PATH_B:-}"; then
+                continue
+              fi
+              RENAMED=$((RENAMED + 1))
+              TRACKED_CHANGED=$((TRACKED_CHANGED + 1))
+              CATEGORY_PATH="${PATH_B:-$PATH_A}"
+              DISPLAY_PATH="$(short_path "$PATH_A") → $(short_path "${PATH_B:-$PATH_A}")"
+              ICON='🔀'
+            else
+              is_tracked "$PATH_A" || continue
+              TRACKED_CHANGED=$((TRACKED_CHANGED + 1))
+              case "$STATUS" in
+                A*) ADDED=$((ADDED + 1)); ICON='➕' ;;
+                M*) MODIFIED=$((MODIFIED + 1)); ICON='🛠️' ;;
+                D*) DELETED=$((DELETED + 1)); ICON='🗑️' ;;
+                *) ICON='📄' ;;
+              esac
+              DISPLAY_PATH=$(short_path "$PATH_A")
+            fi
+
+            case "$CATEGORY_PATH" in
+              *.sp)  SOURCEMOD_CHANGED=$((SOURCEMOD_CHANGED + 1)); SP_CHANGED=$((SP_CHANGED + 1)) ;;
+              *.smx) SOURCEMOD_CHANGED=$((SOURCEMOD_CHANGED + 1)); SMX_CHANGED=$((SMX_CHANGED + 1)) ;;
+              *.inc) SOURCEMOD_CHANGED=$((SOURCEMOD_CHANGED + 1)) ;;
+              *.nut) VSCRIPT_CHANGED=$((VSCRIPT_CHANGED + 1)); NUT_CHANGED=$((NUT_CHANGED + 1)) ;;
+              *.cfg|*.txt|*.vdf) CONFIG_CHANGED=$((CONFIG_CHANGED + 1)) ;;
+              *.vpk) PACKAGE_CHANGED=$((PACKAGE_CHANGED + 1)); VPK_CHANGED=$((VPK_CHANGED + 1)) ;;
+              *.zip|*.rar) PACKAGE_CHANGED=$((PACKAGE_CHANGED + 1)) ;;
+              *.vtf|*.vmt) ASSET_CHANGED=$((ASSET_CHANGED + 1)) ;;
+              *.bat) TOOL_CHANGED=$((TOOL_CHANGED + 1)) ;;
+            esac
+
+            if (( SHOWN_FILES < MAX_SHOWN )); then
+              CHANGED_FILES+="${ICON} \`${DISPLAY_PATH}\`"$'\n'
+              SHOWN_FILES=$((SHOWN_FILES + 1))
+            fi
+          done < <(git diff --name-status "$DIFF_BASE" "$AFTER")
+
+          if (( TRACKED_CHANGED == 0 )); then
+            echo 'No tracked ADL4D2 backup files changed; notification skipped.'
+            exit 0
+          fi
+
+          if (( TRACKED_CHANGED > SHOWN_FILES )); then
+            CHANGED_FILES+="… +$((TRACKED_CHANGED - SHOWN_FILES)) more files"
+          else
+            CHANGED_FILES="${CHANGED_FILES%$'\n'}"
+          fi
+
+          LINES_ADDED=0
+          LINES_DELETED=0
+          while IFS=$'\t' read -r ADD DEL FILEPATH; do
+            [[ -z "${FILEPATH:-}" ]] && continue
+            is_tracked "$FILEPATH" || continue
+            [[ "$ADD" =~ ^[0-9]+$ ]] && LINES_ADDED=$((LINES_ADDED + ADD))
+            [[ "$DEL" =~ ^[0-9]+$ ]] && LINES_DELETED=$((LINES_DELETED + DEL))
+          done < <(git diff --numstat "$DIFF_BASE" "$AFTER")
+
+          SP_TOTAL=$(find . -type f -name '*.sp' -not -path './.git/*' | wc -l | tr -d ' ')
+          SMX_TOTAL=$(find . -type f -name '*.smx' -not -path './.git/*' | wc -l | tr -d ' ')
+          INC_TOTAL=$(find . -type f -name '*.inc' -not -path './.git/*' | wc -l | tr -d ' ')
+          NUT_TOTAL=$(find . -type f -name '*.nut' -not -path './.git/*' | wc -l | tr -d ' ')
+          CONFIG_TOTAL=$(find . -type f \( -name '*.cfg' -o -name '*.txt' -o -name '*.vdf' \) -not -path './.git/*' | wc -l | tr -d ' ')
+          PACKAGE_TOTAL=$(find . -type f \( -name '*.vpk' -o -name '*.zip' -o -name '*.rar' \) -not -path './.git/*' | wc -l | tr -d ' ')
+          ASSET_TOTAL=$(find . -type f \( -name '*.vtf' -o -name '*.vmt' \) -not -path './.git/*' | wc -l | tr -d ' ')
+          TOOL_TOTAL=$(find . -type f -name '*.bat' -not -path './.git/*' | wc -l | tr -d ' ')
+
+          TRACKED_BYTES=$(find . -type f \( -name '*.vpk' -o -name '*.txt' -o -name '*.nut' -o -name '*.cfg' -o -name '*.zip' -o -name '*.rar' -o -name '*.smx' -o -name '*.sp' -o -name '*.vtf' -o -name '*.vmt' -o -name '*.bat' -o -name '*.vdf' -o -name '*.inc' \) -not -path './.git/*' -printf '%s\n' | awk '{s+=$1} END {print s+0}')
+          TRACKED_SIZE=$(numfmt --to=iec-i --suffix=B "$TRACKED_BYTES")
+
+          LATEST_PACKAGE=''
+          while IFS= read -r f; do
+            if [[ -f "$f" ]]; then
+              LATEST_PACKAGE="$f"
+              break
+            fi
+          done < <(git log -n 100 --name-only --pretty=format: -- '*.vpk' '*.zip' '*.rar' | sed '/^$/d' | awk '!seen[$0]++')
+          PACKAGE_INFO=''
+          if [[ -n "${LATEST_PACKAGE:-}" ]]; then
+            PACKAGE_SIZE=$(numfmt --to=iec-i --suffix=B "$(stat -c '%s' "$LATEST_PACKAGE")")
+            PACKAGE_TS=$(git log -1 --format='%ct' -- "$LATEST_PACKAGE")
+            PACKAGE_TIME=$(TZ='Asia/Kuala_Lumpur' date -d "@$PACKAGE_TS" +'%d %b %Y • %H:%M MYT')
+            ENCODED_PACKAGE="${LATEST_PACKAGE// /%20}"
+            printf -v PACKAGE_INFO '📦 **[%s](https://github.com/%s/blob/%s/%s)** • %s\n🕒 %s' \
+              "$LATEST_PACKAGE" "$GITHUB_REPOSITORY" "$AFTER" "$ENCODED_PACKAGE" "$PACKAGE_SIZE" "$PACKAGE_TIME"
+          fi
+
+          COMMIT_MESSAGE=$(git log -1 --format='%s' "$AFTER")
+          COMMIT_AUTHOR=$(git log -1 --format='%an' "$AFTER")
+          COMMIT_TS=$(git log -1 --format='%ct' "$AFTER")
+          COMMIT_TIME=$(TZ='Asia/Kuala_Lumpur' date -d "@${COMMIT_TS}" +'%d %b %Y • %H:%M MYT')
+          SHORT_SHA="${AFTER:0:7}"
+          COMMIT_URL="https://github.com/${GITHUB_REPOSITORY}/commit/${AFTER}"
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}"
+
+          PREFIX=$(printf '%s' "$COMMIT_MESSAGE" | sed -E 's/^([A-Za-z]+).*/\1/' | tr '[:upper:]' '[:lower:]')
+          case "$PREFIX" in
+            feat) UPDATE_TYPE='✨ Feature Update' ;;
+            fix) UPDATE_TYPE='🛠️ Bug Fix' ;;
+            refactor) UPDATE_TYPE='♻️ Script Rework' ;;
+            perf) UPDATE_TYPE='⚡ Performance Update' ;;
+            release) UPDATE_TYPE='🚀 Mod Release' ;;
+            build) UPDATE_TYPE='🔌 Build Update' ;;
+            docs) UPDATE_TYPE='📝 Documentation' ;;
+            sync|backup|mirror) UPDATE_TYPE='🪞 Backup Sync' ;;
+            *) UPDATE_TYPE='🔄 ADL4D2 Backup Update' ;;
+          esac
+
+          if (( VPK_CHANGED > 0 )); then
+            UPDATE_TYPE='📦 VPK / Addon Update'
+          elif (( SMX_CHANGED > 0 && SP_CHANGED > 0 )); then
+            UPDATE_TYPE='🔌 SourceMod Build Update'
+          elif (( NUT_CHANGED > 0 )); then
+            UPDATE_TYPE='🔩 VScript Update'
+          fi
+
+          if (( PACKAGE_CHANGED > 0 )); then
+            EMBED_COLOR=5763719
+          elif (( DELETED > 0 )); then
+            EMBED_COLOR=15548997
+          elif (( SOURCEMOD_CHANGED > 0 )); then
+            EMBED_COLOR=3447003
+          elif (( VSCRIPT_CHANGED > 0 )); then
+            EMBED_COLOR=10181046
+          else
+            EMBED_COLOR=15844367
+          fi
+
+          printf -v CHANGE_SUMMARY '➕ %d Added • 🛠️ %d Modified\n🗑️ %d Deleted • 🔀 %d Renamed\n📈 +%d / 📉 -%d lines' \
+            "$ADDED" "$MODIFIED" "$DELETED" "$RENAMED" "$LINES_ADDED" "$LINES_DELETED"
+
+          printf -v COMPONENTS '🔌 SourceMod ×%d • 🔩 VScript ×%d\n⚙️ Config ×%d • 📦 Package ×%d\n🖼️ Assets ×%d • 🌀 Tools ×%d' \
+            "$SOURCEMOD_CHANGED" "$VSCRIPT_CHANGED" "$CONFIG_CHANGED" "$PACKAGE_CHANGED" "$ASSET_CHANGED" "$TOOL_CHANGED"
+
+          printf -v INVENTORY '📜 SP %s • 🔌 SMX %s • 🔗 INC %s\n🔩 NUT %s • ⚙️ Config %s • 📦 Package %s\n🖼️ Assets %s • 🌀 Tools %s • 💾 %s' \
+            "$SP_TOTAL" "$SMX_TOTAL" "$INC_TOTAL" "$NUT_TOTAL" "$CONFIG_TOTAL" "$PACKAGE_TOTAL" "$ASSET_TOTAL" "$TOOL_TOTAL" "$TRACKED_SIZE"
+
+          printf -v DESCRIPTION '**%s**\n🪞 **Role:** ADL4D2 Backup / Mirror\n🏠 **Repo:** [%s](%s)\n👤 **Pushed by:** %s\n✍️ **Commit author:** %s\n💬 **Commit:** %s' \
+            "$UPDATE_TYPE" "$GITHUB_REPOSITORY" "$REPO_URL" "$GITHUB_ACTOR" "$COMMIT_AUTHOR" "$COMMIT_MESSAGE"
+
+          FIELDS=$(jq -n \
+            --arg changes "$CHANGE_SUMMARY" \
+            --arg components "$COMPONENTS" \
+            --arg files "$CHANGED_FILES" \
+            --arg inventory "$INVENTORY" \
+            '[
+              {name:"📊 CHANGE SUMMARY", value:$changes, inline:true},
+              {name:"🧩 COMPONENTS CHANGED", value:$components, inline:true},
+              {name:"📂 CHANGED FILES", value:$files, inline:false},
+              {name:"🗃️ BACKUP INVENTORY", value:$inventory, inline:false}
+            ]')
+
+          if [[ -n "$PACKAGE_INFO" ]]; then
+            FIELDS=$(jq --arg package "$PACKAGE_INFO" '. + [{name:"📦 LATEST PACKAGE", value:$package, inline:false}]' <<< "$FIELDS")
+          fi
+
+          PAYLOAD=$(jq -n \
+            --arg description "$DESCRIPTION" \
+            --arg commit_url "$COMMIT_URL" \
+            --arg footer "${SHORT_SHA} • ${GITHUB_REF_NAME} • ${COMMIT_TIME} • Backup Mirror • Kirin Engine" \
+            --argjson color "$EMBED_COLOR" \
+            --argjson fields "$FIELDS" \
+            '{
+              username: "Kirin ADL4D2 Backup Tracker",
+              allowed_mentions: {parse: []},
+              embeds: [{
+                title: "🪞 ADL4D2 BACKUP • MIRROR UPDATE",
+                url: $commit_url,
+                description: $description,
+                color: $color,
+                fields: $fields,
+                footer: {text: $footer}
+              }]
+            }')
+
+          curl --fail-with-body --silent --show-error \
+            -H 'Content-Type: application/json' \
+            -X POST \
+            -d "$PAYLOAD" \
+            "$URL"
+
+          echo 'ADL4D2 Backup Discord notification sent successfully.'
