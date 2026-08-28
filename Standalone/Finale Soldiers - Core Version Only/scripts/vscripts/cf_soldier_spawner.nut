@@ -9,7 +9,7 @@
 //   survivor team (2) instead - shootable/killable like a normal survivor,
 //   but still locked to their marked spot by the same guard-think that
 //   already resists knockback/pins for immortal soldiers.
-// Chat commands: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove, !cfammo, !cfmortal, !cfdebug off/on, !cfwelcome
+// Chat commands: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove, !cfammo, !cfmortal, !cfnorevive, !cfdebug off/on, !cfwelcome
 // !cfremove only clears these manually spawned soldiers - AutoSpawn's own
 // soldiers (cf_autospawn.nut) are removed separately with !cfmarkremove.
 // Console functions include CFSpawnRifle(), CFRemoveSoldiers(), CFToggleUnlimitedAmmo(), CFToggleMortalSoldiers(), and CFSetDebugLogs().
@@ -541,6 +541,13 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 
 	IN_DUCK = 4,
 
+	// IN_ATTACK2 = 1<<11, the shove. Same standard in_buttons.h bit and the
+	// same m_afButtonForced mechanism as IN_ATTACK above, and it carries the
+	// same caveat: forced buttons are the least empirically verified engine
+	// assumption in this file. Used by moving go/defend soldiers and withdrawing
+	// help! reinforcements to push common infected out of their route.
+	IN_ATTACK2 = 2048,
+
 	// IN_USE = 1<<5, read (not forced) off GetButtonMask() by
 	// FollowInputThink. Unlike the two above this is a READ, so the
 	// m_afButtonForced caveat doesn't apply - the risk here was whether
@@ -815,6 +822,50 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// the change, never soldiers already standing.
 	mortal_mode = false,
 
+	//-------------------------------------------------
+	// No-revive mode (!cfnorevive)
+	//-------------------------------------------------
+	// OFF (default): a damageable soldier that runs out of health goes down
+	// like a survivor - it lies there bleeding out and can be picked up.
+	//
+	// ON: it dies on the spot instead. The body is still left behind and can
+	// still be defibrillated, so this removes the going-down step, not the
+	// second chance. What it is for is the trip: an incapacitated soldier is
+	// somebody native AI sends every survivor bot on the map to reach, and a
+	// posted soldier is usually nowhere near the rest of the team.
+	//
+	// Reinforcements called in with help! are NOT governed by this and die
+	// outright either way - see ApplyInstantDeathOnIncap.
+	//
+	// Server-wide and persisted, like mortal_mode and ammo_mode. Unlike
+	// mortal_mode it is NOT cached per soldier at spawn: the toggle reaches
+	// soldiers already standing, because the netprop it writes can be taken
+	// back again, and a soldier already out of the player's sight would
+	// otherwise keep rules the player has just changed their mind about.
+	no_revive_mode = false,
+
+	//-------------------------------------------------
+	// Order scope (!cforderall)
+	//-------------------------------------------------
+	// OFF: every order form - "<name> go", "<name> defend", "all go",
+	// "all defend" - reaches only the soldiers currently following the caller.
+	// A soldier holding a post is left exactly where it was put, which is what
+	// a marked post means, and naming one says so rather than moving it.
+	//
+	// ON: an order reaches ANY soldier this addon spawned, following or not,
+	// anywhere on the map - "all defend" becomes a relief column of every
+	// soldier on the map converging on the caller. FinaleSpawn soldiers are
+	// still never addressable: one that leaves the rescue vehicle can leave
+	// the "everyone aboard" check unsatisfiable and hang the end of a map.
+	//
+	// Deliberately map-wide with no distance leash. It was offered bounded and
+	// the wider rule was chosen on purpose; a saved AutoSpawn mark is never
+	// rewritten by an order, so a round restart rebuilds the marked layout
+	// from disk however far the squad was walked.
+	//
+	// Server-wide and persisted, like mortal_mode and ammo_mode.
+	order_all_soldiers = false,
+
 	// Preemptive dodge for the engine's own bot-catchup teleport (see
 	// walkback_teleport_distance's comment - a mortal soldier is a real
 	// team-2 bot, and team-2 stragglers are the ones that mechanic warps).
@@ -1033,6 +1084,376 @@ if ( !( "cf_soldier_spawner" in getroottable() ) )
 	// CFSoldierGuardThink records what each one broke. What is left below is
 	// only target selection for the E-key press itself, plus the marksmanship
 	// layer, and neither commands the bot.
+
+	// "<name> go" order: how far apart the squad spreads around the aim point
+	// when more than one soldier is sent to it at once, and how many slots that
+	// ring is divided into before it wraps. Bots stack and shove when several
+	// are commanded to a single position - see SendAllFollowingToPoint.
+	go_order_ring_spacing = 56,
+	go_order_ring_slots = 6,
+
+	//-------------------------------------------------
+	// "all defend" order tuning
+	//-------------------------------------------------
+	// See cf_soldier/defend.nut for the whole search. Everything below either
+	// bounds how much work one order does in a single frame, or expresses what
+	// makes a position worth standing in.
+
+	// How much ground the squad is being asked to cover, when the order does
+	// not say. "all defend 500" overrides it; anything outside the bounds is
+	// clamped rather than refused.
+	defend_default_radius = 1000.0,
+	defend_min_radius = 200.0,
+	defend_max_radius = 4000.0,
+
+	// Search budget. The whole search runs in the frame the order is typed, so
+	// the candidate count has to be bounded - a dense map returns several
+	// hundred nav areas within 1000 units. Candidates are thinned to the cap
+	// and scored cheaply, then only the finalists are measured properly.
+	defend_candidate_cap = 96,
+	defend_finalists = 20,
+
+	// Fallback candidate ring, used only when this build has no queryable nav
+	// mesh: three rings of this many points around the anchor.
+	defend_ring_slots = 12,
+
+	// The points the squad is being asked to watch: two rings of this many,
+	// ground-traced and raised to chest height so a clear line to one is a
+	// clear line to a body rather than to the floor in front of it.
+	defend_sample_slots = 8,
+	defend_sample_height = 48,
+
+	// How far above or below the anchor a sample point may ground and still
+	// count. "Cover this area" means the area aimed at, not the sewer under it
+	// - without this a spot overlooking a stairwell scores for ground nobody
+	// asked about.
+	defend_sample_z_span = 300.0,
+
+	// How far above or below the anchor a CANDIDATE may sit. Generous upward
+	// so rooftops and gantries stay in play; the coverage test is what
+	// actually rejects a high spot that cannot see the area. This is a cost
+	// guard, not a judgement.
+	defend_candidate_rise = 768.0,
+	defend_candidate_drop = 384.0,
+
+	// A position that can see less than this fraction of the area is not a
+	// defensive position at all - it is a blind spot with a good view of a
+	// wall - and is dropped however good the rest of its score is.
+	defend_min_coverage = 0.3,
+
+	// Hard cover immediately around a spot: eight short traces at this height
+	// and this reach. The ideal is the fraction of them that should be blocked
+	// - about three of eight, which is a corner. Nothing blocked is an open
+	// field, everything blocked is a cupboard, and the score falls away from
+	// the ideal in both directions.
+	defend_cover_height = 40,
+	defend_cover_probe = 56.0,
+	defend_cover_ideal = 0.375,
+
+	// Eye height the coverage traces are fired from - a standing soldier's,
+	// not the floor's.
+	defend_eye_height = 62,
+
+	// How much height above the anchor counts as full marks for high ground.
+	// Roughly a two-storey rooftop.
+	defend_height_reference = 256.0,
+
+	// What the score is made of. Coverage dominates on purpose: high ground
+	// and a corner to stand in are worth something, but only for a position
+	// that can actually see the area. The random term exists so the same order
+	// twice on the same map does not produce the same tableau, and so two
+	// soldiers do not fight over spots that differ by a rounding error.
+	defend_weight_coverage = 1.0,
+	defend_weight_cover = 0.35,
+	defend_weight_height = 0.3,
+	defend_weight_random = 0.25,
+
+	// How far apart the squad is kept. A soldier is only pushed off a spot by
+	// another soldier already standing this close to it, never by its score.
+	defend_spread_min = 200.0,
+
+	//-------------------------------------------------
+	// The Witch
+	//-------------------------------------------------
+	// LIVE-REPORTED 2026-08-26 on this branch, against a working v1.8.4: a
+	// provoked Witch stops attacking the player who startled her. Not yet
+	// root-caused. The one thing this addon does that can take her attention
+	// is shoot at her, and the branch gave soldiers far more reasons to do it
+	// than v1.8.4 had - marching soldiers engage on the way, defend spreads
+	// them around the caller, and reinforcements walk in past her.
+	//
+	// v1.6.6 already decided a Witch is never worth shooting to clear a firing
+	// lane (see IsShootableBlocker): starting that fight costs more than the
+	// pin it would end. This applies the same rule to every targeting path.
+	// ON restores the old behaviour, and that is the test that tells the two
+	// apart: if she still ignores the player with every soldier refusing to
+	// fire, soldier aggro was never the mechanism.
+	shoot_witches = false,
+
+	// Throttle for the debug line printed when a Witch is passed over, so a
+	// soldier evaluating targets several times a second does not fill the log.
+	witch_skip_log_interval = 3.0,
+	witch_skip_log_time = 0.0,
+
+	//-------------------------------------------------
+	// Fighting while under an order
+	//-------------------------------------------------
+	// LIVE-REPORTED 2026-08-19: an ordered soldier walked to its position
+	// without ever shooting, and a crowd of commons around it left it standing
+	// there until it died. The move order is itself the cause - a commanded
+	// bot restarts its acquire-settle-fire cycle on every new command, and the
+	// walk re-issues one every second - so native combat AI never reaches the
+	// fire step. See UpdateMarchEngagement in cf_soldier/combat.nut.
+	//
+	// Turn this off first if ordered soldiers start wandering off-route. The
+	// moving-combat path never replaces BOT_CMD_MOVE, but it does steer the eyes
+	// while the bot is navigating and is deliberately experimental.
+	order_engage_enabled = true,
+
+	// How far from a marching soldier an infected has to be before it is worth
+	// stopping for. Deliberately not huge - the soldier has somewhere to be,
+	// and anything further away is a problem for wherever it is going.
+	order_engage_radius = 500.0,
+
+	// How long one acquired target is held through ordinary occlusion. Same
+	// idea, and nearly the same value, as rescue_target_grace: a pinner or a
+	// common flickers in and out of a clean aim line as bodies animate, and
+	// dropping the engagement on one bad tick is what made an earlier build
+	// sweep left and right without firing.
+	order_engage_grace = 0.75,
+
+	// Smooth eye turn per combat sample. BOT_CMD_ATTACK is deliberately absent:
+	// it cancels the march and was the reason firing meant standing still.
+	move_fire_aim_step = 45.0,
+
+	// Shared by go, defend and a withdrawing help! squad. A shove is a single
+	// guard-think pulse, never a held input.
+	move_combat_shove_range = 110.0,
+	move_combat_shove_interval = 1.2,
+
+	// Stable moving-fire probe cadence. Only emits while !cfdebug is on; clip decreases
+	// bypass the throttle so a weapon-accepted firing pulse is never hidden.
+	move_fire_probe_interval = 0.5,
+
+	//-------------------------------------------------
+	// "help!" reinforcement call tuning
+	//-------------------------------------------------
+	// See cf_soldier/help.nut. The call creates a NEW squad rather than moving
+	// soldiers that are already placed: it arrives out of sight, forms a ring
+	// around the caller, holds, then withdraws somewhere hidden and is removed.
+	//
+	// help_duration and help_cooldown are both persisted in
+	// ems/finale_soldier/settings.txt and can be hand-edited there; everything
+	// else here is source-tuned.
+
+	// How many reinforcements a call brings, and what they carry. Fewer arrive
+	// when the map cannot offer that many hidden approaches, or when the player
+	// slot budget refuses the spawn - soldiers share maxplayers with special
+	// infected and the Tank.
+	help_squad_size = 5,
+	help_squad_types = [ "rifle", "rifle", "shotgun", "sniper", "mg" ],
+
+	// Where they come from: a standable position within help_spawn_radius of
+	// the caller that NO living survivor can see, and no closer than
+	// help_spawn_min so nobody appears on top of the player. Two arrivals are
+	// kept help_spawn_spacing apart - two men materialising in one doorway is
+	// as bad as one materialising in view.
+	help_spawn_radius = 1000.0,
+	help_spawn_min = 400.0,
+	help_spawn_spacing = 100.0,
+
+	// Where they go afterwards: the furthest hiding place the search can find
+	// nearby - see BeginHelpWithdrawal. They used to walk back to where the
+	// survivors started the map, which was scenery rather than mechanism and
+	// cost a cross-chapter route that live-reported as pacing whenever any part
+	// of it failed.
+	//
+	// They are removed once they are genuinely unseen and at least this far
+	// from every living survivor - see the withdrawal branch of HelpThink.
+	//
+	// This is a sanity margin, not the real test. Being unseen is what matters;
+	// the distance only stops a soldier vanishing from behind a pillar two feet
+	// away. v1.8.6-exp8 set it to 5000 as a correction to an earlier bug and
+	// that turned out to be a forced march - live-reported, reinforcements
+	// persistently walked to the saferoom long after the player had lost sight
+	// of them - so it is back to a margin.
+	help_despawn_distance = 800.0,
+
+	// The backstop for a reinforcement that can neither reach the start nor
+	// get out of sight - a locked route, a nav seam. Without it, one bad
+	// withdrawal leaves a permanent extra soldier holding a player slot.
+	// Generous, because the walk back is now expected to actually happen.
+	//
+	// help_exit_grace is how much longer it will wait past that for a moment
+	// nobody is looking, rather than blinking out in front of the player.
+	help_exit_timeout = 240.0,
+	help_exit_grace = 30.0,
+
+	// A withdrawal that has not got at least help_exit_progress_margin closer
+	// to its destination in this long is over, whether or not the soldier is
+	// still moving.
+	//
+	// LIVE-REPORTED 2026-08-19: a reinforcement sent to a point it could not
+	// path to walked at it for minutes - oscillating, so the walk-back stall
+	// detector never matured, and with the player nearby the out-of-sight exit
+	// could not fire either. Progress is the honest test; motion is not.
+	help_exit_stuck = 20.0,
+	help_exit_progress_margin = 64.0,
+
+	// How far above or below itself a withdrawing soldier will accept a
+	// fallback hiding place. The point it walks to has to be somewhere it can
+	// actually reach on foot, and a nav area three storeys up is not.
+	help_exit_rise = 200.0,
+
+	// The fallback hiding place, for a map whose start was never captured.
+	// Searched wide, from a long way out, and the FARTHEST candidate wins.
+	//
+	// LIVE-REPORTED 2026-08-19: the old search took the first hidden point
+	// inside the ordinary spawn radius, so the squad ducked behind the nearest
+	// cover a few hundred units away and was gone. A withdrawal is supposed to
+	// look like leaving, which means walking.
+	help_exit_search_radius = 2500.0,
+	help_exit_search_min = 900.0,
+	help_exit_search_wanted = 6,
+
+	// How far a reinforcement walks directly away from the caller when it has
+	// nowhere else to withdraw to - no map start captured and nothing hidden
+	// found. A direction away always exists, so this is the fallback that
+	// cannot itself fail, and walking away is what a withdrawal is.
+	help_exit_walk_away = 900.0,
+
+	// Reinforcements will not follow the survivors into the end saferoom. The
+	// volume is the chapter transition and nothing else: exp1 also used the
+	// entire-team gates the progression machinery tracks, and those turn out to
+	// be lifts, doors and mid-map events all over a campaign, where breaking off
+	// is premature. The moment the caller steps into the transition, or the
+	// soldier itself would, the squad breaks off early and leaves instead.
+	//
+	// They were never part of the map progression, so a squad crowding into the
+	// saferoom behind the survivors reads wrong. The pad is how far outside a
+	// volume still counts as "at the door".
+	help_avoid_checkpoint = true,
+	help_checkpoint_pad = 48.0,
+	help_checkpoint_scan = 5.0,
+
+	// Fighting on the way out, without stopping. See UpdateHelpWithdrawalCombat
+	// for why nothing here is allowed to halt the soldier: a stop-and-fight
+	// rule resumes on a condition an endless horde never satisfies, which is
+	// the failure this replaces.
+	//
+	// Uses the same moving-combat path as go/defend: keep BOT_CMD_MOVE, smoothly
+	// steer one latched target, press the real weapon only once aligned, and
+	// pulse shove at anything close enough to block the route.
+	help_fight_while_leaving = true,
+	help_leave_engage_radius = 600.0,
+
+	// Moving fire and one-tick shoves need a faster sample than the help thinker
+	// uses while idle.
+	help_leave_think_interval = 0.1,
+
+	// A dead reinforcement is removed from the map entirely - body, defib record
+	// and player slot - rather than left lying there as a corpse the player can
+	// defibrillate back into a soldier that was never theirs.
+	//
+	// The settle delay is the safety margin, and it is not optional: deleting an
+	// entity the engine is still finishing a death on is the exact operation
+	// behind this addon's worst crash history. help_dead_body_radius is how far
+	// from where it fell the matching corpse may be, and only a character-8 body
+	// is ever a candidate, so a real survivor's corpse can never be taken.
+	help_remove_dead = true,
+	help_dead_settle = 2.0,
+	help_dead_body_radius = 300.0,
+
+	// How long a reinforcement that was incapacitated when its squad left waits
+	// to be picked up before it is removed. It stays a mortal follower for that
+	// whole time, so it can be revived exactly like any other survivor, and its
+	// withdrawal begins the moment it is back on its feet.
+	//
+	// Long enough to be a real chance to help the man who came to help you,
+	// short enough that a body is not left lying there for the rest of the map.
+	// The usual out-of-sight preference applies before it is taken away.
+	help_down_grace = 45.0,
+
+	// A withdrawal cannot end QUIETLY - out of sight, or given up on as
+	// unreachable - until it has lasted this long AND the soldier has covered
+	// this much ground. Without it a squad ducks behind the nearest cover a
+	// couple of seconds after breaking off and the player never sees it leave.
+	//
+	// Two exemptions, both deliberate. Actually reaching the destination ends
+	// the withdrawal however short the walk was, because that IS the ending and
+	// a caller standing near the map start makes it a short one. And the hard
+	// backstop ignores everything, because a soldier that cannot leave at all
+	// still has to be removed.
+	help_withdraw_min_time = 8.0,
+	help_withdraw_min_distance = 700.0,
+
+	// Whether typing help! also makes the caller shout it out loud, in their own
+	// survivor voice, and which response concept to use. PlayerHelp is the
+	// concept behind the radial vocalizer's own "Help!" line.
+	//
+	// A tunable string rather than a literal because response concept names are
+	// build-specific: if this one is spelt differently here, or a different
+	// line suits better, it changes in one place. Turn the whole thing off if
+	// another addon already vocalizes on chat.
+	help_call_vocalize = true,
+	help_call_concept = "PlayerHelp",
+
+	// Whether a reinforcement puts what it is carrying back on the map when it
+	// despawns. On by default, because the alternative is a squad that quietly
+	// takes supplies away with it.
+	//
+	// This exists because another addon can make our soldiers pick things up
+	// whatever we do: the live evidence is Left 4 Bots 2's pickups_* system
+	// acting on them, since a reinforcement is a genuine survivor bot. Rather
+	// than fight it for control, the despawn is made non-destructive. Turn this
+	// off if returned items ever duplicate.
+	help_return_items = true,
+
+	// How close to the caller counts as having joined up, which is what starts
+	// the hold window. Generous, because native following keeps a loose
+	// formation rather than a fixed distance.
+	help_join_radius = 400.0,
+
+	// How long a reserved ring position waits for the spawn that was supposed
+	// to fill it before it is released.
+	help_pending_timeout = 30.0,
+
+	// How close a newly created soldier has to be to one of the arrival
+	// points a call reserved before it is treated as that call's
+	// reinforcement. Without this test a soldier the player spawns by hand
+	// while reinforcements are walking in would be adopted - and deleted a
+	// minute later.
+	help_adopt_radius = 250.0,
+
+	// How close a closed door has to be before a reinforcement opens it on its
+	// way past. Checkpoint doors are a different classname and are never
+	// touched - see OpenDoorsForHelpSoldier.
+	help_door_range = 110.0,
+
+	// How long a reinforcement helps once it has actually reached the caller,
+	// and how long that caller waits before calling again. Counted from the
+	// join-up rather than from the call, so one that spawned 900 units away
+	// does not spend its window walking in.
+	//
+	// Both are overwritten at load by settings.txt, so these are the values a
+	// fresh install starts with rather than the last word.
+	help_duration = 60.0,
+	help_cooldown = 90.0,
+
+	// Close enough to the map start to count as home, and the point at which a
+	// reinforcement that has not reached the caller starts its window anyway.
+	// Without the timeout, one that can never get there - a closed door, a nav
+	// seam - would stay on the map forever holding a player slot.
+	//
+	// The arrival radius is deliberately loose: a saferoom is a room, and the
+	// captured start point is one position inside it rather than a doorway to
+	// hit exactly.
+	help_arrive_radius = 200.0,
+	help_arrive_timeout = 45.0,
+
+	// How often the shared help thinker checks arrivals and expiries. It idles
+	// at one second when nobody is answering a call.
+	help_think_interval = 0.5,
 
 	// How far in front of the player a soldier can be and still be a follow
 	// candidate. Short on purpose - E is shared with real interactions.
@@ -1673,6 +2094,8 @@ IncludeScript( "cf_soldier/finale" );
 IncludeScript( "cf_soldier/defib" );
 IncludeScript( "cf_soldier/errands" );
 IncludeScript( "cf_soldier/movement" );
+IncludeScript( "cf_soldier/defend" );
+IncludeScript( "cf_soldier/help" );
 IncludeScript( "cf_soldier/events" );
 
 //-----------------------------------------------------
@@ -1841,6 +2264,17 @@ local savedSettings = cf_soldier_spawner.LoadSettings();
 cf_soldier_spawner.mortal_mode = savedSettings.mortal;
 cf_soldier_spawner.ammo_mode = savedSettings.ammo;
 cf_soldier_spawner.debug_enabled = savedSettings.debug;
+cf_soldier_spawner.order_all_soldiers = savedSettings.order_all;
+cf_soldier_spawner.no_revive_mode = savedSettings.no_revive;
+// Both clamped rather than trusted: a hand-edited 0 would make a reinforcement
+// leave the instant it arrived, and a huge value would leave a squad standing
+// on the map for the rest of the campaign holding player slots.
+if ( savedSettings.help_duration != null )
+	cf_soldier_spawner.help_duration = ( savedSettings.help_duration < 5 ) ? 5.0
+		: ( ( savedSettings.help_duration > 600 ) ? 600.0 : savedSettings.help_duration.tofloat() );
+if ( savedSettings.help_cooldown != null )
+	cf_soldier_spawner.help_cooldown = ( savedSettings.help_cooldown < 0 ) ? 0.0
+		: ( ( savedSettings.help_cooldown > 3600 ) ? 3600.0 : savedSettings.help_cooldown.tofloat() );
 // The slot ceiling is a property of the server, not the map, so a map
 // change must not make the addon forget it and go back to filling every
 // player slot with soldiers until it re-learns the hard way.
@@ -1849,4 +2283,4 @@ cf_soldier_spawner.slot_ceiling_source = savedSettings.slot_ceiling_source;
 cf_soldier_spawner.slot_reserve_override = savedSettings.slot_reserve;
 cf_soldier_spawner.EnsureAdminListTemplate();
 
-cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers Core 3.3.4 stable loaded: spawned soldiers use direct positional custom WAV voices for spawn, idle, contact, pain, death, and revival; native survivor scenes remain muted and normal survivors remain voiced. Multiplayer chat/menu commands are restricted to the local server host, Steam2 IDs listed in ems/finale_soldier/finale_admins.txt, and admins recognized by optional Admin System; unlisted dedicated-server players are denied while server-console CF* functions remain available. Hard return-to-post teleports wait until a thrown or falling soldier has landed and remained standing for 0.75 seconds, and mortal distance protection yields while airborne so real fall damage still applies before protection can resume after landing; spawn model conversion stays hidden, native sidearms are removed without drops, and soldier weapons disappear on death. Mortal soldiers ignore cross-floor Tanks, dodge only very close or short-range approaching same-ground Tanks, and fire real weapons while moving before returning to post. Stationary Rifle, Marksman, Shotgun, and Special Class bots fight infected. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Debug logs are " + ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" ) + " (saved); use !cfdebug on/off. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove. Aim at a soldier and press E to make it follow you - a follower is handed to native survivor AI, travels with you to the next map at the health it ended the last one on, and keeps the round alive while it can still revive you; !cffollowstop sends them all back to holding position. Soldiers take laser sights from a nearby upgrade box. A follower glows blue like a survivor bot wherever the game allows teammate outlines (never on Expert or Realism). A follower that dies and is defibrillated comes back following you again, instead of returning to the post it held before it started following. A defibrillator hold on a soldier's body mirrors the game's own progress bar, so it starts, cancels and completes exactly like reviving a real survivor. A following soldier now steps out of formation to collect a first aid kit or defibrillator it walks past, instead of only taking one it happens to touch, and uses a defibrillator it is carrying on any dead survivor - player, bot or soldier. A follower prefers a first aid kit when nobody is dead and a defibrillator when somebody is, falling back to the other only when its first choice is nowhere to be found, and trades a carried first aid kit for a defibrillator when there is a body to revive. Errands are cancelled by any fight and never apply to a soldier holding a post. A follower that gets separated from you and stops making progress with nothing to fight - shut out by a saferoom door, stuck on geometry - is brought to your side after 8 seconds. A soldier holding a post that sees a survivor pinned now commits to that attacker until the pin ends and lets its own aim do the work, instead of re-deciding several times a second and firing nothing, and shoots through a wall of common infected to reach that attacker rather than giving up on the rescue and shoots that attacker straight through any commons standing in the firing lane. A soldier that has its weapon taken away by another addon - the drop-on-immobilization mods that disarm a survivor whenever a Special Infected pins them - is handed a pistol immediately so it is never left standing unarmed in a T-pose, and takes its own weapon back off the ground once it is on its feet again, or is issued a fresh one carrying the same ammunition when the dropped one is out of reach. A FOLLOWING soldier instead keeps the pistol and goes and finds a weapon of its own class - any rifle, any sniper, any shotgun, an M60 or a Grenade Launcher - taking it off the floor or out of a weapon spawner and keeping it for good, and a Rifle Class follower will settle for an SMG until a real rifle is within reach. A follower now stays on the survivor team for the whole finale escape - it keeps its name, its outline and its native AI, and it boards the rescue vehicle with you instead of going quiet the moment the vehicle is announced; only the soldiers holding a post are taken off the boarding roster early, and only on a map whose boarding volume this addon cannot identify. Soldier appearance comes from a separately installed Model Pack - enable exactly one in the Add-ons list." );
+cf_soldier_spawner.LogBanner( "soldier", "Finale Soldiers Core 4.0.3 loaded: spawned soldiers use direct positional custom WAV voices for spawn, idle, contact, pain, death, and revival; native survivor scenes remain muted and normal survivors remain voiced. Multiplayer chat/menu commands are restricted to the local server host, Steam2 IDs listed in ems/finale_soldier/finale_admins.txt, and admins recognized by optional Admin System; unlisted dedicated-server players are denied while server-console CF* functions remain available. Hard return-to-post teleports wait until a thrown or falling soldier has landed and remained standing for 0.75 seconds, and mortal distance protection yields while airborne so real fall damage still applies before protection can resume after landing; spawn model conversion stays hidden, native sidearms are removed without drops, and soldier weapons disappear on death. Mortal soldiers ignore cross-floor Tanks, dodge only very close or short-range approaching same-ground Tanks, and fire real weapons while moving before returning to post. Stationary Rifle, Marksman, Shotgun, and Special Class bots fight infected. A Witch is never a target for any of them - set shoot_witches back on in the script to restore the old behaviour. Use !cfdebugwitch with debug logs on to report what a Witch is doing and who is standing near her. Unlimited ammo is " + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + " (saved from last toggle); use !cfammo to toggle. Mortal mode is " + ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + " (saved from last toggle; soldiers are " + ( cf_soldier_spawner.mortal_mode ? "vulnerable" : "invulnerable" ) + "); use !cfmortal to toggle. Debug logs are " + ( cf_soldier_spawner.debug_enabled ? "ON" : "OFF" ) + " (saved); use !cfdebug on/off. Manual spawn: !cfrifle, !cfsniper, !cfmg, !cfshotgun, !cfremove. Aim at a soldier and press E to make it follow you - a follower is handed to native survivor AI, travels with you to the next map at the health it ended the last one on, and keeps the round alive while it can still revive you; !cffollowstop sends them all back to holding position. Say a soldier's own name in chat followed by the word go - for example Sgt. Miller go, or just Miller go - and that soldier stops following you, walks to whatever your crosshair is on, and holds that spot; all go sends every soldier currently following you at once, spread around the point. It works on a soldier holding a post as well, so it doubles as an order to reposition. If two soldiers ever end up sharing a name, a trailing number picks between them: Miller go for the first and Miller1 go for the second. Soldiers take laser sights from a nearby upgrade box. A follower glows blue like a survivor bot wherever the game allows teammate outlines (never on Expert or Realism). A follower that dies and is defibrillated comes back following you again, instead of returning to the post it held before it started following. A defibrillator hold on a soldier's body mirrors the game's own progress bar, so it starts, cancels and completes exactly like reviving a real survivor. A following soldier now steps out of formation to collect a first aid kit or defibrillator it walks past, instead of only taking one it happens to touch, and uses a defibrillator it is carrying on any dead survivor - player, bot or soldier. A follower prefers a first aid kit when nobody is dead and a defibrillator when somebody is, falling back to the other only when its first choice is nowhere to be found, and trades a carried first aid kit for a defibrillator when there is a body to revive. Errands are cancelled by any fight and never apply to a soldier holding a post. A follower that gets separated from you and stops making progress with nothing to fight - shut out by a saferoom door, stuck on geometry - is brought to your side after 8 seconds. A soldier holding a post that sees a survivor pinned now commits to that attacker until the pin ends and lets its own aim do the work, instead of re-deciding several times a second and firing nothing, and shoots through a wall of common infected to reach that attacker rather than giving up on the rescue and shoots that attacker straight through any commons standing in the firing lane. A soldier that has its weapon taken away by another addon - the drop-on-immobilization mods that disarm a survivor whenever a Special Infected pins them - is handed a pistol immediately so it is never left standing unarmed in a T-pose, and takes its own weapon back off the ground once it is on its feet again, or is issued a fresh one carrying the same ammunition when the dropped one is out of reach. A FOLLOWING soldier instead keeps the pistol and goes and finds a weapon of its own class - any rifle, any sniper, any shotgun, an M60 or a Grenade Launcher - taking it off the floor or out of a weapon spawner and keeping it for good, and a Rifle Class follower will settle for an SMG until a real rifle is within reach. A follower now stays on the survivor team for the whole finale escape - it keeps its name, its outline and its native AI, and it boards the rescue vehicle with you instead of going quiet the moment the vehicle is announced; only the soldiers holding a post are taken off the boarding roster early, and only on a map whose boarding volume this addon cannot identify. Say the words all defend in chat and every soldier following you takes up its own firing position covering the ground around YOU - 1000 units of it by default, or say all defend 500 for a tighter perimeter. Each position is picked for what it can actually see of that area, with a preference for high ground and for a corner to stand in rather than the open, so the squad spreads out over rooftops, balconies and cover instead of stacking on one spot; it works on any map, using the map's own navigation mesh where the engine exposes it and a traced ring search where it does not. A soldier's own name followed by defend sends that one soldier the same way. Orders reach only the soldiers currently following you, so a soldier holding a post stays where it was put; !cforderall lifts that and lets every order - named or all - reach every soldier on the map, turning all defend into a relief column of the whole force converging on you. It is server-wide, saved from the last toggle, and it is currently " + ( cf_soldier_spawner.order_all_soldiers ? "ON" : "OFF" ) + ". Type help! in chat to call reinforcements - a dead player cannot call, and the refusal costs no cooldown; your survivor shouts it out loud in their own voice - a squad that was not on the map arrives out of every survivor's line of sight within 1000 units and falls in with you, following and fighting as survivor bots do - opening doors on the way. The squad helps for 60 seconds from the moment the first of them reaches you and they all leave together, turning immortal, breaking off, and moves off to find cover you cannot see, and is gone the moment it is genuinely out of your sight. It keeps moving while firing at infected and shoving close bodies out of its path on the walk out. They never break formation to collect a first aid kit, a defibrillator or a weapon the way an ordinary follower does, so nothing they were sent to help with leaves with them. They cannot be taken with E, take no orders, and never travel to the next chapter; soldiers already on the map are never touched by the call. Hold time and the 90 second cooldown are editable in ems/finale_soldier/settings.txt, and the cooldown is counted from the moment the squad breaks off rather than from the call, so it never runs while the squad is still with you. A soldier walking to any ordered position keeps running while aiming and firing at infected within 500 units, and shoves close bodies out of its path, so go and defend orders do not leave it standing stale inside a crowd. A reinforcement called in with help! that runs out of health dies outright instead of going down, so nobody leaves their post and no survivor bot crosses the map to pick up a squad that was leaving anyway. Every other soldier - manual, AutoSpawn, FinaleSpawn, posted or following - goes down and can be picked up as before unless you turn on !cfnorevive, which makes them die on the spot too; their bodies are still left behind and can still be defibrillated. It is server-wide, saved from the last toggle, and it is currently " + ( cf_soldier_spawner.no_revive_mode ? "ON" : "OFF" ) + ". Soldier appearance comes from a separately installed Model Pack - enable exactly one in the Add-ons list." );

@@ -345,6 +345,9 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 	// postOrigin, same as walkin_pending itself, so a stale value can
 	// never leak from a previous walk.
 	scope["cf_soldier_walkin_patient"] <- patientStallTimeout;
+	// Deliberate "<name> go" order (SendSoldierToPoint) rather than a knockback
+	// recovery. Declared here so the walk-back machinery can always read it.
+	scope["cf_soldier_go_order"] <- false;
 	scope["CFSoldierGuardThink"] <- function()
 	{
 		// v1.6.10-exp3: SPECTATOR outranks every other exit here, including the
@@ -1170,6 +1173,19 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 			if ( ( "cf_soldier_walkin_pending" in this ) && this.cf_soldier_walkin_pending )
 				this.cf_soldier_walkin_pending = false;
 
+			// Whatever it was shooting at on the way, the march is over.
+			cf_soldier_spawner.ReleaseMarchEngagement( self, this );
+
+			// A "<name> go" order ends where it was aimed: from here on this
+			// soldier is an ordinary post-holder again, teleport recovery and
+			// all.
+			if ( ( "cf_soldier_go_order" in this ) && this.cf_soldier_go_order )
+			{
+				this.cf_soldier_go_order = false;
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GO] arrived: entIndex=" + self.GetEntityIndex()
+					+ " at " + self.GetOrigin() + " (ordered post " + this.cf_soldier_hold_origin + ")" );
+			}
+
 			return 0.25;
 		}
 
@@ -1191,6 +1207,20 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		// its post WHILE defending itself, instead of refusing to move
 		// until the map settles down - matching the user's explicit
 		// intent for how these soldiers are meant to behave.
+		//
+		// CORRECTION, live-reported 2026-08-19 (v1.8.6-exp4): the claim
+		// above that "native combat AI keeps fighting regardless of a
+		// move order in flight" is WRONG, and was always a reasoned
+		// guess rather than an observation. An ordered soldier does not
+		// shoot on the way at all, and a crowd of commons around it
+		// leaves it standing there until it dies. The re-issued move
+		// order is itself the cause - a commanded bot restarts its
+		// acquire-settle-fire cycle on every new command - which this
+		// file already knew, in AcquireRescueTarget's header, about a
+		// different symptom. Skipping the pause is still right (a
+		// soldier that stops until the map calms down never arrives);
+		// what it needed was a real engagement of its own, which is
+		// UpdateMarchEngagement, called further down this branch.
 		local walkingIn = ( "cf_soldier_walkin_pending" in this ) && this.cf_soldier_walkin_pending;
 		local hazardReturn = ( "cf_soldier_hazard_return_pending" in this ) && this.cf_soldier_hazard_return_pending;
 		local prioritizeReturn = walkingIn || hazardReturn;
@@ -1213,10 +1243,20 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		// attempt entirely and go straight home instead of trying to
 		// path a multi-thousand-unit "recovery."
 		local teleportThresholdSqr = cf_soldier_spawner.walkback_teleport_distance * cf_soldier_spawner.walkback_teleport_distance;
+		// EXCEPT on a deliberate "<name> go" order. That threshold exists to
+		// recognise a displacement no real knockback could have caused, which
+		// is a fair reading of a soldier that is suddenly 1500 units from a
+		// post it never left on purpose - but an ordered soldier is far from
+		// its new post precisely BECAUSE it was just given one, and popping it
+		// there instantly is neither what was asked for nor safe (the aim point
+		// can be across a gap, through a window, behind a locked door). It
+		// walks instead; the stall fallback below still recovers it if the
+		// point turns out to be unreachable.
+		local goOrder = ( "cf_soldier_go_order" in this ) && this.cf_soldier_go_order;
 		// Never interrupt a Tank/Charger launch or a long fall. Once the
 		// soldier lands and remains standing for 0.75s, this fallback becomes
 		// eligible again and still prevents genuine cross-map stranding.
-		if ( distSqr > teleportThresholdSqr && canTeleportHome )
+		if ( distSqr > teleportThresholdSqr && canTeleportHome && !goOrder )
 		{
 			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GROUNDDEBUG] entIndex=" + self.GetEntityIndex()
 				+ " displaced " + sqrt( distSqr ).tointeger() + " units (beyond " + cf_soldier_spawner.walkback_teleport_distance
@@ -1230,6 +1270,20 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 			this.cf_soldier_return_last_distSqr = -1.0;
 			this.cf_soldier_return_stall_ticks = 0;
 			return 0.2;
+		}
+
+		// Fight while MOVING (v2.0.3 stable). The old march engagement replaced
+		// BOT_CMD_MOVE with BOT_CMD_ATTACK, so firing meant standing still and
+		// a crowded bot could still fail to shoot. The shared moving-combat path
+		// now keeps the move command, steers one latched target, presses the real
+		// weapon and pulses shove. It returns true only to stop the navigation
+		// watchdog counting crowd-clearing as a stuck route; walking continues
+		// through the rest of this branch either way.
+		local underOrders = goOrder || ( ( "cf_soldier_walkin_pending" in this ) && this.cf_soldier_walkin_pending );
+		if ( underOrders && cf_soldier_spawner.UpdateMarchEngagement( self, this, now ) )
+		{
+			this.cf_soldier_return_stall_ticks = 0;
+			this.cf_soldier_return_last_distSqr = -1.0;
 		}
 
 		local marginSqr = cf_soldier_spawner.walkback_progress_margin * cf_soldier_spawner.walkback_progress_margin;
@@ -1302,6 +1356,34 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 			CommandABot( { cmd = DirectorScript.BOT_CMD_MOVE, pos = this.cf_soldier_hold_origin, bot = self } );
 			this.cf_soldier_last_move_issue_time = now;
 		}
+
+		// Diagnostic for the "<name> go" order only (v1.8.5-exp4), because the
+		// author reported an ordered soldier standing still and the walk-back
+		// path has too many gates to guess between: whether the order is even
+		// reaching here, whether the bot is being commanded, whether it is
+		// physically able to move, and whether it is making progress are four
+		// different failures with one symptom. Throttled to one line per
+		// second so a long walk cannot flood the log, and gated on the go flag
+		// so ordinary knockback recovery logs nothing new.
+		if ( goOrder )
+		{
+			local lastTrace = ( "cf_soldier_go_trace_time" in this ) ? this.cf_soldier_go_trace_time : 0.0;
+			if ( now - lastTrace >= 1.0 )
+			{
+				this.cf_soldier_go_trace_time <- now;
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GO] walk: entIndex=" + self.GetEntityIndex()
+					+ " distance=" + sqrt( distSqr ).tointeger()
+					+ " origin=" + self.GetOrigin()
+					+ " post=" + this.cf_soldier_hold_origin
+					+ " team=" + NetProps.GetPropInt( self, "m_iTeamNum" )
+					+ " moveType=" + NetProps.GetPropInt( self, "m_MoveType" )
+					+ " velocity=" + NetProps.GetPropVector( self, "m_vecAbsVelocity" ).Length().tointeger()
+					+ " issuedMove=" + shouldIssueMove
+					+ " stallTicks=" + this.cf_soldier_return_stall_ticks + "/" + stallTicksThreshold
+					+ " visibleThreats=" + NetProps.GetPropInt( self, "m_hasVisibleThreats" )
+					+ " canTeleport=" + canTeleportHome );
+			}
+		}
 		return 0.2;
 	}
 
@@ -1334,7 +1416,12 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 // `owner` may be null when force-stopping a soldier whose leader
 // disconnected/died (CFSoldierGuardThink's ownerLost path) - no chat
 // confirmation is sent in that case.
-cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner )
+//
+// `announce` is false only for SendSoldierToPoint, which releases a follower
+// as the first half of a "<name> go" order and plays its own acknowledgement
+// once the soldier is actually walking - "holding position" is the wrong thing
+// to say about a soldier that has just been sent somewhere else.
+cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner, announce = true )
 {
 	if ( soldier == null || !soldier.IsValid() || !soldier.ValidateScriptScope() )
 		return;
@@ -1352,6 +1439,9 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner )
 		scope["cf_soldier_following"] <- true;
 		scope["cf_soldier_follow_owner"] <- ownerUserId;
 		scope["cf_soldier_was_returning"] <- false;
+		// Any "<name> go" order in flight is over the moment the soldier is
+		// following again - see SendSoldierToPoint.
+		scope["cf_soldier_go_order"] <- false;
 		scope["cf_soldier_mortal"] <- true;
 		if ( "cf_soldier_distance_suspended" in scope )
 			delete scope["cf_soldier_distance_suspended"];
@@ -1363,6 +1453,8 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner )
 		// wheel, or the leftovers fight it.
 		cf_soldier_spawner.CancelHazardCommands( soldier, scope );
 		cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+		// Taking a marching soldier under direct command ends its fight too.
+		cf_soldier_spawner.ReleaseMarchEngagement( soldier, scope );
 
 		// Hand the soldier over to native survivor AI, exactly the way Cold
 		// Front's own follower NPC does it in cf_npc_script.nut's
@@ -1393,7 +1485,8 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner )
 		cf_soldier_spawner.ApplySoldierGlow( soldier );
 
 		cf_soldier_spawner.PlaySoldierVoice( soldier, "follow", true );
-		cf_soldier_spawner.PrivatePrint( owner, "Soldier is now following you." );
+		if ( announce )
+			cf_soldier_spawner.PrivatePrint( owner, "Soldier is now following you." );
 		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] ToggleSoldierFollow: entIndex=" + soldier.GetEntityIndex()
 			+ " started following userid=" + ownerUserId + " - handed to native survivor AI (team 2 + reset)." );
 		// The cross-map record is rewritten on every change rather than at map
@@ -1409,6 +1502,7 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner )
 	cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
 
 	scope["cf_soldier_following"] <- false;
+	scope["cf_soldier_go_order"] <- false;
 	scope["cf_soldier_hold_origin"] <- soldier.GetOrigin();
 	scope["cf_soldier_hold_angles"] <- soldier.GetAngles();
 	scope["cf_soldier_return_last_distSqr"] <- -1.0;
@@ -1434,8 +1528,9 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner )
 	// Back to guarding a post - drop the follower outline immediately.
 	cf_soldier_spawner.ApplySoldierGlow( soldier );
 
-	cf_soldier_spawner.PlaySoldierVoice( soldier, "hold", true );
-	if ( owner != null && owner.IsValid() )
+	if ( announce )
+		cf_soldier_spawner.PlaySoldierVoice( soldier, "hold", true );
+	if ( announce && owner != null && owner.IsValid() )
 		cf_soldier_spawner.PrivatePrint( owner, "Soldier is holding position." );
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] ToggleSoldierFollow: entIndex=" + soldier.GetEntityIndex()
 		+ " stopped following - new post=" + scope["cf_soldier_hold_origin"] );
@@ -1451,20 +1546,147 @@ cf_soldier_spawner.StopAllFollowingForOwner <- function( owner )
 	if ( owner == null || !owner.IsValid() )
 		return 0;
 
-	local ownerUserId = owner.GetPlayerUserId();
 	local released = 0;
-	foreach ( soldier in cf_soldier_spawner.spawned )
+	foreach ( soldier in cf_soldier_spawner.CollectFollowersForOwner( owner ) )
 	{
-		if ( soldier == null || !soldier.IsValid() || !soldier.ValidateScriptScope() )
-			continue;
-		local scope = soldier.GetScriptScope();
-		if ( !( "cf_soldier_following" in scope ) || !scope.cf_soldier_following )
-			continue;
-		if ( !( "cf_soldier_follow_owner" in scope ) || scope.cf_soldier_follow_owner != ownerUserId )
-			continue;
-
 		cf_soldier_spawner.ToggleSoldierFollow( soldier, owner );
 		released++;
 	}
 	return released;
+}
+
+//-----------------------------------------------------
+// "<name> go" order
+//-----------------------------------------------------
+
+// Sends one soldier to `destination` and leaves it holding that spot.
+//
+// No new movement machinery: the destination is written into
+// cf_soldier_hold_origin and the walk-back state machine in
+// CFSoldierGuardThink - the same one that already walks a soldier back to its
+// post after a Charger fling, and a FinaleSpawn soldier from the rescue
+// vehicle to its post - does the actual walking. A post is a post however it
+// was chosen, so an ordered soldier fights, recovers and holds exactly like
+// any other post-holder once it arrives.
+//
+// A follower has to be released FIRST. The follow branch in the guard think
+// returns long before the walk-back code, so a soldier that is still following
+// would ignore the new hold origin completely; ToggleSoldierFollow also owns
+// the team/BOT_CMD_RESET handover back to holdout AI, the mortal state
+// restore, the glow and the cross-map record. It is called silently because
+// this order plays its own acknowledgement.
+//
+// cf_soldier_walkin_pending is set for the same reason a FinaleSpawn walk-in
+// sets it: it is what stops the combat-pause branch from parking a soldier
+// mid-route until the map "calms down". Ordered soldiers march while fighting.
+// The patient stall timeout goes with it - the route to a hand-picked point
+// can be long and indirect, and a soldier taking the stairs is not stuck.
+cf_soldier_spawner.SendSoldierToPoint <- function( soldier, owner, destination, announce = true )
+{
+	if ( soldier == null || !soldier.IsValid() || !soldier.ValidateScriptScope() || destination == null )
+		return false;
+	if ( soldier.IsDead() || soldier.IsDying() )
+		return false;
+	// A move order against a crawling body is not carried out, and counting it
+	// would report an order that never happened. Same gate the errand runner
+	// already applies before it commands a follower anywhere.
+	if ( soldier.IsIncapacitated() || soldier.IsHangingFromLedge() )
+		return false;
+
+	local scope = soldier.GetScriptScope();
+
+	local wasFollowing = ( "cf_soldier_following" in scope ) && scope.cf_soldier_following;
+	if ( wasFollowing )
+		cf_soldier_spawner.ToggleSoldierFollow( soldier, owner, false );
+
+	// Any errand or hazard dodge in flight owns a move order of its own, and a
+	// leftover order fights the one issued below.
+	cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+	cf_soldier_spawner.CancelHazardCommands( soldier, scope );
+	// A march engagement from a previous order would suppress this one's move
+	// order on the very first tick.
+	cf_soldier_spawner.ReleaseMarchEngagement( soldier, scope );
+
+	scope["cf_soldier_hold_origin"] <- destination;
+	scope["cf_soldier_hold_angles"] <- soldier.GetAngles();
+	scope["cf_soldier_return_last_distSqr"] <- -1.0;
+	scope["cf_soldier_return_stall_ticks"] <- 0;
+	scope["cf_soldier_return_teleport_ready_since"] <- 0.0;
+	scope["cf_soldier_walkin_pending"] <- true;
+	scope["cf_soldier_walkin_patient"] <- true;
+	scope["cf_soldier_go_order"] <- true;
+
+	// UNFREEZE FIRST. A soldier holding a post is MOVETYPE_NONE (MakeStationary
+	// freezes it once it is grounded and at post), and a bot that cannot move
+	// has nothing to act a move order on. The guard think would raise the
+	// movetype on its own next tick, but the order issued below would already
+	// have been spent against a frozen entity by then.
+	NetProps.SetPropInt( soldier, "m_MoveType", 2 ); // MOVETYPE_WALK
+
+	CommandABot( { cmd = DirectorScript.BOT_CMD_MOVE, pos = destination, bot = soldier } );
+
+	// Deliberately NOT setting cf_soldier_was_returning here. The guard think
+	// treats a false value as "this is the first tick of a walk" and issues the
+	// order immediately instead of waiting out walkback_move_reissue_interval;
+	// setting it true made the first re-issue a full second late, on top of the
+	// order above having been aimed at a still-frozen soldier.
+	scope["cf_soldier_last_move_issue_time"] <- 0.0;
+
+	if ( announce )
+		cf_soldier_spawner.PlaySoldierVoice( soldier, "hold", true );
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GO] SendSoldierToPoint: entIndex=" + soldier.GetEntityIndex()
+		+ " ordered to " + destination + " from " + soldier.GetOrigin()
+		+ " distance=" + ( destination - soldier.GetOrigin() ).Length().tointeger()
+		+ " team=" + NetProps.GetPropInt( soldier, "m_iTeamNum" )
+		+ " moveType=" + NetProps.GetPropInt( soldier, "m_MoveType" )
+		+ " onGround=" + ( ( NetProps.GetPropInt( soldier, "m_fFlags" ) & 1 ) != 0 )
+		+ " wasFollowing=" + wasFollowing );
+	// The soldier is no longer following, so the cross-map record must lose it
+	// - same reasoning as ToggleSoldierFollow's own stop path.
+	cf_soldier_spawner.RefreshCarryoverRecord();
+	return true;
+}
+
+// "all go": every soldier `owner` is allowed to order takes the same order -
+// the caller's own followers, or every soldier on the map once !cforderall is
+// on (see IsSoldierCommandable).
+//
+// Each one is offset around the aim point rather than sent to the exact same
+// spot. Bots stack and shove when several are commanded to one position, and
+// the last thing an ordered squad should do is push each other off the point
+// they were sent to. The offsets are ground-traced, and any that finds no
+// floor falls back to the aim point itself.
+//
+// Only the first soldier answers out loud - the follow/hold categories are
+// exempt from the squad-wide voice lock, so without this six soldiers would
+// all acknowledge at once.
+cf_soldier_spawner.SendAllFollowingToPoint <- function( owner, destination )
+{
+	if ( owner == null || !owner.IsValid() || destination == null )
+		return 0;
+
+	local sent = 0;
+	foreach ( soldier in cf_soldier_spawner.CollectOrderableSoldiers( owner ) )
+	{
+		local spot = destination;
+		if ( sent > 0 )
+		{
+			// 2*pi written out, matching the codebase's own degrees-to-radians
+			// literal in FindHazardEscapePoint - no math constant is assumed.
+			local angle = ( sent * 6.2831853 ) / cf_soldier_spawner.go_order_ring_slots;
+			local offset = Vector( destination.x + cos( angle ) * cf_soldier_spawner.go_order_ring_spacing,
+				destination.y + sin( angle ) * cf_soldier_spawner.go_order_ring_spacing,
+				destination.z );
+			// GroundSpawnPoint lifts by its own headroom before tracing down,
+			// so the offset point is handed over flat.
+			local grounded = cf_soldier_spawner.GroundSpawnPoint( offset, 128 );
+			if ( grounded != null )
+				spot = grounded;
+		}
+
+		if ( cf_soldier_spawner.SendSoldierToPoint( soldier, owner, spot, sent == 0 ) )
+			sent++;
+	}
+	return sent;
 }

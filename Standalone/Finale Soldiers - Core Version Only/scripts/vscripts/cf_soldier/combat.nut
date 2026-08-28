@@ -28,7 +28,31 @@ cf_soldier_spawner.IsValidEnemyTarget <- function( target )
 		return NetProps.GetPropInt( target, "m_iTeamNum" ) == 3 && !target.IsDead() && !target.IsDying();
 	}
 
-	if ( classname == "infected" || classname == "witch" )
+	if ( classname == "witch" )
+	{
+		// See shoot_witches in cf_soldier_spawner.nut. A Witch is left alone
+		// entirely by default: she is a fight this addon's soldiers were never
+		// meant to start, and a soldier that opens up on one takes her off the
+		// player who startled her - a live-reported regression on this branch
+		// against v1.8.4. Set shoot_witches = true to restore the old
+		// behaviour, which is also the test that rules soldier aggro in or out.
+		if ( !cf_soldier_spawner.shoot_witches )
+		{
+			if ( cf_soldier_spawner.debug_enabled
+				&& Time() - cf_soldier_spawner.witch_skip_log_time >= cf_soldier_spawner.witch_skip_log_interval )
+			{
+				cf_soldier_spawner.witch_skip_log_time = Time();
+				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][WITCH] a Witch was offered as a target and passed over"
+					+ " (shoot_witches is OFF) - entindex=" + target.GetEntityIndex()
+					+ " health=" + target.GetHealth() + "." );
+			}
+			return false;
+		}
+
+		return target.GetHealth() > 0;
+	}
+
+	if ( classname == "infected" )
 		return target.GetHealth() > 0;
 
 	return false;
@@ -647,6 +671,348 @@ cf_soldier_spawner.HandleHazardBehavior <- function( soldier, scope, threat, now
 	return false;
 }
 
+//-----------------------------------------------------
+// Fighting while moving under an order
+//-----------------------------------------------------
+// LIVE-REPORTED 2026-08-27: both moving-combat implementations failed in the
+// exact place they were meant to help. Ordered soldiers issued BOT_CMD_ATTACK,
+// stopped, and still failed to fire when crowded; withdrawing reinforcements
+// kept BOT_CMD_MOVE but almost never passed the native-aim gate, so they only
+// shoved.
+//
+// One path now owns both cases. BOT_CMD_MOVE remains active, no BOT_CMD_ATTACK
+// is issued, and the script steers the eyes smoothly toward one latched visible
+// target before pressing the real IN_ATTACK button. The old aim bug combined
+// script steering WITH a native BOT_CMD_ATTACK on the same target; this path
+// deliberately has only one combat aim authority. Real weapon cadence, ammo,
+// reloads and muzzle effects are still engine-owned.
+
+// Nearest infected within `radius` that this soldier can actually shoot at, or
+// the nearest one whose lane is blocked by another body - a wall of commons is
+// a target, not a reason to stop (same rule the rescue branch settled on).
+cf_soldier_spawner.FindMarchThreat <- function( soldier, radius )
+{
+	local origin = soldier.GetOrigin();
+	local radiusSqr = radius * radius;
+	local candidates = [];
+
+	for ( local infected; infected = Entities.FindByClassnameWithin( infected, "infected", origin, radius ); )
+	{
+		if ( !cf_soldier_spawner.IsValidEnemyTarget( infected ) )
+			continue;
+		cf_soldier_spawner.AddNearestCandidate( candidates,
+			infected, ( infected.GetOrigin() - origin ).LengthSqr(), 8 );
+	}
+
+	// Special infected and the Tank are players, not "infected" entities, so
+	// the classname sweep above never sees them.
+	for ( local special; special = Entities.FindByClassname( special, "player" ); )
+	{
+		if ( !cf_soldier_spawner.IsValidEnemyTarget( special ) )
+			continue;
+		local distanceSqr = ( special.GetOrigin() - origin ).LengthSqr();
+		if ( distanceSqr <= radiusSqr )
+			cf_soldier_spawner.AddNearestCandidate( candidates, special, distanceSqr, 8 );
+	}
+
+	return cf_soldier_spawner.FindFirstEngageableCandidate( soldier, candidates );
+}
+
+cf_soldier_spawner.ReleaseMarchShove <- function( soldier, scope )
+{
+	local forced = ( "cf_soldier_march_shove_forced" in scope ) && scope.cf_soldier_march_shove_forced;
+	if ( !forced )
+		return;
+
+	if ( soldier != null && soldier.IsValid() )
+	{
+		try
+		{
+			local buttons = NetProps.GetPropInt( soldier, "m_afButtonForced" );
+			NetProps.SetPropInt( soldier, "m_afButtonForced", buttons & ~cf_soldier_spawner.IN_ATTACK2 );
+		}
+		catch ( error ) {}
+	}
+	scope.cf_soldier_march_shove_forced <- false;
+}
+
+// exp3/stable: primary fire is edge-driven instead of held forever. A MOVE command
+// owns the bot's action schedule, so a permanent forced IN_ATTACK can be
+// swallowed without ever becoming a fresh weapon press. Releasing it on the
+// next combat sample gives the weapon a real up/down cadence while navigation
+// remains active. This state is separate from the short Tank-dodge fire path.
+cf_soldier_spawner.ReleaseMarchFire <- function( soldier, scope )
+{
+	local forced = ( "cf_soldier_march_fire_forced" in scope ) && scope.cf_soldier_march_fire_forced;
+	if ( forced && soldier != null && soldier.IsValid() )
+	{
+		try
+		{
+			local buttons = NetProps.GetPropInt( soldier, "m_afButtonForced" );
+			NetProps.SetPropInt( soldier, "m_afButtonForced", buttons & ~cf_soldier_spawner.IN_ATTACK );
+		}
+		catch ( error ) {}
+	}
+	scope.cf_soldier_march_fire_forced <- false;
+}
+
+// Throttled live probe for the engine boundary source tests cannot execute.
+// A clip decrease is the decisive signal that the weapon accepted a pulse.
+cf_soldier_spawner.LogMarchFireProbe <- function( soldier, scope, target, now, stage,
+	aimDot, weapon, clipAmmo, weaponReloading )
+{
+	if ( !cf_soldier_spawner.debug_enabled )
+		return;
+
+	local weaponIndex = ( weapon != null && weapon.IsValid() ) ? weapon.GetEntityIndex() : -1;
+	local lastWeaponIndex = ( "cf_soldier_march_probe_weapon" in scope )
+		? scope.cf_soldier_march_probe_weapon : -1;
+	local lastClip = ( "cf_soldier_march_probe_clip" in scope )
+		? scope.cf_soldier_march_probe_clip : -1;
+	local shotObserved = weaponIndex >= 0 && weaponIndex == lastWeaponIndex
+		&& clipAmmo >= 0 && lastClip >= 0 && clipAmmo < lastClip;
+	scope.cf_soldier_march_probe_weapon <- weaponIndex;
+	scope.cf_soldier_march_probe_clip <- clipAmmo;
+
+	local nextLog = ( "cf_soldier_march_probe_next" in scope )
+		? scope.cf_soldier_march_probe_next : 0.0;
+	if ( !shotObserved && now < nextLog )
+		return;
+	scope.cf_soldier_march_probe_next <- now + cf_soldier_spawner.move_fire_probe_interval;
+
+	local forcedButtons = -1;
+	local disabledButtons = -1;
+	local buttonMask = -1;
+	try { forcedButtons = NetProps.GetPropInt( soldier, "m_afButtonForced" ); }
+	catch ( error ) {}
+	try { disabledButtons = NetProps.GetPropInt( soldier, "m_afButtonDisabled" ); }
+	catch ( error ) {}
+	try { buttonMask = soldier.GetButtonMask(); }
+	catch ( error ) {}
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][MOVEFIRE] entIndex="
+		+ soldier.GetEntityIndex() + " stage=" + stage
+		+ " target=" + ( ( target != null && target.IsValid() ) ? target.GetClassname() : "none" )
+		+ " aimDot=" + aimDot + " weapon="
+		+ ( ( weapon != null && weapon.IsValid() ) ? weapon.GetClassname() : "none" )
+		+ " clip=" + clipAmmo + " weaponReload=" + weaponReloading
+		+ " forced=" + forcedButtons + " disabled=" + disabledButtons
+		+ " mask=" + buttonMask + " velocity=" + soldier.GetVelocity().Length().tointeger()
+		+ " shotObserved=" + shotObserved );
+}
+
+// Presses primary attack for one combat sample and releases it on the next.
+// Returns true while a valid, aligned, loaded weapon is being pulsed.
+cf_soldier_spawner.PulseMarchFire <- function( soldier, target, scope, aimPoint, now )
+{
+	local shouldFire = false;
+	local aimDot = -2.0;
+	local weapon = null;
+	local clipAmmo = -1;
+	local weaponReloading = false;
+
+	if ( soldier != null && soldier.IsValid() && cf_soldier_spawner.IsValidEnemyTarget( target )
+		&& aimPoint != null )
+	{
+		cf_soldier_spawner.SnapSoldierAimToPoint( soldier, aimPoint,
+			cf_soldier_spawner.move_fire_aim_step );
+
+		local direction = aimPoint - soldier.EyePosition();
+		local directionLengthSqr = direction.LengthSqr();
+		if ( directionLengthSqr > 1.0 )
+		{
+			local forward = soldier.EyeAngles().Forward();
+			aimDot = ( forward.x * direction.x + forward.y * direction.y
+				+ forward.z * direction.z ) / sqrt( directionLengthSqr );
+			if ( aimDot >= cf_soldier_spawner.tank_move_fire_min_dot )
+			{
+				weapon = soldier.GetActiveWeapon();
+				if ( weapon != null && weapon.IsValid() )
+				{
+					try { clipAmmo = NetProps.GetPropInt( weapon, "m_iClip1" ); }
+					catch ( error ) { clipAmmo = -1; }
+					weaponReloading = cf_soldier_spawner.IsWeaponReloading( soldier, weapon );
+					// The exp2 live trace showed the old combined reload check
+					// blocking every equipped rifle, including full magazines. Send
+					// attack whenever the clip is loaded and let the weapon itself
+					// ignore the input during a genuine reload.
+					shouldFire = clipAmmo > 0;
+				}
+			}
+		}
+	}
+
+	if ( !shouldFire )
+	{
+		cf_soldier_spawner.ReleaseMarchFire( soldier, scope );
+		cf_soldier_spawner.LogMarchFireProbe( soldier, scope, target, now, "blocked",
+			aimDot, weapon, clipAmmo, weaponReloading );
+		return false;
+	}
+
+	local alreadyForced = ( "cf_soldier_march_fire_forced" in scope )
+		&& scope.cf_soldier_march_fire_forced;
+	if ( alreadyForced )
+	{
+		cf_soldier_spawner.ReleaseMarchFire( soldier, scope );
+		cf_soldier_spawner.LogMarchFireProbe( soldier, scope, target, now, "release",
+			aimDot, weapon, clipAmmo, weaponReloading );
+		return true;
+	}
+
+	local stage = "press";
+	try
+	{
+		local buttons = NetProps.GetPropInt( soldier, "m_afButtonForced" );
+		if ( ( buttons & cf_soldier_spawner.IN_ATTACK ) != 0 )
+			stage = "external-attack";
+		else
+		{
+			NetProps.SetPropInt( soldier, "m_afButtonForced", buttons | cf_soldier_spawner.IN_ATTACK );
+			scope.cf_soldier_march_fire_forced <- true;
+		}
+	}
+	catch ( error ) { stage = "force-error"; }
+
+	cf_soldier_spawner.LogMarchFireProbe( soldier, scope, target, now, stage,
+		aimDot, weapon, clipAmmo, weaponReloading );
+	return stage == "press";
+}
+
+// Drops every input and target owned by moving combat. Does not RESET the bot:
+// callers either keep the current move or perform their own handover.
+cf_soldier_spawner.ReleaseMarchEngagement <- function( soldier, scope )
+{
+	cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
+	cf_soldier_spawner.ReleaseMarchFire( soldier, scope );
+	cf_soldier_spawner.ReleaseMarchShove( soldier, scope );
+	scope.cf_soldier_march_target <- null;
+	scope.cf_soldier_march_until <- 0.0;
+	scope.cf_soldier_march_started <- 0.0;
+	scope.cf_soldier_march_resume_until <- 0.0;
+}
+
+cf_soldier_spawner.ShouldPulseMarchShove <- function( soldier, scope, target, now )
+{
+	if ( target == null || !target.IsValid() )
+		return false;
+	local nextShove = ( "cf_soldier_march_next_shove" in scope )
+		? scope.cf_soldier_march_next_shove : 0.0;
+	if ( now < nextShove )
+		return false;
+	local shoveSqr = cf_soldier_spawner.move_combat_shove_range
+		* cf_soldier_spawner.move_combat_shove_range;
+	return ( target.GetOrigin() - soldier.GetOrigin() ).LengthSqr() <= shoveSqr;
+}
+
+cf_soldier_spawner.PulseMarchShove <- function( soldier, scope, target, now )
+{
+	// A shove lasts one guard-think tick. Release first even when no new shove
+	// follows, so a forced input cannot latch across arrival or target loss.
+	cf_soldier_spawner.ReleaseMarchShove( soldier, scope );
+
+	if ( target == null || !target.IsValid() )
+		return;
+	local nextShove = ( "cf_soldier_march_next_shove" in scope )
+		? scope.cf_soldier_march_next_shove : 0.0;
+	if ( now < nextShove )
+		return;
+	local shoveSqr = cf_soldier_spawner.move_combat_shove_range
+		* cf_soldier_spawner.move_combat_shove_range;
+	if ( ( target.GetOrigin() - soldier.GetOrigin() ).LengthSqr() > shoveSqr )
+		return;
+
+	try
+	{
+		local buttons = NetProps.GetPropInt( soldier, "m_afButtonForced" );
+		NetProps.SetPropInt( soldier, "m_afButtonForced", buttons | cf_soldier_spawner.IN_ATTACK2 );
+		scope.cf_soldier_march_shove_forced <- true;
+		scope.cf_soldier_march_next_shove <- now + cf_soldier_spawner.move_combat_shove_interval;
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][MOVEFIRE] entIndex="
+			+ soldier.GetEntityIndex() + " stage=shove target=" + target.GetClassname()
+			+ " velocity=" + soldier.GetVelocity().Length().tointeger() );
+	}
+	catch ( error ) { scope.cf_soldier_march_shove_forced <- false; }
+}
+
+// Keeps walking while aiming, firing and shoving. Returns true when a live,
+// engageable threat is being handled; movement.nut uses that only to keep the
+// stall watchdog from treating crowd-clearing as a navigation failure.
+cf_soldier_spawner.UpdateMarchEngagement <- function( soldier, scope, now )
+{
+	local leavingHelp = ( "cf_soldier_help_leaving" in scope ) && scope.cf_soldier_help_leaving;
+	local enabled = leavingHelp
+		? cf_soldier_spawner.help_fight_while_leaving
+		: cf_soldier_spawner.order_engage_enabled;
+	if ( !enabled )
+	{
+		cf_soldier_spawner.ReleaseMarchEngagement( soldier, scope );
+		return false;
+	}
+
+	local radius = leavingHelp
+		? cf_soldier_spawner.help_leave_engage_radius
+		: cf_soldier_spawner.order_engage_radius;
+
+	local latched = ( "cf_soldier_march_target" in scope ) ? scope.cf_soldier_march_target : null;
+	local until = ( "cf_soldier_march_until" in scope ) ? scope.cf_soldier_march_until : 0.0;
+	local found = null;
+
+	if ( latched != null )
+	{
+		if ( cf_soldier_spawner.IsValidEnemyTarget( latched ) )
+		{
+			local solution = cf_soldier_spawner.GetAimSolution( soldier, latched );
+			if ( solution.point != null || solution.blocker != null )
+			{
+				scope.cf_soldier_march_until <- now + cf_soldier_spawner.order_engage_grace;
+				found = { entity = latched, solution = solution };
+			}
+			else if ( now < until )
+			{
+				// Keep the target latch through a flicker, but never fire without a
+				// current visible point.
+				cf_soldier_spawner.ReleaseMarchFire( soldier, scope );
+				cf_soldier_spawner.ReleaseMarchShove( soldier, scope );
+				return true;
+			}
+		}
+
+		if ( found == null )
+			cf_soldier_spawner.ReleaseMarchEngagement( soldier, scope );
+	}
+
+	if ( found == null )
+		found = cf_soldier_spawner.FindMarchThreat( soldier, radius );
+	if ( found == null )
+	{
+		cf_soldier_spawner.ReleaseMarchEngagement( soldier, scope );
+		return false;
+	}
+
+	scope.cf_soldier_march_target <- found.entity;
+	scope.cf_soldier_march_until <- now + cf_soldier_spawner.order_engage_grace;
+
+	// If a common infected blocks the selected enemy, shoot and shove the body
+	// actually in the lane. That is the useful target while crowded.
+	local fireTarget = ( found.solution.point != null ) ? found.entity : found.solution.blocker;
+	local firePoint = ( found.solution.point != null ) ? found.solution.point : found.solution.blockerPoint;
+	// Never assert primary and secondary attack in the same processing window.
+	// Source weapon handling gives secondary attack priority, which made exp1's
+	// close-range crowd case repeatedly shove before primary fire could run.
+	if ( cf_soldier_spawner.ShouldPulseMarchShove( soldier, scope, fireTarget, now ) )
+	{
+		cf_soldier_spawner.ReleaseMarchFire( soldier, scope );
+		cf_soldier_spawner.PulseMarchShove( soldier, scope, fireTarget, now );
+	}
+	else
+	{
+		cf_soldier_spawner.ReleaseMarchShove( soldier, scope );
+		cf_soldier_spawner.PulseMarchFire( soldier, fireTarget, scope, firePoint, now );
+	}
+	return true;
+}
+
 cf_soldier_spawner.AddNearestCandidate <- function( candidates, target, distanceSqr, limit = 16 )
 {
 	local entry = { entity = target, distance = distanceSqr };
@@ -777,19 +1143,16 @@ cf_soldier_spawner.AcquireRescueTarget <- function( observer, scope, now )
 		targetPoint = found.solution.targetPoint };
 }
 
-// AimSoldierAtTarget lived here until v1.6.5. It was the combat-aim entry
-// point - snap this soldier's eyes at an enemy every tick - and its only
-// remaining caller was the pinned-survivor rescue branch, where it was half
-// the cause of the reported left/right sweeping: script aim and native bot aim
-// pulling the same head in two directions while a BOT_CMD_ATTACK was also in
-// effect. Deleted rather than left unused, because "aim the soldier at an
-// enemy from script" is now a mistake by construction: whenever a soldier is
-// commanded onto a target, native AI owns the eyes. SnapSoldierAimToPoint
-// below is the surviving, non-combat half and is unchanged.
+// AimSoldierAtTarget lived here until v1.6.5. Its pinned-rescue caller combined
+// per-tick script steering with BOT_CMD_ATTACK, so script and native combat aim
+// pulled one head in two directions. It remains deleted. v2.0.3-exp2 reuses the
+// low-level point helper only while BOT_CMD_MOVE is active and deliberately
+// issues no attack command, leaving one combat aim authority in that isolated
+// moving state. Stationary combat and Tank dodges still leave the eyes native.
 
 // Turns the soldier's eyes toward a world point by at most maxStep degrees on
-// each axis this tick. Used by the errand layer to face a
-// survivor_death_model, which is not an enemy at all.
+// each axis this tick. Used by the errand layer to face a death model and by
+// the experimental moving-combat path, where no BOT_CMD_ATTACK competes.
 cf_soldier_spawner.SnapSoldierAimToPoint <- function( soldier, aimPoint, maxStep )
 {
 	if ( soldier == null || !soldier.IsValid() || aimPoint == null )
@@ -816,16 +1179,12 @@ cf_soldier_spawner.SnapSoldierAimToPoint <- function( soldier, aimPoint, maxStep
 
 cf_soldier_spawner.IsWeaponReloading <- function( soldier, weapon )
 {
+	// m_bInReload belongs to the active weapon. Reading the same property from
+	// the soldier produced a persistent true value in the exp2 live trace and
+	// incorrectly treated full magazines as reloading.
 	try
 	{
 		if ( NetProps.GetPropInt( weapon, "m_bInReload" ) != 0 )
-			return true;
-	}
-	catch ( error ) {}
-
-	try
-	{
-		if ( NetProps.GetPropInt( soldier, "m_bInReload" ) != 0 )
 			return true;
 	}
 	catch ( error ) {}

@@ -1036,13 +1036,32 @@ cf_soldier_spawner.PrepareAdminStyleExtraBotSpawn <- function()
 						if ( !IsPlayerABot( player ) )
 						{
 							// A human Bill that has already died was deliberately
-							// returned to character 0 by the defib identity fix.
-							// Never claim the dead entity back onto character 4 before
-							// its body can be defibrillated.
+							// returned to character 0 by the defib identity fix, so a
+							// permanent vacate is wrong here - it would park the dead
+							// player's identity on character 4 and leave the death model
+							// unmatchable for a native defib.
+							//
+							// v1.8.9: this branch used to `continue`, which meant a dead
+							// human Bill blocked EVERY soldier spawn for the rest of the
+							// map - nobody else holds character 0, so the loop ran out and
+							// admin_spawn_safe stayed false (live log 2026-08-25,
+							// nanningcity m4: the player died, arrived on the next map
+							// spectating with no body at all, and every spawn answered
+							// "slot 4 is busy" forever). Borrow the slot the same TRANSIENT
+							// way the character-0 bot case below does instead: claim 4,
+							// fire the spawn, restore character 0 a fraction of a second
+							// later, then re-run the death normalization so a pending body
+							// stays aligned.
 							if ( player.IsDead() || player.IsDying() )
 							{
-								cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] PrepareAdminStyleExtraBotSpawn: leaving dead human character-0 holder untouched while its defib body is pending." );
-								continue;
+								local deadUserid = player.GetPlayerUserId();
+								cf_soldier_spawner.TrackTemporarySurvivorCharacter( player, 4 );
+								cf_soldier_spawner.character4_expected_holder = null;
+								botTransientBorrow = true;
+								cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFIBDEBUG] PrepareAdminStyleExtraBotSpawn: dead human character-0 holder userid="
+									+ deadUserid + " lent character 4 transiently - character 0 and any pending defib body are restored right after the spawn." );
+								EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.NormalizeHumanBillDeath(" + deadUserid + ", 0)", 0.30 );
+								break;
 							}
 							NetProps.SetPropInt( player, "m_survivorCharacter", 4 );
 							humanVacated = true;

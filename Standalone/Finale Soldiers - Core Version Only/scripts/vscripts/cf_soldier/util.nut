@@ -235,6 +235,80 @@ cf_soldier_spawner.GetInfectedSlotReserve <- function()
 	return zombies + 1;
 }
 
+// Makes one soldier die outright instead of going down, or hands it the
+// ordinary survivor rules back when `enabled` is false.
+//
+// Two things ask for this, and they are deliberately separate:
+//
+//   1. A help! reinforcement, ALWAYS, from AdoptNewReinforcements. A called-in
+//      squad is a temporary body that arrives out of sight, is never yours to
+//      keep, and is taken off the map on death anyway (RemoveDeadHelpSoldier).
+//      There is no toggle for this and there should not be one.
+//   2. Every other soldier - manual, AutoSpawn, FinaleSpawn, posted or
+//      following - only while !cfnorevive is on. Off by default, and the state
+//      is server-wide and saved. Those soldiers still leave a body that can be
+//      defibrillated, which is the whole difference: !cfnorevive removes the
+//      going-down step, not the second chance.
+//
+// The v2.0.1-exp1 build had this in SetupSoldier unconditionally, which hit
+// every soldier with no way to say otherwise. That is what the toggle replaces.
+//
+// The problem it solves: a damageable (team 2) soldier is a survivor as far as
+// the engine is concerned, so depleting its health incapacitates it. It lies
+// there bleeding out, native AI marks it as someone who needs picking up, and
+// every survivor bot on the map - ours and the game's - walks off to reach it,
+// however far away that is.
+//
+// The engine already has the behavior: a survivor whose revive count has
+// reached survivor_max_incapacitated_count dies on the next incap rather than
+// going down (the vanilla third-strike rule). Stamping that count means the
+// death is the engine's own, through the same path an infected kill takes - no
+// scripted Kill, no team write. That matters here: killing or re-teaming a live
+// team-2 body is the exact operation class behind the 2026-07-18 cleanup crash
+// (see CleanupSoldier), so an instant death has to come from the engine's own
+// rules, never from a script deleting the entity.
+//
+// Ledge hangs are untouched, deliberately: IsHangingFromLedge is a separate
+// state the revive count does not govern, and a hanging soldier already has its
+// own self-recovery.
+//
+// Deliberately does NOT set m_bIsOnThirdStrike: the death rule is driven by
+// the revive count, and the third-strike flag is what applies the black-and-
+// white presentation and the limp, neither of which belongs on a soldier that
+// is never actually going to be revived.
+cf_soldier_spawner.ApplyInstantDeathOnIncap <- function( player, enabled = true )
+{
+	if ( player == null || !player.IsValid() )
+		return;
+
+	local count = 0;
+	if ( enabled )
+	{
+		count = 2;
+		try
+		{
+			local configured = Convars.GetFloat( "survivor_max_incapacitated_count" );
+			if ( configured != null && configured > 0.0 )
+				count = configured.tointeger();
+		}
+		catch ( error )
+		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] survivor_max_incapacitated_count unreadable ("
+				+ error + ") - using the stock 2 instead." );
+		}
+	}
+
+	try
+	{
+		NetProps.SetPropInt( player, "m_currentReviveCount", count );
+	}
+	catch ( error )
+	{
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] m_currentReviveCount unwritable ("
+			+ error + ") - this soldier keeps whatever incapacitation rules it had." );
+	}
+}
+
 // The one place that decides whether another soldier fits.
 //
 //   free  = slots left before maxplayers is reached
@@ -519,6 +593,100 @@ cf_soldier_spawner.DebugGlowState <- function( owner )
 
 	cf_soldier_spawner.Print( "cfdebugglow: logged " + counted
 		+ " survivor(s) to console. Note what is drawn on screen (outline / name / health bar) alongside it." );
+}
+
+// !cfdebugwitch: dumps what every Witch on the map is actually doing, and who
+// this addon thinks is near her.
+//
+// Written for the live-reported regression on the go-command branch (2026-08-26):
+// a provoked Witch stops attacking the player who startled her, against a
+// v1.8.4 that behaves correctly. Nothing in this addon ever aims a soldier at a
+// Witch through script - the target enumerations only ever walk "infected" and
+// "player" - so if a soldier is shooting her it is native survivor-bot AI doing
+// it, which no script gate here can see. This command is how that gets settled
+// from the game rather than from another theory.
+//
+// The victim netprop names below are NOT verified for this build. Every one is
+// read through GetSafeEntityProp, which answers null rather than throwing, and
+// the line reports which name resolved - that answer is itself part of what
+// this command is for.
+cf_soldier_spawner.DebugWitchState <- function( owner )
+{
+	if ( !cf_soldier_spawner.debug_enabled )
+	{
+		cf_soldier_spawner.Print( "Debug logs are OFF. Use !cfdebug on before !cfdebugwitch." );
+		return;
+	}
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][WITCHDEBUG] shoot_witches="
+		+ ( cf_soldier_spawner.shoot_witches ? "ON" : "OFF" ) );
+
+	local victimProps = [ "m_hTarget", "m_enemy", "m_hEnemy", "m_hAttacker", "m_lookatPlayer" ];
+	local witches = 0;
+
+	for ( local witch; witch = Entities.FindByClassname( witch, "witch" ); )
+	{
+		if ( witch == null || !witch.IsValid() )
+			continue;
+
+		witches++;
+		local origin = witch.GetOrigin();
+		// GetVelocity is wrapped the same way FindChasingTank wraps it: it is
+		// not established that every NPC answers it on this build.
+		local speed = "<unreadable>";
+		try { speed = witch.GetVelocity().Length().tointeger().tostring(); }
+		catch ( error ) {}
+
+		local line = "[CF Finale Soldiers][WITCHDEBUG] witch entIndex=" + witch.GetEntityIndex()
+			+ " health=" + witch.GetHealth()
+			+ " origin=" + origin
+			+ " speed=" + speed;
+
+		foreach ( propName in victimProps )
+		{
+			local value = cf_soldier_spawner.GetSafeEntityProp( witch, propName );
+			if ( value == null )
+				continue;
+
+			line += " " + propName + "=";
+			if ( !value.IsValid() )
+			{
+				line += "<invalid>";
+				continue;
+			}
+
+			line += value.GetEntityIndex() + "(" + value.GetClassname();
+			if ( value.GetClassname() == "player" )
+				line += ( cf_soldier_spawner.IsSpawnedSoldier( value ) ? ",soldier" : ",survivor" )
+					+ ( IsPlayerABot( value ) ? ",bot" : ",human" );
+			line += ")";
+		}
+
+		cf_soldier_spawner.DebugLog( line );
+
+		for ( local player; player = Entities.FindByClassname( player, "player" ); )
+		{
+			if ( player == null || !player.IsValid() || !player.IsSurvivor() )
+				continue;
+
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][WITCHDEBUG]   near entIndex=" + player.GetEntityIndex()
+				+ " soldier=" + ( cf_soldier_spawner.IsSpawnedSoldier( player ) ? "yes" : "no" )
+				+ " bot=" + ( IsPlayerABot( player ) ? "yes" : "no" )
+				+ " team=" + NetProps.GetPropInt( player, "m_iTeamNum" )
+				+ " character=" + NetProps.GetPropInt( player, "m_survivorCharacter" )
+				+ " distance=" + ( player.GetOrigin() - origin ).Length().tointeger()
+				+ " dead=" + ( player.IsDead() ? "yes" : "no" ) );
+		}
+	}
+
+	if ( witches == 0 )
+	{
+		cf_soldier_spawner.Print( "cfdebugwitch: no Witch on the map right now. Startle one, then run it again." );
+		return;
+	}
+
+	cf_soldier_spawner.Print( "cfdebugwitch: logged " + witches
+		+ " Witch(es) to console. Run it again while she is charging, so the two samples can be compared." );
 }
 
 cf_soldier_spawner.GetSafeEntityProp <- function( entity, propName )

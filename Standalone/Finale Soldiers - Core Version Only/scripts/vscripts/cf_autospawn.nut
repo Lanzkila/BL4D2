@@ -141,7 +141,7 @@ if ( !( "cf_autospawn" in getroottable() ) )
 
 	// Shared between the load-time "Loaded" announce and !cfhelp, so the two
 	// can never drift out of sync with each other.
-	HELP_TEXT = "Access: local server host or configured Admin System admins only. Commands: !cfmark <rifle|sniper|mg|shotgun>, !cfmarkfinale <rifle|sniper|mg|shotgun>, !cfmarklist, !cfmarkremove, !cfmarkclear, !cfmarkvehicle, !cfmarkvehicleclear, !cfautospawn, !cfautospawn off/on, !cffinalespawn, !cffinalespawn off/on, !cfshowmarks, !cfshowmarks off/on, !cfdelete, !cfammo, !cfmortal, !cfslots, !cfslots <number|auto>, !cfreserve, !cfreserve <number|auto>, !cfdebug off/on, !cfmenu, !cfnumpad, !cfwelcome, !cfinfo, !cfhelp.",
+	HELP_TEXT = "Access: local server host or configured Admin System admins only. Commands: !cfmark <rifle|sniper|mg|shotgun>, !cfmarkfinale <rifle|sniper|mg|shotgun>, !cfmarklist, !cfmarkremove, !cfmarkclear, !cfmarkvehicle, !cfmarkvehicleclear, !cfautospawn, !cfautospawn off/on, !cffinalespawn, !cffinalespawn off/on, !cfshowmarks, !cfshowmarks off/on, !cfdelete, !cfammo, !cfmortal, !cfnorevive, !cfslots, !cfslots <number|auto>, !cfreserve, !cfreserve <number|auto>, !cfdebug off/on, !cfmenu, !cfnumpad, !cfwelcome, !cfinfo, !cfhelp.",
 
 	// Out-of-the-box FinaleSpawn points, one entry per known map, in the same
 	// plain-text line format as the live .txt ("type x y z px py pz finale").
@@ -754,7 +754,8 @@ if ( !( "cf_autospawn" in getroottable() ) )
 			+ ( autospawnOn ? "ON" : "OFF" ) + " (" + autoCount + " point(s)), FinaleSpawn "
 			+ ( finalespawnOn ? "ON" : "OFF" ) + " (" + finaleCount + " point(s)), vehicle anchor "
 			+ vehicleAnchorText + ", Mortal "
-			+ ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + ", Unlimited ammo "
+			+ ( cf_soldier_spawner.mortal_mode ? "ON" : "OFF" ) + ", No-revive "
+			+ ( cf_soldier_spawner.no_revive_mode ? "ON" : "OFF" ) + ", Unlimited ammo "
 			+ ( cf_soldier_spawner.ammo_mode == "unlimited" ? "ON" : "OFF" ) + "." );
 	},
 

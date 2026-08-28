@@ -367,6 +367,28 @@ cf_soldier_spawner.events <-
 			return;
 		}
 
+		// "<name> go" carries no !cf prefix at all - you address a soldier by
+		// the name on its own nameplate - so it is matched against the live
+		// roster instead of the exact-string switch below. IsSoldierGoChatCommand
+		// only answers true when the words before "go" really do name a soldier
+		// that exists right now, so ordinary chat ending in "go" falls through.
+		if ( cf_soldier_spawner.IsSoldierGoChatCommand( text ) )
+		{
+			if ( cf_soldier_spawner.HasCommandAccess( owner ) )
+				cf_soldier_spawner.HandleSoldierGoCommand( owner, text );
+			return;
+		}
+
+		// "all defend" / "all defend 500" - matched on the live roster for the
+		// same reason "<name> go" is, and carrying its radius as an argument
+		// the exact-string switch could not spell either way.
+		if ( cf_soldier_spawner.IsSoldierDefendChatCommand( text ) )
+		{
+			if ( cf_soldier_spawner.HasCommandAccess( owner ) )
+				cf_soldier_spawner.HandleSoldierDefendCommand( owner, text );
+			return;
+		}
+
 		if ( !cf_soldier_spawner.IsSpawnerChatCommand( text ) )
 			return;
 		if ( !cf_soldier_spawner.HasCommandAccess( owner ) )
@@ -437,9 +459,24 @@ cf_soldier_spawner.events <-
 		case "/cfdebugglow":
 			cf_soldier_spawner.DebugGlowState( owner );
 			break;
+		case "!cfdebugwitch":
+		case "/cfdebugwitch":
+			cf_soldier_spawner.DebugWitchState( owner );
+			break;
 		case "!cffollowstop":
 		case "/cffollowstop":
 			cf_soldier_spawner.HandleFollowStopCommand( owner );
+			break;
+		case "!cforderall":
+		case "/cforderall":
+			cf_soldier_spawner.ToggleOrderAllMode();
+			break;
+		case "!cfnorevive":
+		case "/cfnorevive":
+			cf_soldier_spawner.ToggleNoReviveMode();
+			break;
+		case "help!":
+			cf_soldier_spawner.HandleHelpCommand( owner );
 			break;
 		}
 	},

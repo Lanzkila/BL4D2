@@ -1588,6 +1588,12 @@ cf_soldier_spawner.RestoreDefibrillatedSoldier <- function( userid, attempt = 0,
 	player.SetContext( "cfsoldier", "1", -1 );
 	player.SetModel( config.model );
 	player.__KeyValueFromString( "targetname", "cf_spawned_" + soldierType + "_defib_" + userid );
+	// Native ReviveByDefib clears a survivor's revive count - a defibrillated
+	// survivor comes back fresh, not black and white - so a soldier brought back
+	// under !cfnorevive has to be re-stamped or it quietly regains the ability
+	// to go down. See ApplyInstantDeathOnIncap.
+	if ( cf_soldier_spawner.no_revive_mode )
+		cf_soldier_spawner.ApplyInstantDeathOnIncap( player );
 
 	if ( player.ValidateScriptScope() )
 	{

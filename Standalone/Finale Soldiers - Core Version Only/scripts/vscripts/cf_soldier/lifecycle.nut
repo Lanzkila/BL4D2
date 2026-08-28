@@ -487,6 +487,13 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 	local initialTeam = isMortal ? 2 : 4;
 	NetProps.SetPropInt( player, "m_iTeamNum", initialTeam );
 	NetProps.SetPropInt( player, "m_iInitialTeamNum", initialTeam );
+	// !cfnorevive, read live rather than cached on the scope: unlike mortal
+	// mode this toggle also reaches soldiers already standing (see
+	// ApplyNoReviveToLiveSoldiers), so there is no per-soldier state to keep in
+	// step with it. A reinforcement gets the same stamp again a moment later
+	// from AdoptNewReinforcements, which is what makes it unconditional there.
+	if ( cf_soldier_spawner.no_revive_mode )
+		cf_soldier_spawner.ApplyInstantDeathOnIncap( player );
 	if ( spawnData.origin != null )
 		player.SetOrigin( spawnData.origin );
 	if ( spawnData.angles != null )
@@ -941,6 +948,7 @@ cf_soldier_spawner.ReleaseAdoptedSoldier <- function( soldier )
 	local scope = soldier.GetScriptScope();
 	cf_soldier_spawner.StopDirectSoldierVoice( soldier, scope );
 	cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
+	cf_soldier_spawner.ReleaseMarchEngagement( soldier, scope );
 	// An adopted body stays alive forever (see this function's own comment), so
 	// a forced attack input left set by an errand would never be released by
 	// anything else - it would stand there firing for the rest of the map.
@@ -1269,6 +1277,7 @@ cf_soldier_spawner.CleanupSoldier <- function( soldier, immediateKill = false )
 		local scope = soldier.GetScriptScope();
 		cf_soldier_spawner.StopDirectSoldierVoice( soldier, scope );
 		cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
+		cf_soldier_spawner.ReleaseMarchEngagement( soldier, scope );
 		cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
 		if ( ( "cf_soldier_mortal" in scope ) && scope["cf_soldier_mortal"] )
 			scope["cf_soldier_mortal"] = false;
@@ -1982,6 +1991,11 @@ cf_soldier_spawner.RefreshCarryoverRecord <- function()
 
 		local scope = soldier.GetScriptScope();
 		if ( !( "cf_soldier_following" in scope ) || !scope.cf_soldier_following )
+			continue;
+		// A help! reinforcement follows the caller for its window, but it must
+		// never travel to the next chapter - it is a squad that was never on
+		// the roster and it is removed at the end of its own timer.
+		if ( ( "cf_soldier_help_temp" in scope ) && scope.cf_soldier_help_temp )
 			continue;
 
 		local soldierType = ( "cf_soldier_type" in scope ) ? scope["cf_soldier_type"] : "rifle";

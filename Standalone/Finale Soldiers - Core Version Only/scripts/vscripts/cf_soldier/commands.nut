@@ -234,6 +234,8 @@ cf_soldier_spawner.IsSpawnerChatCommand <- function( text )
 	case "/cfreclaim":
 	case "!cfmortal":
 	case "/cfmortal":
+	case "!cfnorevive":
+	case "/cfnorevive":
 	case "!cfdebug":
 	case "/cfdebug":
 	case "!cfdebug on":
@@ -250,8 +252,16 @@ cf_soldier_spawner.IsSpawnerChatCommand <- function( text )
 	case "/cfdebugnearby":
 	case "!cfdebugglow":
 	case "/cfdebugglow":
+	case "!cfdebugwitch":
+	case "/cfdebugwitch":
 	case "!cffollowstop":
 	case "/cffollowstop":
+	case "!cforderall":
+	case "/cforderall":
+	// The distress call carries no !cf prefix on purpose: it is meant to be
+	// typed the way a person shouts for help, and "help!" is not a word
+	// ordinary chat ends up saying by accident the way "go" is.
+	case "help!":
 		return true;
 	}
 
@@ -482,7 +492,8 @@ cf_soldier_spawner.ParseSettingsCount <- function( value )
 // load, not only after the first real toggle.
 cf_soldier_spawner.LoadSettings <- function()
 {
-	local result = { mortal = false, ammo = "unlimited", debug = false,
+	local result = { mortal = false, ammo = "unlimited", debug = false, order_all = false,
+		no_revive = false, help_duration = null, help_cooldown = null,
 		slot_ceiling = null, slot_ceiling_source = "learned", slot_reserve = null };
 	local contents = FileToString( cf_soldier_spawner.SettingsPath() );
 	if ( contents == null )
@@ -490,6 +501,8 @@ cf_soldier_spawner.LoadSettings <- function()
 		cf_soldier_spawner.mortal_mode = result.mortal;
 		cf_soldier_spawner.ammo_mode = result.ammo;
 		cf_soldier_spawner.debug_enabled = result.debug;
+		cf_soldier_spawner.order_all_soldiers = result.order_all;
+		cf_soldier_spawner.no_revive_mode = result.no_revive;
 		cf_soldier_spawner.SaveSettings();
 		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] No settings.txt found - seeded default (mortal off, unlimited ammo on) to ems/finale_soldier/settings.txt." );
 		return result;
@@ -514,6 +527,17 @@ cf_soldier_spawner.LoadSettings <- function()
 			result.ammo = ( value == "on" ) ? "unlimited" : "remove_on_empty";
 		else if ( key == "debuglogs" )
 			result.debug = ( value == "on" );
+		else if ( key == "orderall" )
+			result.order_all = ( value == "on" );
+		else if ( key == "norevive" )
+			result.no_revive = ( value == "on" );
+		// Whole seconds, digits only - ParseSettingsCount returns null for
+		// anything else and that field keeps its built-in default rather than
+		// throwing and aborting the whole settings load.
+		else if ( key == "helpduration" )
+			result.help_duration = cf_soldier_spawner.ParseSettingsCount( value );
+		else if ( key == "helpcooldown" )
+			result.help_cooldown = cf_soldier_spawner.ParseSettingsCount( value );
 		else if ( key == "slotceiling" )
 			result.slot_ceiling = cf_soldier_spawner.ParseSettingsCount( value );
 		else if ( key == "slotceilingsource" )
@@ -541,6 +565,16 @@ cf_soldier_spawner.SaveSettings <- function()
 	text += "unlimitedammo=" + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "on" : "off" ) + "\n";
 	text += "// debuglogs controls only lines explicitly tagged DEBUG; normal information remains visible\n";
 	text += "debuglogs=" + ( cf_soldier_spawner.debug_enabled ? "on" : "off" ) + "\n";
+	text += "// orderall on lets go/defend orders reach every soldier on the map, not only the ones following you\n";
+	text += "orderall=" + ( cf_soldier_spawner.order_all_soldiers ? "on" : "off" ) + "\n";
+	text += "// norevive on means a soldier that runs out of health dies on the spot instead of going down;\n";
+	text += "// its body is still left behind and can still be defibrillated. help! reinforcements ignore this\n";
+	text += "// setting and always die outright.\n";
+	text += "norevive=" + ( cf_soldier_spawner.no_revive_mode ? "on" : "off" ) + "\n";
+	text += "// helpduration is how many seconds a help! reinforcement holds its position once it arrives,\n";
+	text += "// and helpcooldown is how long a player waits between calls. Whole seconds.\n";
+	text += "helpduration=" + cf_soldier_spawner.help_duration.tointeger() + "\n";
+	text += "helpcooldown=" + cf_soldier_spawner.help_cooldown.tointeger() + "\n";
 	text += "// slotceiling is this server's maxplayers, which VScript cannot read: auto means not known yet,\n";
 	text += "// and it is filled in automatically the first time a soldier spawn fails for lack of a slot\n";
 	text += "slotceiling=" + ( cf_soldier_spawner.slot_ceiling == null ? "auto" : cf_soldier_spawner.slot_ceiling.tostring() ) + "\n";
@@ -720,6 +754,184 @@ cf_soldier_spawner.ToggleMortalMode <- function()
 	cf_soldier_spawner.SetMortalMode( !cf_soldier_spawner.mortal_mode );
 }
 
+// !cfnorevive - whether a soldier goes down or dies when its health runs out.
+// See the no_revive_mode block in cf_soldier_spawner.nut for what each state
+// means, and ApplyInstantDeathOnIncap for how the death itself is produced.
+cf_soldier_spawner.SetNoReviveMode <- function( enabled )
+{
+	cf_soldier_spawner.no_revive_mode = enabled;
+	cf_soldier_spawner.ApplyNoReviveToLiveSoldiers( enabled );
+	cf_soldier_spawner.SaveSettings();
+	if ( enabled )
+		cf_soldier_spawner.Print( "No-revive soldiers: ON. A soldier that runs out of health dies on the spot instead of going down - its body can still be defibrillated, and nobody leaves their post to pick it up." );
+	else
+		cf_soldier_spawner.Print( "No-revive soldiers: OFF. Soldiers go down and can be picked up again." );
+}
+
+cf_soldier_spawner.ToggleNoReviveMode <- function()
+{
+	cf_soldier_spawner.SetNoReviveMode( !cf_soldier_spawner.no_revive_mode );
+}
+
+// Applies the toggle to soldiers ALREADY standing, in both directions.
+//
+// Unlike ApplyMortalModeToLiveSoldiers this needs no deferral for an
+// incapacitated soldier and takes no risk on one: it writes a single netprop
+// and never re-teams anything, so there is no state a soldier can be in where
+// the write is unsafe. A soldier already on the floor when the toggle is turned
+// on simply stays there - the revive count is read when a soldier goes down,
+// not while it is down - and it will die outright the next time instead.
+//
+// help! reinforcements are skipped in BOTH directions. They are always
+// no-revive regardless of this setting, so turning it off must not quietly
+// hand a called-in squad the ability to be picked up.
+cf_soldier_spawner.ApplyNoReviveToLiveSoldiers <- function( enabled )
+{
+	local appliedCount = 0;
+	local skippedHelpCount = 0;
+
+	foreach ( soldier in cf_soldier_spawner.spawned )
+	{
+		if ( soldier == null || !soldier.IsValid() || !soldier.ValidateScriptScope() )
+			continue;
+
+		local scope = soldier.GetScriptScope();
+		if ( !( "cf_soldier_bot" in scope ) )
+			continue;
+
+		if ( ( "cf_soldier_help_temp" in scope ) && scope["cf_soldier_help_temp"] )
+		{
+			skippedHelpCount++;
+			continue;
+		}
+
+		cf_soldier_spawner.ApplyInstantDeathOnIncap( soldier, enabled );
+		appliedCount++;
+	}
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] ApplyNoReviveToLiveSoldiers( " + enabled
+		+ " ): applied to " + appliedCount + ", skipped " + skippedHelpCount + " reinforcement(s), which are always no-revive." );
+}
+
+// !cforderall - how far an order reaches. See the order_all_soldiers block in
+// cf_soldier_spawner.nut for what each state means and why the ON state is
+// deliberately map-wide.
+cf_soldier_spawner.SetOrderAllMode <- function( enabled )
+{
+	cf_soldier_spawner.order_all_soldiers = enabled;
+	cf_soldier_spawner.SaveSettings();
+	if ( enabled )
+		cf_soldier_spawner.Print( "Order all soldiers: ON. go/defend orders now reach every soldier on the map, not only the ones following you." );
+	else
+		cf_soldier_spawner.Print( "Order all soldiers: OFF. go/defend orders reach only the soldiers following you; soldiers holding a post stay where they are." );
+}
+
+cf_soldier_spawner.ToggleOrderAllMode <- function()
+{
+	cf_soldier_spawner.SetOrderAllMode( !cf_soldier_spawner.order_all_soldiers );
+}
+
+//-----------------------------------------------------
+// Who an order may reach
+//-----------------------------------------------------
+
+// One rule for every order form, so "<name> go", "<name> defend", "all go" and
+// "all defend" can never disagree about who they are allowed to move.
+//
+// The source allow-list is the same "manual"/"auto" gate FindFollowTarget and
+// the name lookup already apply, and it is checked FIRST so !cforderall can
+// never reach a FinaleSpawn soldier - one that walks away from the rescue
+// vehicle can leave the "everyone aboard" check unsatisfiable and hang the end
+// of the map, and that is true however much authority the caller has.
+//
+// Incapacitated and ledge-hanging soldiers are refused as well. A move order
+// against a crawling body is not carried out, and counting one would report an
+// order that never happened - the errand system already gates on exactly this
+// pair for the same reason.
+// Everything about a soldier that decides whether it can take ANY order at
+// all, before the question of who is allowed to give it. Split out because the
+// distress call (cf_soldier/help.nut) applies its own ownership rule on top of
+// exactly this state test, and the two must never drift apart.
+cf_soldier_spawner.IsSoldierOrderReady <- function( soldier )
+{
+	if ( soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier )
+		|| !soldier.ValidateScriptScope() )
+		return false;
+	if ( soldier.IsDead() || soldier.IsDying() || soldier.IsIncapacitated()
+		|| soldier.IsHangingFromLedge() )
+		return false;
+
+	// A help! reinforcement takes no orders at all. It has one job for one
+	// minute and then it leaves, and an order given to it would be carried out
+	// by a soldier that is about to be removed from under the caller.
+	local scope = soldier.GetScriptScope();
+	if ( ( "cf_soldier_help_temp" in scope ) && scope.cf_soldier_help_temp )
+		return false;
+
+	local soldierSource = cf_soldier_spawner.GetSoldierSource( soldier );
+	return soldierSource == "manual" || soldierSource == "auto";
+}
+
+cf_soldier_spawner.IsSoldierCommandable <- function( soldier, owner )
+{
+	if ( !cf_soldier_spawner.IsSoldierOrderReady( soldier ) )
+		return false;
+
+	if ( cf_soldier_spawner.order_all_soldiers )
+		return true;
+
+	if ( owner == null || !owner.IsValid() )
+		return false;
+
+	local scope = soldier.GetScriptScope();
+	if ( !( "cf_soldier_following" in scope ) || !scope.cf_soldier_following )
+		return false;
+
+	return ( "cf_soldier_follow_owner" in scope )
+		&& scope.cf_soldier_follow_owner == owner.GetPlayerUserId();
+}
+
+// Everyone an "all" order may move: the caller's own followers by default, or
+// every soldier on the map once !cforderall is on.
+cf_soldier_spawner.CollectOrderableSoldiers <- function( owner )
+{
+	local squad = [];
+	if ( owner == null || !owner.IsValid() )
+		return squad;
+
+	foreach ( soldier in cf_soldier_spawner.spawned )
+	{
+		if ( cf_soldier_spawner.IsSoldierCommandable( soldier, owner ) )
+			squad.append( soldier );
+	}
+
+	return squad;
+}
+
+// Why an "all" order found nobody - the two states have different answers, and
+// "no soldiers are following you" is actively misleading once !cforderall is on.
+cf_soldier_spawner.DescribeEmptyOrderSquad <- function()
+{
+	if ( cf_soldier_spawner.order_all_soldiers )
+		return "There are no soldiers out there to command.";
+
+	return "No soldiers are following you. Use !cforderall to command soldiers holding a post as well.";
+}
+
+// Why a soldier that was named by name cannot take the order. Only ever called
+// for a soldier the caller successfully named, so it always ends in the one
+// thing they can do about it.
+cf_soldier_spawner.DescribeUncommandableSoldier <- function( soldier, displayName )
+{
+	if ( soldier.IsIncapacitated() || soldier.IsHangingFromLedge() )
+		return displayName + " is down and cannot take an order right now.";
+
+	if ( !cf_soldier_spawner.order_all_soldiers )
+		return displayName + " is holding a post, not following you. Use !cforderall to command soldiers holding a post as well.";
+
+	return displayName + " can't take that order right now.";
+}
+
 // !cffollowstop - releases every soldier following the caller at once. The
 // escape hatch for a follower that ended up somewhere awkward to re-aim at,
 // since the only other way to stop one is to look right at it and press E.
@@ -793,6 +1005,17 @@ cf_soldier_spawner.FindFollowTarget <- function( reviver )
 		if ( soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier )
 			|| soldier.IsDead() || soldier.IsDying() || soldier.IsIncapacitated() )
 			continue;
+
+		// A help! reinforcement is not yours to keep. It already follows the
+		// caller for its own window and then leaves, and letting E toggle it
+		// would either strand it holding a post it is about to be deleted from,
+		// or hand the player a soldier that vanishes a minute later.
+		if ( soldier.ValidateScriptScope() )
+		{
+			local helpScope = soldier.GetScriptScope();
+			if ( ( "cf_soldier_help_temp" in helpScope ) && helpScope.cf_soldier_help_temp )
+				continue;
+		}
 
 		// Allow-list, not a deny-list, so an unrecognised source can never
 		// become followable by accident. The three real tokens are "manual",
@@ -938,4 +1161,589 @@ cf_soldier_spawner.FollowInputThink <- function()
 	}
 
 	return 0.1;
+}
+
+//-----------------------------------------------------
+// "<name> go" order - move a soldier to the caller's crosshair
+//-----------------------------------------------------
+
+// Folds a display name down to a comparable token: lowercased, with the rank
+// abbreviation's period dropped, so "Sgt. Miller", "sgt. miller" and
+// "sgt miller" all resolve to the same soldier. split() drops the separators
+// it matches, which is exactly the period removal wanted here - the space that
+// followed it survives because it is part of the second piece.
+cf_soldier_spawner.NormalizeSoldierName <- function( value )
+{
+	if ( value == null )
+		return "";
+
+	local pieces = split( strip( value.tolower() ), "." );
+	local out = "";
+	foreach ( piece in pieces )
+		out += piece;
+	return strip( out );
+}
+
+// Every live soldier whose display name matches `name`, either in full
+// ("sgt. miller") or by surname alone ("miller") - typing the rank every time
+// is a nuisance in the middle of a fight, and the name pool has no repeated
+// surnames, so the short form is unambiguous in practice. Returns an array
+// because a duplicate name is still possible in principle (see
+// PickSoldierDisplayName's last-resort fallback), and an order aimed at two
+// soldiers at once must be refused rather than guessed at.
+//
+// Same source allow-list as FindFollowTarget, for the same reason: a
+// FinaleSpawn soldier that walks away from the rescue vehicle can leave the
+// "everyone aboard" check unsatisfiable and hang the end of the map. An
+// unrecognised source fails closed.
+// The name the game actually draws over a soldier, which is NOT always the name
+// this addon picked for it. When two soldiers end up with the same name, the
+// engine dedups the second one's DISPLAYED name with a "(1)" prefix - live
+// observed as "(1)Cpl. Nguyen" - while both entity scopes still hold the plain
+// "Cpl. Nguyen" that PickSoldierDisplayName handed out. m_szNetname is that
+// displayed string (see DescribePlayerForDebug), and the netprop read is
+// wrapped for the same reason it is there: an engine build without the prop
+// must not turn name resolution into an error.
+cf_soldier_spawner.GetSoldierNetname <- function( soldier )
+{
+	try
+	{
+		return NetProps.GetPropString( soldier, "m_szNetname" );
+	}
+	catch ( error ) {}
+
+	return null;
+}
+
+// Resolves a typed name to soldiers, in three tiers, best first:
+//
+//   1. the DISPLAYED name (m_szNetname) exactly - "(1)sgt. miller"
+//   2. the addon's own display name exactly      - "sgt. miller"
+//   3. the surname alone                         - "miller"
+//
+// Only the best non-empty tier is returned, and that ordering is what makes a
+// duplicated name addressable at all. With two "Sgt. Miller"s on the map, the
+// engine has already made their displayed names unique, so typing what is
+// actually written over one of them ("(1)Sgt. Miller") wins on tier 1 and
+// resolves to exactly that soldier - while "Sgt. Miller" resolves to the one
+// whose displayed name really is "Sgt. Miller", because it too is an exact
+// tier-1 hit and the duplicate is not.
+//
+// Without the tiers, both soldiers matched every form of the name, every order
+// was refused as ambiguous, and neither could ever be commanded - which is
+// exactly the state a rare duplicate would have left them in.
+//
+// Tier 3 stays deliberately loose (typing a rank mid-fight is a nuisance) and
+// therefore stays ambiguous for a duplicate: "miller go" with two Millers is
+// refused, and the caller is shown both displayed names to pick from.
+//
+// Returns an array because a refusal has to be able to say what it was torn
+// between; the source allow-list is the same "manual"/"auto" gate as
+// FindFollowTarget, so a FinaleSpawn soldier is never addressable.
+cf_soldier_spawner.CollectSoldierNameMatches <- function( name )
+{
+	local tiers = { netname = [], display = [], surname = [] };
+
+	local wanted = cf_soldier_spawner.NormalizeSoldierName( name );
+	if ( wanted == "" )
+		return tiers;
+
+	foreach ( soldier in cf_soldier_spawner.spawned )
+	{
+		if ( soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier )
+			|| soldier.IsDead() || soldier.IsDying() || !soldier.ValidateScriptScope() )
+			continue;
+
+		local soldierSource = cf_soldier_spawner.GetSoldierSource( soldier );
+		if ( soldierSource != "manual" && soldierSource != "auto" )
+			continue;
+
+		local netname = cf_soldier_spawner.NormalizeSoldierName(
+			cf_soldier_spawner.GetSoldierNetname( soldier ) );
+		if ( netname != "" && netname == wanted )
+		{
+			tiers.netname.append( soldier );
+			continue;
+		}
+
+		local scope = soldier.GetScriptScope();
+		if ( !( "cf_soldier_display_name" in scope ) )
+			continue;
+
+		local normalized = cf_soldier_spawner.NormalizeSoldierName( scope["cf_soldier_display_name"] );
+		if ( normalized == "" )
+			continue;
+
+		if ( normalized == wanted )
+		{
+			tiers.display.append( soldier );
+			continue;
+		}
+
+		local bits = split( normalized, " " );
+		if ( bits.len() > 1 && bits[ bits.len() - 1 ] == wanted )
+			tiers.surname.append( soldier );
+	}
+
+	return tiers;
+}
+
+// The best non-empty tier for a name as typed. Tier order is what makes an
+// engine-deduplicated name addressable: with two "Sgt. Miller"s, only the
+// original's DISPLAYED name is literally "Sgt. Miller", so it wins tier 1
+// while the duplicate (displayed "(1)Sgt. Miller") does not.
+cf_soldier_spawner.FindSoldiersByName <- function( name )
+{
+	local tiers = cf_soldier_spawner.CollectSoldierNameMatches( name );
+	if ( tiers.netname.len() > 0 )
+		return tiers.netname;
+	if ( tiers.display.len() > 0 )
+		return tiers.display;
+	return tiers.surname;
+}
+
+// Every soldier that carries this name at all, ignoring the engine's duplicate
+// prefix entirely - the two "Sgt. Miller"s both answer to "miller" and to
+// "sgt. miller" here, and the trailing number picks between them.
+//
+// Deliberately NOT tiered: tiering exists to break a tie by the displayed name,
+// and the number is doing that job instead. Tiering here would hide the
+// duplicate behind the original and make "sgt. miller1" resolve to nothing.
+cf_soldier_spawner.FindSoldiersByBaseName <- function( baseName )
+{
+	local tiers = cf_soldier_spawner.CollectSoldierNameMatches( baseName );
+	local matches = [];
+	foreach ( soldier in tiers.netname )
+		matches.append( soldier );
+	foreach ( soldier in tiers.display )
+		matches.append( soldier );
+	foreach ( soldier in tiers.surname )
+		matches.append( soldier );
+	return matches;
+}
+
+// What to call a soldier when talking to the player about it: the name the
+// game draws over it, so a "(1)" duplicate prefix is visible in the answer and
+// the caller can retype it exactly. Falls back to the addon's own name.
+cf_soldier_spawner.DescribeSoldierName <- function( soldier )
+{
+	local netname = cf_soldier_spawner.GetSoldierNetname( soldier );
+	if ( netname != null && netname != "" )
+		return netname;
+
+	if ( soldier != null && soldier.IsValid() && soldier.ValidateScriptScope() )
+	{
+		local scope = soldier.GetScriptScope();
+		if ( "cf_soldier_display_name" in scope )
+			return scope["cf_soldier_display_name"];
+	}
+
+	return "Soldier";
+}
+
+// Splits "sgt. miller go" into its target token ("sgt. miller"), or null when
+// the line does not end in " go" at all. Recognition only - whether that token
+// names anything is IsSoldierGoChatCommand's question.
+cf_soldier_spawner.ParseGoChatCommand <- function( text )
+{
+	local trimmed = strip( text.tolower() );
+	if ( trimmed.len() < 4 )
+		return null;
+	if ( trimmed.slice( trimmed.len() - 3 ) != " go" )
+		return null;
+
+	local target = strip( trimmed.slice( 0, trimmed.len() - 3 ) );
+	if ( target == "" )
+		return null;
+
+	return target;
+}
+
+// This command has no !cf prefix - the whole point is that you address a
+// soldier by name the way you would address a person - so it cannot go in
+// IsSpawnerChatCommand's exact-string switch, and it is matched on the live
+// roster instead: a line is only ours when the words before "go" actually name
+// a soldier that exists right now (or the whole squad). Ordinary chat that
+// happens to end in "go" - "ok lets go" - names nobody and falls straight
+// through to normal chat, unhandled.
+cf_soldier_spawner.IsSoldierGoChatCommand <- function( text )
+{
+	local target = cf_soldier_spawner.ParseGoChatCommand( text );
+	if ( target == null )
+		return false;
+
+	if ( target == "all" || target == "squad" || target == "everyone" )
+		return true;
+
+	if ( cf_soldier_spawner.FindSoldiersByName( target ).len() > 0 )
+		return true;
+
+	// "miller1" names nothing by itself; it is the base name plus a duplicate
+	// number, and the line is still ours as long as the base names someone.
+	local suffix = cf_soldier_spawner.SplitDuplicateSuffix( target );
+	return suffix != null && cf_soldier_spawner.FindSoldiersByBaseName( suffix.baseName ).len() > 0;
+}
+
+// Reads the engine's duplicate number off a soldier's DISPLAYED name: 0 for an
+// ordinary name, 1 for "(1)Sgt. Miller", 2 for "(2)Sgt. Miller", and so on.
+//
+// The engine will not tolerate two identically named players, so when
+// PickSoldierDisplayName's last-resort fallback repeats a name the second
+// soldier is displayed with a "(N)" prefix. That number is the only thing
+// telling the two apart, and it is what the typed "miller1" form selects.
+//
+// Anything that is not a complete "(digits)" prefix reads as 0, so a name that
+// merely starts with a bracket can never be mistaken for a duplicate marker.
+cf_soldier_spawner.GetNetnameDuplicateIndex <- function( soldier )
+{
+	local netname = cf_soldier_spawner.GetSoldierNetname( soldier );
+	if ( netname == null || netname.len() < 3 || netname[0] != 40 ) // '('
+		return 0;
+
+	local close = -1;
+	for ( local i = 1; i < netname.len(); i++ )
+	{
+		local character = netname[i];
+		if ( character == 41 ) // ')'
+		{
+			close = i;
+			break;
+		}
+		if ( character < 48 || character > 57 ) // not a digit
+			return 0;
+	}
+
+	if ( close <= 1 )
+		return 0;
+
+	return netname.slice( 1, close ).tointeger();
+}
+
+// Splits a trailing number off a typed name: "miller1" -> base "miller",
+// index 1. Returns null when there is no trailing number, or when the token is
+// nothing but digits.
+//
+// This exists so a duplicate can be addressed WITHOUT typing the engine's
+// bracket form. "(1)Sgt. Miller go" still works, but nobody should have to
+// type punctuation the game put there; "miller1 go" means the same thing.
+cf_soldier_spawner.SplitDuplicateSuffix <- function( wanted )
+{
+	local end = wanted.len();
+	local digitStart = end;
+	while ( digitStart > 0 )
+	{
+		local character = wanted[ digitStart - 1 ];
+		if ( character < 48 || character > 57 )
+			break;
+		digitStart--;
+	}
+
+	if ( digitStart == end || digitStart == 0 )
+		return null;
+
+	local baseName = strip( wanted.slice( 0, digitStart ) );
+	if ( baseName == "" )
+		return null;
+
+	// Key is "baseName", not "base": `base` is a reserved word in Squirrel and
+	// using it - as a parameter, a local, or a table key - is a compile error
+	// that takes the whole module down with it (live: exp3 failed to include).
+	return { baseName = baseName, index = wanted.slice( digitStart ).tointeger() };
+}
+
+// How the caller is told to type each candidate when a name really is
+// ambiguous: the plain name for the original, name + number for a duplicate.
+cf_soldier_spawner.DescribeSoldierOrderToken <- function( soldier, baseName )
+{
+	local index = cf_soldier_spawner.GetNetnameDuplicateIndex( soldier );
+	return ( index > 0 ) ? ( baseName + index ) : baseName;
+}
+
+// Turns a typed name into exactly one soldier, or into the reason it could not.
+// Returns a table: { soldier = <ent> } on success, { message = "..." } otherwise.
+//
+// Order of attempts, and why:
+//
+//   1. The name as typed. Covers every ordinary case, and still accepts the
+//      engine's own "(1)sgt. miller" form for anyone who types what they see.
+//   2. If that name matched several soldiers, the one WITHOUT a duplicate
+//      number wins - "miller" means the original. Refusing here instead would
+//      make the common form useless the moment a duplicate exists.
+//   3. If the name matched nothing, a trailing number is split off and used to
+//      select among the base name's soldiers - "miller1" is the soldier the
+//      engine displays as "(1)Sgt. Miller".
+//
+// Step 1 runs before the number is ever considered, so a soldier whose real
+// name ends in a digit would still be found by its own name rather than being
+// read as "base name plus duplicate number".
+cf_soldier_spawner.ResolveSoldierForOrder <- function( name )
+{
+	local matches = cf_soldier_spawner.FindSoldiersByName( name );
+
+	if ( matches.len() == 1 )
+		return { soldier = matches[0] };
+
+	if ( matches.len() > 1 )
+	{
+		local originals = [];
+		foreach ( candidate in matches )
+		{
+			if ( cf_soldier_spawner.GetNetnameDuplicateIndex( candidate ) == 0 )
+				originals.append( candidate );
+		}
+
+		if ( originals.len() == 1 )
+			return { soldier = originals[0] };
+
+		// No un-numbered candidate (the original died, leaving only duplicates),
+		// or somehow several: name every option in the form that selects it, so
+		// the answer is something the caller can retype directly.
+		local options = "";
+		foreach ( index, candidate in matches )
+		{
+			options += ( index > 0 ? ", " : "" )
+				+ cf_soldier_spawner.DescribeSoldierOrderToken( candidate, name );
+		}
+		return { message = "More than one soldier answers to \"" + name + "\". Say " + options + "." };
+	}
+
+	local suffix = cf_soldier_spawner.SplitDuplicateSuffix( name );
+	if ( suffix == null )
+		return { message = "No soldier called \"" + name + "\" is out there." };
+
+	local baseMatches = cf_soldier_spawner.FindSoldiersByBaseName( suffix.baseName );
+	if ( baseMatches.len() == 0 )
+		return { message = "No soldier called \"" + suffix.baseName + "\" is out there." };
+
+	foreach ( candidate in baseMatches )
+	{
+		if ( cf_soldier_spawner.GetNetnameDuplicateIndex( candidate ) == suffix.index )
+			return { soldier = candidate };
+	}
+
+	if ( baseMatches.len() == 1 )
+		return { message = "There is only one \"" + suffix.baseName + "\" - just say \"" + suffix.baseName + " go\"." };
+
+	local options = "";
+	foreach ( index, candidate in baseMatches )
+	{
+		options += ( index > 0 ? ", " : "" )
+			+ cf_soldier_spawner.DescribeSoldierOrderToken( candidate, suffix.baseName );
+	}
+	return { message = "There is no \"" + name + "\". Say " + options + "." };
+}
+
+// "<name> go" / "all go": the named soldier (or every soldier following the
+// caller) stops following, walks to whatever the caller's crosshair is on, and
+// holds that spot.
+//
+// The destination is GetForwardSpawnOrigin - the same ground-traced,
+// backed-off-the-surface crosshair point a manual !cfrifle spawn uses - so an
+// ordered soldier lands somewhere it can actually stand, and a caller who is
+// dead and spectating can still direct the squad by looking.
+cf_soldier_spawner.HandleSoldierGoCommand <- function( owner, text )
+{
+	if ( owner == null || !owner.IsValid() )
+		return;
+
+	local target = cf_soldier_spawner.ParseGoChatCommand( text );
+	if ( target == null )
+		return;
+
+	local destination = cf_soldier_spawner.GetForwardSpawnOrigin( owner );
+	if ( destination == null )
+	{
+		cf_soldier_spawner.PrivatePrint( owner, "Couldn't work out where you are looking." );
+		return;
+	}
+
+	if ( target == "all" || target == "squad" || target == "everyone" )
+	{
+		local sent = cf_soldier_spawner.SendAllFollowingToPoint( owner, destination );
+		if ( sent > 0 )
+			cf_soldier_spawner.PrivatePrint( owner, sent + " soldier(s) are moving to your crosshair." );
+		else
+			cf_soldier_spawner.PrivatePrint( owner, cf_soldier_spawner.DescribeEmptyOrderSquad() );
+		return;
+	}
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GO] command: target=\"" + target
+		+ "\" destination=" + destination + " caller=" + owner.GetPlayerUserId() );
+
+	local resolved = cf_soldier_spawner.ResolveSoldierForOrder( target );
+	if ( !( "soldier" in resolved ) )
+	{
+		cf_soldier_spawner.PrivatePrint( owner, resolved.message );
+		return;
+	}
+
+	local soldier = resolved.soldier;
+	local displayName = cf_soldier_spawner.DescribeSoldierName( soldier );
+
+	// Naming a soldier resolves it wherever it is standing, so the reason it
+	// cannot be moved is explained here rather than by pretending the name
+	// matched nothing.
+	if ( !cf_soldier_spawner.IsSoldierCommandable( soldier, owner ) )
+	{
+		cf_soldier_spawner.PrivatePrint( owner,
+			cf_soldier_spawner.DescribeUncommandableSoldier( soldier, displayName ) );
+		return;
+	}
+
+	if ( cf_soldier_spawner.SendSoldierToPoint( soldier, owner, destination ) )
+		cf_soldier_spawner.PrivatePrint( owner, displayName + " is moving to your crosshair." );
+	else
+		cf_soldier_spawner.PrivatePrint( owner, displayName + " can't take that order right now." );
+}
+
+//-----------------------------------------------------
+// "all defend" order - cover the area around the caller's crosshair
+//-----------------------------------------------------
+
+// Splits "all defend 500" into { target = "all", radius = 500.0 }, or null
+// when the line is not a defend order at all. A missing number comes back as
+// a null radius and the caller applies the default.
+//
+// The number is taken off the END first, before the " defend" suffix is
+// checked, because that is the only place it can appear: the target is a
+// soldier's own name and a name is never followed by anything but the verb.
+// Only whole numbers are read - "500.5" leaves a "." where a space is
+// required and simply stops the line being a command, which is the right
+// answer for a typo.
+cf_soldier_spawner.ParseDefendChatCommand <- function( text )
+{
+	local trimmed = strip( text.tolower() );
+	local radius = null;
+
+	local end = trimmed.len();
+	local digitStart = end;
+	while ( digitStart > 0 )
+	{
+		local character = trimmed[ digitStart - 1 ];
+		if ( character < 48 || character > 57 ) // not a digit
+			break;
+		digitStart--;
+	}
+
+	if ( digitStart < end && digitStart > 0 && trimmed[ digitStart - 1 ] == 32 ) // space
+	{
+		radius = trimmed.slice( digitStart ).tofloat();
+		trimmed = strip( trimmed.slice( 0, digitStart ) );
+	}
+
+	if ( trimmed.len() < 8 ) // shortest possible: "x defend"
+		return null;
+	if ( trimmed.slice( trimmed.len() - 7 ) != " defend" )
+		return null;
+
+	local target = strip( trimmed.slice( 0, trimmed.len() - 7 ) );
+	if ( target == "" )
+		return null;
+
+	return { target = target, radius = radius };
+}
+
+// Same recognition rule as "<name> go" and for the same reason: the order
+// carries no !cf prefix, so it cannot live in IsSpawnerChatCommand's
+// exact-string switch and is matched against the live roster instead. A line
+// is only ours when the words before "defend" really do name a soldier that
+// exists right now, or the whole squad - so ordinary chat that happens to end
+// in "defend" ("we should all defend") names nobody and falls straight through.
+cf_soldier_spawner.IsSoldierDefendChatCommand <- function( text )
+{
+	local parsed = cf_soldier_spawner.ParseDefendChatCommand( text );
+	if ( parsed == null )
+		return false;
+
+	if ( parsed.target == "all" || parsed.target == "squad" || parsed.target == "everyone" )
+		return true;
+
+	if ( cf_soldier_spawner.FindSoldiersByName( parsed.target ).len() > 0 )
+		return true;
+
+	local suffix = cf_soldier_spawner.SplitDuplicateSuffix( parsed.target );
+	return suffix != null && cf_soldier_spawner.FindSoldiersByBaseName( suffix.baseName ).len() > 0;
+}
+
+// "all defend" / "all defend 500" / "<name> defend": hold the area around
+// whatever the caller's crosshair is on, rather than the point itself.
+//
+// The difference from "all go" is only in WHERE each soldier is sent. Every
+// soldier gets its own position, chosen for what it can see of the area, what
+// it has to stand behind and how high it is - see cf_soldier/defend.nut - and
+// from there on the order is the ordinary "go" order, so the walking, the
+// fighting on the way and the holding afterwards are all unchanged.
+//
+// The anchor is where the CALLER is standing - GetCommandOrigin - not the
+// crosshair "go" uses. The two orders answer different questions: "go" is
+// "stand over there", so it needs a point you can pick at a distance, while
+// "defend" is "hold the ground I am on", so the ground it means is your own.
+// GetCommandOrigin also carries the whole command surface's rule for a caller
+// who is down - "where you are, or once you are dead, where you are looking" -
+// so a dead, spectating caller can still name an area to defend by looking at
+// it.
+cf_soldier_spawner.HandleSoldierDefendCommand <- function( owner, text )
+{
+	if ( owner == null || !owner.IsValid() )
+		return;
+
+	local parsed = cf_soldier_spawner.ParseDefendChatCommand( text );
+	if ( parsed == null )
+		return;
+
+	local radius = ( parsed.radius != null ) ? parsed.radius : cf_soldier_spawner.defend_default_radius;
+	// Clamped rather than refused: a mistyped radius should still produce a
+	// sane order. Too small and every soldier ends up on the anchor anyway;
+	// too large and the search spends its whole budget on ground nobody is
+	// defending.
+	if ( radius < cf_soldier_spawner.defend_min_radius )
+		radius = cf_soldier_spawner.defend_min_radius;
+	if ( radius > cf_soldier_spawner.defend_max_radius )
+		radius = cf_soldier_spawner.defend_max_radius;
+
+	local anchor = cf_soldier_spawner.GetCommandOrigin( owner );
+	if ( anchor == null )
+	{
+		cf_soldier_spawner.PrivatePrint( owner, "Couldn't work out where you are standing." );
+		return;
+	}
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEFEND] command: target=\"" + parsed.target
+		+ "\" radius=" + radius + " anchor=" + anchor + " caller=" + owner.GetPlayerUserId() );
+
+	local squad = [];
+	if ( parsed.target == "all" || parsed.target == "squad" || parsed.target == "everyone" )
+	{
+		squad = cf_soldier_spawner.CollectOrderableSoldiers( owner );
+		if ( squad.len() == 0 )
+		{
+			cf_soldier_spawner.PrivatePrint( owner, cf_soldier_spawner.DescribeEmptyOrderSquad() );
+			return;
+		}
+	}
+	else
+	{
+		local resolved = cf_soldier_spawner.ResolveSoldierForOrder( parsed.target );
+		if ( !( "soldier" in resolved ) )
+		{
+			cf_soldier_spawner.PrivatePrint( owner, resolved.message );
+			return;
+		}
+
+		if ( !cf_soldier_spawner.IsSoldierCommandable( resolved.soldier, owner ) )
+		{
+			cf_soldier_spawner.PrivatePrint( owner, cf_soldier_spawner.DescribeUncommandableSoldier(
+				resolved.soldier, cf_soldier_spawner.DescribeSoldierName( resolved.soldier ) ) );
+			return;
+		}
+
+		squad.append( resolved.soldier );
+	}
+
+	local sent = cf_soldier_spawner.SendSquadToDefend( owner, squad, anchor, radius );
+	if ( sent > 0 )
+		cf_soldier_spawner.PrivatePrint( owner, sent + " soldier(s) are taking up positions covering "
+			+ radius.tointeger() + " units around you." );
+	else
+		cf_soldier_spawner.PrivatePrint( owner, "Nobody could take that order right now." );
 }

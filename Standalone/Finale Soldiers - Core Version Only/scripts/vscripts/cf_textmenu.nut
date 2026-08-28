@@ -300,6 +300,7 @@ if ( !( "cf_textmenu" in getroottable() ) )
 			[
 				{ label = "Toggle Ammo", action = "cmd:toggleammo" },
 				{ label = "Toggle Mortal", action = "cmd:togglemortal" },
+				{ label = "Toggle No-Revive", action = "cmd:togglenorevive" },
 				{ label = "Toggle ShowMarks", action = "cmd:showmarkstoggle" }
 			]
 		},
@@ -430,6 +431,9 @@ if ( !( "cf_textmenu" in getroottable() ) )
 		case "togglemortal":
 			cf_soldier_spawner.ToggleMortalMode();
 			break;
+		case "togglenorevive":
+			cf_soldier_spawner.ToggleNoReviveMode();
+			break;
 		case "showmarkstoggle":
 			cf_showmarks.Toggle( owner );
 			break;
@@ -553,6 +557,8 @@ if ( !( "cf_textmenu" in getroottable() ) )
 			return ( cf_soldier_spawner.ammo_mode == "unlimited" ) ? "Unlimited Ammo On" : "Unlimited Ammo Off";
 		case "cmd:togglemortal":
 			return cf_soldier_spawner.mortal_mode ? "Mortal On" : "Mortal Off";
+		case "cmd:togglenorevive":
+			return cf_soldier_spawner.no_revive_mode ? "No-Revive On" : "No-Revive Off";
 		case "cmd:showmarkstoggle":
 			return cf_showmarks.active ? "ShowMarks On" : "ShowMarks Off";
 		}

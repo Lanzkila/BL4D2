@@ -679,6 +679,17 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 		return;
 	}
 
+	// A help! reinforcement never runs errands. It follows the caller for one
+	// minute and then leaves, so anything it collected - a first aid kit, a
+	// defibrillator, a weapon off the floor - would be carried away and
+	// destroyed with it when it despawns. Gated here, at the single entry
+	// point, so an ordinary follower's behaviour is untouched.
+	if ( ( "cf_soldier_help_temp" in scope ) && scope.cf_soldier_help_temp )
+	{
+		cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+		return;
+	}
+
 	// Every state below ends the errand rather than pausing it. The item or
 	// the body will still be there afterwards, and a half-finished errand
 	// carried across a pin or a knockdown is how stale move orders and stuck
