@@ -125,16 +125,16 @@ function UncommonThinker()
 function OnGameEvent_round_start(params) 
 {
     //g_MapScript.ScriptedMode_AddUpdate(UncommonThinker)
-    PrecacheSound("npc/infected/action/die/ceda_suit_deflate.wav")
-    PrecacheSound("npc/infected/action/die/ceda_suit_deflate_02.wav")
-    PrecacheSound("npc/infected/action/die/ceda_suit_deflate_03.wav")
-    PrecacheSound("ambient/water/water_splash1.wav")
-    PrecacheSound("ambient/water/water_splash2.wav")
-    PrecacheSound("ambient/water/water_splash3.wav")
-    PrecacheSound("player/footsteps/clown/concrete1.wav")
-    PrecacheSound("player/footsteps/clown/concrete2.wav")
-    PrecacheSound("player/footsteps/clown/concrete3.wav")
-    PrecacheSound("player/footsteps/clown/concrete4.wav")
+    // KIRIN v3: precached during mapspawn: npc/infected/action/die/ceda_suit_deflate.wav
+    // KIRIN v3: precached during mapspawn: npc/infected/action/die/ceda_suit_deflate_02.wav
+    // KIRIN v3: precached during mapspawn: npc/infected/action/die/ceda_suit_deflate_03.wav
+    // KIRIN v3: precached during mapspawn: ambient/water/water_splash1.wav
+    // KIRIN v3: precached during mapspawn: ambient/water/water_splash2.wav
+    // KIRIN v3: precached during mapspawn: ambient/water/water_splash3.wav
+    // KIRIN v3: precached during mapspawn: player/footsteps/clown/concrete1.wav
+    // KIRIN v3: precached during mapspawn: player/footsteps/clown/concrete2.wav
+    // KIRIN v3: precached during mapspawn: player/footsteps/clown/concrete3.wav
+    // KIRIN v3: precached during mapspawn: player/footsteps/clown/concrete4.wav
 
     SpawnEntityFromTable("logic_timer", {RefireTime = 0.03, OnTimer = "!self,runscriptcode,DirectorScript.SuperUncommons.UncommonThinker()"});
 }
