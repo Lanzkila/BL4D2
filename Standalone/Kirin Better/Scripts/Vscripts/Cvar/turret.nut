@@ -1,5 +1,0 @@
-Convars.SetValue("ammo_turret_infected_damage", 50)
-Convars.SetValue("ammo_turret_pz_damage", 25)
-Convars.SetValue("ammo_turret_survivor_damage", 10)
-Convars.SetValue("ammo_turret_tank_damage", 60)
-Convars.SetValue("ammo_turret_witch_damage", 60)

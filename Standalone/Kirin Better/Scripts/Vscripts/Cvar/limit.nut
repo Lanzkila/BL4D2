@@ -1,6 +1,0 @@
-Convars.SetValue("z_spitter_limit", 2)
-Convars.SetValue("z_smoker_limit", 2)
-Convars.SetValue("z_jockey_limit", 2)
-Convars.SetValue("z_hunter_limit", 2)
-Convars.SetValue("z_charger_limit", 2)
-Convars.SetValue("z_boomer_limit", 2)

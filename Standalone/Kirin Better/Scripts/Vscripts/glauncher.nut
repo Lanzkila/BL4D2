@@ -1,8 +1,0 @@
-Convars.SetValue("grenadelauncher_velocity", 1800)
-Convars.SetValue("grenadelauncher_radius_kill", 240)
-Convars.SetValue("grenadelauncher_radius_stumble", 350)
-Convars.SetValue("grenadelauncher_damage", 800)
-Convars.SetValue("grenadelauncher_ff_scale", 0.06)
-Convars.SetValue("grenadelauncher_ff_scale_self", 0.12)
-Convars.SetValue("z_tank_grenade_launcher_dmg_scale", 1.5)
-Convars.SetValue("ammo_grenadelauncher_max", 999)

@@ -1,8 +1,0 @@
-Convars.SetValue("scavenge_cluster_bonus_time", 90)        // Dilanjutkan dari 60 (Bonus masa kumpul rapat)
-Convars.SetValue("scavenge_score_bonus_time", 90)          // Ditetapkan pada 90 (Dibuang nilai yang double/60 & 30)
-Convars.SetValue("scavenge_overtime_grace_time", 20)       // Dilanjutkan dari 10 (Masa tambahan bernyawa bila masa habis)
-Convars.SetValue("scavenge_item_respawn_delay", 20)        // Dilanjutkan dari 10 (Item/gas can lambat sikit respawn semula)
-Convars.SetValue("scavenge_wanderer_respawn_chance", 5)
-Convars.SetValue("scavenge_round_initial_time", 180)       // Dilanjutkan dari 120 (Masa permulaan pusingan jadi lebih lama - 3 minit)
-Convars.SetValue("scavenge_round_setup_time", 90)          // Dilanjutkan dari 60 (Masa persediaan awal sebelum mula)
-Convars.SetValue("scavenge_round_restart_delay", 20)       // Dilanjutkan dari 10 (Jeda masa sebelum round mula semula)
