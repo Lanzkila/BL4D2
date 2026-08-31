@@ -1,0 +1,8 @@
+Convars.SetValue("fuel_barrel_health", 1000)
+Convars.SetValue("fuel_barrel_damage_amount", 100)
+Convars.SetValue("fuel_barrel_damage_radius", 1000)
+Convars.SetValue("fuel_barrel_flame_instances", 8)
+Convars.SetValue("fuel_barrel_screen_shake_radius", 1000)
+Convars.SetValue("fuel_barrel_screen_shake_amplitude", 20)
+Convars.SetValue("fuel_barrel_screen_shake_duration", 1.5)
+Convars.SetValue("fuel_barrel_screen_shake_frequency", 2.5)

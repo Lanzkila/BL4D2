@@ -1,0 +1,7 @@
+Convars.SetValue("director_per_map_weapon_upgrade_chance", 1)
+Convars.SetValue("director_upgradepack_density", 25)
+Convars.SetValue("incendiary_ammo_burn_time", 30)
+Convars.SetValue("upgrade_laser_sight_spread_factor", 0.2)
+Convars.SetValue("upgrade_pack_use_duration", 0.6)
+Convars.SetValue("upgrade_explosive_bullet_force", 2)
+Convars.SetValue("upgrade_explosive_slug_force", 4)

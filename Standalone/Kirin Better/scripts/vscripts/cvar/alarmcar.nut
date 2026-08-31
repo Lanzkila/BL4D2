@@ -1,0 +1,5 @@
+Convars.SetValue("car_alarm_chirp_distance", 350)
+Convars.SetValue("car_alarm_chirp_duration", 3)
+Convars.SetValue("car_alarm_chirp_interval", 3)
+Convars.SetValue("car_alarm_distance", 1000)
+Convars.SetValue("car_alarm_duration", 30)

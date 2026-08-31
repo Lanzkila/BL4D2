@@ -1,0 +1,22 @@
+Convars.SetValue("z_charger_health", 10000)
+// KIRIN CONVAR FIX: "z_charger_speed" does not exist in this L4D2 build; original line disabled.
+// Convars.SetValue("z_charger_speed", 350)
+Convars.SetValue("z_charge_interval", 1)
+Convars.SetValue("z_charge_duration", 20)
+Convars.SetValue("z_charge_max_damage", 15)
+// KIRIN CONVAR FIX: "z_charge_impact_damage" does not exist in this L4D2 build; original line disabled.
+// Convars.SetValue("z_charge_impact_damage", 10)
+Convars.SetValue("z_charge_start_speed", 800)
+Convars.SetValue("z_charge_max_speed", 800)
+// KIRIN CONVAR FIX: "z_charger_max_punch_damage" does not exist in this L4D2 build; original line disabled.
+// Convars.SetValue("z_charger_max_punch_damage", 10)
+Convars.SetValue("z_charger_pound_dmg", 15)
+Convars.SetValue("z_charge_warmup", 0)
+Convars.SetValue("z_charge_impact_angle", 0.7)
+Convars.SetValue("z_charge_impact_radius", 500)
+Convars.SetValue("z_charge_max_force", 800)
+Convars.SetValue("z_charge_min_force", 550)
+Convars.SetValue("z_charge_prop_damage", 20)
+Convars.SetValue("z_charger_max_prop_force", 3000)
+Convars.SetValue("charger_pz_claw_dmg", 50)
+Convars.SetValue("z_charger_probe_alone", 6)

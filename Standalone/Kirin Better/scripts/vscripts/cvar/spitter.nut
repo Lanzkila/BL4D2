@@ -1,0 +1,20 @@
+Convars.SetValue("z_spitter_health", 10000)
+Convars.SetValue("z_spitter_speed", 310)
+Convars.SetValue("z_spit_interval", 0)
+Convars.SetValue("z_spit_range", 9000)
+Convars.SetValue("z_spit_velocity", 900)
+Convars.SetValue("z_spitter_max_wait_time", 0)
+// KIRIN CONVAR FIX: "z_acid_damage_interval" does not exist in this L4D2 build; original line disabled.
+// Convars.SetValue("z_acid_damage_interval", 1.0)
+// KIRIN CONVAR FIX: "z_acid_max_stat_damage" does not exist in this L4D2 build; original line disabled.
+// Convars.SetValue("z_acid_max_stat_damage", 100)
+Convars.SetValue("z_spit_latency",  0.1)
+Convars.SetValue("z_spitter_range", 9000)
+Convars.SetValue("spitter_pz_claw_dmg", 50)
+Convars.SetValue("gascan_spit_time", 2.9)
+Convars.SetValue("spit_scaling_min_scale", 0.35)
+// KIRIN CONVAR FIX: "spitter_gas_death_time" does not exist in this L4D2 build; original line disabled.
+// Convars.SetValue("spitter_gas_death_time", 0.75)
+Convars.SetValue("z_spit_spread_delay", 0.1)
+Convars.SetValue("z_spitter_high_chance", 10)
+Convars.SetValue("z_spit_detonate_delay", 0)
