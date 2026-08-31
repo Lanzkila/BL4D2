@@ -12,8 +12,9 @@
 
 	convar
 	{
-		//Cvars go here
-		
+		// VScript handles the actual Last-Man-on-Earth style rules.
+		// This CVar only keeps the mutation's survivor slot aligned to solo play.
+		"survivor_limit" 1
 	}
 }
 

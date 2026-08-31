@@ -15,8 +15,9 @@
  
 	convar 
 	{
-		hud_deathnotice_threats 1
-		z_tank_footstep_shake_amplitude 0
-		z_tank_footstep_shake_radius 1
+		// Survivor-model enemies: keep threat notices, suppress Tank shake cue.
+		"hud_deathnotice_threats" 1
+		"z_tank_footstep_shake_amplitude" 0
+		"z_tank_footstep_shake_radius" 1
 	}
 }
