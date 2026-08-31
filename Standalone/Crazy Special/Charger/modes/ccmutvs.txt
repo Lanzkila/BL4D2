@@ -12,20 +12,5 @@
 	"Author"		"Corøna"
 	"ShortDescription" "Chargers got crazy! They can move freely while charging."
 	
-	convar
-	{
-		sv_consistency 0
-		director_special_battlefield_respawn_interval 10
-		director_special_initial_spawn_delay_max 60
-		director_special_initial_spawn_delay_max_extra 180
-		director_special_initial_spawn_delay_min 15
-		director_special_respawn_interval 45
-		z_director_special_spawn_delay 10
-		z_special_spawn_interval 45
-		z_ghost_delay_min 20
-		z_ghost_delay_max 30
-		sv_maxspeed 2000
-		sb_all_bot_game 1
-		allow_all_bot_survivor_team 1
-	}
+	// KIRIN: mode CVar block removed; use external/Kirin Better settings.
 }

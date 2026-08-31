@@ -78,24 +78,24 @@ function ChargerDifficultyStats( difficulty )
 			break;
 	}
 
-	Convars.SetValue("z_charger_max_prop_force", 9999);
-	Convars.SetValue("z_charge_duration", 8);
-	Convars.SetValue("z_charger_limit", g_limit);
-	Convars.SetValue("z_charger_health", g_health);
-	Convars.SetValue("z_charge_max_speed", g_speed);
-	Convars.SetValue("z_charge_start_speed", 10);
-	Convars.SetValue("z_charger_pound_dmg", g_dmg);
-	Convars.SetValue("z_charger_allow_shove", 1);
-	Convars.SetValue("z_charge_interval", g_chcooldown);
-	Convars.SetValue("z_charge_max_force", g_force);
-	Convars.SetValue("z_charge_min_force", 400);
-	Convars.SetValue("z_gun_swing_duration", 0.4);
-	Convars.SetValue("z_gun_swing_interval", 0.2);
-	Convars.SetValue("z_gun_stun_duration", 0.1);
-	Convars.SetValue("z_charge_impact_radius", 80);
-	Convars.SetValue("z_director_special_spawn_delay", g_delay);
-	Convars.SetValue("director_special_respawn_interval", g_delay);
-	Convars.SetValue("director_special_battlefield_respawn_interval", g_delay);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_max_prop_force", 9999);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_duration", 8);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_limit", g_limit);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_health", g_health);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_max_speed", g_speed);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_start_speed", 10);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_pound_dmg", g_dmg);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_allow_shove", 1);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_interval", g_chcooldown);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_max_force", g_force);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_min_force", 400);
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_duration", 0.4);
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_interval", 0.2);
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_stun_duration", 0.1);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_impact_radius", 80);
+	// KIRIN NO-CVAR: Convars.SetValue("z_director_special_spawn_delay", g_delay);
+	// KIRIN NO-CVAR: Convars.SetValue("director_special_respawn_interval", g_delay);
+	// KIRIN NO-CVAR: Convars.SetValue("director_special_battlefield_respawn_interval", g_delay);
 }
 
 function OnGameEvent_round_start_post_nav( params )

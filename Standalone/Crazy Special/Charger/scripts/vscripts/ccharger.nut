@@ -63,15 +63,15 @@ function ChargerDifficultyStats( difficulty )
 			health = 1200;	break
 	}
 	
-	Convars.SetValue("z_charger_health", health);
-	Convars.SetValue("z_charge_max_speed", speed);
-	Convars.SetValue("z_charge_start_speed", speed);
-	Convars.SetValue("z_charger_pound_dmg", dmg);
-	Convars.SetValue("z_charger_allow_shove", ashove);
-	Convars.SetValue("z_charge_interval", chcooldown);
-	Convars.SetValue("z_charge_impact_radius", chradius);
-	Convars.SetValue("z_charge_max_force", force);
-	Convars.SetValue("z_charge_min_force", force);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_health", health);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_max_speed", speed);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_start_speed", speed);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_pound_dmg", dmg);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_allow_shove", ashove);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_interval", chcooldown);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_impact_radius", chradius);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_max_force", force);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_min_force", force);
 	
 }
 
@@ -81,9 +81,9 @@ function ChargerDifficultyStats( difficulty )
 function OnGameEvent_round_start_post_nav( params )
 {
 	ChargerDifficultyStats( Convars.GetStr( "z_difficulty" ).tolower() );
-	Convars.SetValue("z_charger_max_prop_force", 9999)
-	Convars.SetValue("z_charge_duration", 100)
-	Convars.SetValue("z_charger_limit", 6)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_max_prop_force", 9999)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_duration", 100)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_limit", 6)
 }
 
 function OnGameEvent_difficulty_changed( params )

@@ -69,22 +69,22 @@ function ChargerDifficultyStats( difficulty )
 			health = 80;	break
 	}
 	local dmgch = dmg*0.5
-	Convars.SetValue("z_charger_health", health);
-	Convars.SetValue("z_charge_max_speed", speed);
-	Convars.SetValue("z_charge_start_speed", speed);
-	Convars.SetValue("z_charger_pound_dmg", dmg);
-	Convars.SetValue("z_charge_max_damage", dmgch);
-	Convars.SetValue("z_charge_interval", chcooldown);
-	Convars.SetValue("z_charger_limit", limit);
-	Convars.SetValue("z_director_special_spawn_delay", delay);
-	Convars.SetValue("director_special_respawn_interval", delay);
-	Convars.SetValue("director_special_battlefield_respawn_interval", delay);
-	Convars.SetValue("z_charge_max_force", force);
-	Convars.SetValue("z_charge_min_force", force);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_health", health);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_max_speed", speed);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_start_speed", speed);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_pound_dmg", dmg);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_max_damage", dmgch);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_interval", chcooldown);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_limit", limit);
+	// KIRIN NO-CVAR: Convars.SetValue("z_director_special_spawn_delay", delay);
+	// KIRIN NO-CVAR: Convars.SetValue("director_special_respawn_interval", delay);
+	// KIRIN NO-CVAR: Convars.SetValue("director_special_battlefield_respawn_interval", delay);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_max_force", force);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_min_force", force);
 	
 	if ( SessionState.MapName == "c1m1_hotel" )
 	{
-		Convars.SetValue("z_charger_limit", limit/2);
+		// KIRIN NO-CVAR: Convars.SetValue("z_charger_limit", limit/2);
 	}
 }
 
@@ -94,16 +94,16 @@ function ChargerDifficultyStats( difficulty )
 function OnGameEvent_round_start_post_nav( params )
 {
 	ChargerDifficultyStats( Convars.GetStr( "z_difficulty" ).tolower() );
-	Convars.SetValue("z_charger_allow_shove", 1);
-	Convars.SetValue("z_charger_max_prop_force", 10)
-	Convars.SetValue("z_charge_duration", 9999)
-	Convars.SetValue("z_gun_swing_coop_max_penalty", 9999)
-	Convars.SetValue("z_gun_swing_coop_min_penalty", 9999)
-	Convars.SetValue("z_gun_swing_duration", 0.4)
-	Convars.SetValue("z_gun_swing_interval", 0.2)
-	Convars.SetValue("z_gun_stun_duration", 0.1)
-	Convars.SetValue("z_charge_impact_radius", 10);
-	Convars.SetValue("sv_airaccelerate", 9999999)  //Infinite Strafe ❤ (If you want to remove/edit this, you must edit the mutation file in modes\ccmut.txt)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_allow_shove", 1);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_max_prop_force", 10)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_duration", 9999)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_coop_max_penalty", 9999)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_coop_min_penalty", 9999)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_duration", 0.4)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_interval", 0.2)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_stun_duration", 0.1)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_impact_radius", 10);
+	// KIRIN NO-CVAR: Convars.SetValue("sv_airaccelerate", 9999999)  //Infinite Strafe ❤ (If you want to remove/edit this, you must edit the mutation file in modes\ccmut.txt)
 }
 
 function OnGameEvent_difficulty_changed( params )

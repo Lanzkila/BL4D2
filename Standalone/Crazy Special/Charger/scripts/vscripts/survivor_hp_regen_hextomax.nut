@@ -1,5 +1,5 @@
-Convars.SetValue("sv_consistency", 0);
-Convars.SetValue("sv_pure_kick_clients", 0);
+// KIRIN NO-CVAR: Convars.SetValue("sv_consistency", 0);
+// KIRIN NO-CVAR: Convars.SetValue("sv_pure_kick_clients", 0);
 
 ::AddTimerss <-
 {
@@ -3170,7 +3170,7 @@ if (!Entities.FindByName(null, "hpregen12")) {SpawnEntityFromTable("logic_timer"
 							ClientPrint(Sayer,3,format("Original temporary HP of pain pills changed from " + ::HpRegenYammy.hpregen_pill_value_original + " to " +  CommandValueInt ));
 							
 							::HpRegenYammy.hpregen_pill_value_original = CommandValueInt;
-							Convars.SetValue("pain_pills_health_value", CommandValueInt);
+							// KIRIN NO-CVAR: Convars.SetValue("pain_pills_health_value", CommandValueInt);
 							local CommandValueString = CommandValueInt.tostring();
 							StringToFile("hpregen_hextomax/hpregen_pill_value_original.txt", CommandValueString);
 							return;
@@ -3533,7 +3533,7 @@ if (!Entities.FindByName(null, "hpregen12")) {SpawnEntityFromTable("logic_timer"
 							ClientPrint(Sayer,3,format("Original temporary HP of adrenaline changed from " + ::HpRegenYammy.hpregen_adrenaline_value_original + " to " +  CommandValueInt ));
 							
 							::HpRegenYammy.hpregen_adrenaline_value_original = CommandValueInt;
-							Convars.SetValue("adrenaline_health_buffer", CommandValueInt);
+							// KIRIN NO-CVAR: Convars.SetValue("adrenaline_health_buffer", CommandValueInt);
 							local CommandValueString = CommandValueInt.tostring();
 							StringToFile("hpregen_hextomax/hpregen_adrenaline_value_original.txt", CommandValueString);
 							return;
@@ -3976,7 +3976,7 @@ if (!Entities.FindByName(null, "hpregen12")) {SpawnEntityFromTable("logic_timer"
 						StringToFile("hpregen_hextomax/hpregen_pill_hurttime_enable.txt", "0");
 						
 						::HpRegenYammy.hpregen_pill_value_original = 50;
-						Convars.SetValue("pain_pills_health_value", 50);
+						// KIRIN NO-CVAR: Convars.SetValue("pain_pills_health_value", 50);
 						StringToFile("hpregen_hextomax/hpregen_pill_value_original.txt", "50");
 						
 						::HpRegenYammy.hpregen_pill_maxtick = 5;
@@ -4008,7 +4008,7 @@ if (!Entities.FindByName(null, "hpregen12")) {SpawnEntityFromTable("logic_timer"
 						StringToFile("hpregen_hextomax/hpregen_adrenaline_hurttime_enable.txt", "0");
 						
 						::HpRegenYammy.hpregen_adrenaline_value_original = 25;
-						Convars.SetValue("adrenaline_health_buffer", 25);
+						// KIRIN NO-CVAR: Convars.SetValue("adrenaline_health_buffer", 25);
 						StringToFile("hpregen_hextomax/hpregen_adrenaline_value_original.txt", "25");
 						
 						::HpRegenYammy.hpregen_adrenaline_maxtick = 5;
@@ -4128,7 +4128,7 @@ if (!Entities.FindByName(null, "hpregen12")) {SpawnEntityFromTable("logic_timer"
 						StringToFile("hpregen_hextomax/hpregen_pill_hurttime_enable.txt", "0");
 						
 						::HpRegenYammy.hpregen_pill_value_original = 10;
-						Convars.SetValue("pain_pills_health_value", 10);
+						// KIRIN NO-CVAR: Convars.SetValue("pain_pills_health_value", 10);
 						StringToFile("hpregen_hextomax/hpregen_pill_value_original.txt", "10");
 						
 						::HpRegenYammy.hpregen_pill_maxtick = 4;
@@ -4160,7 +4160,7 @@ if (!Entities.FindByName(null, "hpregen12")) {SpawnEntityFromTable("logic_timer"
 						StringToFile("hpregen_hextomax/hpregen_adrenaline_hurttime_enable.txt", "0");
 						
 						::HpRegenYammy.hpregen_adrenaline_value_original = 5;
-						Convars.SetValue("adrenaline_health_buffer", 5);
+						// KIRIN NO-CVAR: Convars.SetValue("adrenaline_health_buffer", 5);
 						StringToFile("hpregen_hextomax/hpregen_adrenaline_value_original.txt", "5");
 						
 						::HpRegenYammy.hpregen_adrenaline_maxtick = 4;
@@ -4578,7 +4578,7 @@ if (!Entities.FindByName(null, "hpregen12")) {SpawnEntityFromTable("logic_timer"
 			if(hpregen_pill_value_original_temp_int >= 0 && hpregen_pill_value_original_temp_int <= 100)
 			{
 				::HpRegenYammy.hpregen_pill_value_original = hpregen_pill_value_original_temp_int;
-				Convars.SetValue("pain_pills_health_value", hpregen_pill_value_original_temp_int);
+				// KIRIN NO-CVAR: Convars.SetValue("pain_pills_health_value", hpregen_pill_value_original_temp_int);
 			}
 		}
 		
@@ -4680,7 +4680,7 @@ if (!Entities.FindByName(null, "hpregen12")) {SpawnEntityFromTable("logic_timer"
 			if(hpregen_adrenaline_value_original_temp_int >= 0 && hpregen_adrenaline_value_original_temp_int <= 100)
 			{
 				::HpRegenYammy.hpregen_adrenaline_value_original = hpregen_adrenaline_value_original_temp_int;
-				Convars.SetValue("adrenaline_health_buffer", hpregen_adrenaline_value_original_temp_int);
+				// KIRIN NO-CVAR: Convars.SetValue("adrenaline_health_buffer", hpregen_adrenaline_value_original_temp_int);
 			}
 		}
 		

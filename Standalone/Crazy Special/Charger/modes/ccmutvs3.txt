@@ -12,48 +12,5 @@
 	"Author"		"Corøna"
 	"ShortDescription" "Chargers got crazy! They can move freely while charging."
 	
-	convar
-	{
-		sv_consistency 0
-		survivor_allow_crawling 1
-		survivor_crawl_speed 150
-		survivor_speed 230
-		director_special_battlefield_respawn_interval 5
-		director_special_initial_spawn_delay_max 30
-		director_special_initial_spawn_delay_max_extra 90
-		director_special_initial_spawn_delay_min 8
-                upgrade_pack_use_duration 2
-                defibrillator_use_duration 3
-		first_aid_kit_use_duration 3
-		director_special_respawn_interval 20
-		sb_friend_immobilized_reaction_time_vs 0.05
-		survivor_revive_duration 1.5
-		z_director_special_spawn_delay 5
-		z_special_spawn_interval 20
-		z_ghost_delay_min 10
-		z_ghost_delay_max 15
-		z_gun_stun_duration 1
-		pipe_bomb_initial_beep_interval 0.2
-		pipe_bomb_timer_duration 1
-		pipe_bomb_shake_radius 1000
-		pipe_bomb_shake_amplitude 80
-		sv_maxspeed 5000
-		sb_all_bot_game 1
-		allow_all_bot_survivor_team 1
-		z_gun_swing_vs_max_penalty 9999
-		z_gun_swing_vs_min_penalty 9999
-		z_gun_swing_duration 0.4
-		z_gun_swing_interval 0.2
-		claw_range 95
-		ammo_autoshotgun_max -2
-		ammo_shotgun_max -2
-		ammo_grenadelauncher_max -2
-		ammo_assaultrifle_max -2
-		ammo_chainsaw_max -2
-		ammo_smg_max -2
-		ammo_huntingrifle_max -2
-		ammo_sniperrifle_max -2
-
-
-	}
+	// KIRIN: mode CVar block removed; use external/Kirin Better settings.
 }

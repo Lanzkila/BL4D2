@@ -47,18 +47,18 @@ function SetStormConvars() {
     OriginalConvars["z_safe_spawn_range"] <- Convars.GetStr("z_background_limit").tointeger()
     
     // Set storm values
-    Convars.SetValue("z_common_limit", 120)
-    Convars.SetValue("z_mob_spawn_finale_size", 150)
-    Convars.SetValue("z_mob_spawn_max_size", 100)
-    Convars.SetValue("z_mob_spawn_min_size", 1)
-    Convars.SetValue("z_mega_mob_size", 200)
-    Convars.SetValue("z_wandering_density", 0.15)
-    Convars.SetValue("z_background_limit", 400)
-    Convars.SetValue("z_director_special_spawn_delay", 3)
-    Convars.SetValue("z_special_spawn_interval", 8)
-    Convars.SetValue("z_ghost_delay_min", 3)
-    Convars.SetValue("z_ghost_delay_max", 6)
-    Convars.SetValue("z_safe_spawn_range", 220)
+    // KIRIN NO-CVAR: Convars.SetValue("z_common_limit", 120)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mob_spawn_finale_size", 150)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mob_spawn_max_size", 100)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mob_spawn_min_size", 1)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mega_mob_size", 200)
+    // KIRIN NO-CVAR: Convars.SetValue("z_wandering_density", 0.15)
+    // KIRIN NO-CVAR: Convars.SetValue("z_background_limit", 400)
+    // KIRIN NO-CVAR: Convars.SetValue("z_director_special_spawn_delay", 3)
+    // KIRIN NO-CVAR: Convars.SetValue("z_special_spawn_interval", 8)
+    // KIRIN NO-CVAR: Convars.SetValue("z_ghost_delay_min", 3)
+    // KIRIN NO-CVAR: Convars.SetValue("z_ghost_delay_max", 6)
+    // KIRIN NO-CVAR: Convars.SetValue("z_safe_spawn_range", 220)
     
     ClientPrint(null, 3, "\x05" + "The storm has grown so dense that you can almost feel the Jockeys’ aura...")
     PlaySoundForAll("ui/critical_event_1.wav")
@@ -66,13 +66,13 @@ function SetStormConvars() {
     // Set interval convars for all difficulty levels
     local difficulties = ["easy", "normal", "hard", "expert"]
     foreach (diff in difficulties) {
-        Convars.SetValue("z_mob_spawn_max_interval_" + diff, 1)
-        Convars.SetValue("z_mob_spawn_min_interval_" + diff, 1)
+        // KIRIN NO-CVAR: Convars.SetValue("z_mob_spawn_max_interval_" + diff, 1)
+        // KIRIN NO-CVAR: Convars.SetValue("z_mob_spawn_min_interval_" + diff, 1)
     }
     
     // Set mega mob intervals
-    Convars.SetValue("z_mega_mob_spawn_max_interval", 1)
-    Convars.SetValue("z_mega_mob_spawn_min_interval", 1)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mega_mob_spawn_max_interval", 1)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mega_mob_spawn_min_interval", 1)
     
     IsStormConvarsSet = true
     printl("Storm convars activated")
@@ -84,9 +84,9 @@ function RestoreConvars() {
     // Restore original values
     foreach (convar, value in OriginalConvars) {
         if (typeof value == "integer") {
-            Convars.SetValue(convar, value)
+            // KIRIN NO-CVAR: Convars.SetValue(convar, value)
         } else if (typeof value == "float") {
-            Convars.SetValue(convar, value)
+            // KIRIN NO-CVAR: Convars.SetValue(convar, value)
         }
     }
     
@@ -412,15 +412,15 @@ function StormFog()
 
 {
 
-   Convars.SetValue( "fog_override", "1");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_override", "1");
 
-   Convars.SetValue( "fog_start", "-512");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_start", "-512");
 
-   Convars.SetValue( "fog_end", "768");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_end", "768");
 
-   Convars.SetValue( "fog_color", "20 25 25");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_color", "20 25 25");
 
-   Convars.SetValue( "fog_colorskybox", "20 25 25");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_colorskybox", "20 25 25");
 
    EntFire("chch_rain", "alpha", "400", 0, null)
 
@@ -432,15 +432,15 @@ function RegFog()
 
 {
 
-   Convars.SetValue( "fog_override", "1");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_override", "1");
 
-   Convars.SetValue( "fog_start", "0");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_start", "0");
 
-   Convars.SetValue( "fog_end", "1200");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_end", "1200");
 
-   Convars.SetValue( "fog_color", "20 25 25");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_color", "20 25 25");
 
-   Convars.SetValue( "fog_colorskybox", "20 25 25");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_colorskybox", "20 25 25");
 
    EntFire("chch_rain", "alpha", "100", 0, null)
 

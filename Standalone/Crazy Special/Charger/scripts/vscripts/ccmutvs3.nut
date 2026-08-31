@@ -30,24 +30,24 @@ IncludeScript("survivor_hp_regen_hextomax"); //Credits: https://steamcommunity.c
 
 function OnGameEvent_round_start_post_nav( params )
 {
-	Convars.SetValue("z_charger_max_prop_force", 9999)
-	Convars.SetValue("z_charge_duration", 80)
-	Convars.SetValue("z_charger_limit", 4)
-	Convars.SetValue("z_charger_health", 380);
-	Convars.SetValue("z_charge_max_speed", 1000);
-	Convars.SetValue("z_charge_start_speed", 60);
-	Convars.SetValue("z_charger_pound_dmg", 15);
-	Convars.SetValue("z_charger_allow_shove", 1);
-	Convars.SetValue("z_charge_interval", 15);
-	Convars.SetValue("z_versus_charger_limit", 4);
-	Convars.SetValue("z_gun_swing_vs_max_penalty", 9999)
-	Convars.SetValue("z_gun_swing_vs_min_penalty", 9999)
-	Convars.SetValue("z_charge_max_force", 2200)
-	Convars.SetValue("z_charge_min_force", 400)
-	Convars.SetValue("z_gun_swing_duration", 0.4)
-	Convars.SetValue("z_gun_swing_interval", 0.2)
-	Convars.SetValue("z_gun_stun_duration", 0.1)
-	Convars.SetValue("z_charge_impact_radius", 80);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_max_prop_force", 9999)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_duration", 80)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_limit", 4)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_health", 380);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_max_speed", 1000);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_start_speed", 60);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_pound_dmg", 15);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charger_allow_shove", 1);
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_interval", 15);
+	// KIRIN NO-CVAR: Convars.SetValue("z_versus_charger_limit", 4);
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_vs_max_penalty", 9999)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_vs_min_penalty", 9999)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_max_force", 2200)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_min_force", 400)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_duration", 0.4)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_interval", 0.2)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_stun_duration", 0.1)
+	// KIRIN NO-CVAR: Convars.SetValue("z_charge_impact_radius", 80);
 }
 
 MutationOptions <-

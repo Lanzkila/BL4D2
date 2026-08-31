@@ -114,14 +114,14 @@ function SetStormConvars() {
     OriginalConvars["z_safe_spawn_range"] <- Convars.GetStr("z_background_limit").tointeger()
     
     // Set storm values
-    Convars.SetValue("z_common_limit", 160)
-    Convars.SetValue("z_mob_spawn_finale_size", 150)
-    Convars.SetValue("z_mob_spawn_max_size", 100)
-    Convars.SetValue("z_mob_spawn_min_size", 1)
-    Convars.SetValue("z_mega_mob_size", 200)
-    Convars.SetValue("z_wandering_density", 0.15)
-    Convars.SetValue("z_background_limit", 400)
-    Convars.SetValue("z_safe_spawn_range", 250)
+    // KIRIN NO-CVAR: Convars.SetValue("z_common_limit", 160)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mob_spawn_finale_size", 150)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mob_spawn_max_size", 100)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mob_spawn_min_size", 1)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mega_mob_size", 200)
+    // KIRIN NO-CVAR: Convars.SetValue("z_wandering_density", 0.15)
+    // KIRIN NO-CVAR: Convars.SetValue("z_background_limit", 400)
+    // KIRIN NO-CVAR: Convars.SetValue("z_safe_spawn_range", 250)
     
     ClientPrint(null, 3, "\x05" + "The storm has grown so dense that you can almost feel the Jockeys’ aura...")
     PlaySoundForAll("ui/critical_event_1.wav")
@@ -129,13 +129,13 @@ function SetStormConvars() {
     // Set interval convars for all difficulty levels
     local difficulties = ["easy", "normal", "hard", "expert"]
     foreach (diff in difficulties) {
-        Convars.SetValue("z_mob_spawn_max_interval_" + diff, 1)
-        Convars.SetValue("z_mob_spawn_min_interval_" + diff, 1)
+        // KIRIN NO-CVAR: Convars.SetValue("z_mob_spawn_max_interval_" + diff, 1)
+        // KIRIN NO-CVAR: Convars.SetValue("z_mob_spawn_min_interval_" + diff, 1)
     }
     
     // Set mega mob intervals
-    Convars.SetValue("z_mega_mob_spawn_max_interval", 1)
-    Convars.SetValue("z_mega_mob_spawn_min_interval", 1)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mega_mob_spawn_max_interval", 1)
+    // KIRIN NO-CVAR: Convars.SetValue("z_mega_mob_spawn_min_interval", 1)
     
     IsStormConvarsSet = true
     printl("Storm convars activated")
@@ -147,9 +147,9 @@ function RestoreConvars() {
     // Restore original values
     foreach (convar, value in OriginalConvars) {
         if (typeof value == "integer") {
-            Convars.SetValue(convar, value)
+            // KIRIN NO-CVAR: Convars.SetValue(convar, value)
         } else if (typeof value == "float") {
-            Convars.SetValue(convar, value)
+            // KIRIN NO-CVAR: Convars.SetValue(convar, value)
         }
     }
     
@@ -189,12 +189,12 @@ function SpawnStormHorde() {
 function OnGameEvent_round_start_post_nav( params )
 {
 	JockeyDifficultyStats( Convars.GetStr( "z_difficulty" ).tolower() );
-	Convars.SetValue("z_gun_swing_coop_max_penalty", 9999)
-	Convars.SetValue("z_gun_swing_coop_min_penalty", 9999)
-	Convars.SetValue("z_gun_swing_duration", 0.4)
-	Convars.SetValue("z_gun_swing_interval", 0.2)
-	Convars.SetValue("z_gun_stun_duration", 0.1)
-	Convars.SetValue("z_safe_spawn_range", 300)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_coop_max_penalty", 9999)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_coop_min_penalty", 9999)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_duration", 0.4)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_interval", 0.2)
+	// KIRIN NO-CVAR: Convars.SetValue("z_gun_stun_duration", 0.1)
+	// KIRIN NO-CVAR: Convars.SetValue("z_safe_spawn_range", 300)
 	
 }
 
@@ -246,10 +246,10 @@ function JockeyDifficultyStats( difficulty )
 			limit = 13;
 			delay = 10;	break
 	}
-	Convars.SetValue("z_jockey_limit", limit);
-	Convars.SetValue("z_director_special_spawn_delay", delay);
-	Convars.SetValue("director_special_respawn_interval", delay);
-	Convars.SetValue("director_special_battlefield_respawn_interval", delay);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_limit", limit);
+	// KIRIN NO-CVAR: Convars.SetValue("z_director_special_spawn_delay", delay);
+	// KIRIN NO-CVAR: Convars.SetValue("director_special_respawn_interval", delay);
+	// KIRIN NO-CVAR: Convars.SetValue("director_special_battlefield_respawn_interval", delay);
 	StormDifficultyStats.StormFrequencyMin = frecmin;
 	StormDifficultyStats.StormFrequencyMax = frecmax;
 	StormDifficultyStats.StormDurationMin = durmin;
@@ -258,7 +258,7 @@ function JockeyDifficultyStats( difficulty )
 	
 	if ( SessionState.MapName == "c1m1_hotel" )
 	{
-		Convars.SetValue("z_jockey_limit", limit/2);
+		// KIRIN NO-CVAR: Convars.SetValue("z_jockey_limit", limit/2);
 	}
 }
 
@@ -470,15 +470,15 @@ function StormFog()
 
 {
 
-   Convars.SetValue( "fog_override", "1");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_override", "1");
 
-   Convars.SetValue( "fog_start", "-512");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_start", "-512");
 
-   Convars.SetValue( "fog_end", "768");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_end", "768");
 
-   Convars.SetValue( "fog_color", "20 25 25");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_color", "20 25 25");
 
-   Convars.SetValue( "fog_colorskybox", "20 25 25");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_colorskybox", "20 25 25");
 
    EntFire("chch_rain", "alpha", "400", 0, null)
 
@@ -490,15 +490,15 @@ function RegFog()
 
 {
 
-   Convars.SetValue( "fog_override", "1");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_override", "1");
 
-   Convars.SetValue( "fog_start", "0");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_start", "0");
 
-   Convars.SetValue( "fog_end", "1200");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_end", "1200");
 
-   Convars.SetValue( "fog_color", "20 25 25");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_color", "20 25 25");
 
-   Convars.SetValue( "fog_colorskybox", "20 25 25");
+   // KIRIN NO-CVAR: Convars.SetValue( "fog_colorskybox", "20 25 25");
 
    EntFire("chch_rain", "alpha", "100", 0, null)
 

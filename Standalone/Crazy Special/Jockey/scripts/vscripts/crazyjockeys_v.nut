@@ -1837,14 +1837,14 @@ function CleanupVomitEffect(victim)
 // ----------------------------------------------------------------------------------------------------------------------------
 function ApplyGlobalDamageSettings()
 {
-	Convars.SetValue("jockey_pz_claw_dmg", ::CrazyJokVIS.JOCKEY_GLOBAL_CRAWL_DAMAGE);
-	Convars.SetValue("z_jockey_ride_damage", ::CrazyJokVIS.JOCKEY_GLOBAL_MOUNT_DAMAGE);
-	Convars.SetValue("z_jockey_ride_damage_interval", ::CrazyJokVIS.JOCKEY_GLOBAL_MOUNT_DAMAGE_INTERVAL);
-	Convars.SetValue("claw_range", ::CrazyJokVIS.JOCKEY_GLOBAL_CLAW_RANGE);
-	Convars.SetValue("claw_range_down", ::CrazyJokVIS.JOCKEY_GLOBAL_CLAW_RANGE + 20);
-	Convars.SetValue( "z_jockey_leap_range", ::CrazyJokVIS.JOCKEY_GLOBAL_LEAP_RANGE);
-	Convars.SetValue( "z_jockey_leap_time", ::CrazyJokVIS.JOCKEY_GLOBAL_LEAP_TIME);
-	Convars.SetValue( "jockey_pounce_air_speed", ::CrazyJokVIS.JOCKEY_GLOBAL_AIR_SPEED);
+	// KIRIN NO-CVAR: Convars.SetValue("jockey_pz_claw_dmg", ::CrazyJokVIS.JOCKEY_GLOBAL_CRAWL_DAMAGE);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_ride_damage", ::CrazyJokVIS.JOCKEY_GLOBAL_MOUNT_DAMAGE);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_ride_damage_interval", ::CrazyJokVIS.JOCKEY_GLOBAL_MOUNT_DAMAGE_INTERVAL);
+	// KIRIN NO-CVAR: Convars.SetValue("claw_range", ::CrazyJokVIS.JOCKEY_GLOBAL_CLAW_RANGE);
+	// KIRIN NO-CVAR: Convars.SetValue("claw_range_down", ::CrazyJokVIS.JOCKEY_GLOBAL_CLAW_RANGE + 20);
+	// KIRIN NO-CVAR: Convars.SetValue( "z_jockey_leap_range", ::CrazyJokVIS.JOCKEY_GLOBAL_LEAP_RANGE);
+	// KIRIN NO-CVAR: Convars.SetValue( "z_jockey_leap_time", ::CrazyJokVIS.JOCKEY_GLOBAL_LEAP_TIME);
+	// KIRIN NO-CVAR: Convars.SetValue( "jockey_pounce_air_speed", ::CrazyJokVIS.JOCKEY_GLOBAL_AIR_SPEED);
 }
 
 // Applies the "instant death on incap" effect for the Gray Jockey
@@ -2377,45 +2377,45 @@ function ManageStormGlow(player, survivor)
 // ----------------------------------------------------------------------------------------------------------------------------
 function ApplyDirectorSettings()
 {
-	Convars.SetValue("z_jockey_limit", ::CrazyJokVIS.JOCKEY_MAX_COUNT);
-	Convars.SetValue("z_jockey_speed", ::CrazyJokVIS.JOCKEY_SPEED);
-	Convars.SetValue("z_special_spawn_interval", ::CrazyJokVIS.JOCKEY_SPAWN_INTERVAL_MAX);
-	Convars.SetValue("z_ghost_delay_min", ::CrazyJokVIS.JOCKEY_GHOST_DELAY_MIN);
-	Convars.SetValue("z_ghost_delay_max", ::CrazyJokVIS.JOCKEY_GHOST_DELAY_MAX);
-	Convars.SetValue("director_special_battlefield_respawn_interval", ::CrazyJokVIS.JOCKEY_SPAWN_INTERVAL_MIN);
-	Convars.SetValue("director_special_respawn_interval", ::CrazyJokVIS.JOCKEY_SPAWN_INTERVAL_MIN);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_limit", ::CrazyJokVIS.JOCKEY_MAX_COUNT);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_speed", ::CrazyJokVIS.JOCKEY_SPEED);
+	// KIRIN NO-CVAR: Convars.SetValue("z_special_spawn_interval", ::CrazyJokVIS.JOCKEY_SPAWN_INTERVAL_MAX);
+	// KIRIN NO-CVAR: Convars.SetValue("z_ghost_delay_min", ::CrazyJokVIS.JOCKEY_GHOST_DELAY_MIN);
+	// KIRIN NO-CVAR: Convars.SetValue("z_ghost_delay_max", ::CrazyJokVIS.JOCKEY_GHOST_DELAY_MAX);
+	// KIRIN NO-CVAR: Convars.SetValue("director_special_battlefield_respawn_interval", ::CrazyJokVIS.JOCKEY_SPAWN_INTERVAL_MIN);
+	// KIRIN NO-CVAR: Convars.SetValue("director_special_respawn_interval", ::CrazyJokVIS.JOCKEY_SPAWN_INTERVAL_MIN);
 
-	Convars.SetValue("z_jockey_control_max", ::CrazyJokVIS.JOCKEY_RIDE_CONTROL);
-	Convars.SetValue("z_jockey_control_min", ::CrazyJokVIS.JOCKEY_RIDE_CONTROL);
-	Convars.SetValue("z_jockey_control_variance", ::CrazyJokVIS.JOCKEY_RIDE_CONTROL_VARIANCE);
-	Convars.SetValue("z_jockey_ride_damage_delay", ::CrazyJokVIS.JOCKEY_RIDE_DAMAGE_DELAY);
-	Convars.SetValue("z_jockey_min_mounted_speed", ::CrazyJokVIS.JOCKEY_MIN_RIDE_SPEED_FACTOR);
-	Convars.SetValue("z_jockey_leap_again_timer", ::CrazyJokVIS.JOCKEY_LEAP_COOLDOWN);
-	Convars.SetValue("z_leap_interval", ::CrazyJokVIS.JOCKEY_LEAP_COOLDOWN);
-	Convars.SetValue("z_leap_interval_post_incap", ::CrazyJokVIS.JOCKEY_LEAP_COOLDOWN_POST_INCAP);
-	Convars.SetValue("z_leap_max_distance", ::CrazyJokVIS.JOCKEY_LEAP_MAX_DISTANCE);
-	Convars.SetValue("z_leap_power", ::CrazyJokVIS.JOCKEY_LEAP_POWER);
-	Convars.SetValue("jockey_pounce_max_loft_angle", ::CrazyJokVIS.JOCKEY_POUNCE_MAX_ANGLE);
-	Convars.SetValue("z_leap_attach_distance", ::CrazyJokVIS.JOCKEY_LEAP_ATTACH_DISTANCE);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_control_max", ::CrazyJokVIS.JOCKEY_RIDE_CONTROL);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_control_min", ::CrazyJokVIS.JOCKEY_RIDE_CONTROL);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_control_variance", ::CrazyJokVIS.JOCKEY_RIDE_CONTROL_VARIANCE);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_ride_damage_delay", ::CrazyJokVIS.JOCKEY_RIDE_DAMAGE_DELAY);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_min_mounted_speed", ::CrazyJokVIS.JOCKEY_MIN_RIDE_SPEED_FACTOR);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_leap_again_timer", ::CrazyJokVIS.JOCKEY_LEAP_COOLDOWN);
+	// KIRIN NO-CVAR: Convars.SetValue("z_leap_interval", ::CrazyJokVIS.JOCKEY_LEAP_COOLDOWN);
+	// KIRIN NO-CVAR: Convars.SetValue("z_leap_interval_post_incap", ::CrazyJokVIS.JOCKEY_LEAP_COOLDOWN_POST_INCAP);
+	// KIRIN NO-CVAR: Convars.SetValue("z_leap_max_distance", ::CrazyJokVIS.JOCKEY_LEAP_MAX_DISTANCE);
+	// KIRIN NO-CVAR: Convars.SetValue("z_leap_power", ::CrazyJokVIS.JOCKEY_LEAP_POWER);
+	// KIRIN NO-CVAR: Convars.SetValue("jockey_pounce_max_loft_angle", ::CrazyJokVIS.JOCKEY_POUNCE_MAX_ANGLE);
+	// KIRIN NO-CVAR: Convars.SetValue("z_leap_attach_distance", ::CrazyJokVIS.JOCKEY_LEAP_ATTACH_DISTANCE);
 	
-	Convars.SetValue("z_jockey_claw_range", ::CrazyJokVIS.JOCKEY_GLOBAL_CLAW_RANGE);
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_claw_range", ::CrazyJokVIS.JOCKEY_GLOBAL_CLAW_RANGE);
 	
-	Convars.SetValue("z_jockey_area_current_factor", "0.5");
-	Convars.SetValue("z_jockey_area_hazard_bonus", "9000.0");
-	Convars.SetValue("z_jockey_area_range_factor", "3.0");
-	Convars.SetValue("z_jockey_area_visibility_factor", "100.0");
-	Convars.SetValue("z_jockey_attach_delay", "0");
-	Convars.SetValue("z_jockey_blend_rate", "1.5");
-	Convars.SetValue("z_jockey_lookahead", "900.0");
-	Convars.SetValue("z_jockey_min_ledge_distance", "2000.0f");
-	Convars.SetValue("z_jockey_pounced_surv_bark", "0");
-	Convars.SetValue("z_jockey_ride_hazard_scan_distance", "2000.0");
-	Convars.SetValue("z_jockey_ride_scan_distance", "2000.0");
-	Convars.SetValue("z_jockey_ride_scan_interval", "0.5");
-	Convars.SetValue("jockey_pounce_loft_rate", ".050");
-	Convars.SetValue("z_leap_far_attach_delay", "0");
-	Convars.SetValue("z_leap_force_attach_distance", "60");
-	Convars.SetValue("z_leap_interval_post_ride", "0");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_area_current_factor", "0.5");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_area_hazard_bonus", "9000.0");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_area_range_factor", "3.0");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_area_visibility_factor", "100.0");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_attach_delay", "0");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_blend_rate", "1.5");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_lookahead", "900.0");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_min_ledge_distance", "2000.0f");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_pounced_surv_bark", "0");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_ride_hazard_scan_distance", "2000.0");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_ride_scan_distance", "2000.0");
+	// KIRIN NO-CVAR: Convars.SetValue("z_jockey_ride_scan_interval", "0.5");
+	// KIRIN NO-CVAR: Convars.SetValue("jockey_pounce_loft_rate", ".050");
+	// KIRIN NO-CVAR: Convars.SetValue("z_leap_far_attach_delay", "0");
+	// KIRIN NO-CVAR: Convars.SetValue("z_leap_force_attach_distance", "60");
+	// KIRIN NO-CVAR: Convars.SetValue("z_leap_interval_post_ride", "0");
 }
 
 // Called at the start of each round to initialize and reset the system
@@ -2434,7 +2434,7 @@ function OnGameEvent_round_start(params)
 
 	if (::CrazyJokVIS.originalSwingDuration != null)
 	{
-		Convars.SetValue("z_gun_swing_duration", ::CrazyJokVIS.originalSwingDuration);
+		// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_duration", ::CrazyJokVIS.originalSwingDuration);
 		::CrazyJokVIS.originalSwingDuration = null;
 	}
 	
@@ -2574,7 +2574,7 @@ function OnGameEvent_player_spawn(params)
 						if (::CrazyJokVIS.tankJockeyCount == 0)
 						{
 							::CrazyJokVIS.originalSwingDuration = Convars.GetFloat("z_gun_swing_duration");
-							Convars.SetValue("z_gun_swing_duration", 0.0);
+							// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_duration", 0.0);
 							::CrazyJokVIS.ClientPrintAll(3, "\x04" + "A menacing presence disables your shoves!");
 							::CrazyJokVIS.PlaySoundForAll("UI.BeepWarn");
 						}
@@ -2852,7 +2852,7 @@ function CleanupJockey(player)
 			{
 				if(::CrazyJokVIS.originalSwingDuration != null)
 				{
-					Convars.SetValue("z_gun_swing_duration", ::CrazyJokVIS.originalSwingDuration);
+					// KIRIN NO-CVAR: Convars.SetValue("z_gun_swing_duration", ::CrazyJokVIS.originalSwingDuration);
 					::CrazyJokVIS.originalSwingDuration = null;
 					::CrazyJokVIS.ClientPrintAll(3, "\x05The menacing presence has faded. Your shoves are effective again!");
 					::CrazyJokVIS.PlaySoundForAll("UI.BeepClear");
