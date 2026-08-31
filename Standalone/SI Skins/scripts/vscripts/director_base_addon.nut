@@ -1,3 +1,48 @@
+// ============================================================================
+// KIRIN EARLY PRECACHE FIX
+// Runs at director_base_addon load, BEFORE addon scripts/callbacks.
+// Prevents VSLib/gameplay callbacks from becoming the first code to precache
+// uncommon infected models later during round_start/gameplay.
+// ============================================================================
+if (!("Kirin_EarlyPrecache_Done" in getroottable()))
+{
+    ::Kirin_EarlyPrecache_Done <- true;
+
+    local Kirin_EarlyModels =
+    [
+        "models/infected/common_male_ceda.mdl",
+        "models/infected/common_male_clown.mdl",
+        "models/infected/common_male_fallen_survivor.mdl",
+        "models/infected/common_male_jimmy.mdl",
+        "models/infected/common_male_mud.mdl",
+        "models/infected/common_male_riot.mdl",
+        "models/infected/common_male_roadcrew.mdl"
+    ];
+
+    foreach (modelPath in Kirin_EarlyModels)
+    {
+        if (!IsModelPrecached(modelPath))
+        {
+            PrecacheModel(modelPath);
+        }
+    }
+
+    // Sounds used by crown_gibbing_extended.nut.
+    // Precache them here instead of waiting for round_start.
+    for (local i = 1; i <= 8; i++)
+    {
+        local soundPath = "npc/infected/gore/bullets/bullet_impact_0" + i + ".wav";
+
+        if (!IsSoundPrecached(soundPath))
+        {
+            PrecacheSound(soundPath);
+        }
+    }
+}
+// ============================================================================
+// END KIRIN EARLY PRECACHE FIX
+// ============================================================================
+
 Convars.SetValue("mp_weapon_famas_price", Director.GetSurvivorSet()) //Frame 1 Online
 Convars.SetValue("mp_weapon_fiveseven_price", 1 - Director.GetSurvivorSet()) //Frame 0 Online
 IncludeScript ("crown_gibbing_extended")

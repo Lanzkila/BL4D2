@@ -3,15 +3,15 @@ if (!("CUSTOM_HUNTER_MODEL" in getroottable()))
     ::CUSTOM_HUNTER_MODEL <- "models/infected/fiftycenthuntress_391892.mdl";
 }
 
-PrecacheModel(::CUSTOM_HUNTER_MODEL);
+// KIRIN FIX:
+// Precache once at include time. Removed duplicate round_start precache.
+if (!IsModelPrecached(::CUSTOM_HUNTER_MODEL))
+{
+    PrecacheModel(::CUSTOM_HUNTER_MODEL);
+}
 
 ::fiftycenthuntress_391892 <-
 {
-    function OnGameEvent_round_start(params)
-    {
-        PrecacheModel(::CUSTOM_HUNTER_MODEL);
-    },
-
     function OnGameEvent_player_spawn(params)
     {
         if (!("userid" in params))

@@ -1,27 +1,37 @@
 printl("witch still gets her brain fucking ejected out her skull holy SHIET, but extended")
 
-ChCh_WitchCrownModel <-
+// KIRIN FIX:
+// Precache once when this script is included.
+// Do NOT wait for OnGameEvent_round_start, because that is already gameplay time.
+if (!("ChCh_CrownAssetsPrecached" in getroottable()))
 {
-    function OnGameEvent_round_start( params )
-    {
-        if(!IsModelPrecached("models/infected/crowned_witch.mdl"))
-        {
-            PrecacheModel("models/infected/crowned_witch.mdl")
-        }
-        if(!IsModelPrecached("models/infected/witch_bride_crown.mdl"))
-        {
-            PrecacheModel("models/infected/witch_bride_crown.mdl")
-        }
+    ::ChCh_CrownAssetsPrecached <- true;
 
-        for(local index = 1 ; index < 9 ; index += 1)
-        {
-            if(IsSoundPrecached("npc/infected/gore/bullets/bullet_impact_0" + index + ".wav"))
-            {
-                PrecacheSound("npc/infected/gore/bullets/bullet_impact_0" + index + ".wav")
-            }
-        }
+    if (!IsModelPrecached("models/infected/crowned_witch.mdl"))
+    {
+        PrecacheModel("models/infected/crowned_witch.mdl");
     }
 
+    if (!IsModelPrecached("models/infected/witch_bride_crown.mdl"))
+    {
+        PrecacheModel("models/infected/witch_bride_crown.mdl");
+    }
+
+    for (local index = 1; index <= 8; index++)
+    {
+        local soundPath = "npc/infected/gore/bullets/bullet_impact_0" + index + ".wav";
+
+        // Original script had this condition reversed:
+        // it precached only when the sound was ALREADY precached.
+        if (!IsSoundPrecached(soundPath))
+        {
+            PrecacheSound(soundPath);
+        }
+    }
+}
+
+ChCh_WitchCrownModel <-
+{
     function OnGameEvent_witch_killed( params )
 	{
 		if (!("witchid" in params) || !params.witchid)
