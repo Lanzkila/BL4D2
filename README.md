@@ -18,10 +18,10 @@
 | :-- | :-- |
 | 🟢 Backup Engine | **Active** |
 | 🪞 Repository Role | **ADL4D2 Backup / Mirror** |
-| 🕒 Last Update | `31 Aug 2026 • 14:15 MYT` |
+| 🕒 Last Update | `31 Aug 2026 • 14:22 MYT` |
 | 📦 Tracked Files | **2004** |
 | 💾 Tracked Size | **74MiB** |
-| 🔖 Latest Commit | [`f6ecf35`](https://github.com/Lanzkila/BL4D2/commit/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170) — Add files via upload |
+| 🔖 Latest Commit | [`66fa4e8`](https://github.com/Lanzkila/BL4D2/commit/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c) — Add files via upload |
 | 👤 Commit Author | **Lanz Magick** |
 
 ## 🧩 Component Inventory
@@ -44,42 +44,42 @@
 
 ## 📦 Latest Package
 
-> 📦 **[Standalone/Player Infection in Campaign/sourcemod version/vpk/myl4d2addons_infectionv2_8p.vpk](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/Standalone/Player%20Infection%20in%20Campaign/sourcemod%20version/vpk/myl4d2addons_infectionv2_8p.vpk)** • 1.1MiB  
+> 📦 **[Standalone/Player Infection in Campaign/sourcemod version/vpk/myl4d2addons_infectionv2_8p.vpk](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/Standalone/Player%20Infection%20in%20Campaign/sourcemod%20version/vpk/myl4d2addons_infectionv2_8p.vpk)** • 1.1MiB  
 > 🕒 Updated: **19 Aug 2026 • 08:41 MYT**
 
 ## 🕒 Recent Updates
 
 | Type | File | Size | Updated |
 | :--: | :-- | --: | :-- |
-| 📝 | [`EMS/cncsuperweapons/modsetting.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/cncsuperweapons/modsetting.txt) | 837B | _just now_ |
-| 📝 | [`EMS/evericemod/super_tanks/custom_tanks/custom_tank_1.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/custom_tanks/custom_tank_1.txt) | 1022B | _just now_ |
-| 📝 | [`EMS/evericemod/super_tanks/custom_tanks/custom_tank_2.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/custom_tanks/custom_tank_2.txt) | 563B | _just now_ |
-| 📝 | [`EMS/evericemod/super_tanks/custom_tanks/custom_tank_3.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/custom_tanks/custom_tank_3.txt) | 563B | _just now_ |
-| 📝 | [`EMS/evericemod/super_tanks/general_setting.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/general_setting.txt) | 2.4KiB | _just now_ |
-| 📝 | [`EMS/evericemod/super_tanks/tank_power_setting.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/tank_power_setting.txt) | 6.8KiB | _just now_ |
-| 📝 | [`EMS/evericemod/super_tanks/tank_setting.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/tank_setting.txt) | 11KiB | _just now_ |
+| 📝 | [`Standalone/Kirin Crash/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/Standalone/Kirin%20Crash/addoninfo.txt) | 382B | _just now_ |
+| 🔩 | [`Standalone/Kirin Crash/scripts/vscripts/bridge_destruction.nut`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/Standalone/Kirin%20Crash/scripts/vscripts/bridge_destruction.nut) | 25KiB | _just now_ |
+| 🔩 | [`Standalone/Kirin Crash/scripts/vscripts/gas_station_explosion.nut`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/Standalone/Kirin%20Crash/scripts/vscripts/gas_station_explosion.nut) | 29KiB | _just now_ |
+| 🔩 | [`Standalone/Kirin Crash/scripts/vscripts/plane_crash.nut`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/Standalone/Kirin%20Crash/scripts/vscripts/plane_crash.nut) | 24KiB | _just now_ |
+| 🔩 | [`Standalone/Kirin Crash/scripts/vscripts/self_propelled_props.nut`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/Standalone/Kirin%20Crash/scripts/vscripts/self_propelled_props.nut) | 28KiB | _just now_ |
+| 📝 | [`EMS/cncsuperweapons/modsetting.txt`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/EMS/cncsuperweapons/modsetting.txt) | 837B | _7 mins ago_ |
+| 📝 | [`EMS/evericemod/super_tanks/custom_tanks/custom_tank_1.txt`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/EMS/evericemod/super_tanks/custom_tanks/custom_tank_1.txt) | 1022B | _7 mins ago_ |
 
 ## ⬆️ Recent Uploads
 
 | Type | File | Size | Added |
 | :--: | :-- | --: | :-- |
-| 🚀 | [`EMS/cncsuperweapons/modsetting.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/cncsuperweapons/modsetting.txt) | 837B | _just now_ |
-| 🚀 | [`EMS/evericemod/super_tanks/custom_tanks/custom_tank_1.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/custom_tanks/custom_tank_1.txt) | 1022B | _just now_ |
-| 🚀 | [`EMS/evericemod/super_tanks/custom_tanks/custom_tank_2.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/custom_tanks/custom_tank_2.txt) | 563B | _just now_ |
-| 🚀 | [`EMS/evericemod/super_tanks/custom_tanks/custom_tank_3.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/custom_tanks/custom_tank_3.txt) | 563B | _just now_ |
-| 🚀 | [`EMS/evericemod/super_tanks/general_setting.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/general_setting.txt) | 2.4KiB | _just now_ |
-| 🚀 | [`EMS/evericemod/super_tanks/tank_power_setting.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/tank_power_setting.txt) | 6.8KiB | _just now_ |
-| 🚀 | [`EMS/evericemod/super_tanks/tank_setting.txt`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/EMS/evericemod/super_tanks/tank_setting.txt) | 11KiB | _just now_ |
+| 🚀 | [`EMS/cncsuperweapons/modsetting.txt`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/EMS/cncsuperweapons/modsetting.txt) | 837B | _7 mins ago_ |
+| 🚀 | [`EMS/evericemod/super_tanks/custom_tanks/custom_tank_1.txt`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/EMS/evericemod/super_tanks/custom_tanks/custom_tank_1.txt) | 1022B | _7 mins ago_ |
+| 🚀 | [`EMS/evericemod/super_tanks/custom_tanks/custom_tank_2.txt`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/EMS/evericemod/super_tanks/custom_tanks/custom_tank_2.txt) | 563B | _7 mins ago_ |
+| 🚀 | [`EMS/evericemod/super_tanks/custom_tanks/custom_tank_3.txt`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/EMS/evericemod/super_tanks/custom_tanks/custom_tank_3.txt) | 563B | _7 mins ago_ |
+| 🚀 | [`EMS/evericemod/super_tanks/general_setting.txt`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/EMS/evericemod/super_tanks/general_setting.txt) | 2.4KiB | _7 mins ago_ |
+| 🚀 | [`EMS/evericemod/super_tanks/tank_power_setting.txt`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/EMS/evericemod/super_tanks/tank_power_setting.txt) | 6.8KiB | _7 mins ago_ |
+| 🚀 | [`EMS/evericemod/super_tanks/tank_setting.txt`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/EMS/evericemod/super_tanks/tank_setting.txt) | 11KiB | _7 mins ago_ |
 
 ## ⚖️ Largest Tracked Files
 
 | File | Size |
 | :-- | --: |
-| 📦 [`Standalone/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/Standalone/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
-| 🖼️ [`Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/models/player/cdc_soldier/bo2_cdc_mask_n_ceda.vtf`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/Standalone/Rayman1103's%20Mutation%20Mod:%20Accessibility%20&%20Compatibility%20Edition/materials/models/player/cdc_soldier/bo2_cdc_mask_n_ceda.vtf) | **4.1MiB** |
-| 🖼️ [`Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/models/player/cdc_soldier/bo2_cdc_gear_n_ceda.vtf`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/Standalone/Rayman1103's%20Mutation%20Mod:%20Accessibility%20&%20Compatibility%20Edition/materials/models/player/cdc_soldier/bo2_cdc_gear_n_ceda.vtf) | **4.1MiB** |
-| 🖼️ [`Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/models/player/cdc_soldier/bo2_cdc_body_n_ceda.vtf`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/Standalone/Rayman1103's%20Mutation%20Mod:%20Accessibility%20&%20Compatibility%20Edition/materials/models/player/cdc_soldier/bo2_cdc_body_n_ceda.vtf) | **4.1MiB** |
-| 📜 [`Standalone/Mutant Tank/addons/sourcemod/scripting/mutant_tanks/mutant_tanks.sp`](https://github.com/Lanzkila/BL4D2/blob/f6ecf3512cfc2fb98bb66f6aabdcb27e4d729170/Standalone/Mutant%20Tank/addons/sourcemod/scripting/mutant_tanks/mutant_tanks.sp) | **1.9MiB** |
+| 📦 [`Standalone/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/Standalone/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
+| 🖼️ [`Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/models/player/cdc_soldier/bo2_cdc_mask_n_ceda.vtf`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/Standalone/Rayman1103's%20Mutation%20Mod:%20Accessibility%20&%20Compatibility%20Edition/materials/models/player/cdc_soldier/bo2_cdc_mask_n_ceda.vtf) | **4.1MiB** |
+| 🖼️ [`Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/models/player/cdc_soldier/bo2_cdc_gear_n_ceda.vtf`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/Standalone/Rayman1103's%20Mutation%20Mod:%20Accessibility%20&%20Compatibility%20Edition/materials/models/player/cdc_soldier/bo2_cdc_gear_n_ceda.vtf) | **4.1MiB** |
+| 🖼️ [`Standalone/Rayman1103's Mutation Mod: Accessibility & Compatibility Edition/materials/models/player/cdc_soldier/bo2_cdc_body_n_ceda.vtf`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/Standalone/Rayman1103's%20Mutation%20Mod:%20Accessibility%20&%20Compatibility%20Edition/materials/models/player/cdc_soldier/bo2_cdc_body_n_ceda.vtf) | **4.1MiB** |
+| 📜 [`Standalone/Mutant Tank/addons/sourcemod/scripting/mutant_tanks/mutant_tanks.sp`](https://github.com/Lanzkila/BL4D2/blob/66fa4e8e6afc6bfa312e970c4b43642ddb224c5c/Standalone/Mutant%20Tank/addons/sourcemod/scripting/mutant_tanks/mutant_tanks.sp) | **1.9MiB** |
 
 ---
 
