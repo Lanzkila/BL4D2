@@ -1,0 +1,9 @@
+patch
+{
+include "materials/models/infected/common/common_infected_shared.vmt"
+insert
+{
+$baseTexture "models\infected\common\law_enforcement/common_guard_male_uniform_02"
+$wounded 1
+}
+}

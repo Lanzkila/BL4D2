@@ -1,0 +1,10 @@
+patch
+{
+include "materials/models/infected/common/common_infected_shared.vmt"
+insert
+{
+$baseTexture "models\infected\common\TSA_Agent/common_TSAAgent_uniform"
+$nocull 1
+$wounded 1
+}
+}

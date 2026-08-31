@@ -1,0 +1,96 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "mlui2021/doa_infected/spitter/misaki_swimming/outfit_base"
+$bumpmap "mlui2021/doa_infected/spitter/misaki_swimming/nor/outfit_nrm"
+$phongexponenttexture "mlui2021/doa_infected/spitter/misaki_swimming/spe/outfit_spec"
+$phong 1
+$phongboost 3
+$halflambert 0
+$phongfresnelranges "[.2 .5 5]"
+$ambientocclusion 1
+$diffuseexp "1.0"
+$lightwarptexture "models\survivors\coach\coach_head_wrp"
+//RNG 按关卡
+	$lastframenumber 3 // <== [只改此行]
+
+$framenumber 0 
+$frame 1000 
+
+$zero 0
+$sf "0.74"
+$fh 500
+
+$rand 0 
+
+"Proxies"
+
+   {
+
+	"Add"
+     	   {
+          	  "srcVar1" "$lastframenumber"
+           	  "srcVar2" "$sf"            
+          	  "resultVar" "$framenumber"    
+       	 }
+
+      	 "UniformNoise"  // This function continuously emits random numbers and stores them
+       	 {
+            	"minVal" "0"
+           	"maxVal" "$framenumber"
+           	"resultVar" "$rand"
+       	 }
+
+	"LessOrEqual"	// This function changes the frame of the Pill as soon as it's created by the $rand random number. To do so, it checks if the $frame value is 0 base value), and if yes, changes to random numbe
+     	   {
+          	  "LessEqualVar" "$frame"
+          	  "greaterVar" "$rand"
+          	  "srcVar1" "$frame"
+           	  "srcVar2" "$fh"            
+          	  "resultVar" "$frame"    
+       	  }
+
+   }
+
+
+
+$detail "models/infected/common/l4d2/ci_burning"
+$seamless_detail 1
+$seamless_scale ".005"
+$detailscale 4
+$detailblendfactor .001
+$detailblendmode 2
+$bbqamount 1
+$BurnLevel 0.0
+$multi 8.0
+$blendMin 0.0
+$blendMax 1.2
+Proxies
+{
+BBQLevel
+{
+resultVar $bbqamount
+}
+BurnLevel
+{
+resultVar $burnlevel
+}
+Multiply
+{
+srcVar1 $BurnLevel
+srcVar2 $multi
+resultVar $BurnLevel
+}
+Clamp
+{
+min $blendMin
+max $blendMax
+srcVar1 $BurnLevel
+resultVar $BurnLevel
+}
+Equals
+{
+srcVar1 $BurnLevel
+resultVar $detailblendfactor
+}
+}
+}

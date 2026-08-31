@@ -1,0 +1,18 @@
+patch
+{
+include "materials/models/infected/common/l4d2/ci_head_include.vmt"
+insert
+{
+$basetexture "models/infected/common/l4d2/cim_head_mud_bald"
+$detail "models/infected/common/l4d2/detail/ci_detail_mud"
+$gradienttexture "models/infected/common/l4d2/ci_gradient_palette_mud"
+$detailscale 2
+$phongboost 1
+$BLOODCOLOR "[.871 .722 .529]"
+$DEFAULTPHONGEXPONENT 30
+$SKINPHONGEXPONENT 16
+$BLOODPHONGEXPONENT 600
+$BLOODSPECBOOST 6
+$BLOODMASKRANGE "[0 0.5]"
+}
+}

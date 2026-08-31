@@ -1,0 +1,10 @@
+patch
+{
+include "materials\models\Infected\common\common_infected_shared.vmt"
+insert
+{
+$basetexture "models\infected\common\l4d2\bpm_military_helmet.vtf"
+$phongboost 1
+$phongexponent 25
+}
+}

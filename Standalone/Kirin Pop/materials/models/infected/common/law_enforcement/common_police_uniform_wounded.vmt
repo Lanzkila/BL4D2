@@ -1,0 +1,10 @@
+patch
+{
+include "materials/models/infected/common/l4d2/ci_body_include.vmt"
+insert
+{
+$baseTexture "models\infected\common\law_enforcement/common_police_uniform"
+$GRADIENTTEXTURE "models/infected/common/l4d2/ci_gradient_fiveo_palette"
+$WOUNDED 1
+}
+}

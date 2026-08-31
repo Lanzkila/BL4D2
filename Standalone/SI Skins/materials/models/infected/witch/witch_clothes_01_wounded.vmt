@@ -1,0 +1,21 @@
+VertexLitGeneric
+{
+	$baseTexture "models\infected\witch/witch_clothes_01"
+	$bumpmap "models\infected\witch/witch_clothes_normal"
+	$halflambert 0
+	$phong 1
+	$allowdiffusemodulation 0
+	$diffuseexp 1
+	$lightwarptexture "models\survivors\gambler\gambler_head_wrp"
+
+	$phongfresnelranges "[.01 .15 1]"
+	$phongtint "[0.8 0.8 1]"
+	$phongboost 30
+	$phongexponent 20
+	$ambientocclusion 1
+	$detail "models\infected\witch/witch_clothes_blood"
+
+	$detailscale 1
+	$detailblendfactor 1
+	$detailblendmode 2
+}

@@ -1,0 +1,9 @@
+patch
+{
+include "materials/models/infected/common/common_infected_shared.vmt"
+insert
+{
+	"$baseTexture" "models\infected\common\tsa_agent/ranger_jacket_black"
+	"$halflambert" 1
+$Wounded 1
+}

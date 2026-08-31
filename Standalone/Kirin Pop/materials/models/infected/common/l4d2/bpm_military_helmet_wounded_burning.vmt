@@ -1,0 +1,9 @@
+patch
+{
+include "materials\models\Infected\common\L4D2\bpm_military_helmet.vmt"
+insert
+{
+$WOUNDED 1
+$BURNING 1
+}
+}

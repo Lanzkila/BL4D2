@@ -1,0 +1,19 @@
+patch
+{
+include "materials/models/infected/common/common_infected_shared.vmt"
+insert
+{
+	"$baseTexture" "models\infected\common\tsa_agent/common_tsaagent_male_upper_02"
+	"$halflambert" 1
+$Wounded 1
+	$nocull 0
+	$translucent 1
+	$halflambert 1
+	$ambientocclusion 1
+
+	$phong 1
+	$phongboost 1
+	$phongfresnelranges "[ 0.01 ]"
+	$phongexponent 20
+	$phongalbedotint 1
+}

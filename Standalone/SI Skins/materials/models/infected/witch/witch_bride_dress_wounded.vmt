@@ -1,0 +1,11 @@
+VertexlitGeneric
+{
+	$basetexture "models\infected\witch\witch_bride_dress"
+	$allowdiffusemodulation 0
+	$nocull 1
+	$detail "models\infected\witch/witch_bride_dress_blood"
+
+	$detailscale 1
+	$detailblendfactor 1
+	$detailblendmode 2
+}

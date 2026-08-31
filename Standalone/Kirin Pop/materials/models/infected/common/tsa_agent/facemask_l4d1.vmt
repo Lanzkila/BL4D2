@@ -1,0 +1,9 @@
+patch
+{
+include "materials/models/infected/common/l4d2/ci_body_include.vmt"
+insert
+{
+$baseTexture "models\infected\common\tsa_agent/facemask_l4d1"
+$Wounded 1
+}
+}

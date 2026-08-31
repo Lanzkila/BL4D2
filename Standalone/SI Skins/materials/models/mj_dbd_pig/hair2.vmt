@@ -1,0 +1,17 @@
+"VertexLitGeneric"
+{
+	"$baseTexture" "models/mj_dbd_pig/hair0"
+	"$bumpmap" "models/mj_dbd_pig/hair0_n"
+
+	"$alphatest" 1
+	"$allowalphatocoverage" 1
+	
+	"$nocull" 1
+	
+	"$phong" "1" 
+	"$phongexponent" "0.1"
+	"$phongboost" "0.1"
+	"$phongfresnelranges"		"[0.2 0.1 0.02]"
+	"$phongwarptexture" "models/mj_dbd_pig/hair_phongwarp"               
+}
+

@@ -1,0 +1,19 @@
+patch
+{
+	include "materials/models/infected/common/l4d2/ci_head_include.vmt"
+	
+	insert
+	{
+		$baseTexture "models\infected\witch/witch_hair_04"
+		$gradienttexture "models\infected\witch/si_gradient_witch"
+		$bumpmap "effects\flat_normal"
+		$nocull 1
+		$allowdiffusemodulation 0
+		$halflambert 1
+		$phong 1
+		$phongfresnelranges "[.01 .5 1]"
+		$basemapluminancephongmask 1
+		$phongboost 4
+		$phongexponent 10
+	}
+}

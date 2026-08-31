@@ -1,0 +1,7 @@
+VertexLitGeneric
+{
+	$baseTexture "models\infected\hulk/tank_l4d2_hair"
+	$alphatest 1
+	$allowalphatocoverage 1
+	$nocull 1
+}

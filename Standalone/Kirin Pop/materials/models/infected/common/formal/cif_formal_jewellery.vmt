@@ -1,0 +1,15 @@
+patch
+{
+include "materials/models/infected/common/l4d2/ci_body_include.vmt"
+insert
+{
+$basetexture "models/infected/common/formal/cif_formal_jewellery"
+$GRADIENTTEXTURE "models/infected/common/l4d2/ci_gradient_palette_jewellery"
+$phongtint "[1 1 1]"
+$phongfresnelranges "[1 1 1]"
+$phongboost 1
+$DEFAULTPHONGEXPONENT 15
+$wounded 1
+$burning 1
+}
+}

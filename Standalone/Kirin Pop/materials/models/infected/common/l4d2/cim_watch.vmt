@@ -1,0 +1,20 @@
+patch
+{
+include "materials/models/infected/common/common_infected_shared.vmt"
+insert
+{
+$basetexture "models/infected/common/l4d2/cim_watch"
+$bumpmap "models/infected/common/l4d2/cim_watch_normal"
+$phong 1
+$phongboost "1"
+$phongexponent 5
+$phongtint "[.85 .85 1]"
+$halflambert 0
+$phongfresnelranges "[.3 .65 30]"
+$ambientocclusion 1
+$selfillum 1
+$wounded 1
+
+$diffuseexp "1.5"
+}
+}
