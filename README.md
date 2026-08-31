@@ -5,8 +5,8 @@
 **Backup / Mirror • Left 4 Dead 2 • SourceMod • VScript • Addon Assets**
 
 [![Tracker](https://img.shields.io/github/actions/workflow/status/Lanzkila/BL4D2/bl4d2.yml?label=ADL4D2%20BACKUP&logo=githubactions)](https://github.com/Lanzkila/BL4D2/actions)
-![Tracked Files](https://img.shields.io/badge/Tracked%20Files-1010-informational)
-![Vault Size](https://img.shields.io/badge/Vault%20Size-58MiB-blueviolet)
+![Tracked Files](https://img.shields.io/badge/Tracked%20Files-1766-informational)
+![Vault Size](https://img.shields.io/badge/Vault%20Size-663MiB-blueviolet)
 
 </div>
 
@@ -18,10 +18,10 @@
 | :-- | :-- |
 | 🟢 Backup Engine | **Active** |
 | 🪞 Repository Role | **ADL4D2 Backup / Mirror** |
-| 🕒 Last Update | `01 Sep 2026 • 03:44 MYT` |
-| 📦 Tracked Files | **1010** |
-| 💾 Tracked Size | **58MiB** |
-| 🔖 Latest Commit | [`5962068`](https://github.com/Lanzkila/BL4D2/commit/5962068f8f7a685b254c0b749273379547667d04) — Kirin Mutation |
+| 🕒 Last Update | `01 Sep 2026 • 03:52 MYT` |
+| 📦 Tracked Files | **1766** |
+| 💾 Tracked Size | **663MiB** |
+| 🔖 Latest Commit | [`aa58062`](https://github.com/Lanzkila/BL4D2/commit/aa58062ccd78ffd8fa7b31b61fbd257971d76f99) — Kirin Update |
 | 👤 Commit Author | **Lanz Magick** |
 
 ## 🧩 Component Inventory
@@ -34,7 +34,7 @@
 | 🔩 VScript | **364** | `.nut` scripts |
 | ⚙️ Config & Data | **374** | `.cfg` / `.txt` / `.vdf` |
 | 📦 Packages | **4** | `.vpk` / `.zip` / `.rar` |
-| 🖼️ Materials | **74** | `.vtf` / `.vmt` |
+| 🖼️ Materials | **830** | `.vtf` / `.vmt` |
 | 🌀 Tools | **2** | `.bat` helpers |
 
 ## 🚀 Latest GitHub Release
@@ -44,42 +44,42 @@
 
 ## 📦 Latest Package
 
-> 📦 **[Standalone/Player Infection in Campaign/sourcemod version/vpk/myl4d2addons_infectionv2_8p.vpk](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Player%20Infection%20in%20Campaign/sourcemod%20version/vpk/myl4d2addons_infectionv2_8p.vpk)** • 1.1MiB  
+> 📦 **[Standalone/Player Infection in Campaign/sourcemod version/vpk/myl4d2addons_infectionv2_8p.vpk](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Player%20Infection%20in%20Campaign/sourcemod%20version/vpk/myl4d2addons_infectionv2_8p.vpk)** • 1.1MiB  
 > 🕒 Updated: **19 Aug 2026 • 08:41 MYT**
 
 ## 🕒 Recent Updates
 
 | Type | File | Size | Updated |
 | :--: | :-- | --: | :-- |
-| 📝 | [`Standalone/Kirin Mutation/Modes/cvsp.txt`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/Modes/cvsp.txt) | 1004B | _just now_ |
-| 📝 | [`Standalone/Kirin Mutation/Modes/rorev.txt`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/Modes/rorev.txt) | 921B | _just now_ |
-| 📝 | [`Standalone/Kirin Mutation/Modes/scsp.txt`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/Modes/scsp.txt) | 1.1KiB | _just now_ |
-| 📝 | [`Standalone/Kirin Mutation/Modes/solo.txt`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/Modes/solo.txt) | 451B | _just now_ |
-| 📝 | [`Standalone/Kirin Mutation/Modes/survivorversus.txt`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/Modes/survivorversus.txt) | 535B | _just now_ |
-| 📝 | [`Standalone/Kirin Mutation/Modes/versus_single_addons.txt`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/Modes/versus_single_addons.txt) | 2.0KiB | _just now_ |
-| 📝 | [`Standalone/Kirin Mutation/Modes/vsssp.txt`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/Modes/vsssp.txt) | 1.2KiB | _just now_ |
+| 🖼️ | [`Standalone/Kirin Pop/materials/models/chimcham/crow/crow01.vmt`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/chimcham/crow/crow01.vmt) | 154B | _2 mins ago_ |
+| 🖼️ | [`Standalone/Kirin Pop/materials/models/chimcham/crow/crow01.vtf`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/chimcham/crow/crow01.vtf) | 86KiB | _2 mins ago_ |
+| 🖼️ | [`Standalone/Kirin Pop/materials/models/infected/common/biker/cim_biker_accessories.vmt`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/infected/common/biker/cim_biker_accessories.vmt) | 357B | _2 mins ago_ |
+| 🖼️ | [`Standalone/Kirin Pop/materials/models/infected/common/biker/cim_biker_accessories.vtf`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/infected/common/biker/cim_biker_accessories.vtf) | 5.4MiB | _2 mins ago_ |
+| 🖼️ | [`Standalone/Kirin Pop/materials/models/infected/common/biker/cim_biker_aviator.vmt`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/infected/common/biker/cim_biker_aviator.vmt) | 262B | _2 mins ago_ |
+| 🖼️ | [`Standalone/Kirin Pop/materials/models/infected/common/biker/cim_biker_aviator.vtf`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/infected/common/biker/cim_biker_aviator.vtf) | 1.4MiB | _2 mins ago_ |
+| 🖼️ | [`Standalone/Kirin Pop/materials/models/infected/common/biker/cim_biker_beanie.vmt`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/infected/common/biker/cim_biker_beanie.vmt) | 240B | _2 mins ago_ |
 
 ## ⬆️ Recent Uploads
 
 | Type | File | Size | Added |
 | :--: | :-- | --: | :-- |
-| 🚀 | [`Standalone/Kirin Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground.vmt`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground.vmt) | 179B | _1 months ago_ |
-| 🚀 | [`Standalone/Kirin Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground.vtf`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground.vtf) | 3.1MiB | _just now_ |
-| 🚀 | [`Standalone/Kirin Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vmt`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vmt) | 184B | _1 months ago_ |
-| 🚀 | [`Standalone/Kirin Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vtf`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vtf) | 6.1MiB | _just now_ |
-| 🚀 | [`Standalone/Kirin Mutation/materials/vgui/maps/l4d2_tanksplayground.vmt`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/materials/vgui/maps/l4d2_tanksplayground.vmt) | 135B | _1 months ago_ |
-| 🚀 | [`Standalone/Kirin Mutation/materials/vgui/maps/l4d2_tanksplayground.vtf`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/materials/vgui/maps/l4d2_tanksplayground.vtf) | 97KiB | _just now_ |
-| 🚀 | [`Standalone/Kirin Mutation/materials/vgui/maps/l4d2_tanksplayground_surv.vmt`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/materials/vgui/maps/l4d2_tanksplayground_surv.vmt) | 140B | _1 months ago_ |
+| 🚀 | [`Standalone/Kirin Pop/materials/models/chimcham/crow/crow01.vmt`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/chimcham/crow/crow01.vmt) | 154B | _2 mins ago_ |
+| 🚀 | [`Standalone/Kirin Pop/materials/models/chimcham/crow/crow01.vtf`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/chimcham/crow/crow01.vtf) | 86KiB | _2 mins ago_ |
+| 🚀 | [`Standalone/Kirin Pop/materials/models/infected/common/biker/cim_biker_accessories.vmt`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/infected/common/biker/cim_biker_accessories.vmt) | 357B | _2 mins ago_ |
+| 🚀 | [`Standalone/Kirin Pop/materials/models/infected/common/biker/cim_biker_accessories.vtf`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/infected/common/biker/cim_biker_accessories.vtf) | 5.4MiB | _2 mins ago_ |
+| 🚀 | [`Standalone/Kirin Pop/materials/models/infected/common/biker/cim_biker_aviator.vmt`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/infected/common/biker/cim_biker_aviator.vmt) | 262B | _2 mins ago_ |
+| 🚀 | [`Standalone/Kirin Pop/materials/models/infected/common/biker/cim_biker_aviator.vtf`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/infected/common/biker/cim_biker_aviator.vtf) | 1.4MiB | _2 mins ago_ |
+| 🚀 | [`Standalone/Kirin Pop/materials/models/infected/common/biker/cim_biker_beanie.vmt`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Pop/materials/models/infected/common/biker/cim_biker_beanie.vmt) | 240B | _2 mins ago_ |
 
 ## ⚖️ Largest Tracked Files
 
 | File | Size |
 | :-- | --: |
-| 📦 [`Standalone/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
-| 🖼️ [`Standalone/Kirin Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vtf`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vtf) | **6.1MiB** |
-| 🖼️ [`Standalone/Kirin Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground.vtf`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Kirin%20Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground.vtf) | **3.1MiB** |
-| 📜 [`Standalone/Mutant Tank/addons/sourcemod/scripting/mutant_tanks/mutant_tanks.sp`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Mutant%20Tank/addons/sourcemod/scripting/mutant_tanks/mutant_tanks.sp) | **1.9MiB** |
-| 📦 [`Standalone/Player Infection in Campaign/sourcemod version/vpk/myl4d2addons_infectionv2_8p.vpk`](https://github.com/Lanzkila/BL4D2/blob/5962068f8f7a685b254c0b749273379547667d04/Standalone/Player%20Infection%20in%20Campaign/sourcemod%20version/vpk/myl4d2addons_infectionv2_8p.vpk) | **1.1MiB** |
+| 📦 [`Standalone/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
+| 🖼️ [`Standalone/Kirin Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vtf`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/Kirin%20Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vtf) | **6.1MiB** |
+| 🖼️ [`Standalone/SI Skins/materials/models/infected/witch/witch_body_08_wounded.vtf`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/SI%20Skins/materials/models/infected/witch/witch_body_08_wounded.vtf) | **5.4MiB** |
+| 🖼️ [`Standalone/SI Skins/materials/models/infected/witch/witch_body_08.vtf`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/SI%20Skins/materials/models/infected/witch/witch_body_08.vtf) | **5.4MiB** |
+| 🖼️ [`Standalone/SI Skins/materials/models/infected/witch/witch_clothes_04_wounded.vtf`](https://github.com/Lanzkila/BL4D2/blob/aa58062ccd78ffd8fa7b31b61fbd257971d76f99/Standalone/SI%20Skins/materials/models/infected/witch/witch_clothes_04_wounded.vtf) | **5.4MiB** |
 
 ---
 
