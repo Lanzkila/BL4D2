@@ -493,8 +493,11 @@ cf_soldier_spawner.ParseSettingsCount <- function( value )
 cf_soldier_spawner.LoadSettings <- function()
 {
 	local result = { mortal = false, ammo = "unlimited", debug = false, order_all = false,
-		no_revive = false, help_duration = null, help_cooldown = null,
+		no_revive = false, help_squad_size = null, help_spawn_radius = null,
+		help_duration = null, help_cooldown = null,
 		slot_ceiling = null, slot_ceiling_source = "learned", slot_reserve = null };
+	local helpSquadSizeFound = false;
+	local helpSpawnRadiusFound = false;
 	local contents = FileToString( cf_soldier_spawner.SettingsPath() );
 	if ( contents == null )
 	{
@@ -534,6 +537,16 @@ cf_soldier_spawner.LoadSettings <- function()
 		// Whole seconds, digits only - ParseSettingsCount returns null for
 		// anything else and that field keeps its built-in default rather than
 		// throwing and aborting the whole settings load.
+		else if ( key == "helpsquadsize" )
+		{
+			helpSquadSizeFound = true;
+			result.help_squad_size = cf_soldier_spawner.ParseSettingsCount( value );
+		}
+		else if ( key == "helpspawnradius" )
+		{
+			helpSpawnRadiusFound = true;
+			result.help_spawn_radius = cf_soldier_spawner.ParseSettingsCount( value );
+		}
 		else if ( key == "helpduration" )
 			result.help_duration = cf_soldier_spawner.ParseSettingsCount( value );
 		else if ( key == "helpcooldown" )
@@ -544,6 +557,58 @@ cf_soldier_spawner.LoadSettings <- function()
 			result.slot_ceiling_source = ( value == "manual" ) ? "manual" : "learned";
 		else if ( key == "infectedreserve" )
 			result.slot_reserve = cf_soldier_spawner.ParseSettingsCount( value );
+	}
+
+	// Existing settings files may predate either reinforcement setting. Append
+	// normalized values in one write instead of rewriting the whole file,
+	// preserving custom comments and any settings owned by a newer build. A
+	// valid appended value also wins over an older malformed duplicate next load.
+	local normalizedHelpSquadSize = result.help_squad_size;
+	if ( normalizedHelpSquadSize == null )
+		normalizedHelpSquadSize = cf_soldier_spawner.help_squad_size;
+	else if ( normalizedHelpSquadSize < 1 )
+		normalizedHelpSquadSize = 1;
+	else if ( normalizedHelpSquadSize > 20 )
+		normalizedHelpSquadSize = 20;
+
+	local normalizedHelpSpawnRadius = result.help_spawn_radius;
+	if ( normalizedHelpSpawnRadius == null )
+		normalizedHelpSpawnRadius = cf_soldier_spawner.help_spawn_radius.tointeger();
+	else if ( normalizedHelpSpawnRadius < 500 )
+		normalizedHelpSpawnRadius = 500;
+	else if ( normalizedHelpSpawnRadius > 4000 )
+		normalizedHelpSpawnRadius = 4000;
+
+	local settingsMigrated = false;
+	local migratedContents = contents;
+	if ( !helpSquadSizeFound || normalizedHelpSquadSize != result.help_squad_size )
+	{
+		result.help_squad_size = normalizedHelpSquadSize;
+		if ( migratedContents.len() > 0 && migratedContents.slice( migratedContents.len() - 1 ) != "\n" )
+			migratedContents += "\n";
+		migratedContents += "// helpsquadsize is how many soldiers a help! call requests (1-20; 5 by default)\n";
+		migratedContents += "helpsquadsize=" + normalizedHelpSquadSize + "\n";
+		settingsMigrated = true;
+	}
+	if ( !helpSpawnRadiusFound || normalizedHelpSpawnRadius != result.help_spawn_radius )
+	{
+		result.help_spawn_radius = normalizedHelpSpawnRadius;
+		if ( migratedContents.len() > 0 && migratedContents.slice( migratedContents.len() - 1 ) != "\n" )
+			migratedContents += "\n";
+		migratedContents += "// helpspawnradius is the farthest a hidden help! arrival may be from the caller (500-4000; 1000 by default)\n";
+		migratedContents += "helpspawnradius=" + normalizedHelpSpawnRadius + "\n";
+		settingsMigrated = true;
+	}
+	if ( settingsMigrated )
+	{
+		try
+		{
+			StringToFile( cf_soldier_spawner.SettingsPath(), migratedContents );
+		}
+		catch ( error )
+		{
+			printl( "[CF Finale Soldiers] Could not migrate reinforcement settings in settings.txt: " + error );
+		}
 	}
 
 	return result;
@@ -571,6 +636,12 @@ cf_soldier_spawner.SaveSettings <- function()
 	text += "// its body is still left behind and can still be defibrillated. help! reinforcements ignore this\n";
 	text += "// setting and always die outright.\n";
 	text += "norevive=" + ( cf_soldier_spawner.no_revive_mode ? "on" : "off" ) + "\n";
+	text += "// helpsquadsize is how many soldiers a help! call requests (1-20; 5 by default). The map's\n";
+	text += "// hidden approaches and the player-slot budget can still make fewer arrive.\n";
+	text += "helpsquadsize=" + cf_soldier_spawner.help_squad_size + "\n";
+	text += "// helpspawnradius is the farthest a hidden help! arrival may be from the caller\n";
+	text += "// (500-4000 units; 1000 by default). Larger searches can make soldiers take longer to arrive.\n";
+	text += "helpspawnradius=" + cf_soldier_spawner.help_spawn_radius.tointeger() + "\n";
 	text += "// helpduration is how many seconds a help! reinforcement holds its position once it arrives,\n";
 	text += "// and helpcooldown is how long a player waits between calls. Whole seconds.\n";
 	text += "helpduration=" + cf_soldier_spawner.help_duration.tointeger() + "\n";

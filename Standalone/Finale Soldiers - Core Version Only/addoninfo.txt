@@ -2,7 +2,20 @@
 {
 	addonSteamAppID		"550"
 	addonTitle			"Finale Soldiers - Core"
-	addonVersion		"2.0.0"
+	addonVersion		"4.2.0"
 	addonAuthor			"DrStr4nge"
-	addonDescription	"Spawns stationary AI soldier bots (rifleman, marksman, machinegunner) with expert sentry combat AI to reinforce survivors. AutoSpawn lets you mark and save default per-map spawn points, FinaleSpawn holds a separate set of marks back until the finale's rescue vehicle arrives then clears them once it leaves, use !cfammo to toggle unlimited or finite ammo. REQUIRES 'Finale Soldiers - Default US Military Model' to also be subscribed and enabled - Core contains no soldier models of its own. For Cold Front's original look instead, subscribe to 'Finale Soldiers - Canadian Military Model' in place of the Default pack - enable only one Model Pack at a time. The load banner always logs to console so you can confirm it loaded; chat !cfwelcome reprints it in chat on demand. Chat !cfinfo for status/counts or !cfhelp for the full command list. FinaleSpawn feature is inspired by the Cold Front campaign by JAiZ and team - see CREDITS.txt."
+	addonDescription	"Friendly AI soldier bots that guard a spot you mark - or come with you. REQUIRES exactly one Finale Soldiers Model Pack enabled alongside it.
+
+NEW - Follow: aim at a soldier and press E to follow, press E again to hold position.
+- Followers use real survivor AI, revive you, and travel to the next chapter.
+- Laser sights picked up from nearby upgrade boxes.
+- Four classes: Rifle, Marksman, Shotgun, Special.
+- Manual spawn, AutoSpawn (!cfmark) and FinaleSpawn (!cfmarkfinale), toggleable per map.
+- Mortal Soldiers (!cfmortal), defibrillator revival, custom voices, hybrid ShowMarks.
+- Keeps player slots free for infected (!cfslots, !cfreserve).
+- Host or configured admin only. Built-in Steam2 list; Admin System optional.
+- HUD menu with dedicated chat fallback (!cfmenu), optional numpad.
+
+No models included - enable ONE Model Pack, they are alternatives, not additions.
+Inspired by Cold Front. Equivalent to Standalone 2.2.0."
 }

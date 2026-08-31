@@ -90,6 +90,12 @@ cf_soldier_spawner.help_next_group <- 1;
 cf_soldier_spawner.help_checkpoint_volumes <- [];
 cf_soldier_spawner.help_checkpoint_scan_next <- 0.0;
 
+// Tri-state for the path query used only by new reinforcement arrivals. A
+// build can expose GetNavAreasInRadius but not every newer nav helper, so this
+// is separate from defend_nav_available and degrades once, with one log, if
+// NavAreaBuildPath is missing.
+cf_soldier_spawner.help_nav_path_available <- null;
+
 // When this squad's window ends, or 0.0 while nobody has joined up yet.
 cf_soldier_spawner.GetHelpGroupExpiry <- function( groupKey )
 {
@@ -265,6 +271,130 @@ cf_soldier_spawner.IsInsideCheckpoint <- function( point )
 }
 
 //-----------------------------------------------------
+// Lethal map volumes
+//-----------------------------------------------------
+
+// Active trigger_hurt brushes are never reinforcement approaches. The map may
+// filter one to survivors, infected, or something custom; deliberately do not
+// try to reverse that mapper-owned filter graph here. Rejecting an otherwise
+// harmless hurt brush can shorten a squad, while accepting a survivor-filtered
+// one kills a newly spawned team-2 bot before recovery can run.
+cf_soldier_spawner.CollectActiveHelpHurtTriggers <- function()
+{
+	local triggers = [];
+
+	for ( local trigger; trigger = Entities.FindByClassname( trigger, "trigger_hurt" ); )
+	{
+		if ( trigger == null || !trigger.IsValid() )
+			continue;
+
+		// m_bDisabled is not exposed consistently on every trigger build. A
+		// missing prop is treated as enabled: spawn safety must fail closed.
+		try
+		{
+			if ( NetProps.GetPropInt( trigger, "m_bDisabled" ) != 0 )
+				continue;
+		}
+		catch ( error ) {}
+
+		triggers.append( trigger );
+	}
+
+	return triggers;
+}
+
+cf_soldier_spawner.IsHelpPointClearOfHurtTriggers <- function( point, triggers )
+{
+	foreach ( trigger in triggers )
+	{
+		if ( trigger == null || !trigger.IsValid() )
+			continue;
+		if ( cf_soldier_spawner.IsPointInsideTrigger( trigger, point,
+			cf_soldier_spawner.help_hurt_trigger_pad ) )
+			return false;
+	}
+
+	return true;
+}
+
+//-----------------------------------------------------
+// Reachable survivor approaches
+//-----------------------------------------------------
+
+// Build once per help call, then reuse the caller's area for every candidate.
+// [ENGINE/SOURCE] This exact call shape is the current L4D2 VScript binding and
+// is also the form used by the installed Left4DHooks VScript wrapper.
+cf_soldier_spawner.BuildHelpReachabilityContext <- function( anchor, radius )
+{
+	local context = {
+		anchor = anchor,
+		anchorArea = null,
+		maxPathLength = radius * cf_soldier_spawner.help_nav_path_factor,
+		fallback = false
+	};
+
+	if ( cf_soldier_spawner.help_nav_path_available == false )
+	{
+		context.fallback = true;
+		return context;
+	}
+
+	try
+	{
+		context.anchorArea = NavMesh.GetNearestNavArea( anchor,
+			cf_soldier_spawner.help_nav_area_search, false, true );
+		cf_soldier_spawner.help_nav_path_available = true;
+	}
+	catch ( error )
+	{
+		cf_soldier_spawner.help_nav_path_available = false;
+		context.fallback = true;
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][HELP] nav path query is unavailable"
+			+ " - arrival safety is using the same-floor fallback for this session." );
+	}
+
+	return context;
+}
+
+cf_soldier_spawner.IsHelpPointReachable <- function( point, context )
+{
+	if ( context == null )
+		return false;
+
+	if ( context.fallback )
+		return fabs( point.z - context.anchor.z )
+			<= cf_soldier_spawner.help_nav_fallback_z_span;
+
+	if ( context.anchorArea == null )
+		return false;
+
+	try
+	{
+		local goalArea = NavMesh.GetNearestNavArea( point,
+			cf_soldier_spawner.help_nav_area_search, false, true );
+		if ( goalArea == null )
+			return false;
+
+		// Direction matters on one-way drops: prove that a bot at the candidate
+		// can travel to the caller, not merely that the caller could reach it.
+		return NavMesh.NavAreaBuildPath( goalArea, context.anchorArea, context.anchor,
+			context.maxPathLength, 2, false );
+	}
+	catch ( error )
+	{
+		if ( cf_soldier_spawner.help_nav_path_available != false )
+		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][HELP] NavAreaBuildPath failed"
+				+ " - arrival safety is using the same-floor fallback for this session." );
+		}
+		cf_soldier_spawner.help_nav_path_available = false;
+		context.fallback = true;
+		return fabs( point.z - context.anchor.z )
+			<= cf_soldier_spawner.help_nav_fallback_z_span;
+	}
+}
+
+//-----------------------------------------------------
 // Out of sight
 //-----------------------------------------------------
 
@@ -323,7 +453,69 @@ cf_soldier_spawner.IsHiddenFromSurvivors <- function( point )
 // uses, so this inherits its map-independence: where the nav mesh answers,
 // arrivals can come from a stairwell, a side room or a rooftop without this
 // addon knowing anything about the map.
-cf_soldier_spawner.FindHiddenSpots <- function( anchor, radius, wanted, minDistance, maxRise = null, preferFar = false )
+//
+// The legacy 1,000-unit search excludes the first 400 units around the caller.
+// Keeping that fixed when a configured radius is only 500 leaves a 100-unit
+// annulus; live testing found only 2-5 of 6 requested positions despite dozens
+// of nav areas inside the radius. Preserve the old exclusion at ordinary and
+// large radii, but give a small radius half of its area back to the hidden-point
+// search. Occlusion, grounding, checkpoint and spacing checks still apply.
+cf_soldier_spawner.GetHelpSpawnMinDistance <- function( radius )
+{
+	local scaled = radius * 0.5;
+	return ( scaled < cf_soldier_spawner.help_spawn_min )
+		? scaled : cf_soldier_spawner.help_spawn_min;
+}
+
+// Tanks that the real survivor team cannot see yet. A help soldier is a real
+// survivor bot too; placing one beside a staged Tank can reveal or engage it
+// before the team reaches that encounter. Tanks already visible to a real
+// survivor are omitted because the call is then joining an encounter already
+// in progress rather than starting one from behind the map.
+cf_soldier_spawner.CollectHiddenHelpTanks <- function()
+{
+	local origins = [];
+
+	for ( local tank; tank = Entities.FindByClassname( tank, "player" ); )
+	{
+		if ( tank == null || !tank.IsValid() || tank.IsDead() || tank.IsDying() )
+			continue;
+
+		try
+		{
+			if ( NetProps.GetPropInt( tank, "m_iTeamNum" ) != 3
+				|| NetProps.GetPropInt( tank, "m_zombieClass" ) != 8 )
+				continue;
+		}
+		catch ( error )
+		{
+			continue;
+		}
+
+		if ( cf_soldier_spawner.IsHiddenFromSurvivors( tank.GetOrigin() ) )
+			origins.append( tank.GetOrigin() );
+	}
+
+	return origins;
+}
+
+cf_soldier_spawner.IsHelpPointClearOfTanks <- function( point, tankOrigins )
+{
+	local clearanceSqr = cf_soldier_spawner.help_tank_spawn_clearance
+		* cf_soldier_spawner.help_tank_spawn_clearance;
+
+	foreach ( origin in tankOrigins )
+	{
+		if ( ( point - origin ).LengthSqr() < clearanceSqr )
+			return false;
+	}
+
+	return true;
+}
+
+cf_soldier_spawner.FindHiddenSpots <- function( anchor, radius, wanted, minDistance,
+	maxRise = null, preferFar = false, avoidHiddenTanks = false,
+	avoidHurtTriggers = false, requireReachable = false, exhaustive = false )
 {
 	local raw = cf_soldier_spawner.CollectDefendNavPoints( anchor, radius );
 	local fromNav = ( raw != null && raw.len() > 0 );
@@ -332,9 +524,37 @@ cf_soldier_spawner.FindHiddenSpots <- function( anchor, radius, wanted, minDista
 
 	local searchDown = fromNav ? 128 : 512;
 	local minSqr = minDistance * minDistance;
-	local found = [];
+	local tankOrigins = avoidHiddenTanks
+		? cf_soldier_spawner.CollectHiddenHelpTanks() : [];
+	local hurtTriggers = avoidHurtTriggers
+		? cf_soldier_spawner.CollectActiveHelpHurtTriggers() : [];
+	local reachability = requireReachable
+		? cf_soldier_spawner.BuildHelpReachabilityContext( anchor, radius ) : null;
 
-	foreach ( point in cf_soldier_spawner.ThinDefendCandidates( raw, cf_soldier_spawner.defend_candidate_cap ) )
+	// A help call is infrequent and needs the whole configured radius: scan
+	// every nav area until the squad is full. Withdrawal searches run from the
+	// thinker and retain the established bounded sample.
+	local searchPoints = exhaustive
+		? raw : cf_soldier_spawner.ThinDefendCandidates( raw, cf_soldier_spawner.defend_candidate_cap );
+
+	// Sort before the expensive traces/path builds so the scan can stop as soon
+	// as it has the nearest (or farthest, for withdrawal) valid spaced set.
+	if ( searchPoints.len() > 1 )
+	{
+		searchPoints.sort( function ( a, b )
+		{
+			local aSqr = ( a - anchor ).LengthSqr();
+			local bSqr = ( b - anchor ).LengthSqr();
+			if ( aSqr < bSqr )
+				return preferFar ? 1 : -1;
+			if ( aSqr > bSqr )
+				return preferFar ? -1 : 1;
+			return 0;
+		} );
+	}
+
+	local found = [];
+	foreach ( point in searchPoints )
 	{
 		if ( found.len() >= wanted )
 			break;
@@ -358,6 +578,15 @@ cf_soldier_spawner.FindHiddenSpots <- function( anchor, radius, wanted, minDista
 		// Never arrive from, or hide in, the saferoom.
 		if ( cf_soldier_spawner.IsInsideCheckpoint( grounded ) )
 			continue;
+		if ( avoidHiddenTanks
+			&& !cf_soldier_spawner.IsHelpPointClearOfTanks( grounded, tankOrigins ) )
+			continue;
+		if ( avoidHurtTriggers
+			&& !cf_soldier_spawner.IsHelpPointClearOfHurtTriggers( grounded, hurtTriggers ) )
+			continue;
+		if ( requireReachable
+			&& !cf_soldier_spawner.IsHelpPointReachable( grounded, reachability ) )
+			continue;
 
 		// Two reinforcements materialising in the same doorway is as bad as one
 		// materialising in view.
@@ -375,27 +604,12 @@ cf_soldier_spawner.FindHiddenSpots <- function( anchor, radius, wanted, minDista
 			found.append( grounded );
 	}
 
-	// A withdrawal wants the FARTHEST hidden place it can find, not the first
-	// one. The arrival wants the opposite - anything hidden will do, and the
-	// search stops early to keep the cost down - so this is a caller's choice
-	// rather than the default.
-	//
-	// LIVE-REPORTED 2026-08-19: with no map start captured, withdrawals took
-	// the first hidden point they found, typically a few hundred units away.
-	// The squad ducked behind the nearest cover and vanished, when what was
-	// wanted was watching them walk out.
-	if ( preferFar && found.len() > 1 )
-	{
-		found.sort( function ( a, b )
-		{
-			local aSqr = ( a - anchor ).LengthSqr();
-			local bSqr = ( b - anchor ).LengthSqr();
-			return ( aSqr < bSqr ) ? 1 : ( ( aSqr > bSqr ) ? -1 : 0 );
-		} );
-	}
-
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][HELP] hidden search: source=" + ( fromNav ? "nav" : "ring" )
-		+ " radius=" + radius + " wanted=" + wanted + " found=" + found.len()
+		+ " radius=" + radius + " min=" + minDistance + " wanted=" + wanted + " found=" + found.len()
+		+ ( avoidHiddenTanks ? " hiddenTanks=" + tankOrigins.len() : "" )
+		+ ( avoidHurtTriggers ? " hurtTriggers=" + hurtTriggers.len() : "" )
+		+ ( requireReachable ? " reachable=true" : "" )
+		+ ( exhaustive ? " exhaustive=true" : "" )
 		+ ( preferFar ? " (farthest first)" : "" ) );
 	return found;
 }
@@ -428,8 +642,25 @@ cf_soldier_spawner.SnapshotSoldierRoster <- function()
 // The re-entry guard matters as much as the retry: an uncaught error in a
 // self-rescheduling EntFire loop kills the loop permanently, and two loops
 // running at once would fight over the same queue.
+cf_soldier_spawner.CancelPendingHelpRequests <- function()
+{
+	cf_soldier_spawner.help_spawn_queue = [];
+	cf_soldier_spawner.help_pending = [];
+	cf_soldier_spawner.help_known_entities = {};
+	cf_soldier_spawner.help_queue_draining = false;
+}
+
 cf_soldier_spawner.DrainHelpSpawnQueue <- function()
 {
+	// A delayed EntFire from a call made just before a round boundary must not
+	// submit another survivor request during the restart. round_active starts
+	// false after every script reload and is lowered by every known end event.
+	if ( !cf_soldier_spawner.round_active )
+	{
+		cf_soldier_spawner.CancelPendingHelpRequests();
+		return;
+	}
+
 	if ( cf_soldier_spawner.help_spawn_queue.len() == 0 )
 	{
 		cf_soldier_spawner.help_queue_draining = false;
@@ -581,28 +812,139 @@ cf_soldier_spawner.AdoptNewReinforcements <- function()
 	}
 }
 
-//-----------------------------------------------------
-// Doors
-//-----------------------------------------------------
-
-// Opens an ordinary closed door a reinforcement is walking into.
+// A help squad belongs to the original caller for cooldown and group-lifetime
+// purposes, but it still has useful work to do if that caller dies. Pick one
+// ordinary survivor for the whole squad to fall in with so six reinforcements
+// do not split across six independently-nearest targets.
 //
-// A squad that walks through a door which never moves is the detail that gives
-// the whole thing away. Checkpoint doors are a different classname entirely
-// (prop_door_rotating_checkpoint) and are deliberately never touched: opening a
-// saferoom door from script is a progression hazard, not a flourish.
-cf_soldier_spawner.OpenDoorsForHelpSoldier <- function( soldier )
+// Humans are preferred over survivor bots, matching the player's expectation
+// that a called squad stays with the remaining players. Within each group an
+// on-foot survivor is preferred over somebody incapacitated or hanging, while
+// a downed survivor remains eligible when nobody better exists so the soldiers
+// can stay and attempt the native survivor-AI rescue.
+cf_soldier_spawner.FindHelpReplacementLeader <- function()
 {
-	local origin = soldier.GetOrigin();
+	local best = null;
+	local bestScore = 999;
+	local bestIndex = 99999;
 
-	for ( local door; door = Entities.FindByClassnameWithin( door, "prop_door_rotating",
-		origin, cf_soldier_spawner.help_door_range ); )
+	for ( local candidate; candidate = Entities.FindByClassname( candidate, "player" ); )
 	{
-		if ( door == null || !door.IsValid() )
+		if ( candidate == null || !candidate.IsValid() || !candidate.IsSurvivor() )
+			continue;
+		if ( candidate.IsDead() || candidate.IsDying() )
+			continue;
+		if ( cf_soldier_spawner.IsSpawnedSoldier( candidate ) )
 			continue;
 
-		DoEntFire( "!self", "Open", "", 0.0, null, door );
+		local score = IsPlayerABot( candidate ) ? 2 : 0;
+		if ( candidate.IsIncapacitated() || candidate.IsHangingFromLedge() )
+			score++;
+
+		local index = candidate.GetEntityIndex();
+		if ( best == null || score < bestScore || ( score == bestScore && index < bestIndex ) )
+		{
+			best = candidate;
+			bestScore = score;
+			bestIndex = index;
+		}
 	}
+
+	return best;
+}
+
+// The movement target is deliberately separate from cf_soldier_help_owner.
+// The latter is the immutable caller identity used by the squad key and
+// cooldown; this one may temporarily point at a replacement survivor.
+cf_soldier_spawner.GetHelpFollowLeader <- function( scope )
+{
+	if ( scope == null || !( "cf_soldier_follow_owner" in scope ) )
+		return null;
+
+	local leader = GetPlayerFromUserID( scope["cf_soldier_follow_owner"] );
+	if ( leader == null || !leader.IsValid() || !leader.IsSurvivor() )
+		return null;
+	if ( leader.IsDead() || leader.IsDying() || cf_soldier_spawner.IsSpawnedSoldier( leader ) )
+		return null;
+	return leader;
+}
+
+// Keeps an active reinforcement attached to a living ordinary survivor.
+// Called from both lifecycle polling and the fast follower-owner-loss branch:
+// the former notices a revived original caller and returns the squad, while the
+// latter prevents the ordinary auto-release path from parking it on the spot.
+//
+// Returns true when this was an active help soldier and the owner-loss case was
+// handled. No group window is changed here; a transfer inherits the call's
+// existing expiry and keeps cf_soldier_help_owner unchanged for cooldowns.
+cf_soldier_spawner.MaintainHelpFollowTarget <- function( soldier, scope )
+{
+	if ( soldier == null || !soldier.IsValid() || scope == null )
+		return false;
+	if ( !( "cf_soldier_help_active" in scope ) || !scope.cf_soldier_help_active )
+		return false;
+	if ( ( "cf_soldier_help_leaving" in scope ) && scope.cf_soldier_help_leaving )
+		return true;
+
+	local originalUserId = ( "cf_soldier_help_owner" in scope )
+		? scope["cf_soldier_help_owner"] : -1;
+	local original = GetPlayerFromUserID( originalUserId );
+	local leader = null;
+	if ( original != null && original.IsValid() && original.IsSurvivor()
+		&& !original.IsDead() && !original.IsDying()
+		&& !cf_soldier_spawner.IsSpawnedSoldier( original ) )
+	{
+		leader = original;
+	}
+	else
+	{
+		leader = cf_soldier_spawner.FindHelpReplacementLeader();
+	}
+
+	// Nobody on the real survivor team remains alive. The squad has no mission
+	// to inherit, so its withdrawal begins now instead of waiting out the help
+	// window while standing beside its dead caller.
+	if ( leader == null )
+	{
+		if ( !soldier.IsIncapacitated() && !soldier.IsHangingFromLedge() )
+		{
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][HELP] entIndex="
+				+ soldier.GetEntityIndex() + " has no living ordinary survivor to support - withdrawing now." );
+			cf_soldier_spawner.BeginHelpWithdrawal( soldier, scope );
+		}
+		return true;
+	}
+
+	local leaderUserId = leader.GetPlayerUserId();
+	local currentlyFollowing = ( "cf_soldier_following" in scope ) && scope.cf_soldier_following;
+	local currentUserId = ( "cf_soldier_follow_owner" in scope ) ? scope["cf_soldier_follow_owner"] : -1;
+	if ( currentlyFollowing && currentUserId == leaderUserId )
+		return true;
+
+	if ( !currentlyFollowing )
+	{
+		cf_soldier_spawner.ToggleSoldierFollow( soldier, leader, false );
+	}
+	else
+	{
+		// Native survivor AI follows the survivor group rather than one entity,
+		// but this userid drives join checks and stuck recovery. Reset once on
+		// the transition so native navigation immediately re-evaluates the living
+		// group instead of carrying stale intent from the dead caller.
+		scope["cf_soldier_follow_owner"] <- leaderUserId;
+		cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+		NetProps.SetPropInt( soldier, "m_iTeamNum", 2 );
+		NetProps.SetPropInt( soldier, "m_iInitialTeamNum", 2 );
+		cf_soldier_spawner.SyncManaCatInventory( soldier );
+		NetProps.SetPropInt( soldier, "m_MoveType", 2 );
+		CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
+	}
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][HELP] entIndex=" + soldier.GetEntityIndex()
+		+ ( leaderUserId == originalUserId ? " returned to its revived caller userid="
+			: " transferred from its unavailable caller to survivor userid=" )
+		+ leaderUserId + "; original caller remains userid=" + originalUserId + "." );
+	return true;
 }
 
 // Is this soldier standing on something that carries it - a lift, an elevator,
@@ -659,8 +1001,12 @@ cf_soldier_spawner.IsRidingPlatform <- function( soldier )
 // because a BOT_CMD_RESET after a move order would cancel the move.
 cf_soldier_spawner.BeginHelpWithdrawal <- function( soldier, scope )
 {
-	local owner = ( "cf_soldier_help_owner" in scope )
-		? GetPlayerFromUserID( scope["cf_soldier_help_owner"] ) : null;
+	// Use the survivor the squad was most recently supporting for its break-off
+	// direction. Cooldown ownership below still uses the immutable original
+	// caller userid.
+	local owner = cf_soldier_spawner.GetHelpFollowLeader( scope );
+	if ( owner == null && ( "cf_soldier_help_owner" in scope ) )
+		owner = GetPlayerFromUserID( scope["cf_soldier_help_owner"] );
 
 	scope["cf_soldier_help_leaving"] <- true;
 	scope["cf_soldier_help_leave_started"] <- Time();
@@ -886,10 +1232,10 @@ cf_soldier_spawner.RemoveHelpSoldier <- function( soldier, scope )
 {
 	// HELPER SOLDIERS ONLY, checked here as well as by the call site.
 	//
-	// Structurally this is already unreachable for anything else: the only
-	// caller is HelpThink, which skips every soldier without
-	// cf_soldier_help_active, and that flag is set in exactly one place - one
-	// line after cf_soldier_help_temp, when a reinforcement is adopted. This
+	// Structurally this is already unreachable for anything else: HelpThink and
+	// the manual RemoveAll path both require cf_soldier_help_active, and that
+	// flag is set in exactly one place - one line after cf_soldier_help_temp,
+	// when a reinforcement is adopted. This
 	// guard is the belt to that braces, and it is worth having because of what
 	// the function does: a manual or AutoSpawn soldier run through it would
 	// have its corpse deleted and its entity retired out from under the player.
@@ -1123,6 +1469,12 @@ cf_soldier_spawner.EnsureHelpThinker <- function()
 // Iterated backwards because removal mutates cf_soldier_spawner.spawned.
 cf_soldier_spawner.HelpThink <- function()
 {
+	// Keep asynchronous adoption and reinforcement lifecycle work out of the
+	// engine-owned restart/transition window. Round-start cleanup owns the old
+	// bodies; this thinker resumes only after round_start_post_nav.
+	if ( !cf_soldier_spawner.round_active )
+		return 1.0;
+
 	cf_soldier_spawner.AdoptNewReinforcements();
 
 	local now = Time();
@@ -1171,8 +1523,6 @@ cf_soldier_spawner.HelpThink <- function()
 		}
 
 		watching++;
-		cf_soldier_spawner.OpenDoorsForHelpSoldier( soldier );
-
 		if ( ( "cf_soldier_help_leaving" in scope ) && scope.cf_soldier_help_leaving )
 		{
 			local home = ( "cf_soldier_help_home" in scope ) ? scope["cf_soldier_help_home"] : null;
@@ -1367,6 +1717,13 @@ cf_soldier_spawner.HelpThink <- function()
 			continue;
 		}
 
+		cf_soldier_spawner.MaintainHelpFollowTarget( soldier, scope );
+		if ( ( "cf_soldier_help_leaving" in scope ) && scope.cf_soldier_help_leaving )
+		{
+			leaving_any = true;
+			continue;
+		}
+
 		local groupKey = ( "cf_soldier_help_group" in scope ) ? scope["cf_soldier_help_group"] : null;
 		local expires = cf_soldier_spawner.GetHelpGroupExpiry( groupKey );
 
@@ -1382,8 +1739,7 @@ cf_soldier_spawner.HelpThink <- function()
 			// at all; it is measured from this soldier's own creation, so the
 			// first man to time out starts the window the same way the first
 			// man to arrive would.
-			local owner = ( "cf_soldier_help_owner" in scope )
-				? GetPlayerFromUserID( scope["cf_soldier_help_owner"] ) : null;
+			local owner = cf_soldier_spawner.GetHelpFollowLeader( scope );
 			local joined = false;
 			if ( owner != null && owner.IsValid() )
 			{
@@ -1411,8 +1767,7 @@ cf_soldier_spawner.HelpThink <- function()
 			&& cf_soldier_spawner.help_avoid_checkpoint )
 		{
 			local callerInside = false;
-			local owner = ( "cf_soldier_help_owner" in scope )
-				? GetPlayerFromUserID( scope["cf_soldier_help_owner"] ) : null;
+			local owner = cf_soldier_spawner.GetHelpFollowLeader( scope );
 			if ( owner != null && owner.IsValid() )
 				callerInside = cf_soldier_spawner.IsInsideCheckpoint( owner.GetOrigin() );
 
@@ -1590,6 +1945,13 @@ cf_soldier_spawner.HandleHelpCommand <- function( owner )
 	if ( owner == null || !owner.IsValid() )
 		return;
 
+	if ( !cf_soldier_spawner.round_active )
+	{
+		cf_soldier_spawner.PrivatePrint( owner,
+			"Reinforcements are unavailable while the round is ending or restarting." );
+		return;
+	}
+
 	// A dead caller gets nothing. The squad falls in on the caller and follows
 	// them, so there is no one to fall in on: the arrivals would walk to a
 	// corpse, and the shout itself is already skipped for the dead (see
@@ -1626,8 +1988,10 @@ cf_soldier_spawner.HandleHelpCommand <- function( owner )
 	// Arrival points first: with nowhere out of sight to come from, the call
 	// fails rather than spawning a squad in front of the player. The cooldown
 	// is not spent on it.
+	local arrivalMin = cf_soldier_spawner.GetHelpSpawnMinDistance(
+		cf_soldier_spawner.help_spawn_radius );
 	local arrivals = cf_soldier_spawner.FindHiddenSpots( anchor, cf_soldier_spawner.help_spawn_radius,
-		cf_soldier_spawner.help_squad_size, cf_soldier_spawner.help_spawn_min );
+		cf_soldier_spawner.help_squad_size, arrivalMin, null, false, true, true, true, true );
 	if ( arrivals.len() == 0 )
 	{
 		cf_soldier_spawner.PrivatePrint( owner, "No covered approach to your position - reinforcements can't reach you here." );
@@ -1675,5 +2039,7 @@ cf_soldier_spawner.HandleHelpCommand <- function( owner )
 	cf_soldier_spawner.PrivatePrint( owner, "Standby - reinforcements are moving to your position." );
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][HELP] call: caller=" + ownerUserId
 		+ " anchor=" + anchor + " arrivals=" + arrivals.len()
+		+ " requested=" + cf_soldier_spawner.help_squad_size
+		+ " radius=" + cf_soldier_spawner.help_spawn_radius.tointeger()
 		+ " hold=" + cf_soldier_spawner.help_duration + "s cooldown=" + cf_soldier_spawner.help_cooldown + "s" );
 }

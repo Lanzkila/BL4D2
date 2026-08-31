@@ -169,7 +169,17 @@ cf_soldier_spawner.UpdateFollowerStuckRecovery <- function( soldier, scope, now,
 	}
 
 	local distSqr = ( soldier.GetOrigin() - owner.GetOrigin() ).LengthSqr();
-	local stuckDistance = cf_soldier_spawner.follow_stuck_distance;
+	// A temporary help! soldier is spawned specifically to reach its caller,
+	// and remains owned by that caller until withdrawal. The ordinary 500-unit
+	// follower leash left a blind zone: a helper wedged 200-499 units away had
+	// its no-progress clock reset forever, so walking farther away was the only
+	// thing that finally made recovery eligible. Give active helpers a tighter
+	// activation distance while preserving every other safety gate below and
+	// leaving ordinary followers on their established anti-pop threshold.
+	local activeHelp = ( "cf_soldier_help_active" in scope ) && scope.cf_soldier_help_active
+		&& ( !( "cf_soldier_help_leaving" in scope ) || !scope.cf_soldier_help_leaving );
+	local stuckDistance = activeHelp ? cf_soldier_spawner.help_follow_stuck_distance
+		: cf_soldier_spawner.follow_stuck_distance;
 
 	// An errand owns the soldier's movement on purpose and has its own timeout,
 	// so it is left to finish or expire rather than being second-guessed here.
@@ -851,6 +861,8 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		{
 			NetProps.SetPropInt( self, "m_iTeamNum", desiredTeam );
 			NetProps.SetPropInt( self, "m_iInitialTeamNum", desiredTeam );
+			if ( desiredTeam == 2 )
+				cf_soldier_spawner.SyncManaCatInventory( self );
 		}
 
 		if ( !cf_soldier_spawner.HandleSoldierAmmo( self, this ) )
@@ -1041,6 +1053,11 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 
 			if ( followOwnerLost )
 			{
+				local activeHelp = ( "cf_soldier_help_active" in this ) && this.cf_soldier_help_active
+					&& !( ( "cf_soldier_help_leaving" in this ) && this.cf_soldier_help_leaving );
+				if ( activeHelp && cf_soldier_spawner.MaintainHelpFollowTarget( self, this ) )
+					return cf_soldier_spawner.guard_think_interval;
+
 				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] CFSoldierGuardThink: entIndex=" + self.GetEntityIndex()
 					+ " lost its follow owner (died or left the server) - auto-releasing." );
 				cf_soldier_spawner.CancelSoldierErrand( self, this );
@@ -1475,6 +1492,7 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner, announce = t
 		// team change without the RESET that has to accompany it.
 		NetProps.SetPropInt( soldier, "m_iTeamNum", 2 );
 		NetProps.SetPropInt( soldier, "m_iInitialTeamNum", 2 );
+		cf_soldier_spawner.SyncManaCatInventory( soldier );
 		NetProps.SetPropInt( soldier, "m_MoveType", 2 );
 		CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
 

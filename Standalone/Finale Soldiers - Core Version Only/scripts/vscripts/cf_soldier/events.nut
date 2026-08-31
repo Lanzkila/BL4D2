@@ -337,10 +337,26 @@ cf_soldier_spawner.events <-
 
 	function OnGameEvent_finale_vehicle_leaving( params )
 	{
+		// The escape is committed. Close every asynchronous reinforcement entry
+		// before the cinematic/transition can carry a late survivor request.
+		cf_soldier_spawner.round_active = false;
+		cf_soldier_spawner.CancelPendingHelpRequests();
 		cf_soldier_spawner.progression_bypass_until = 0.0;
 		// v1.7.1: latched here rather than read from cf_autospawn, so movement.nut
 		// does not have to reach across modules for it.
 		cf_soldier_spawner.progression_vehicle_leaving = true;
+	},
+
+	function OnGameEvent_finale_win( params )
+	{
+		cf_soldier_spawner.round_active = false;
+		cf_soldier_spawner.CancelPendingHelpRequests();
+	},
+
+	function OnGameEvent_map_transition( params )
+	{
+		cf_soldier_spawner.round_active = false;
+		cf_soldier_spawner.CancelPendingHelpRequests();
 	},
 
 	function OnGameEvent_round_start_post_nav( params )
@@ -531,6 +547,7 @@ cf_soldier_spawner.events <-
 		// scoreboard writing m_iTeamNum against the engine on bodies the engine
 		// is carrying into the next round. See round_active.
 		cf_soldier_spawner.round_active = false;
+		cf_soldier_spawner.CancelPendingHelpRequests();
 
 		// Belt and braces only. The cross-map record is kept current by
 		// RefreshCarryoverRecord on every follow change, precisely because

@@ -1127,6 +1127,7 @@ cf_soldier_spawner.FinishReplacementGetUp <- function( userid )
 	if ( weaponName == null )
 		weaponName = cf_soldier_spawner.PickWeaponForType( soldierType, config );
 	cf_soldier_spawner.RestoreSoldierWeapon( player, weaponName, config );
+	cf_soldier_spawner.SyncManaCatInventory( player );
 	player.SwitchToItem( weaponName );
 	cf_soldier_spawner.PlaySoldierVoice( player, "revive", true );
 

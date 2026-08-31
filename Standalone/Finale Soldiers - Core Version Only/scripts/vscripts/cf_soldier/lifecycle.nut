@@ -24,6 +24,31 @@
 // Attaches to the cf_soldier_spawner root-table object; include order does
 // not matter (see docs/REFACTOR_MODULE_PLAN.md).
 
+// ManaCat Extended Items Skin Pack records survivor inventories under the
+// response-criteria `who` value. Its player_spawn handler runs while a new bot
+// still has a stock survivor identity; SetupSoldier changes that identity to
+// CFSoldier afterwards, and ManaCat's player_death handler then indexes the new
+// key without checking that it exists. Resave once the soldier identity and
+// weapon are final so that optional addon's death archive has the key it reads.
+// Every boundary is guarded because Finale Soldiers must not depend on ManaCat.
+cf_soldier_spawner.SyncManaCatInventory <- function( player )
+{
+	if ( player == null || !player.IsValid() )
+		return;
+	if ( !( "manacat_rng_item" in getroottable() )
+		|| !( "inv_save" in ::manacat_rng_item ) )
+		return;
+
+	try
+	{
+		::manacat_rng_item.inv_save( player.GetPlayerUserId() );
+	}
+	catch ( error )
+	{
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][COMPAT] ManaCat inventory sync failed: " + error );
+	}
+}
+
 cf_soldier_spawner.IsSpawnedSoldier <- function( player )
 {
 	if ( player == null || !player.IsValid() )
@@ -547,6 +572,7 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 	cf_soldier_spawner.DestroySoldierInventoryWeapons( player );
 	player.GiveItem( pickedWeapon );
 	cf_soldier_spawner.PrepareWeapon( player, pickedWeapon, config );
+	cf_soldier_spawner.SyncManaCatInventory( player );
 	local postOrigin = ( "postOrigin" in spawnData ) ? spawnData.postOrigin : null;
 	local patientWalkIn = ( "patientWalkIn" in spawnData ) ? spawnData.patientWalkIn : false;
 	local deferThink = ( "deferThink" in spawnData ) ? spawnData.deferThink : false;
@@ -1473,7 +1499,13 @@ cf_soldier_spawner.GetSoldierSource <- function( soldier )
 	return "manual";
 }
 
-// !cfremove: only clears manually spawned soldiers (!cfrifle/!cfsniper/!cfmg/!cfshotgun).
+// !cfremove clears soldiers created through the manual spawn pipeline. That
+// includes a help! squad because reinforcement creation deliberately reuses
+// SpawnAtPosition with source="manual". Active reinforcements must still leave
+// through RemoveHelpSoldier: it ends their group and replaces the temporary
+// arrival+duration+cooldown lock with the configured real cooldown. Generic
+// CleanupSoldier skips that bookkeeping and produced a live-reported 191s wait
+// after removing a squad configured for a 30s cooldown.
 // Autospawned soldiers are left alone - remove those with !cfmarkremove instead.
 cf_soldier_spawner.RemoveAll <- function()
 {
@@ -1490,6 +1522,21 @@ cf_soldier_spawner.RemoveAll <- function()
 
 		if ( cf_soldier_spawner.GetSoldierSource( soldier ) != "manual" )
 			continue;
+
+		if ( soldier.ValidateScriptScope() )
+		{
+			local scope = soldier.GetScriptScope();
+			if ( ( "cf_soldier_help_temp" in scope ) && scope.cf_soldier_help_temp
+				&& ( "cf_soldier_help_active" in scope ) && scope.cf_soldier_help_active )
+			{
+				// RemoveHelpSoldier owns its spawned[] entry, cooldown and group
+				// cleanup. Continue so this reverse loop does not remove the same
+				// roster index a second time.
+				cf_soldier_spawner.RemoveHelpSoldier( soldier, scope );
+				removedCount++;
+				continue;
+			}
+		}
 
 		cf_soldier_spawner.CleanupSoldier( soldier );
 		cf_soldier_spawner.spawned.remove( i );
