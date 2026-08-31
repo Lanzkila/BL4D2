@@ -11,10 +11,11 @@ class CPluginSelfPropelledProps extends VSLU.IScriptPlugin
         VSLU.HookEvent("bullet_impact", g_SelfPropelledProps.OnBulletImpact, g_SelfPropelledProps);
         VSLU.HookEvent("weapon_fire", g_SelfPropelledProps.OnWeaponFire, g_SelfPropelledProps);
 
-        g_SelfPropelledProps.Precache();
+        // Kirin fix: assets are precached once when this script is included.
+        // Avoid runtime Load() precache, which can produce late-precache warnings.
         g_SelfPropelledProps.ParseConfigFile();
 
-        printl("[Self-Propelled Props]\nAuthor: Sw1ft\nVersion: 1.0.1");
+        // Startup banner intentionally quiet; VSLU registration logs remain untouched.
     }
 
     function Unload()
@@ -473,6 +474,14 @@ g_SelfPropelledProps <-
         nMaxPropelPoints = 3
     }
 };
+
+// Kirin fix: precache once during script include/addon initialization.
+// This keeps Self-Propelled Props enabled without doing a late precache in Load().
+if (!("__kirin_spp_early_precache_done" in getroottable()))
+{
+    ::__kirin_spp_early_precache_done <- true;
+    g_SelfPropelledProps.Precache();
+}
 
 VSLU.ScriptPluginsHelper.AddScriptPlugin(g_PluginSelfPropelledProps);
 

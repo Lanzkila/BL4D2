@@ -1,8 +1,8 @@
 "Addoninfo"
 {
 	addontitle				"Kirin Crash"
-	addonversion			"2.1.6"
-	addondescription		"VScripts conversion of Plane Crash [SM] for Left 4 Dead 2"
+	addonversion			"2.1.6.2"
+	addondescription		"Kirin Crash: Bridge, Plane, Gas and Self-Propelled Props; precache cleanup"
 	AddonAuthor				"Sw1ft"
 	AddonAuthorSteamID		"http://steamcommunity.com/profiles/76561198397776991"
 	AddonURL0				"http://steamcommunity.com/profiles/76561198397776991"

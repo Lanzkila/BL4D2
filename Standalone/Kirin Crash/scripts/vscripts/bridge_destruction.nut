@@ -6,7 +6,6 @@ class CPluginBridgeDestruction extends VSLU.IScriptPlugin
 	{
 		VSLU.RegisterOnTickFunction("g_BridgeDestruction.BridgeDestruction_Think");
 		
-		g_BridgeDestruction.Precache();
 		g_BridgeDestruction.ParseConfigFile();
 
 		VSLU.RegisterChatCommand("!bd_mode", g_BridgeDestruction.SwitchMode);
@@ -884,5 +883,13 @@ g_BridgeDestruction <-
 
 	Right = function(hPlayer, sArgs) { g_BridgeDestruction.Initialize(hPlayer, g_BridgeDestruction.tDestDir.Right); }
 };
+
+// Kirin fix: precache once when the script is included during addon/map initialization.
+// Do not precache again from plugin Load() at round_start; that caused "Late precache" warnings.
+if (!("__kirin_bd_early_precache_done" in getroottable()))
+{
+    ::__kirin_bd_early_precache_done <- true;
+    g_BridgeDestruction.Precache();
+}
 
 VSLU.ScriptPluginsHelper.AddScriptPlugin(g_PluginBridgeDestruction);

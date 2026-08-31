@@ -7,7 +7,6 @@ class CPluginGasStationExplosion extends VSLU.IScriptPlugin
 		VSLU.RegisterOnTickFunction("g_GasStationExplosion.GSE_Think");
 		VSLU.RegisterOnTickFunction("g_GasStationExplosion.InvalidEntitiesListener_Think");
 		
-		g_GasStationExplosion.Precache();
 		g_GasStationExplosion.ParseConfigFile();
 
 		VSLU.RegisterChatCommand("!gs_mode", g_GasStationExplosion.SwitchMode);
@@ -1005,5 +1004,13 @@ g_GasStationExplosion <-
 
 	Right = function(hPlayer, sArgs) { g_GasStationExplosion.Initialize(hPlayer, g_GasStationExplosion.tExpDir.Right); }
 };
+
+// Kirin fix: precache once when the script is included during addon/map initialization.
+// Do not precache again from plugin Load() at round_start; that caused "Late precache" warnings.
+if (!("__kirin_gs_early_precache_done" in getroottable()))
+{
+    ::__kirin_gs_early_precache_done <- true;
+    g_GasStationExplosion.Precache();
+}
 
 VSLU.ScriptPluginsHelper.AddScriptPlugin(g_PluginGasStationExplosion);

@@ -8,7 +8,6 @@ class CPluginPlaneCrash extends VSLU.IScriptPlugin
 
 		VSLU.HookEvent("finale_escape_start", g_PlaneCrash.OnFinaleEscapeStarted, g_PlaneCrash);
 		
-		g_PlaneCrash.Precache();
 		g_PlaneCrash.ParseConfigFile();
 
 		VSLU.RegisterChatCommand("!pc_mode", g_PlaneCrash.SwitchMode);
@@ -856,5 +855,13 @@ g_PlaneCrash <-
 
 	Right = function(hPlayer, sArgs) { g_PlaneCrash.Initialize(hPlayer, ePlaneCrashType.Right); }
 };
+
+// Kirin fix: precache once when the script is included during addon/map initialization.
+// Do not precache again from plugin Load() at round_start; that caused "Late precache" warnings.
+if (!("__kirin_pc_early_precache_done" in getroottable()))
+{
+    ::__kirin_pc_early_precache_done <- true;
+    g_PlaneCrash.Precache();
+}
 
 VSLU.ScriptPluginsHelper.AddScriptPlugin(g_PluginPlaneCrash);
