@@ -136,6 +136,117 @@ IncludeScript("restore_checkpoint/introskip");
 		if(flow < 0) return -1;
 		return floor(flow.tofloat() / ::rs_cp.stockFlow) * ::rs_cp.stockFlow;
 	}
+	// Kirin Menu manual checkpoint bridge.
+	// Returns the restore-library bucket on success, or a negative status code:
+	// -10 round/finale ended, -11 map blocked, -12 Tank active,
+	// -13 horde/panic active, -14 no valid survivor/flow, -15 unsafe map flow.
+	function manualSaveCheckpoint()
+	{
+		if(::rs_cp.isRoundEnd || ::rs_cp.isFinaleStart)
+			return -10;
+		if(::rs_cp.isForceStopSave)
+			return -11;
+		if(::rs_cp.noSave_DuringTankInPlay && Director.IsTankInPlay())
+			return -12;
+		if(::rs_cp.isHordeNow() || ::rs_cp.isPanicEvent > 0.0)
+			return -13;
+
+		local standSurvData = ::rs_cp.getSurvivorStandFlow();
+		local owner = standSurvData[0];
+		local stand_pos = standSurvData[1];
+		local stand_flow = standSurvData[2];
+		if(owner == null || stand_flow < 0)
+			return -14;
+
+		// Keep the same hard-stop safety used by the automatic save thinker.
+		if((::rs_cp.s_MapName == "c1m4_atrium" && stand_flow >= 67)
+			|| (::rs_cp.s_MapName == "c6m3_port" && stand_flow >= 85)
+			|| (::rs_cp.s_MapName == "c11m4_terminal" && stand_flow >= 68)
+			|| (::rs_cp.s_MapName == "c13m2_southpinestream" && stand_flow >= 76)
+			|| (::rs_cp.s_MapName == "c13m3_memorialbridge" && stand_flow >= 80))
+			return -15;
+		if(::rs_cp.noSave_AfterFlow >= 1 && stand_flow >= ::rs_cp.noSave_AfterFlow)
+			return -15;
+
+		local common = {
+			origin_x = stand_pos.x,
+			origin_y = stand_pos.y,
+			origin_z = stand_pos.z,
+			flow = stand_flow
+		};
+
+		local survivors = [];
+		for(local surv; surv = Entities.FindByClassname(surv, "player"); ){
+			if(!surv.IsValid() || surv.GetZombieType() != 9)
+				continue;
+
+			local uid = ::rs_cp.EnsureSurvivorUID(surv);
+			if(uid == null)
+				continue;
+
+			local row = {};
+			row["uid"] <- uid;
+			row["HP"] <- surv.GetHealth();
+			row["HP_buff"] <- surv.GetHealthBuffer();
+			row["isActive"] <- (!surv.IsIncapacitated() && !surv.IsDead() && !surv.IsDying() && !surv.IsHangingFromLedge());
+			if(row["isActive"]){
+				local angles = surv.EyeAngles();
+				row["angles_x"] <- angles.x.tofloat();
+				row["angles_y"] <- angles.y.tofloat();
+				row["angles_z"] <- angles.z.tofloat();
+			}
+			row["invdata"] <- ::rs_cp.GetPlayerAllInventory(surv);
+			survivors.append(row);
+		}
+
+		// Keep current-round stock arrays in sync with the normal backend.
+		::rs_cp.commonList.append(common);
+		::rs_cp.survivorsList.append(survivors);
+		::rs_cp.lastFlow = stand_flow;
+		::rs_cp.trulySaveFlow = stand_flow;
+
+		local bucket = ::rs_cp.getRestoreLibraryBucket(stand_flow);
+		local history_raw = {};
+		RestoreTable("rs_history", history_raw);
+		local history = {};
+		history.list <- [];
+		local replaced = false;
+
+		if("list" in history_raw){
+			foreach(entry in history_raw.list){
+				if(("bucketFlow" in entry) && entry.bucketFlow == bucket){
+					history.list.append({bucketFlow = bucket, common = common, survivors = survivors});
+					replaced = true;
+				}
+				else{
+					history.list.append(entry);
+				}
+			}
+		}
+
+		if(!replaced){
+			local insert_index = history.list.len();
+			foreach(i, entry in history.list){
+				if(("bucketFlow" in entry) && bucket < entry.bucketFlow){
+					insert_index = i;
+					break;
+				}
+			}
+			history.list.insert(insert_index, {bucketFlow = bucket, common = common, survivors = survivors});
+		}
+		SaveTable("rs_history", history);
+
+		local playerName = IsPlayerABot(owner) ? owner.GetPlayerName()+" (Bot)" : owner.GetPlayerName();
+		::rs_cp.debugPrint("\x04" + format("Manual checkpoint saved: (Position: %s) (%.1f%%)", playerName, stand_flow));
+		if(::rs_cp.saveAnnounce >= 1){
+			::rs_cp_print.printLang("checkpoint_saved");
+			if(::rs_cp.saveAnnounce == 2)
+				::rs_cp.emitAmbientSoundOnAll(::rs_cp.sndName_Notice);
+		}
+
+		return bucket;
+	}
+
 	function stockCurrentRoundToRestoreLibrary()
 	{
 		local history_raw = {};

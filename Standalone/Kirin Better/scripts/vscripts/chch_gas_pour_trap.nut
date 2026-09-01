@@ -202,6 +202,53 @@ ChCh_GasPourTrap <-
         }
     }
 
+    // Kirin Menu bridge: update one known setting and persist using the
+    // addon's own EMS serializer instead of rewriting this config in SourceMod.
+    function SaveSettings()
+    {
+        local SettingsFileName = "kirin weapon/pour_gas_traps/Settings.cfg"
+        local sData = "{"
+        foreach (key, val in Settings) {
+            if (type(val) == "string") {
+                val = "\"" + val + "\""
+            }
+            else if (type(val) == "array") {
+                local newValue = "["
+                for (local i = 0; i < val.len(); i++) {
+                    if (type(val[i]) == "string")
+                        newValue += "\"" + val[i] + "\""
+                    else
+                        newValue += val[i].tostring()
+                    if (i < val.len() - 1)
+                        newValue += ", "
+                }
+                newValue += "]"
+                val = newValue
+            }
+            sData += "\n\t" + key + " = " + val
+        }
+        sData += "\n}"
+        StringToFile(SettingsFileName, sData)
+    }
+
+    function SetSetting(key, val)
+    {
+        if (!(key in Settings))
+            return false
+
+        // Preserve the original value type.
+        local oldType = type(Settings[key])
+        if (oldType == "integer")
+            Settings[key] = val.tointeger()
+        else if (oldType == "float")
+            Settings[key] = val.tofloat()
+        else
+            return false
+
+        SaveSettings()
+        return true
+    }
+
     function ParseSettings()
     {
         local SettingsFileName = "kirin weapon/pour_gas_traps/Settings.cfg"
