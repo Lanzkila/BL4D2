@@ -580,34 +580,10 @@ function UpdateGhostVariantSystem()
 // ----------------------------------------------------------------------------------------------------------------------------
 function CalculateVariantHealthWithMultipliers(variant, baseHealth)
 {
-    local multiplier = 1.0;
-    if (!::CrazyJokVIS.isVersusMode)
-    {
-        local currentDifficulty = Convars.GetStr("z_difficulty").tolower();
-        if (currentDifficulty in ::CrazyJokVIS.DIFFICULTY_MULTIPLIERS_VIS)
-        {
-            multiplier = ::CrazyJokVIS.DIFFICULTY_MULTIPLIERS_VIS[currentDifficulty].health;
-        }
-        if (currentDifficulty in ::CrazyJokVIS.DIFFICULTY_MULTIPLIERS_VIS_JOCKEYSTORM && ::CrazyJokVIS.gameMode == "jockeystorm_v")
-        {
-            multiplier = ::CrazyJokVIS.DIFFICULTY_MULTIPLIERS_VIS_JOCKEYSTORM[currentDifficulty].health;
-        }
-    }
-    else
-    {
-        multiplier = ::CrazyJokVIS.VERSUS_MULTIPLIERS_VIS.health;
-
-		if (::CrazyJokVIS.gameMode == "cjmutvs_v" || ::CrazyJokVIS.gameMode == "cjvan_VS_v")
-			multiplier = ::CrazyJokVIS.VERSUS_MULTIPLIERS_VIS_MUTVS.health;
-
-		if (::CrazyJokVIS.gameMode == "jockeystormvs_v")
-			multiplier = ::CrazyJokVIS.VERSUS_MULTIPLIERS_VIS_JOCKEYSTORMVS.health;
-    }
-    
-    local calculatedHealth = (baseHealth * multiplier).tointeger();
-    if (calculatedHealth < 1) calculatedHealth = 1;
-    
-    return calculatedHealth;
+    // KIRIN BETTER: z_jockey_health is the single source of truth.
+    local health = Convars.GetFloat("z_jockey_health").tointeger();
+    if (health < 1) health = 1;
+    return health;
 }
 
 // Sends a chat message to a ghost player detailing their upcoming variant
@@ -791,24 +767,10 @@ function NotifySpawnVariant(player, variant)
 // ----------------------------------------------------------------------------------------------------------------------------
 function GetVariantBaseHealth(variant)
 {
-	switch (variant)
-	{
-		case ::CrazyJokVIS.JOCKEY_VARIANT_AQUA: return ::CrazyJokVIS.JOCKEY_AQUA_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_BLUE: return ::CrazyJokVIS.JOCKEY_BLUE_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_DARK_GREEN: return ::CrazyJokVIS.JOCKEY_DARK_GREEN_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_YELLOW_GREEN: return ::CrazyJokVIS.JOCKEY_YELLOW_GREEN_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_BLACK: return ::CrazyJokVIS.JOCKEY_BLACK_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_ORANGE: return ::CrazyJokVIS.JOCKEY_ORANGE_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_MAGENTA: return ::CrazyJokVIS.JOCKEY_MAGENTA_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_ROCKET: return ::CrazyJokVIS.JOCKEY_ROCKET_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_GRAY: return ::CrazyJokVIS.JOCKEY_GRAY_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_VIOLET: return ::CrazyJokVIS.JOCKEY_VIOLET_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_YELLOW: return ::CrazyJokVIS.JOCKEY_YELLOW_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_CYAN: return ::CrazyJokVIS.JOCKEY_CYAN_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_TANK: return ::CrazyJokVIS.JOCKEY_TANK_HEALTH_BASE;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_DEFAULT: 
-		default: return ::CrazyJokVIS.JOCKEY_DEFAULT_HEALTH_BASE;
-	}
+    // KIRIN BETTER: variant selection does not override Jockey health.
+    local health = Convars.GetFloat("z_jockey_health").tointeger();
+    if (health < 1) health = 1;
+    return health;
 }
 
 
@@ -1278,72 +1240,21 @@ function StoreOriginalVictimSpeed(victim)
 // ----------------------------------------------------------------------------------------------------------------------------
 function ApplyVariantMountSpeed(jockey, victim, variant)
 {
-	if (!jockey || !jockey.IsValid() || !victim || !victim.IsValid())
-		return;
+    if (!jockey || !jockey.IsValid() || !victim || !victim.IsValid())
+        return;
 
-	::CrazyJokVIS.StoreOriginalVictimSpeed(victim);
-	local originalSpeed = ::CrazyJokVIS.originalVictimSpeeds[victim];
-	local mountSpeedFactor = ::CrazyJokVIS.JOCKEY_DEFAULT_MOUNT_VICTIM_SPEED_FACTOR;
+    // KIRIN BETTER: leave mounted movement to z_jockey_min_mounted_speed
+    // and the other Jockey CVar settings. Keep only tracking used by abilities.
+    ::CrazyJokVIS.activeMountedJockeys[jockey] <- {
+        victim = victim,
+        variant = variant,
+        mountSpeedFactor = Convars.GetFloat("z_jockey_min_mounted_speed")
+    };
 
-	switch (variant)
-	{
-		case ::CrazyJokVIS.JOCKEY_VARIANT_AQUA:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_AQUA_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_BLUE:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_BLUE_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_DARK_GREEN:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_DARK_GREEN_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_YELLOW_GREEN:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_YELLOW_GREEN_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_BLACK:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_BLACK_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_ORANGE:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_ORANGE_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_MAGENTA:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_MAGENTA_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_ROCKET:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_ROCKET_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_GRAY:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_GRAY_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_VIOLET:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_VIOLET_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_YELLOW:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_YELLOW_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_CYAN:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_CYAN_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_TANK:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_TANK_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_DEFAULT:
-		default:
-			mountSpeedFactor = ::CrazyJokVIS.JOCKEY_DEFAULT_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-	}
-
-	local newSpeed = originalSpeed * mountSpeedFactor;
-	NetProps.SetPropFloat(victim, "m_flLaggedMovementValue", newSpeed);
-
-	::CrazyJokVIS.activeMountedJockeys[jockey] <- {
-		victim = victim,
-		variant = variant,
-		mountSpeedFactor = mountSpeedFactor
-	};
-	if (variant == ::CrazyJokVIS.JOCKEY_VARIANT_GRAY)
-	{
-		::CrazyJokVIS.incapVictims[victim] <- jockey;
-	}
+    if (variant == ::CrazyJokVIS.JOCKEY_VARIANT_GRAY)
+    {
+        ::CrazyJokVIS.incapVictims[victim] <- jockey;
+    }
 }
 
 // Restores a victim's original speed after being dismounted
@@ -1688,85 +1599,16 @@ function SelectJockeyVariant()
 // ----------------------------------------------------------------------------------------------------------------------------
 function ApplyVariantStats(player, variant)
 {
-	local health = ::CrazyJokVIS.JOCKEY_DEFAULT_HEALTH;
-	local speedMult = ::CrazyJokVIS.JOCKEY_DEFAULT_MOVEMENT_SPEED_MULTIPLIER;
-	local gravityMult = ::CrazyJokVIS.JOCKEY_DEFAULT_GRAVITY_BASE;
+    if (!player || !player.IsValid()) return;
 
-	switch (variant)
-	{
-		case ::CrazyJokVIS.JOCKEY_VARIANT_AQUA:
-			health = ::CrazyJokVIS.JOCKEY_AQUA_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_AQUA_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_AQUA_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_BLUE:
-			health = ::CrazyJokVIS.JOCKEY_BLUE_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_BLUE_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_BLUE_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_DARK_GREEN:
-			health = ::CrazyJokVIS.JOCKEY_DARK_GREEN_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_DARK_GREEN_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_DARK_GREEN_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_YELLOW_GREEN:
-			health = ::CrazyJokVIS.JOCKEY_YELLOW_GREEN_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_YELLOW_GREEN_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_YELLOW_GREEN_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_BLACK:
-			health = ::CrazyJokVIS.JOCKEY_BLACK_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_BLACK_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_BLACK_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_ORANGE:
-			health = ::CrazyJokVIS.JOCKEY_ORANGE_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_ORANGE_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_ORANGE_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_MAGENTA:
-			health = ::CrazyJokVIS.JOCKEY_MAGENTA_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_MAGENTA_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_MAGENTA_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_ROCKET:
-			health = ::CrazyJokVIS.JOCKEY_ROCKET_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_ROCKET_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_ROCKET_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_GRAY:
-			health = ::CrazyJokVIS.JOCKEY_GRAY_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_GRAY_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_GRAY_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_VIOLET:
-			health = ::CrazyJokVIS.JOCKEY_VIOLET_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_VIOLET_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_VIOLET_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_YELLOW:
-			health = ::CrazyJokVIS.JOCKEY_YELLOW_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_YELLOW_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_YELLOW_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_CYAN:
-			health = ::CrazyJokVIS.JOCKEY_CYAN_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_CYAN_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_CYAN_GRAVITY_BASE;
-			break;
-		case ::CrazyJokVIS.JOCKEY_VARIANT_TANK:
-			health = ::CrazyJokVIS.JOCKEY_TANK_HEALTH;
-			speedMult = ::CrazyJokVIS.JOCKEY_TANK_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJokVIS.JOCKEY_TANK_GRAVITY_BASE;
-			break;
-	}
+    // KIRIN BETTER is the source for core Jockey stats:
+    // z_jockey_health, z_jockey_speed and related Jockey CVar values.
+    // Variant abilities remain active, but no per-variant health/speed/gravity override is applied here.
+    local health = Convars.GetFloat("z_jockey_health").tointeger();
+    if (health < 1) health = 1;
 
-	if (health < 1) health = 1;
-
-	NetProps.SetPropInt(player, "m_iHealth", health);
-	NetProps.SetPropInt(player, "m_iMaxHealth", health);
-	NetProps.SetPropFloat(player, "m_flLaggedMovementValue", speedMult);
-	NetProps.SetPropFloat(player, "m_flGravity", gravityMult);
+    NetProps.SetPropInt(player, "m_iHealth", health);
+    NetProps.SetPropInt(player, "m_iMaxHealth", health);
 }
 
 
@@ -2535,6 +2377,16 @@ function OnGameEvent_player_spawn(params)
 			}
 			else // Not a ghost, actually spawning
 			{
+				// KIRIN MENU: one-shot original Jockey spawn.
+				// When requested by Kirin Menu, skip all Crazy Jockey registration,
+				// variant assignment, stealth and abilities for this one Jockey only.
+				if (("KirinOriginalNextJockey" in ::CrazyJockeys) && ::CrazyJockeys.KirinOriginalNextJockey)
+				{
+					::CrazyJockeys.KirinOriginalNextJockey = false;
+					player.SetContext("JockeyCleanedUp", "1", 99999);
+					return;
+				}
+
 				if (::CrazyJokVIS.jockeyArray.find(player) == null)
 				{
 					::CrazyJokVIS.jockeyArray.append(player);
@@ -2624,8 +2476,7 @@ function OnGameEvent_jockey_ride(params)
 			{
 				case ::CrazyJokVIS.JOCKEY_VARIANT_AQUA:
 					::CrazyJokVIS.bunnyVictims[victim] <- true;
-					NetProps.SetPropInt(jockey, "m_iMaxHealth", 100);
-					break;
+break;
 				case ::CrazyJokVIS.JOCKEY_VARIANT_DARK_GREEN:
 					::CrazyJokVIS.ApplyBoomerVomit(victim, 15.0);
 					break;
@@ -2646,8 +2497,7 @@ function OnGameEvent_jockey_ride(params)
 				case ::CrazyJokVIS.JOCKEY_VARIANT_ORANGE:
 					break;
 				case ::CrazyJokVIS.JOCKEY_VARIANT_BLUE:
-					NetProps.SetPropInt(jockey, "m_iMaxHealth", 100);
-					break;
+break;
 				case ::CrazyJokVIS.JOCKEY_VARIANT_MAGENTA:
 					if (::CrazyJokVIS.survivorSpawnPosition != null)
 					{
@@ -3022,27 +2872,10 @@ function JockeyThinker()
 
 			if (isLunging && !wasLunging)
 			{
-				local jumpForce = ::CrazyJokVIS.JOCKEY_DEFAULT_JUMP_FORCE;
-				if (player in ::CrazyJokVIS.jockeyVariants)
-				{
-					local variant = ::CrazyJokVIS.jockeyVariants[player];
-					switch (variant)
-					{
-						case ::CrazyJokVIS.JOCKEY_VARIANT_AQUA: jumpForce = ::CrazyJokVIS.JOCKEY_AQUA_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_BLUE: jumpForce = ::CrazyJokVIS.JOCKEY_BLUE_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_DARK_GREEN: jumpForce = ::CrazyJokVIS.JOCKEY_DARK_GREEN_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_YELLOW_GREEN: jumpForce = ::CrazyJokVIS.JOCKEY_YELLOW_GREEN_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_BLACK: jumpForce = ::CrazyJokVIS.JOCKEY_BLACK_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_ORANGE: jumpForce = ::CrazyJokVIS.JOCKEY_ORANGE_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_MAGENTA: jumpForce = ::CrazyJokVIS.JOCKEY_MAGENTA_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_GRAY: jumpForce = ::CrazyJokVIS.JOCKEY_GRAY_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_ROCKET: jumpForce = ::CrazyJokVIS.JOCKEY_ROCKET_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_VIOLET: jumpForce = ::CrazyJokVIS.JOCKEY_VIOLET_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_YELLOW: jumpForce = ::CrazyJokVIS.JOCKEY_YELLOW_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_CYAN: jumpForce = ::CrazyJokVIS.JOCKEY_CYAN_JUMP_FORCE; break;
-						case ::CrazyJokVIS.JOCKEY_VARIANT_TANK: jumpForce = ::CrazyJokVIS.JOCKEY_TANK_JUMP_FORCE; break;
-					}
-				}
+				// KIRIN BETTER: use the configured Jockey leap power directly.
+
+				local jumpForce = Convars.GetFloat("z_leap_power");
+
 
 				local vel = NetProps.GetPropVector(player, "m_vecAbsVelocity");
 				vel.z = jumpForce;

@@ -5,7 +5,7 @@
 // per-weapon clip/reserve lookup, giving and restoring the one weapon that
 // belongs to a soldier instance, destroying inventory in place so nothing
 // drops as a world pickup, recovering the one weapon when something outside
-// this addon takes it away, and the unlimited-ammo / remove-when-empty modes.
+// this addon takes it away, and the unlimited / finite ammunition modes.
 //
 // A shared service rather than a combat concern: lifecycle, defib, and
 // movement all call in here, which is why it stays separate from combat.nut.
@@ -40,13 +40,139 @@ cf_soldier_spawner.GetAmmoForWeapon <- function( weaponName, config )
 	};
 }
 
+//-----------------------------------------------------
+// Who runs out of ammunition (v2.3.0)
+//-----------------------------------------------------
+// Does THIS soldier have an unlimited supply right now?
+//
+// Before v2.3.0 this was a single global question - ammo_mode - and the answer
+// to "no" was that the soldier was deleted. It is now per soldier, because the
+// two roles are not in the same situation at all:
+//
+//   following   - travels with the player, is handed to native survivor AI on
+//                 team 2, and can reach an ammo pile or a dropped weapon. It
+//                 runs dry like any other survivor bot.
+//   holding a post - cannot walk anywhere. CFSoldierGuardThink treats every
+//                 position that is not its post as an error to correct, so it
+//                 has no route to a resupply and no survivor-like end state.
+//                 It keeps the unlimited supply it has always had.
+//
+// A reinforcement is covered by the first branch: help.nut starts it with
+// ToggleSoldierFollow, so cf_soldier_following is true for its whole life.
+//
+// The delay is the whole reason post_resupply_delay exists. `go` and `defend`
+// stop the follow BEFORE issuing their move order (see IssueSoldierMoveOrder),
+// so an ordered soldier is stationary by this test the instant the order is
+// given - and without a delay, `all defend` would be a free squad-wide
+// resupply button usable mid-fight.
+//
+// A null scope answers "unlimited". That is the pre-v2.3.0 answer, and the
+// only soldiers that reach it are ones we cannot identify well enough to put
+// on a survivor-like path anyway.
+cf_soldier_spawner.SoldierHasUnlimitedAmmo <- function( scope )
+{
+	if ( cf_soldier_spawner.ammo_mode == "unlimited" )
+		return true;
+	if ( !cf_soldier_spawner.stationary_unlimited_ammo )
+		return false;
+	if ( scope == null )
+		return true;
+
+	if ( ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"] )
+		return false;
+
+	local resupplyAt = ( "cf_soldier_post_resupply_at" in scope )
+		? scope["cf_soldier_post_resupply_at"] : 0.0;
+	return Time() >= resupplyAt;
+}
+
+// RRM's weapon-state record for a weapon, as { uid, state }, or nulls.
+//
+// Deliberately NOT team gated, and deliberately bot-only, for the reasons
+// spelled out at the call site in MaintainSoldierReloadCompatibility: RRM's
+// thinker walks team 2 but its game-event handlers walk every carrier, so a
+// team-4 weapon has live state too.
+cf_soldier_spawner.FindSoldierReloadState <- function( player, weapon )
+{
+	local found = { uid = null, state = null };
+
+	if ( player == null || !player.IsValid() || !IsPlayerABot( player ) )
+		return found;
+	if ( weapon == null || !weapon.IsValid() )
+		return found;
+	if ( !( "g_RealisticReloadMagazineActive" in getroottable() )
+		|| !( "g_WeaponState" in getroottable() )
+		|| typeof( ::g_WeaponState ) != "table" )
+		return found;
+	if ( !weapon.ValidateScriptScope() )
+		return found;
+
+	local weaponScope = weapon.GetScriptScope();
+	if ( weaponScope == null || !( "u_weapon_id" in weaponScope ) )
+		return found;
+
+	found.uid = weaponScope["u_weapon_id"];
+	if ( found.uid in ::g_WeaponState )
+		found.state = ::g_WeaponState[found.uid];
+	return found;
+}
+
+// Has this weapon genuinely nothing left to fire?
+//
+// Three sources, and all three have to be empty, because with Unlimited Ammo
+// off they are not interchangeable:
+//
+//   m_iClip1  - what is in the weapon
+//   m_iAmmo   - the engine's reserve for this ammo type
+//   RRM reserve_bullets - the magazine pool Realistic Reload Magazine keeps
+//                 for a team-2 carrier. With unlimited on, this addon tops
+//                 that pool back up (see MaintainSoldierReloadCompatibility);
+//                 with it off, the pool IS the soldier's remaining supply.
+//
+// Reading only the first two would holster a soldier that RRM still has
+// magazines for, which is the exact shape of the v2.2.3/v2.2.4 weapon-cycling
+// bug seen from the other side.
+//
+// A weapon whose props cannot be read answers "not dry". Never let an
+// unreadable netprop take a soldier's weapon away.
+cf_soldier_spawner.SoldierWeaponIsDry <- function( player, weapon )
+{
+	if ( player == null || !player.IsValid() || weapon == null || !weapon.IsValid() )
+		return false;
+
+	try
+	{
+		if ( NetProps.GetPropInt( weapon, "m_iClip1" ) > 0 )
+			return false;
+
+		local ammoType = NetProps.GetPropInt( weapon, "m_iPrimaryAmmoType" );
+		if ( ammoType >= 0 && NetProps.GetPropIntArray( player, "m_iAmmo", ammoType ) > 0 )
+			return false;
+	}
+	catch ( error )
+	{
+		return false;
+	}
+
+	local rrm = cf_soldier_spawner.FindSoldierReloadState( player, weapon );
+	if ( rrm.state != null && typeof( rrm.state ) == "table"
+		&& ( "reserve_bullets" in rrm.state ) && rrm.state["reserve_bullets"] > 0 )
+		return false;
+
+	return true;
+}
+
 // v1.2.8: takes the resolved weapon classname directly (the specific
 // weapon THIS soldier instance was given) instead of re-deriving it from
 // config.weapon, which no longer exists on pooled classes. Ammo comes
 // from GetAmmoForWeapon (per-weapon), not config.clip/config.reserve.
 cf_soldier_spawner.PrepareWeapon <- function( player, weaponName, config )
 {
-	local weapon = player.GetActiveWeapon();
+	// Resolve the entity through the inventory, not GetActiveWeapon. The engine
+	// can retain a valid active handle after a contested pickup moved that exact
+	// weapon into another survivor's inventory; preparing that orphan would
+	// make this soldier appear armed while it has nothing it can fire.
+	local weapon = cf_soldier_spawner.FindSoldierWeapon( player, weaponName );
 	if ( weapon == null || !weapon.IsValid() )
 		return;
 
@@ -65,6 +191,312 @@ cf_soldier_spawner.PrepareWeapon <- function( player, weaponName, config )
 		player.GetScriptScope().rawset( "cf_soldier_weapon_entity", weapon );
 }
 
+// Reload-compatibility diagnostics. Prints one [CFRRMDIAG] line per soldier
+// whenever ANY tracked value changes, and nothing at all while the state is
+// steady, so a long session produces a readable transition log instead of a
+// per-tick flood. Gated behind the existing !cfdebug on toggle.
+//
+// This exists because the visible symptom - a soldier cycling weapons after
+// sustained firing - has several candidate causes that cannot be told apart
+// from source alone: an engine-reserve tug of war between this addon's
+// unlimited ammo and RRM's finite magazine pool, a stale RRM is_reloading
+// latch, or a genuinely absent active weapon. The line carries the exact
+// fields that discriminate them.
+cf_soldier_spawner.LogSoldierReloadDiagnostics <- function( player, scope, weapon, rrmState, weaponUid, disabledOnEntry, tag )
+{
+	if ( !cf_soldier_spawner.debug_enabled )
+		return;
+	if ( player == null || !player.IsValid() || scope == null )
+		return;
+
+	local activeWeapon = NetProps.GetPropEntity( player, "m_hActiveWeapon" );
+	local activeName = ( activeWeapon != null && activeWeapon.IsValid() ) ? activeWeapon.GetClassname() : "none";
+	local activeIndex = ( activeWeapon != null && activeWeapon.IsValid() ) ? activeWeapon.GetEntityIndex() : -1;
+	local weaponName = ( weapon != null && weapon.IsValid() ) ? weapon.GetClassname() : "none";
+	local weaponIndex = ( weapon != null && weapon.IsValid() ) ? weapon.GetEntityIndex() : -1;
+	// Kept purely as evidence. This is the slot the compatibility layer used to
+	// read, and the exp4 capture proved it empty for every soldier class except
+	// the M60 - see FindSoldierWeapon and the exp5 devlog entry.
+	local slotZero = NetProps.GetPropEntityArray( player, "m_hMyWeapons", 0 );
+	local slotZeroName = ( slotZero != null && slotZero.IsValid() ) ? slotZero.GetClassname() : "none";
+
+	local clip = -1;
+	local reserve = -1;
+	local inReload = -1;
+	if ( weapon != null && weapon.IsValid() )
+	{
+		clip = NetProps.GetPropInt( weapon, "m_iClip1" );
+		inReload = NetProps.GetPropInt( weapon, "m_bInReload" );
+		local ammoType = NetProps.GetPropInt( weapon, "m_iPrimaryAmmoType" );
+		if ( ammoType >= 0 )
+			reserve = NetProps.GetPropIntArray( player, "m_iAmmo", ammoType );
+	}
+
+	// The number HandleSoldierAmmo will write into m_iAmmo on this same tick
+	// under unlimited ammo. Logged next to RRM's reserve_bullets because the
+	// two disagreeing is the tug of war hypothesis in one glance.
+	local fsTarget = -1;
+	if ( cf_soldier_spawner.SoldierHasUnlimitedAmmo( scope ) && weaponName != "none" )
+	{
+		// WEAPON_AMMO is keyed by classname and covers every weapon a soldier
+		// can be issued, so the per-class config fallback is never needed here.
+		local ammo = cf_soldier_spawner.GetAmmoForWeapon( weaponName, {} );
+		fsTarget = ammo.reserve;
+		if ( fsTarget < ammo.clip )
+			fsTarget = ammo.clip * 4;
+	}
+
+	local endTime = "absent";
+	local isReloading = "-";
+	local decremented = "-";
+	local lastClip = "-";
+	local threshold = "-";
+	local reserveBullets = "-";
+	if ( rrmState != null && typeof( rrmState ) == "table" )
+	{
+		if ( "reload_end_time" in rrmState )
+			endTime = "" + rrmState["reload_end_time"];
+		if ( "is_reloading" in rrmState )
+			isReloading = "" + rrmState["is_reloading"];
+		if ( "has_decremented_mag" in rrmState )
+			decremented = "" + rrmState["has_decremented_mag"];
+		if ( "last_clip" in rrmState )
+			lastClip = "" + rrmState["last_clip"];
+		if ( "bot_reload_threshold" in rrmState )
+			threshold = "" + rrmState["bot_reload_threshold"];
+		if ( "reserve_bullets" in rrmState )
+			reserveBullets = "" + rrmState["reserve_bullets"];
+	}
+
+	local snapshot = "team=" + NetProps.GetPropInt( player, "m_iTeamNum" )
+		+ " active=" + activeName + "#" + activeIndex
+		+ " weapon=" + weaponName + "#" + weaponIndex
+		+ " slot0=" + slotZeroName
+		+ " clip=" + clip
+		+ " engineReserve=" + reserve
+		+ " fsTarget=" + fsTarget
+		+ " inReload=" + inReload
+		+ " disabledIn=" + disabledOnEntry
+		+ " disabled=" + NetProps.GetPropInt( player, "m_afButtonDisabled" )
+		+ " forced=" + NetProps.GetPropInt( player, "m_afButtonForced" )
+		+ " buttons=" + player.GetButtonMask()
+		+ " uid=" + ( ( weaponUid == null ) ? "none" : "" + weaponUid )
+		+ " reloadEndTime=" + endTime
+		+ " isReloading=" + isReloading
+		+ " hasDecremented=" + decremented
+		+ " lastClip=" + lastClip
+		+ " threshold=" + threshold
+		+ " reserveBullets=" + reserveBullets;
+
+	// Only a change is worth a line. The previous snapshot lives on the
+	// soldier's own scope, so two soldiers never suppress each other.
+	if ( ( "cf_soldier_rrm_diag" in scope ) && scope["cf_soldier_rrm_diag"] == snapshot )
+		return;
+	scope["cf_soldier_rrm_diag"] <- snapshot;
+
+	printl( "[CFRRMDIAG] entIndex=" + player.GetEntityIndex() + " at=" + tag + " " + snapshot );
+}
+
+// Restore the exact Realistic Reload Magazine threshold that existed before
+// this soldier temporarily took ownership of it. RRM keys magazine state to
+// the weapon entity, not the carrier, so leaving our exemption on a dropped
+// weapon would also exempt an ordinary survivor bot that picked it up later.
+// Every access is feature-detected: with RRM absent this only clears a stale
+// reload-disable bit and otherwise changes nothing.
+cf_soldier_spawner.ReleaseSoldierReloadCompatibility <- function( player, scope = null )
+{
+	if ( player == null || !player.IsValid() )
+		return;
+
+	if ( scope == null )
+	{
+		if ( !player.ValidateScriptScope() )
+			return;
+		scope = player.GetScriptScope();
+	}
+	if ( scope == null || !( "cf_soldier_bot" in scope ) )
+		return;
+
+	if ( ( "cf_soldier_rrm_uid" in scope )
+		&& ( "cf_soldier_rrm_state" in scope )
+		&& ( "cf_soldier_rrm_reload_threshold" in scope )
+		&& ( "g_WeaponState" in getroottable() )
+		&& typeof( ::g_WeaponState ) == "table" )
+	{
+		local weaponUid = scope["cf_soldier_rrm_uid"];
+		if ( weaponUid in ::g_WeaponState )
+		{
+			local currentState = ::g_WeaponState[weaponUid];
+			local savedState = scope["cf_soldier_rrm_state"];
+			// Do not write an old threshold into a new state table that RRM
+			// rebuilt for a recycled/reconfigured weapon UID.
+			if ( currentState == savedState && typeof( currentState ) == "table" )
+				currentState["bot_reload_threshold"] = scope["cf_soldier_rrm_reload_threshold"];
+		}
+	}
+
+	foreach ( key in [ "cf_soldier_rrm_weapon", "cf_soldier_rrm_uid",
+		"cf_soldier_rrm_state", "cf_soldier_rrm_reload_threshold" ] )
+	{
+		if ( key in scope )
+			delete scope[key];
+	}
+
+	local disabledButtons = NetProps.GetPropInt( player, "m_afButtonDisabled" );
+	if ( ( disabledButtons & 8192 ) != 0 )
+		NetProps.SetPropInt( player, "m_afButtonDisabled", disabledButtons & (~8192) );
+}
+
+// Finale Soldiers owns normal reload decisions for its own one-primary bots.
+// RRM and L4B2 Extended for RRM both suppress BUTTON_RELOAD above an early-
+// reload threshold. A normal survivor can switch to its sidearm in response;
+// a standing soldier deliberately has no sidearm, so native AI can loop on an
+// unavailable slot and eventually remain weaponless with reload still blocked.
+//
+// Keep RRM's magazine accounting intact and opt out only this weapon from its
+// bot reload suppression by raising that one state entry's threshold to the
+// configured full clip. The guard think repeats this because RRM legitimately
+// rebuilds/resets the threshold after reload and pickup events. Ordinary bots,
+// other weapons and every unrelated disabled-button bit remain untouched.
+cf_soldier_spawner.MaintainSoldierReloadCompatibility <- function( player, scope = null )
+{
+	if ( player == null || !player.IsValid() )
+		return;
+
+	if ( scope == null )
+	{
+		if ( !player.ValidateScriptScope() )
+			return;
+		scope = player.GetScriptScope();
+	}
+	if ( scope == null || !( "cf_soldier_bot" in scope ) )
+		return;
+
+	// m_hMyWeapons is NOT slot indexed for a Finale Soldier. The engine fills it
+	// in acquisition order, the native pistol lands at index 0, and
+	// DestroySoldierInventoryWeapons kills that pistol without compacting the
+	// array - so index 0 is left EMPTY while the soldier's rifle sits at a
+	// higher index. The exp4 capture proved it: 2464 of 2890 diagnostic lines
+	// read "slot0=none" while the soldier was visibly holding a rifle, and the
+	// only class that ever appeared at index 0 was the M60 - the one weapon the
+	// live report says was never affected. Reading index 0 made this entire
+	// compatibility layer a no-op for exactly the weapons that break.
+	//
+	// FindSoldierWeapon is the established resolver for "the one weapon this
+	// soldier owns": active weapon first, then a scan of the inventory array.
+	local disabledOnEntry = NetProps.GetPropInt( player, "m_afButtonDisabled" );
+	local weaponName = ( "cf_soldier_weapon" in scope ) ? scope["cf_soldier_weapon"] : null;
+	local primary = ( weaponName != null ) ? cf_soldier_spawner.FindSoldierWeapon( player, weaponName ) : null;
+	if ( primary == null || !primary.IsValid() )
+	{
+		// A soldier whose rolled classname is unknown here, or that is holding
+		// something it picked up, still gets its active weapon looked at.
+		primary = NetProps.GetPropEntity( player, "m_hActiveWeapon" );
+	}
+	// Resolving RRM's state for this soldier's weapon is deliberately NOT team
+	// gated. RRM's per-tick thinker only walks team 2, but its weapon_reload
+	// and weapon_fire game-event handlers walk every carrier, so a team-4
+	// immortal soldier's weapon has live RRM state that needs the schema
+	// repair below. Ownership of the threshold and reserve is a separate,
+	// team-2-only decision made further down.
+	//
+	// v2.3.0: the lookup itself moved to FindSoldierReloadState so the
+	// depletion test can ask the same question without duplicating it. The
+	// gates and the answer are unchanged.
+	local reload = cf_soldier_spawner.FindSoldierReloadState( player, primary );
+	local rrmState = reload.state;
+	local weaponUid = reload.uid;
+
+	// RRM's item_pickup initializer builds a state table without this member,
+	// while its weapon_reload handler assigns it with the existing-slot
+	// operator. That assignment throws, and it throws AFTER the same handler
+	// has already latched is_reloading=true, so the weapon is left permanently
+	// marked as reloading. RRM's own thinker self-heals the schema, but only
+	// for team 2 - which is why an immortal team-4 soldier accumulates the
+	// exception and carries the stale latch with it. Repair the schema on
+	// whatever team this soldier is on, and only for its own weapon.
+	if ( rrmState != null && typeof( rrmState ) == "table"
+		&& !( "reload_end_time" in rrmState ) )
+		rrmState["reload_end_time"] <- 0.0;
+
+	// Unlimited Ammo has to reach RRM's own magazine pool on EVERY team, for the
+	// same reason the schema repair does: RRM's weapon_fire handler is not team
+	// filtered, and on each completed reload it subtracts a full magazine from
+	// reserve_bullets and writes the remainder straight into m_iAmmo. Only RRM's
+	// team-2 thinker ever tops that pool back up.
+	//
+	// Live-reported immediately after v2.2.3: an immortal team-4 soldier drained
+	// its RRM pool to zero and then fought HandleSoldierAmmo for the engine
+	// reserve netprop on every tick, which is the weapon-cycling symptom this
+	// whole line of work exists to remove. The capture is unambiguous - 823 of
+	// 1175 team-4 lines had engineReserve disagreeing with reserveBullets, and
+	// reserveBullets bottomed out at 0 for the rifle, Scout, AWP, SG552, AK-47
+	// and hunting rifle. Pressing E made the soldier a team-2 follower, the
+	// refill below started running, and the soldier recovered - exactly the
+	// asymmetry reported.
+	//
+	// Ownership of bot_reload_threshold stays team-2 only further down: that
+	// member is read solely by RRM's team-2 thinker, so claiming it on team 4
+	// would take responsibility for a value nothing there consults.
+	if ( rrmState != null && typeof( rrmState ) == "table"
+		&& cf_soldier_spawner.SoldierHasUnlimitedAmmo( scope )
+		&& ( "reserve_bullets" in rrmState ) && ( "max_clip" in rrmState )
+		&& primary.GetClassname() != "weapon_rifle_m60" )
+	{
+		// The M60 is excluded deliberately. RRM gives it zero reserve magazines,
+		// Finale Soldiers replaces it outright when its belt runs out, and a
+		// vanilla M60 cannot reload from reserve ammunition at all.
+		local primaryName = primary.GetClassname();
+		local reserveTarget = rrmState["max_clip"] * 4;
+		if ( primaryName in cf_soldier_spawner.WEAPON_AMMO )
+		{
+			local ammo = cf_soldier_spawner.WEAPON_AMMO[primaryName];
+			reserveTarget = ammo.reserve;
+			if ( reserveTarget < ammo.clip )
+				reserveTarget = ammo.clip * 4;
+		}
+		if ( reserveTarget > 0 && rrmState["reserve_bullets"] < reserveTarget )
+			rrmState["reserve_bullets"] = reserveTarget;
+	}
+
+	// RRM/L4B2 manage survivor bots on team 2. Immortal posted soldiers stay on
+	// team 4 and already use Finale Soldiers' original weapon path unchanged,
+	// so nothing below this point may claim their magazine state.
+	local ownableState = ( NetProps.GetPropInt( player, "m_iTeamNum" ) == 2 ) ? rrmState : null;
+
+	local ownsCurrentState = ( "cf_soldier_rrm_weapon" in scope )
+		&& scope["cf_soldier_rrm_weapon"] == primary
+		&& ( "cf_soldier_rrm_uid" in scope )
+		&& scope["cf_soldier_rrm_uid"] == weaponUid
+		&& ( "cf_soldier_rrm_state" in scope )
+		&& scope["cf_soldier_rrm_state"] == ownableState;
+	if ( ( "cf_soldier_rrm_weapon" in scope ) && !ownsCurrentState )
+		cf_soldier_spawner.ReleaseSoldierReloadCompatibility( player, scope );
+
+	if ( ownableState != null && typeof( ownableState ) == "table"
+		&& ( "max_clip" in ownableState ) && ( "bot_reload_threshold" in ownableState ) )
+	{
+		if ( !( "cf_soldier_rrm_weapon" in scope ) )
+		{
+			scope["cf_soldier_rrm_weapon"] <- primary;
+			scope["cf_soldier_rrm_uid"] <- weaponUid;
+			scope["cf_soldier_rrm_state"] <- ownableState;
+			scope["cf_soldier_rrm_reload_threshold"] <- ownableState["bot_reload_threshold"];
+		}
+		ownableState["bot_reload_threshold"] = ownableState["max_clip"];
+	}
+
+	local disabledButtons = NetProps.GetPropInt( player, "m_afButtonDisabled" );
+	if ( ( disabledButtons & 8192 ) != 0 )
+		NetProps.SetPropInt( player, "m_afButtonDisabled", disabledButtons & (~8192) );
+
+	// Snapshot AFTER this pass has written, so a line that still shows
+	// engineReserve disagreeing with reserveBullets is a real disagreement
+	// rather than a mid-pass reading. Silent unless something moved.
+	cf_soldier_spawner.LogSoldierReloadDiagnostics( player, scope, primary, rrmState, weaponUid,
+		disabledOnEntry, "maintain" );
+}
+
 // Destroy inventory entities in place instead of calling DropItem first.
 // DropItem creates a world pickup during native survivor conversion, which
 // is the source of the loose pistols seen whenever soldiers are spawned.
@@ -72,6 +504,8 @@ cf_soldier_spawner.DestroySoldierInventoryWeapons <- function( player )
 {
 	if ( player == null || !player.IsValid() )
 		return;
+
+	cf_soldier_spawner.ReleaseSoldierReloadCompatibility( player );
 
 	if ( player.ValidateScriptScope() )
 	{
@@ -83,6 +517,11 @@ cf_soldier_spawner.DestroySoldierInventoryWeapons <- function( player )
 				trackedWeapon.Kill();
 			delete scope["cf_soldier_weapon_entity"];
 		}
+		// The dry-fire pistol is killed by the slot sweep below like anything
+		// else in the inventory; drop the key with it so a later pass does not
+		// find a handle to a destroyed entity and reason about it.
+		if ( "cf_soldier_dry_sidearm" in scope )
+			delete scope["cf_soldier_dry_sidearm"];
 	}
 
 	for ( local slot = 0; slot < 5; slot++ )
@@ -159,6 +598,119 @@ cf_soldier_spawner.GetSoldierFallbackWeapons <- function( config )
 	return [];
 }
 
+// [External-addon provenance: Left 4 Bots 2 Workshop 3022416274,
+// left4bots_ai.nut::BotThink_Pickup/BotUpdatePickupToSearch, inspected
+// 2026-09-02.]
+//
+// The exp7 live trace caught Special Class holding a loaded Grenade Launcher
+// and then trading it for Scouts #706/#602/#705/#709. L4B2 retains an active
+// pickup in MoveEnt even after its search table changes (its source explicitly
+// says it will "stick to it"), while its preference scan can add Scout again
+// whenever its inventory reader fails to recognise this team-4 primary.
+//
+// Block that one observed out-of-class intermediate at every L4B2 boundary:
+// filter Scout from this follower's primary preferences, remove it from the
+// current search, and cancel a Scout pickup MOVE. If the close-range pickup won
+// the race already, drop the Scout so the normal tracked-weapon reclaim below
+// can recover the Grenade Launcher. The original per-bot preference object is
+// retained by reference and restored when following ends. Marksman Class exits
+// before any of this because Scout is in its configured weapon pool.
+cf_soldier_spawner.RejectOutOfClassFollowerPrimary <- function( player, scope, config, trackedWeapon )
+{
+	if ( player == null || !player.IsValid() || scope == null || config == null
+		|| !( ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"] ) )
+		return false;
+
+	local scoutName = "weapon_sniper_scout";
+	foreach ( wanted in cf_soldier_spawner.GetSoldierClassWeapons( config ) )
+	{
+		if ( wanted == scoutName )
+			return false;
+	}
+	foreach ( wanted in cf_soldier_spawner.GetSoldierFallbackWeapons( config ) )
+	{
+		if ( wanted == scoutName )
+			return false;
+	}
+
+	local scoutId = null;
+	if ( ( "Left4Utils" in getroottable() )
+		&& ( "WeaponId" in ::Left4Utils )
+		&& ( "weapon_sniper_scout" in ::Left4Utils.WeaponId ) )
+		scoutId = ::Left4Utils.WeaponId.weapon_sniper_scout;
+
+	if ( scoutId != null )
+	{
+		if ( ( "WeaponsToSearch" in scope )
+			&& typeof( scope["WeaponsToSearch"] ) == "table"
+			&& scoutId in scope["WeaponsToSearch"] )
+			delete scope["WeaponsToSearch"][ scoutId ];
+
+		if ( ( "WeapPref" in scope )
+			&& ( typeof( scope["WeapPref"] ) == "array" || typeof( scope["WeapPref"] ) == "table" )
+			&& scope["WeapPref"].len() > 0 )
+		{
+			local primaryPrefs = scope["WeapPref"][0];
+			if ( typeof( primaryPrefs ) == "array" || typeof( primaryPrefs ) == "table" )
+			{
+				local filtered = {};
+				local removedScout = false;
+				foreach ( tier, list in primaryPrefs )
+				{
+					if ( typeof( list ) != "array" )
+					{
+						filtered[tier] <- list;
+						continue;
+					}
+
+					local filteredTier = [];
+					foreach ( index, preference in list )
+					{
+						if ( index > 0 && preference == scoutId )
+						{
+							removedScout = true;
+							continue;
+						}
+						filteredTier.append( preference );
+					}
+					filtered[tier] <- filteredTier;
+				}
+
+				if ( removedScout )
+				{
+					if ( !( "cf_soldier_l4b_primary_preferences" in scope ) )
+						scope["cf_soldier_l4b_primary_preferences"] <- primaryPrefs;
+					scope["WeapPref"][0] = filtered;
+				}
+			}
+		}
+
+		local moveTarget = ( "MoveEnt" in scope ) ? scope["MoveEnt"] : null;
+		local constants = getconsttable();
+		if ( moveTarget != null && moveTarget.IsValid()
+			&& moveTarget.GetClassname() == scoutName
+			&& ( "MoveType" in scope )
+			&& ( "AI_MOVE_TYPE" in constants )
+			&& ( "Pickup" in constants["AI_MOVE_TYPE"] )
+			&& scope["MoveType"] == constants["AI_MOVE_TYPE"].Pickup
+			&& ( "BotMoveReset" in scope )
+			&& typeof( scope["BotMoveReset"] ) == "function" )
+			scope.BotMoveReset();
+	}
+
+	local heldScout = cf_soldier_spawner.FindSoldierWeapon( player, scoutName );
+	if ( heldScout == null || !heldScout.IsValid() )
+		return false;
+
+	player.DropItem( "weapon_sniper_scout" );
+	local expectedName = ( trackedWeapon != null && trackedWeapon.IsValid() )
+		? trackedWeapon.GetClassname()
+		: ( ( "cf_soldier_weapon" in scope ) ? scope["cf_soldier_weapon"] : "class weapon" );
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] entIndex=" + player.GetEntityIndex()
+		+ " rejected out-of-class Scout and retained " + expectedName + "." );
+	return true;
+}
+
 // The class-appropriate primary this soldier is holding, or null.
 //
 // includeFallback decides which question is being asked, and both are needed:
@@ -170,7 +722,15 @@ cf_soldier_spawner.GetSoldierFallbackWeapons <- function( config )
 //
 // A follower holding an SMG is armed but still shopping; the two answers
 // differ for exactly that soldier, which is the whole point.
-cf_soldier_spawner.FindHeldClassWeapon <- function( player, config, includeFallback = true )
+//
+// v2.3.0 adds requireAmmo, a third question that only the errand scan asks:
+// "is it carrying a class weapon it can actually FIRE?" A dry rifle is still a
+// rifle by the two tests above, so without this a depleted follower would look
+// fully armed and never go looking for ammunition or a replacement. Off by
+// default, because every other caller is asking about ownership - which weapon
+// belongs to this soldier - and that question is not affected by how much is
+// left in it.
+cf_soldier_spawner.FindHeldClassWeapon <- function( player, config, includeFallback = true, requireAmmo = false )
 {
 	local pool = cf_soldier_spawner.GetSoldierClassWeapons( config );
 	local fallback = includeFallback
@@ -182,6 +742,8 @@ cf_soldier_spawner.FindHeldClassWeapon <- function( player, config, includeFallb
 	{
 		local held = NetProps.GetPropEntityArray( player, "m_hMyWeapons", slot );
 		if ( held == null || !held.IsValid() )
+			continue;
+		if ( requireAmmo && cf_soldier_spawner.SoldierWeaponIsDry( player, held ) )
 			continue;
 
 		local classname = held.GetClassname();
@@ -197,6 +759,120 @@ cf_soldier_spawner.FindHeldClassWeapon <- function( player, config, includeFallb
 		}
 	}
 	return null;
+}
+
+// Release the per-bot primary choice this addon temporarily installs in Left
+// 4 Bots 2 while a soldier is following. Preserve an earlier `use` command if
+// one existed before Finale Soldiers took ownership; an adopted survivor can
+// outlive this addon's identity, so simply leaving our value behind would make
+// that ordinary bot keep the soldier's last weapon preference forever.
+cf_soldier_spawner.ReleaseLeft4BotsPrimaryChoice <- function( scope )
+{
+	if ( scope == null )
+		return;
+
+	if ( "cf_soldier_l4b_primary_preferences" in scope )
+	{
+		if ( ( "WeapPref" in scope )
+			&& ( typeof( scope["WeapPref"] ) == "array" || typeof( scope["WeapPref"] ) == "table" )
+			&& scope["WeapPref"].len() > 0 )
+			scope["WeapPref"][0] = scope["cf_soldier_l4b_primary_preferences"];
+		delete scope["cf_soldier_l4b_primary_preferences"];
+	}
+
+	if ( !( "cf_soldier_l4b_primary_captured" in scope ) )
+		return;
+
+	if ( ( "UseWeapons" in scope ) && typeof( scope["UseWeapons"] ) == "table" )
+	{
+		local choices = scope["UseWeapons"];
+		if ( ( "cf_soldier_l4b_primary_had_value" in scope )
+			&& scope["cf_soldier_l4b_primary_had_value"] )
+			choices[0] <- scope["cf_soldier_l4b_primary_previous"];
+		else if ( 0 in choices )
+			delete choices[0];
+	}
+
+	// L4B2 rebuilds this table in its inventory-manager pass. Clearing the old
+	// scan result makes the restored choice take effect on that pass instead of
+	// leaving one already-selected soldier weapon queued in the meantime.
+	if ( ( "WeaponsToSearch" in scope ) && typeof( scope["WeaponsToSearch"] ) == "table" )
+		scope["WeaponsToSearch"].clear();
+
+	delete scope["cf_soldier_l4b_primary_captured"];
+	delete scope["cf_soldier_l4b_primary_had_value"];
+	if ( "cf_soldier_l4b_primary_previous" in scope )
+		delete scope["cf_soldier_l4b_primary_previous"];
+	if ( "cf_soldier_l4b_primary_id" in scope )
+		delete scope["cf_soldier_l4b_primary_id"];
+}
+
+// [External-addon provenance: Left 4 Bots 2 Workshop 3022416274,
+// left4bots_ai.nut::BotUpdatePickupToSearch, inspected 2026-09-01.]
+//
+// L4B2 stores the primary selected by its `use` command in UseWeapons[0]. Its
+// inventory scan offers no competing primary while that value matches the gun
+// already held. The live exp5 trace showed the exact conflict this prevents:
+// Rifle Class equipped a loaded SMG or AK, then an independently-created Scout
+// replaced it; our class scan rejected the Scout and armed the soldier again,
+// and the pair repeated around the same weapon pile.
+//
+// Apply L4B2's own per-bot choice contract to the class-approved weapon Finale
+// Soldiers has already adopted. No L4B2 globals or user settings are changed,
+// ordinary survivor bots are untouched, and every access is feature-detected.
+// If the class weapon disappears, retain its last approved ID: L4B2 then seeks
+// only that weapon instead of choosing an out-of-class intermediate. A valid
+// scavenged replacement updates the choice on the same guard pass.
+cf_soldier_spawner.MaintainLeft4BotsPrimaryChoice <- function( player, scope, weapon )
+{
+	local following = scope != null && ( "cf_soldier_following" in scope )
+		&& scope["cf_soldier_following"];
+	if ( !following )
+	{
+		cf_soldier_spawner.ReleaseLeft4BotsPrimaryChoice( scope );
+		return;
+	}
+
+	if ( player == null || !player.IsValid() || weapon == null || !weapon.IsValid() )
+		return;
+	if ( !( "Left4Utils" in getroottable() )
+		|| !( "UseWeapons" in scope )
+		|| typeof( scope["UseWeapons"] ) != "table" )
+		return;
+
+	local weaponId = null;
+	try
+	{
+		weaponId = ::Left4Utils.GetWeaponId( weapon );
+	}
+	catch ( error )
+	{
+		return;
+	}
+	if ( weaponId == null || weaponId <= 0 )
+		return;
+
+	local choices = scope["UseWeapons"];
+	if ( ( "cf_soldier_l4b_primary_id" in scope )
+		&& scope["cf_soldier_l4b_primary_id"] == weaponId
+		&& ( 0 in choices ) && choices[0] == weaponId )
+		return;
+
+	if ( !( "cf_soldier_l4b_primary_captured" in scope ) )
+	{
+		scope["cf_soldier_l4b_primary_captured"] <- true;
+		scope["cf_soldier_l4b_primary_had_value"] <- ( 0 in choices );
+		if ( scope["cf_soldier_l4b_primary_had_value"] )
+			scope["cf_soldier_l4b_primary_previous"] <- choices[0];
+	}
+
+	choices[0] <- weaponId;
+	scope["cf_soldier_l4b_primary_id"] <- weaponId;
+	if ( ( "WeaponsToSearch" in scope ) && typeof( scope["WeaponsToSearch"] ) == "table" )
+		scope["WeaponsToSearch"].clear();
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] entIndex=" + player.GetEntityIndex()
+		+ " locked Left 4 Bots 2 primary choice to " + weapon.GetClassname() + " (id=" + weaponId + ")." );
 }
 
 // A follower that has armed itself keeps what it found. Rewrites the two keys
@@ -280,7 +956,7 @@ cf_soldier_spawner.IsSoldierWeaponDestroyed <- function( scope, weaponName )
 // a bot's clip untouched, so the two are reliably distinguishable.
 cf_soldier_spawner.IsSoldierAmmoRefill <- function( scope, weaponName )
 {
-	if ( cf_soldier_spawner.ammo_mode != "unlimited" || weaponName != "weapon_rifle_m60" )
+	if ( !cf_soldier_spawner.SoldierHasUnlimitedAmmo( scope ) || weaponName != "weapon_rifle_m60" )
 		return false;
 
 	if ( cf_soldier_spawner.IsSoldierWeaponDestroyed( scope, weaponName ) )
@@ -296,10 +972,10 @@ cf_soldier_spawner.IsSoldierAmmoRefill <- function( scope, weaponName )
 
 cf_soldier_spawner.FindSoldierWeapon <- function( player, weaponName )
 {
-	local activeWeapon = player.GetActiveWeapon();
-	if ( activeWeapon != null && activeWeapon.IsValid() && activeWeapon.GetClassname() == weaponName )
-		return activeWeapon;
-
+	// Inventory membership is the ownership boundary. GetActiveWeapon may keep
+	// returning a valid entity after another survivor won a same-tick Use race
+	// for that loose weapon. Accepting that active-only handle prevents missing-
+	// weapon recovery forever and leaves the loser with an invisible gun.
 	for ( local slot = 0; slot < 5; slot++ )
 	{
 		local heldWeapon = NetProps.GetPropEntityArray( player, "m_hMyWeapons", slot );
@@ -352,10 +1028,11 @@ cf_soldier_spawner.FindSoldierWeapon <- function( player, weaponName )
 // bug needs it: DropItem throws the weapon a short distance in front of the
 // player, so a soldier pinned at its post is already standing over it.
 
-// A soldier with literally nothing in its hands T-poses. Give it a pistol the
-// moment that happens, and remember the entity so the same pistol can be taken
-// back once the real weapon returns (a soldier carries one weapon, not a
-// weapon and a sidearm).
+// A soldier with no usable weapon T-poses. Give it a pistol the moment that
+// happens, and remember the entity so the same pistol can be taken back once
+// the real weapon returns (a soldier carries one weapon, not a weapon and a
+// sidearm). Utility items such as a first-aid kit do not count as weapons here:
+// an emptied M60 disappears while those items remain in the inventory.
 //
 // Held off for weapon_stopgap_after_ticks passes, because "no weapon in
 // inventory" is not only the drop case. L4D2 discards an M60 the moment it
@@ -368,36 +1045,63 @@ cf_soldier_spawner.FindSoldierWeapon <- function( player, weaponName )
 // soldier is pinned, which is the case that actually matters) and keeps the
 // pistol for the situations where the weapon really is not coming straight
 // back.
+// A follower remains native team-2 AI while scavenging. If it starts healing,
+// let that committed action finish; switching to the stopgap pistol every
+// guard tick cancels the heal and makes the AI retry forever.
+cf_soldier_spawner.SoldierIsActivelyUsingFirstAid <- function( player )
+{
+	if ( player == null || !player.IsValid() )
+		return false;
+
+	local active = player.GetActiveWeapon();
+	if ( active == null || !active.IsValid() || active.GetClassname() != "weapon_first_aid_kit" )
+		return false;
+
+	try { return ( player.GetButtonMask() & cf_soldier_spawner.IN_ATTACK ) != 0; }
+	catch ( error ) { return false; }
+}
+
 cf_soldier_spawner.EnsureSoldierStopgapSidearm <- function( player, scope )
 {
 	local missingTicks = ( "cf_soldier_missing_weapon_ticks" in scope )
 		? scope["cf_soldier_missing_weapon_ticks"] : 0;
 	if ( missingTicks < cf_soldier_spawner.weapon_stopgap_after_ticks )
 		return;
+	if ( cf_soldier_spawner.SoldierIsActivelyUsingFirstAid( player ) )
+		return;
 
 	if ( ( "cf_soldier_stopgap_weapon" in scope ) && scope["cf_soldier_stopgap_weapon"] != null
 		&& scope["cf_soldier_stopgap_weapon"].IsValid() )
+	{
+		player.SwitchToItem( scope["cf_soldier_stopgap_weapon"].GetClassname() );
 		return;
+	}
 
 	for ( local slot = 0; slot < 5; slot++ )
 	{
 		local held = NetProps.GetPropEntityArray( player, "m_hMyWeapons", slot );
-		if ( held != null && held.IsValid() )
+		if ( held == null || !held.IsValid() )
+			continue;
+		local classname = held.GetClassname();
+		if ( classname == "weapon_pistol" || classname == "weapon_pistol_magnum" )
+		{
+			scope["cf_soldier_stopgap_weapon"] <- held;
+			player.SwitchToItem( classname );
 			return;
+		}
 	}
 
 	player.GiveItem( "pistol" );
 
-	local given = player.GetActiveWeapon();
+	local given = cf_soldier_spawner.FindSoldierWeapon( player, "weapon_pistol" );
 	scope["cf_soldier_stopgap_weapon"] <- ( given != null && given.IsValid() ) ? given : null;
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] entIndex=" + player.GetEntityIndex()
 		+ " lost its weapon to something outside this addon - gave it a stopgap pistol." );
 }
 
 // Take the stopgap pistol back once the soldier is holding its own weapon
-// again. Killed by the recorded handle rather than by scanning for
-// "weapon_pistol": the same rule the rest of this file follows about never
-// identifying a soldier's inventory by classname or proximity.
+// again. Killed by the recorded handle rather than by scanning again: the
+// sidearm-only scan above records the exact entity it adopted or created.
 cf_soldier_spawner.ClearSoldierStopgapSidearm <- function( player, scope )
 {
 	if ( !( "cf_soldier_stopgap_weapon" in scope ) )
@@ -408,6 +1112,91 @@ cf_soldier_spawner.ClearSoldierStopgapSidearm <- function( player, scope )
 		pistol.Kill();
 
 	delete scope["cf_soldier_stopgap_weapon"];
+}
+
+//-----------------------------------------------------
+// Running dry (v2.3.0)
+//-----------------------------------------------------
+// The pistol a soldier switches to when its own weapon is empty.
+//
+// Deliberately a SECOND key rather than a reuse of cf_soldier_stopgap_weapon,
+// and the distinction is not cosmetic. The stopgap pistol covers empty HANDS,
+// and HandleSoldierAmmo destroys it the moment the soldier is holding its own
+// weapon again. A soldier with a dry rifle IS holding its own weapon - so
+// routing this through the stopgap key would grant a pistol and destroy it on
+// alternating passes, forever.
+//
+// The empty primary is kept, not dropped. It is still the weapon that belongs
+// to this soldier (cf_soldier_weapon, the cross-map carryover, the defib
+// restore and the laser bit are all keyed off it), and finding ammunition has
+// to be able to bring it back into use.
+cf_soldier_spawner.EnsureSoldierDrySidearm <- function( player, scope )
+{
+	if ( cf_soldier_spawner.SoldierIsActivelyUsingFirstAid( player ) )
+		return;
+
+	if ( ( "cf_soldier_dry_sidearm" in scope ) && scope["cf_soldier_dry_sidearm"] != null
+		&& scope["cf_soldier_dry_sidearm"].IsValid() )
+	{
+		// Already carrying one. Make sure it is what the soldier is actually
+		// holding - the engine re-selects a weapon on a reload, a team change
+		// and a BOT_CMD_RESET, and an empty rifle in hand is the T-pose-
+		// adjacent state this exists to prevent.
+		local active = player.GetActiveWeapon();
+		if ( active != null && active.IsValid()
+			&& cf_soldier_spawner.SoldierWeaponIsDry( player, active ) )
+			player.SwitchToItem( "weapon_pistol" );
+		return;
+	}
+
+	// Never take a sidearm off something else. A soldier that already has a
+	// pistol from any source - the stopgap path, an outside addon, ManaCat's
+	// inventory sync - adopts that one instead of stacking a second.
+	for ( local slot = 0; slot < 5; slot++ )
+	{
+		local held = NetProps.GetPropEntityArray( player, "m_hMyWeapons", slot );
+		if ( held == null || !held.IsValid() )
+			continue;
+		local classname = held.GetClassname();
+		if ( classname == "weapon_pistol" || classname == "weapon_pistol_magnum" )
+		{
+			scope["cf_soldier_dry_sidearm"] <- held;
+			player.SwitchToItem( classname );
+			return;
+		}
+	}
+
+	player.GiveItem( "pistol" );
+
+	local given = cf_soldier_spawner.FindSoldierWeapon( player, "weapon_pistol" );
+	scope["cf_soldier_dry_sidearm"] <- ( given != null && given.IsValid() ) ? given : null;
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] entIndex=" + player.GetEntityIndex()
+		+ " ran its " + ( ( "cf_soldier_weapon" in scope ) ? scope["cf_soldier_weapon"] : "weapon" )
+		+ " dry - switched to a pistol." );
+}
+
+// Retire the dry-fire pistol once the soldier has something to shoot again.
+// Killed by the recorded handle, never by classname - the same rule the rest
+// of this file follows, and the reason a pistol picked up from elsewhere is
+// adopted above rather than duplicated.
+cf_soldier_spawner.ClearSoldierDrySidearm <- function( player, scope, switchTo = null )
+{
+	if ( !( "cf_soldier_dry_sidearm" in scope ) )
+		return;
+
+	// Switch away BEFORE destroying it, or the engine picks the soldier's next
+	// weapon for it at the moment the pistol disappears. Same ordering the
+	// stopgap retirement uses.
+	if ( switchTo != null )
+		player.SwitchToItem( switchTo );
+
+	local pistol = scope["cf_soldier_dry_sidearm"];
+	if ( pistol != null && pistol.IsValid() )
+		pistol.Kill();
+
+	delete scope["cf_soldier_dry_sidearm"];
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] entIndex=" + player.GetEntityIndex()
+		+ " has ammunition again - put the pistol away." );
 }
 
 // The soldier's own weapon, lying on the floor where something else dropped
@@ -562,7 +1351,7 @@ cf_soldier_spawner.RegrantSoldierWeapon <- function( player, scope, weaponName, 
 	// Unlimited ammo restores a full loadout by design (this is also the
 	// long-standing behaviour for an emptied M60, generalised to every class),
 	// so only remove_on_empty needs the carried values written back.
-	if ( cf_soldier_spawner.ammo_mode != "unlimited" && carriedClip >= 0 )
+	if ( !cf_soldier_spawner.SoldierHasUnlimitedAmmo( scope ) && carriedClip >= 0 )
 	{
 		local weapon = cf_soldier_spawner.FindSoldierWeapon( player, weaponName );
 		if ( weapon != null && weapon.IsValid() )
@@ -660,8 +1449,16 @@ cf_soldier_spawner.RecoverMissingSoldierWeapon <- function( player, scope, weapo
 	// quirk belongs to the M60, not to Special Class, which can just as easily
 	// be carrying a grenade launcher.
 	//
+	// Reinforcements temporarily use follower movement, but UpdateFollowerErrands
+	// deliberately rejects cf_soldier_help_temp so they cannot carry map loot
+	// away when they withdraw. Sending one through the follower branch here
+	// therefore reports success forever while no errand can ever replace its
+	// pistol. Let a helper continue into the posted-soldier reclaim/reissue path:
+	// it first takes back the exact dropped entity, then restores its issued
+	// class weapon if that entity is out of reach, destroyed, or being carried.
 	local following = ( "cf_soldier_following" in scope ) && scope["cf_soldier_following"];
-	if ( following && cf_soldier_spawner.follower_weapon_scavenge
+	local temporaryHelp = ( "cf_soldier_help_temp" in scope ) && scope["cf_soldier_help_temp"];
+	if ( following && !temporaryHelp && cf_soldier_spawner.follower_weapon_scavenge
 		&& cf_soldier_spawner.follower_errands )
 	{
 		// Still reports success: the caller's remove_on_empty give-up must not
@@ -735,48 +1532,64 @@ cf_soldier_spawner.RecoverMissingSoldierWeapon <- function( player, scope, weapo
 	else if ( ( now - scope["cf_soldier_recovery_since"] ) > cf_soldier_spawner.weapon_recovery_give_up_time )
 		return false;
 
+	// Taking back the exact entity the soldier dropped is always allowed. It
+	// carries whatever ammunition was left in it, so it creates nothing.
 	if ( cf_soldier_spawner.TryReclaimDroppedSoldierWeapon( player, scope, weaponName, now ) )
 		return true;
+
+	// ISSUING a replacement is not, while this soldier's ammunition is finite.
+	//
+	// This is the other half of post_resupply_delay, and without it the delay
+	// does nothing. A soldier whose weapon is spent and GONE - a dry M60 is the
+	// ordinary case, since L4D2 discards one that cannot reload - reaches this
+	// point as "weapon missing", and RegrantSoldierWeapon would hand it a fresh
+	// one with a full loadout: the destroyed original leaves no carried clip
+	// value to write back, so the carried-values branch in that function cannot
+	// help here. `Miller go` on a dry soldier would then be an instant free
+	// resupply, which is precisely what the delay exists to prevent. The same
+	// reasoning covers a reinforcement, which is on finite ammunition for its
+	// whole life and is meant to finish on a pistol rather than a free M60.
+	//
+	// Reports success for the same reason the follower branch above does: the
+	// soldier is deliberately walking around with a pistol and nothing
+	// downstream should read that as a failed recovery. The missing-weapon
+	// count is frozen where it has already released the stopgap pistol, so
+	// nothing ages while the soldier waits.
+	if ( !cf_soldier_spawner.SoldierHasUnlimitedAmmo( scope ) )
+	{
+		local waitingTicks = ( "cf_soldier_missing_weapon_ticks" in scope )
+			? scope["cf_soldier_missing_weapon_ticks"] : 0;
+		if ( waitingTicks > cf_soldier_spawner.weapon_stopgap_after_ticks )
+			scope["cf_soldier_missing_weapon_ticks"] = cf_soldier_spawner.weapon_stopgap_after_ticks;
+
+		scope["cf_soldier_reclaim_until"] <- 0.0;
+		scope["cf_soldier_recovery_since"] <- 0.0;
+		return true;
+	}
 
 	cf_soldier_spawner.RegrantSoldierWeapon( player, scope, weaponName, config );
 	scope["cf_soldier_reclaim_until"] <- 0.0;
 	return true;
 }
 
-cf_soldier_spawner.QueueRemoveDepletedSoldier <- function( soldier )
-{
-	if ( soldier == null || !soldier.IsValid() || !soldier.ValidateScriptScope() )
-		return;
-
-	local scope = soldier.GetScriptScope();
-	if ( ( "cf_soldier_removing" in scope ) && scope["cf_soldier_removing"] )
-		return;
-
-	scope["cf_soldier_removing"] = true;
-	local entityIndex = soldier.GetEntityIndex();
-	EntFire( "worldspawn", "RunScriptCode", "cf_soldier_spawner.RemoveDepletedSoldier(" + entityIndex + ")", 0.01 );
-}
-
-cf_soldier_spawner.RemoveDepletedSoldier <- function( entityIndex )
-{
-	for ( local i = cf_soldier_spawner.spawned.len() - 1; i >= 0; i-- )
-	{
-		local soldier = cf_soldier_spawner.spawned[i];
-		if ( soldier == null || !soldier.IsValid() )
-		{
-			cf_soldier_spawner.spawned.remove( i );
-			continue;
-		}
-
-		if ( soldier.GetEntityIndex() != entityIndex )
-			continue;
-
-		cf_soldier_spawner.CleanupSoldier( soldier );
-		cf_soldier_spawner.spawned.remove( i );
-		cf_soldier_spawner.Print( "A soldier ran out of ammunition and was removed." );
-		return;
-	}
-}
+//-----------------------------------------------------
+// v2.3.0: QueueRemoveDepletedSoldier / RemoveDepletedSoldier are GONE.
+//-----------------------------------------------------
+// Deleting a soldier was the whole of the old remove_on_empty behaviour, and
+// it is replaced by the pistol-and-re-arm path below. The functions are not
+// kept as a switchable alternative on purpose:
+//
+//   - Their only route out was CleanupSoldier's teleport-to-(0,0,-10000)-then-
+//     Kill, which is the path with the crash history (the 2026-07-18 mortal
+//     team-2 crash, and the v1.6.9 spectator-body crash). Running a routine,
+//     every-round event through it is exactly the kind of traffic it should
+//     never see.
+//   - Nothing can reach the state any more. Finite ammunition applies only to
+//     soldiers that are following, and one that runs dry now keeps its weapon,
+//     carries a pistol, and goes looking - which is what a survivor bot does
+//     and what the feature was asked for.
+//
+// The chat line that announced a removal goes with them.
 
 cf_soldier_spawner.HandleSoldierAmmo <- function( player, scope )
 {
@@ -791,6 +1604,7 @@ cf_soldier_spawner.HandleSoldierAmmo <- function( player, scope )
 	// v1.2.8: the per-instance rolled weapon (see PickWeaponForType).
 	local weaponName = ( "cf_soldier_weapon" in scope ) ? scope["cf_soldier_weapon"] : cf_soldier_spawner.PickWeaponForType( soldierType, config );
 	local weapon = cf_soldier_spawner.FindSoldierWeapon( player, weaponName );
+	cf_soldier_spawner.RejectOutOfClassFollowerPrimary( player, scope, config, weapon );
 
 	// The weapon this soldier is supposed to have is not the weapon it has -
 	// but a follower is allowed to arm itself, so before treating that as a
@@ -805,6 +1619,12 @@ cf_soldier_spawner.HandleSoldierAmmo <- function( player, scope )
 			weaponName = scope["cf_soldier_weapon"];
 		}
 	}
+
+	// L4B2 has its own primary preference scan for survivor bots. Keep that
+	// optional layer pointed at the same class-approved weapon this function is
+	// maintaining, or the two addons can swap a Rifle follower back and forth
+	// between its SMG/rifle and an out-of-class Scout near a crowded weapon pile.
+	cf_soldier_spawner.MaintainLeft4BotsPrimaryChoice( player, scope, weapon );
 
 	if ( weapon == null || !weapon.IsValid() )
 	{
@@ -834,7 +1654,7 @@ cf_soldier_spawner.HandleSoldierAmmo <- function( player, scope )
 		// Keyed off the literal weapon classname (not soldierType=="mg")
 		// since v1.2.8 - Special Class can now hold a grenade launcher
 		// instead of the M60, which doesn't have this quirk.
-		if ( cf_soldier_spawner.ammo_mode == "unlimited" && weaponName == "weapon_rifle_m60" )
+		if ( cf_soldier_spawner.SoldierHasUnlimitedAmmo( scope ) && weaponName == "weapon_rifle_m60" )
 		{
 			// The M60 is discarded by L4D2 when empty because it cannot reload
 			// from reserve ammo. Give this MG soldier a fresh M60 instead.
@@ -844,21 +1664,40 @@ cf_soldier_spawner.HandleSoldierAmmo <- function( player, scope )
 			return true;
 		}
 
-		if ( cf_soldier_spawner.ammo_mode == "remove_on_empty"
-			&& scope["cf_soldier_missing_weapon_ticks"] >= 5 )
-		{
-			cf_soldier_spawner.QueueRemoveDepletedSoldier( player );
-			return false;
-		}
+		// v2.3.0: a soldier on finite ammunition whose weapon is gone for good
+		// - the classic case being a follower's M60, which L4D2 discards the
+		// moment its belt ends and which is not replaced any more - keeps the
+		// stopgap pistol EnsureSoldierStopgapSidearm already gave it and is
+		// left to the errand scan, which walks it to any weapon of its class.
+		// Special Class carries a weapons_fallback list of rifles and SMGs for
+		// exactly this, because almost no map has a spare M60.
+		//
+		// Nothing is removed and nothing is handed back. This used to be where
+		// a depleted soldier was deleted; see the note above the deleted
+		// QueueRemoveDepletedSoldier for why that is gone.
 		return true;
 	}
 
 	scope["cf_soldier_missing_weapon_ticks"] = 0;
 
+	// Asked once, here, because three separate decisions below turn on it: the
+	// stopgap retirement must not switch a soldier back onto an empty weapon,
+	// the unlimited top-up must run before the dryness is acted on, and the
+	// pistol itself is granted or retired by it.
+	local unlimited = cf_soldier_spawner.SoldierHasUnlimitedAmmo( scope );
+	local dry = cf_soldier_spawner.SoldierWeaponIsDry( player, weapon );
+
 	// The soldier is holding its own weapon again. Make it the active one
 	// before retiring the stopgap pistol, or the engine picks the soldier's
 	// next weapon for it at the moment the pistol is destroyed.
-	if ( "cf_soldier_stopgap_weapon" in scope )
+	//
+	// Not while the weapon is dry. The stopgap pistol covers empty hands, and
+	// switching to an empty rifle to retire it would put the soldier back on a
+	// weapon it cannot fire - EnsureSoldierDrySidearm below would then have to
+	// switch it straight off again, and the two would trade the active weapon
+	// back and forth every pass. A dry soldier keeps whatever sidearm it has;
+	// EnsureSoldierDrySidearm adopts it rather than issuing a second.
+	if ( ( "cf_soldier_stopgap_weapon" in scope ) && !dry )
 	{
 		player.SwitchToItem( weaponName );
 		cf_soldier_spawner.ClearSoldierStopgapSidearm( player, scope );
@@ -898,7 +1737,7 @@ cf_soldier_spawner.HandleSoldierAmmo <- function( player, scope )
 	if ( ammoType >= 0 )
 		reserveAmmo = NetProps.GetPropIntArray( player, "m_iAmmo", ammoType );
 
-	if ( cf_soldier_spawner.ammo_mode == "unlimited" )
+	if ( unlimited )
 	{
 		local ammo = cf_soldier_spawner.GetAmmoForWeapon( weaponName, config );
 		local reserveTarget = ammo.reserve;
@@ -917,14 +1756,33 @@ cf_soldier_spawner.HandleSoldierAmmo <- function( player, scope )
 			cf_soldier_spawner.PrepareWeapon( player, weaponName, config );
 		}
 
+		// v2.3.0: this is also where a soldier that stopped following gets its
+		// supply back, post_resupply_delay seconds after it took up the post -
+		// SoldierHasUnlimitedAmmo is what starts returning true. The reserve
+		// write above has already happened, so the weapon is loaded again by
+		// the time the pistol is put away.
+		cf_soldier_spawner.ClearSoldierDrySidearm( player, scope, weaponName );
 		return true;
 	}
 
-	if ( cf_soldier_spawner.ammo_mode == "remove_on_empty" && clipAmmo <= 0 && reserveAmmo <= 0 )
+	// Finite ammunition, and the weapon is spent. Keep it - it is still this
+	// soldier's weapon, and finding ammunition has to be able to bring it back
+	// into use - and fight on with a pistol, the way a survivor bot does.
+	//
+	// The errand scan is what re-arms it from here. It asks FindHeldClassWeapon
+	// with requireAmmo, so a dry primary reads as "unarmed" and the existing
+	// scavenge and trade-up machinery takes over untouched: the soldier walks
+	// to any weapon of its class, settles for its class's weapons_fallback if
+	// that is all there is, and trades up the moment a real one is in reach.
+	if ( dry )
 	{
-		cf_soldier_spawner.QueueRemoveDepletedSoldier( player );
-		return false;
+		cf_soldier_spawner.EnsureSoldierDrySidearm( player, scope );
+		return true;
 	}
+
+	// Loaded again - reloaded from reserve, restocked at a pile, or holding a
+	// weapon it scavenged. Switch back to it before the pistol is destroyed.
+	cf_soldier_spawner.ClearSoldierDrySidearm( player, scope, weaponName );
 
 	return true;
 }

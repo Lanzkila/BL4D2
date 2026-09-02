@@ -268,6 +268,12 @@ cf_soldier_spawner.IsSpawnerChatCommand <- function( text )
 	return false;
 }
 
+// v2.3.0 renamed the "off" mode from remove_on_empty to finite, because it no
+// longer removes anything. "remove_on_empty" is still accepted here so a
+// settings.txt or a console call written against an older build keeps working -
+// it names the same mode, not the old behaviour, and there is no way back to
+// the old behaviour by design (see the note where the removal path used to be,
+// in weapons.nut).
 cf_soldier_spawner.SetAmmoMode <- function( mode )
 {
 	if ( mode == "unlimited" )
@@ -278,15 +284,15 @@ cf_soldier_spawner.SetAmmoMode <- function( mode )
 		return;
 	}
 
-	cf_soldier_spawner.ammo_mode = "remove_on_empty";
+	cf_soldier_spawner.ammo_mode = "finite";
 	cf_soldier_spawner.SaveSettings();
-	cf_soldier_spawner.Print( "Unlimited ammo: OFF. Soldiers disappear once out of ammo." );
+	cf_soldier_spawner.Print( "Unlimited ammo: OFF. Followers and reinforcements run out and fight on with a pistol until they find ammo or another weapon of their class; soldiers holding a post are unaffected." );
 }
 
 cf_soldier_spawner.ToggleAmmoMode <- function()
 {
 	if ( cf_soldier_spawner.ammo_mode == "unlimited" )
-		cf_soldier_spawner.SetAmmoMode( "remove_on_empty" );
+		cf_soldier_spawner.SetAmmoMode( "finite" );
 	else
 		cf_soldier_spawner.SetAmmoMode( "unlimited" );
 }
@@ -493,7 +499,10 @@ cf_soldier_spawner.ParseSettingsCount <- function( value )
 cf_soldier_spawner.LoadSettings <- function()
 {
 	local result = { mortal = false, ammo = "unlimited", debug = false, order_all = false,
-		no_revive = false, help_squad_size = null, help_spawn_radius = null,
+		no_revive = false, follower_ammo_errand = null, reinforcement_ammo_errand = null,
+		grenade_launcher_resupply = null,
+		ammo_errand_defaults_version = null,
+		help_squad_size = null, help_spawn_radius = null,
 		help_duration = null, help_cooldown = null,
 		slot_ceiling = null, slot_ceiling_source = "learned", slot_reserve = null };
 	local helpSquadSizeFound = false;
@@ -527,13 +536,24 @@ cf_soldier_spawner.LoadSettings <- function()
 		if ( key == "mortal" )
 			result.mortal = ( value == "on" );
 		else if ( key == "unlimitedammo" )
-			result.ammo = ( value == "on" ) ? "unlimited" : "remove_on_empty";
+			result.ammo = ( value == "on" ) ? "unlimited" : "finite";
 		else if ( key == "debuglogs" )
 			result.debug = ( value == "on" );
 		else if ( key == "orderall" )
 			result.order_all = ( value == "on" );
 		else if ( key == "norevive" )
 			result.no_revive = ( value == "on" );
+		// v2.3.0-exp1. Null rather than false when absent, so an untouched
+		// settings.txt leaves the script's own default in place instead of
+		// silently overwriting it with "off".
+		else if ( key == "followerammoerrand" )
+			result.follower_ammo_errand = ( value == "on" );
+		else if ( key == "reinforcementammoerrand" )
+			result.reinforcement_ammo_errand = ( value == "on" );
+		else if ( key == "grenadelauncherresupply" )
+			result.grenade_launcher_resupply = ( value == "on" );
+		else if ( key == "ammoerranddefaultsversion" )
+			result.ammo_errand_defaults_version = cf_soldier_spawner.ParseSettingsCount( value );
 		// Whole seconds, digits only - ParseSettingsCount returns null for
 		// anything else and that field keeps its built-in default rather than
 		// throwing and aborting the whole settings load.
@@ -581,6 +601,39 @@ cf_soldier_spawner.LoadSettings <- function()
 
 	local settingsMigrated = false;
 	local migratedContents = contents;
+	// exp1 wrote both ammo errands OFF into every new settings file. exp2 made
+	// the code defaults ON after live testing proved native AI never restocks
+	// these soldiers, but a persisted exp1 value still overrode that default.
+	// The generated exp1 comment identifies that legacy shape. Migrate it once,
+	// then stamp a version so a later deliberate OFF edit stays OFF.
+	local legacyAmmoErrandDefaults = result.ammo_errand_defaults_version == null
+		&& result.follower_ammo_errand == false
+		&& result.reinforcement_ammo_errand == false
+		&& contents.find( "Both off by default: native survivor AI may already do this on its own" ) != null;
+	if ( result.ammo_errand_defaults_version == null )
+	{
+		if ( migratedContents.len() > 0 && migratedContents.slice( migratedContents.len() - 1 ) != "\n" )
+			migratedContents += "\n";
+		if ( legacyAmmoErrandDefaults )
+		{
+			result.follower_ammo_errand = true;
+			result.reinforcement_ammo_errand = true;
+			migratedContents += "// migrated from exp1's obsolete ammo-errand defaults; both are on by default now\n";
+			migratedContents += "followerammoerrand=on\n";
+			migratedContents += "reinforcementammoerrand=on\n";
+		}
+		migratedContents += "ammoerranddefaultsversion=2\n";
+		settingsMigrated = true;
+	}
+	if ( result.grenade_launcher_resupply == null )
+	{
+		result.grenade_launcher_resupply = false;
+		if ( migratedContents.len() > 0 && migratedContents.slice( migratedContents.len() - 1 ) != "\n" )
+			migratedContents += "\n";
+		migratedContents += "// off keeps Grenade Launcher ammunition map-limited; on lets followers refill it at ammo piles\n";
+		migratedContents += "grenadelauncherresupply=off\n";
+		settingsMigrated = true;
+	}
 	if ( !helpSquadSizeFound || normalizedHelpSquadSize != result.help_squad_size )
 	{
 		result.help_squad_size = normalizedHelpSquadSize;
@@ -607,7 +660,7 @@ cf_soldier_spawner.LoadSettings <- function()
 		}
 		catch ( error )
 		{
-			printl( "[CF Finale Soldiers] Could not migrate reinforcement settings in settings.txt: " + error );
+			printl( "[CF Finale Soldiers] Could not migrate settings.txt: " + error );
 		}
 	}
 
@@ -617,16 +670,18 @@ cf_soldier_spawner.LoadSettings <- function()
 // Writes all current settings every time any one changes - simpler
 // and safer than a read-modify-write on a 2-key file, and both values
 // already live on this same table. The unlimitedammo line is preceded by
-// a "//" comment explaining what "off" actually does in-game (a soldier
-// disappearing, not just running dry) - not obvious from the key name
-// alone to someone hand-editing the file. LoadSettings() already skips
+// a "//" comment explaining what "off" actually does in-game, and which
+// soldiers it reaches - neither is obvious from the key name alone to
+// someone hand-editing the file. LoadSettings() already skips
 // any line starting with "//", matching the comment convention every
 // other .cfg/.txt file in this addon already uses (see cf_autospawn.nut's
 // ParseLine).
 cf_soldier_spawner.SaveSettings <- function()
 {
 	local text = "mortal=" + ( cf_soldier_spawner.mortal_mode ? "on" : "off" ) + "\n";
-	text += "// unlimitedammo off means a soldier disappears once its ammo is depleted, instead of staying disarmed\n";
+	text += "// unlimitedammo off means a following soldier or a help! reinforcement runs out of ammunition and\n";
+	text += "// fights on with a pistol until it finds an ammo pile or a weapon of its class; a soldier holding\n";
+	text += "// a post keeps an unlimited supply either way, because it can never walk to a resupply\n";
 	text += "unlimitedammo=" + ( cf_soldier_spawner.ammo_mode == "unlimited" ? "on" : "off" ) + "\n";
 	text += "// debuglogs controls only lines explicitly tagged DEBUG; normal information remains visible\n";
 	text += "debuglogs=" + ( cf_soldier_spawner.debug_enabled ? "on" : "off" ) + "\n";
@@ -636,6 +691,15 @@ cf_soldier_spawner.SaveSettings <- function()
 	text += "// its body is still left behind and can still be defibrillated. help! reinforcements ignore this\n";
 	text += "// setting and always die outright.\n";
 	text += "norevive=" + ( cf_soldier_spawner.no_revive_mode ? "on" : "off" ) + "\n";
+	text += "// followerammoerrand and reinforcementammoerrand let a soldier that has run out walk to a map\n";
+	text += "// ammo pile and restock. Both are on by default; set either off to disable that errand.\n";
+	text += "// Only relevant with unlimitedammo off.\n";
+	text += "followerammoerrand=" + ( cf_soldier_spawner.follower_ammo_errand ? "on" : "off" ) + "\n";
+	text += "reinforcementammoerrand=" + ( cf_soldier_spawner.reinforcement_ammo_errand ? "on" : "off" ) + "\n";
+	text += "// Grenade Launcher ammunition stays map-limited by default: off makes a dry launcher seek another\n";
+	text += "// weapon, preferring a Grenade Launcher or M60 before a rifle/SMG fallback. Set on to refill at piles.\n";
+	text += "grenadelauncherresupply=" + ( cf_soldier_spawner.grenade_launcher_resupply ? "on" : "off" ) + "\n";
+	text += "ammoerranddefaultsversion=2\n";
 	text += "// helpsquadsize is how many soldiers a help! call requests (1-20; 5 by default). The map's\n";
 	text += "// hidden approaches and the player-slot budget can still make fewer arrive.\n";
 	text += "helpsquadsize=" + cf_soldier_spawner.help_squad_size + "\n";

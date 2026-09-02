@@ -585,34 +585,10 @@ function UpdateGhostVariantSystem()
 // ----------------------------------------------------------------------------------------------------------------------------
 function CalculateVariantHealthWithMultipliers(variant, baseHealth)
 {
-    local multiplier = 1.0;
-    if (!::CrazyJockeys.isVersusMode)
-    {
-        local currentDifficulty = Convars.GetStr("z_difficulty").tolower();
-        if (currentDifficulty in ::CrazyJockeys.DIFFICULTY_MULTIPLIERS)
-        {
-            multiplier = ::CrazyJockeys.DIFFICULTY_MULTIPLIERS[currentDifficulty].health;
-        }
-        if (currentDifficulty in ::CrazyJockeys.DIFFICULTY_MULTIPLIERS_JOCKEYSTORM && ::CrazyJockeys.gameMode == "jockeystorm")
-        {
-            multiplier = ::CrazyJockeys.DIFFICULTY_MULTIPLIERS_JOCKEYSTORM[currentDifficulty].health;
-        }
-    }
-    else
-    {
-        multiplier = ::CrazyJockeys.VERSUS_MULTIPLIERS.health;
-
-		if (::CrazyJockeys.gameMode == "cjmutVS")
-			multiplier = ::CrazyJockeys.VERSUS_MULTIPLIERS_MUTVS.health;
-
-		if (::CrazyJockeys.gameMode == "jockeystormvs")
-			multiplier = ::CrazyJockeys.VERSUS_MULTIPLIERS_JOCKEYSTORMVS.health;
-    }
-    
-    local calculatedHealth = (baseHealth * multiplier).tointeger();
-    if (calculatedHealth < 1) calculatedHealth = 1;
-    
-    return calculatedHealth;
+    // KIRIN BETTER: z_jockey_health is the single source of truth.
+    local health = Convars.GetFloat("z_jockey_health").tointeger();
+    if (health < 1) health = 1;
+    return health;
 }
 
 // Sends a chat message to a ghost player detailing their upcoming variant
@@ -796,24 +772,10 @@ function NotifySpawnVariant(player, variant)
 // ----------------------------------------------------------------------------------------------------------------------------
 function GetVariantBaseHealth(variant)
 {
-	switch (variant)
-	{
-		case ::CrazyJockeys.JOCKEY_VARIANT_AQUA: return ::CrazyJockeys.JOCKEY_AQUA_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_BLUE: return ::CrazyJockeys.JOCKEY_BLUE_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_DARK_GREEN: return ::CrazyJockeys.JOCKEY_DARK_GREEN_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_YELLOW_GREEN: return ::CrazyJockeys.JOCKEY_YELLOW_GREEN_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_BLACK: return ::CrazyJockeys.JOCKEY_BLACK_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_ORANGE: return ::CrazyJockeys.JOCKEY_ORANGE_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_MAGENTA: return ::CrazyJockeys.JOCKEY_MAGENTA_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_ROCKET: return ::CrazyJockeys.JOCKEY_ROCKET_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_GRAY: return ::CrazyJockeys.JOCKEY_GRAY_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_VIOLET: return ::CrazyJockeys.JOCKEY_VIOLET_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_YELLOW: return ::CrazyJockeys.JOCKEY_YELLOW_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_CYAN: return ::CrazyJockeys.JOCKEY_CYAN_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_TANK: return ::CrazyJockeys.JOCKEY_TANK_HEALTH_BASE;
-		case ::CrazyJockeys.JOCKEY_VARIANT_DEFAULT: 
-		default: return ::CrazyJockeys.JOCKEY_DEFAULT_HEALTH_BASE;
-	}
+    // KIRIN BETTER: variant selection does not override Jockey health.
+    local health = Convars.GetFloat("z_jockey_health").tointeger();
+    if (health < 1) health = 1;
+    return health;
 }
 
 
@@ -1283,72 +1245,21 @@ function StoreOriginalVictimSpeed(victim)
 // ----------------------------------------------------------------------------------------------------------------------------
 function ApplyVariantMountSpeed(jockey, victim, variant)
 {
-	if (!jockey || !jockey.IsValid() || !victim || !victim.IsValid())
-		return;
+    if (!jockey || !jockey.IsValid() || !victim || !victim.IsValid())
+        return;
 
-	::CrazyJockeys.StoreOriginalVictimSpeed(victim);
-	local originalSpeed = ::CrazyJockeys.originalVictimSpeeds[victim];
-	local mountSpeedFactor = ::CrazyJockeys.JOCKEY_DEFAULT_MOUNT_VICTIM_SPEED_FACTOR;
+    // KIRIN BETTER: leave mounted movement to z_jockey_min_mounted_speed
+    // and the other Jockey CVar settings. Keep only tracking used by abilities.
+    ::CrazyJockeys.activeMountedJockeys[jockey] <- {
+        victim = victim,
+        variant = variant,
+        mountSpeedFactor = Convars.GetFloat("z_jockey_min_mounted_speed")
+    };
 
-	switch (variant)
-	{
-		case ::CrazyJockeys.JOCKEY_VARIANT_AQUA:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_AQUA_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_BLUE:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_BLUE_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_DARK_GREEN:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_DARK_GREEN_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_YELLOW_GREEN:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_YELLOW_GREEN_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_BLACK:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_BLACK_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_ORANGE:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_ORANGE_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_MAGENTA:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_MAGENTA_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_ROCKET:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_ROCKET_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_GRAY:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_GRAY_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_VIOLET:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_VIOLET_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_YELLOW:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_YELLOW_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_CYAN:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_CYAN_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_TANK:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_TANK_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_DEFAULT:
-		default:
-			mountSpeedFactor = ::CrazyJockeys.JOCKEY_DEFAULT_MOUNT_VICTIM_SPEED_FACTOR;
-			break;
-	}
-
-	local newSpeed = originalSpeed * mountSpeedFactor;
-	NetProps.SetPropFloat(victim, "m_flLaggedMovementValue", newSpeed);
-
-	::CrazyJockeys.activeMountedJockeys[jockey] <- {
-		victim = victim,
-		variant = variant,
-		mountSpeedFactor = mountSpeedFactor
-	};
-	if (variant == ::CrazyJockeys.JOCKEY_VARIANT_GRAY)
-	{
-		::CrazyJockeys.incapVictims[victim] <- jockey;
-	}
+    if (variant == ::CrazyJockeys.JOCKEY_VARIANT_GRAY)
+    {
+        ::CrazyJockeys.incapVictims[victim] <- jockey;
+    }
 }
 
 // Restores a victim's original speed after being dismounted
@@ -1693,85 +1604,16 @@ function SelectJockeyVariant()
 // ----------------------------------------------------------------------------------------------------------------------------
 function ApplyVariantStats(player, variant)
 {
-	local health = ::CrazyJockeys.JOCKEY_DEFAULT_HEALTH;
-	local speedMult = ::CrazyJockeys.JOCKEY_DEFAULT_MOVEMENT_SPEED_MULTIPLIER;
-	local gravityMult = ::CrazyJockeys.JOCKEY_DEFAULT_GRAVITY_BASE;
+    if (!player || !player.IsValid()) return;
 
-	switch (variant)
-	{
-		case ::CrazyJockeys.JOCKEY_VARIANT_AQUA:
-			health = ::CrazyJockeys.JOCKEY_AQUA_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_AQUA_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_AQUA_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_BLUE:
-			health = ::CrazyJockeys.JOCKEY_BLUE_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_BLUE_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_BLUE_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_DARK_GREEN:
-			health = ::CrazyJockeys.JOCKEY_DARK_GREEN_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_DARK_GREEN_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_DARK_GREEN_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_YELLOW_GREEN:
-			health = ::CrazyJockeys.JOCKEY_YELLOW_GREEN_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_YELLOW_GREEN_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_YELLOW_GREEN_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_BLACK:
-			health = ::CrazyJockeys.JOCKEY_BLACK_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_BLACK_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_BLACK_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_ORANGE:
-			health = ::CrazyJockeys.JOCKEY_ORANGE_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_ORANGE_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_ORANGE_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_MAGENTA:
-			health = ::CrazyJockeys.JOCKEY_MAGENTA_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_MAGENTA_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_MAGENTA_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_ROCKET:
-			health = ::CrazyJockeys.JOCKEY_ROCKET_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_ROCKET_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_ROCKET_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_GRAY:
-			health = ::CrazyJockeys.JOCKEY_GRAY_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_GRAY_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_GRAY_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_VIOLET:
-			health = ::CrazyJockeys.JOCKEY_VIOLET_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_VIOLET_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_VIOLET_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_YELLOW:
-			health = ::CrazyJockeys.JOCKEY_YELLOW_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_YELLOW_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_YELLOW_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_CYAN:
-			health = ::CrazyJockeys.JOCKEY_CYAN_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_CYAN_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_CYAN_GRAVITY_BASE;
-			break;
-		case ::CrazyJockeys.JOCKEY_VARIANT_TANK:
-			health = ::CrazyJockeys.JOCKEY_TANK_HEALTH;
-			speedMult = ::CrazyJockeys.JOCKEY_TANK_MOVEMENT_SPEED_MULTIPLIER;
-			gravityMult = ::CrazyJockeys.JOCKEY_TANK_GRAVITY_BASE;
-			break;
-	}
+    // KIRIN BETTER is the source for core Jockey stats:
+    // z_jockey_health, z_jockey_speed and related Jockey CVar values.
+    // Variant abilities remain active, but no per-variant health/speed/gravity override is applied here.
+    local health = Convars.GetFloat("z_jockey_health").tointeger();
+    if (health < 1) health = 1;
 
-	if (health < 1) health = 1;
-
-	NetProps.SetPropInt(player, "m_iHealth", health);
-	NetProps.SetPropInt(player, "m_iMaxHealth", health);
-	NetProps.SetPropFloat(player, "m_flLaggedMovementValue", speedMult);
-	NetProps.SetPropFloat(player, "m_flGravity", gravityMult);
+    NetProps.SetPropInt(player, "m_iHealth", health);
+    NetProps.SetPropInt(player, "m_iMaxHealth", health);
 }
 
 
@@ -2540,6 +2382,16 @@ function OnGameEvent_player_spawn(params)
 			}
 			else // Not a ghost, actually spawning
 			{
+				// KIRIN MENU: one-shot original Jockey spawn.
+				// When requested by Kirin Menu, skip all Crazy Jockey registration,
+				// variant assignment, stealth and abilities for this one Jockey only.
+				if (("KirinOriginalNextJockey" in ::CrazyJockeys) && ::CrazyJockeys.KirinOriginalNextJockey)
+				{
+					::CrazyJockeys.KirinOriginalNextJockey = false;
+					player.SetContext("JockeyCleanedUp", "1", 99999);
+					return;
+				}
+
 				if (::CrazyJockeys.jockeyArray.find(player) == null)
 				{
 					::CrazyJockeys.jockeyArray.append(player);
@@ -2629,9 +2481,7 @@ function OnGameEvent_jockey_ride(params)
 			{
 				case ::CrazyJockeys.JOCKEY_VARIANT_AQUA:
 					::CrazyJockeys.bunnyVictims[victim] <- true;
-					NetProps.SetPropInt(jockey, "m_iHealth", 80);
-					NetProps.SetPropInt(jockey, "m_iMaxHealth", 80);
-					break;
+break;
 				case ::CrazyJockeys.JOCKEY_VARIANT_DARK_GREEN:
 					::CrazyJockeys.ApplyBoomerVomit(victim, 15.0);
 					break;
@@ -2652,9 +2502,7 @@ function OnGameEvent_jockey_ride(params)
 				case ::CrazyJockeys.JOCKEY_VARIANT_ORANGE:
 					break;
 				case ::CrazyJockeys.JOCKEY_VARIANT_BLUE:
-					NetProps.SetPropInt(jockey, "m_iHealth", 80);
-					NetProps.SetPropInt(jockey, "m_iMaxHealth", 80);
-					break;
+break;
 				case ::CrazyJockeys.JOCKEY_VARIANT_MAGENTA:
 					if (::CrazyJockeys.survivorSpawnPosition != null)
 					{
@@ -3029,27 +2877,10 @@ function JockeyThinker()
 
 			if (isLunging && !wasLunging)
 			{
-				local jumpForce = ::CrazyJockeys.JOCKEY_DEFAULT_JUMP_FORCE;
-				if (player in ::CrazyJockeys.jockeyVariants)
-				{
-					local variant = ::CrazyJockeys.jockeyVariants[player];
-					switch (variant)
-					{
-						case ::CrazyJockeys.JOCKEY_VARIANT_AQUA: jumpForce = ::CrazyJockeys.JOCKEY_AQUA_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_BLUE: jumpForce = ::CrazyJockeys.JOCKEY_BLUE_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_DARK_GREEN: jumpForce = ::CrazyJockeys.JOCKEY_DARK_GREEN_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_YELLOW_GREEN: jumpForce = ::CrazyJockeys.JOCKEY_YELLOW_GREEN_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_BLACK: jumpForce = ::CrazyJockeys.JOCKEY_BLACK_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_ORANGE: jumpForce = ::CrazyJockeys.JOCKEY_ORANGE_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_MAGENTA: jumpForce = ::CrazyJockeys.JOCKEY_MAGENTA_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_GRAY: jumpForce = ::CrazyJockeys.JOCKEY_GRAY_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_ROCKET: jumpForce = ::CrazyJockeys.JOCKEY_ROCKET_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_VIOLET: jumpForce = ::CrazyJockeys.JOCKEY_VIOLET_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_YELLOW: jumpForce = ::CrazyJockeys.JOCKEY_YELLOW_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_CYAN: jumpForce = ::CrazyJockeys.JOCKEY_CYAN_JUMP_FORCE; break;
-						case ::CrazyJockeys.JOCKEY_VARIANT_TANK: jumpForce = ::CrazyJockeys.JOCKEY_TANK_JUMP_FORCE; break;
-					}
-				}
+				// KIRIN BETTER: use the configured Jockey leap power directly.
+
+				local jumpForce = Convars.GetFloat("z_leap_power");
+
 
 				local vel = NetProps.GetPropVector(player, "m_vecAbsVelocity");
 				vel.z = jumpForce;

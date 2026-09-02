@@ -975,6 +975,9 @@ cf_soldier_spawner.ReleaseAdoptedSoldier <- function( soldier )
 	cf_soldier_spawner.StopDirectSoldierVoice( soldier, scope );
 	cf_soldier_spawner.ReleaseTankMoveFire( soldier, scope );
 	cf_soldier_spawner.ReleaseMarchEngagement( soldier, scope );
+	// This engine-owned body survives the soldier identity. Restore any L4B2
+	// primary choice that existed before Finale Soldiers temporarily locked it.
+	cf_soldier_spawner.ReleaseLeft4BotsPrimaryChoice( scope );
 	// An adopted body stays alive forever (see this function's own comment), so
 	// a forced attack input left set by an errand would never be released by
 	// anything else - it would stand there firing for the rest of the map.

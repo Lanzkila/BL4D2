@@ -60,6 +60,27 @@ cf_soldier_spawner.GetCarriedErrandItem <- function( survivor )
 	return null;
 }
 
+// May this soldier use a map ammo pile for its current primary?
+//
+// M60 belts are always finite: an empty M60 is discarded and replaced, never
+// replenished at a pile. Grenade Launcher ammunition is map-limited by default;
+// its server setting can opt back into pile resupply. FindSoldierWeapon scans
+// owned inventory, including an inactive primary, so an active pistol does not
+// hide either special weapon here.
+cf_soldier_spawner.SoldierAllowsAmmoPileResupply <- function( soldier )
+{
+	if ( soldier != null && soldier.IsValid() && soldier.ValidateScriptScope() )
+	{
+		local scope = soldier.GetScriptScope();
+		if ( scope != null && ( "cf_soldier_weapon" in scope )
+			&& scope["cf_soldier_weapon"] == "weapon_rifle_m60" )
+			return false;
+	}
+	if ( cf_soldier_spawner.grenade_launcher_resupply )
+		return true;
+	return cf_soldier_spawner.FindSoldierWeapon( soldier, "weapon_grenade_launcher" ) == null;
+}
+
 // Can this world entity still be picked up right now?
 //
 // Both branches mirror Left 4 Bots 2's own IsValidPickup/SpawnerHasItems: a
@@ -82,13 +103,19 @@ cf_soldier_spawner.IsValidErrandPickup <- function( item )
 	return item.GetMoveParent() == null;
 }
 
-// Nearest takeable item within errand_scan_radius from `classnames`, or null.
-// The list is passed in rather than fixed because what a soldier is shopping
-// for depends on what it is already carrying - see UpdateFollowerErrands.
-cf_soldier_spawner.FindErrandPickup <- function( soldier, classnames )
+// Nearest takeable item within `radius` from `classnames`, or null. The list is
+// passed in rather than fixed because what a soldier is shopping for depends on
+// what it is already carrying - see UpdateFollowerErrands.
+//
+// radius defaults to errand_scan_radius, the medical-supply figure, so every
+// pre-v2.3.0 caller is unchanged. The ammo errand passes its own, because a
+// pile is a thing a soldier walks a room for rather than a thing it takes
+// because it is on the way.
+cf_soldier_spawner.FindErrandPickup <- function( soldier, classnames, radius = null )
 {
 	local origin = soldier.GetOrigin();
-	local radius = cf_soldier_spawner.errand_scan_radius;
+	if ( radius == null )
+		radius = cf_soldier_spawner.errand_scan_radius;
 	local best = null;
 	local bestDistSqr = radius * radius;
 
@@ -166,7 +193,43 @@ cf_soldier_spawner.GetErrandWeaponClassnames <- function( config, includeFallbac
 // And a HEIGHT bound on top of both, because neither of them is a statement
 // about whether the soldier can actually get there - see the altitude test in
 // the loop below.
-cf_soldier_spawner.FindErrandWeapon <- function( soldier, config, owner, includeFallback = true )
+
+// True when another weapon errand has the winning claim on this loose entity.
+// A weapon spawner is deliberately never reserved: each Use creates a separate
+// weapon. A loose gun is one entity, and two soldiers firing Use on it during
+// the same engine tick can both receive that entity as their active handle even
+// though only one inventory owns it. The loser then has an invisible weapon it
+// cannot fire. Entity index makes an inherited duplicate claim deterministic:
+// the lower-index soldier keeps it and every other claimant stands down.
+cf_soldier_spawner.IsErrandWeaponReservedForAnother <- function( soldier, item )
+{
+	if ( soldier == null || !soldier.IsValid() || item == null || !item.IsValid()
+		|| item.GetClassname().find( "_spawn" ) != null )
+		return false;
+
+	local winner = soldier;
+	for ( local candidate; candidate = Entities.FindByClassname( candidate, "player" ); )
+	{
+		if ( candidate == null || !candidate.IsValid() || candidate.IsDead() )
+			continue;
+		if ( !cf_soldier_spawner.IsSpawnedSoldier( candidate ) || !candidate.ValidateScriptScope() )
+			continue;
+
+		local candidateScope = candidate.GetScriptScope();
+		if ( !( "cf_soldier_errand_type" in candidateScope )
+			|| candidateScope["cf_soldier_errand_type"] != "weapon"
+			|| !( "cf_soldier_errand_target" in candidateScope )
+			|| candidateScope["cf_soldier_errand_target"] != item )
+			continue;
+
+		if ( candidate.GetEntityIndex() < winner.GetEntityIndex() )
+			winner = candidate;
+	}
+
+	return winner != soldier;
+}
+
+cf_soldier_spawner.FindErrandWeapon <- function( soldier, config, owner, includeFallback = true, requireAmmo = false )
 {
 	local wanted = cf_soldier_spawner.GetErrandWeaponClassnames( config, includeFallback );
 	if ( wanted.len() == 0 )
@@ -177,8 +240,13 @@ cf_soldier_spawner.FindErrandWeapon <- function( soldier, config, owner, include
 	local ownerOrigin = ( owner != null && owner.IsValid() ) ? owner.GetOrigin() : null;
 	local ownerRadiusSqr = cf_soldier_spawner.errand_weapon_owner_max_separation
 		* cf_soldier_spawner.errand_weapon_owner_max_separation;
-	local best = null;
-	local bestDistSqr = radius * radius;
+	local preferredClassnames = {};
+	foreach ( preferredName in cf_soldier_spawner.GetErrandWeaponClassnames( config, false ) )
+		preferredClassnames[ preferredName ] <- true;
+	local bestPreferred = null;
+	local bestPreferredDistSqr = radius * radius;
+	local bestFallback = null;
+	local bestFallbackDistSqr = radius * radius;
 
 	foreach ( classname in wanted )
 	{
@@ -186,6 +254,34 @@ cf_soldier_spawner.FindErrandWeapon <- function( soldier, config, owner, include
 		{
 			if ( !cf_soldier_spawner.IsValidErrandPickup( item ) )
 				continue;
+			if ( cf_soldier_spawner.IsErrandWeaponReservedForAnother( soldier, item ) )
+				continue;
+
+			// v2.3.0-exp7: a loose spent weapon is not a replacement. The
+			// exp6 live trace caught Special Class repeatedly trading a loaded
+			// Desert Rifle for its own empty Grenade Launcher #332, after which
+			// L4B2 quite reasonably selected something else because the launcher
+			// could not fire. That made the two selectors look indecisive around
+			// a crowded weapon pile even though both were following their rules.
+			//
+			// Spawners are different: their visible entity is a dispenser, not
+			// the weapon the soldier receives, so a non-empty one still supplies
+			// a fresh usable copy. Unlimited-ammo soldiers retain the old scan;
+			// their own top-up path can make a spent loose weapon usable.
+			if ( requireAmmo && classname.find( "_spawn" ) == null )
+			{
+				local spent = cf_soldier_spawner.SoldierWeaponIsDry( soldier, item );
+				// M60 reserve is not normally reloadable. Even if another held
+				// rifle makes the shared ammo array non-zero, an empty loose M60
+				// is still not a fireable pickup.
+				if ( classname == "weapon_rifle_m60" )
+				{
+					try { spent = NetProps.GetPropInt( item, "m_iClip1" ) <= 0; }
+					catch ( error ) { spent = false; }
+				}
+				if ( spent )
+					continue;
+			}
 
 			local itemOrigin = item.GetOrigin();
 
@@ -204,19 +300,31 @@ cf_soldier_spawner.FindErrandWeapon <- function( soldier, config, owner, include
 				continue;
 
 			local distSqr = ( itemOrigin - origin ).LengthSqr();
-			if ( distSqr > bestDistSqr )
-				continue;
-
 			// Never send a follower for something that is not also near you.
 			if ( ownerOrigin != null
 				&& ( itemOrigin - ownerOrigin ).LengthSqr() > ownerRadiusSqr )
 				continue;
 
-			bestDistSqr = distSqr;
-			best = item;
+			// A class weapon always outranks a fallback. Distance chooses only
+			// within one tier, so a nearby rifle cannot beat a farther M60 or
+			// Grenade Launcher that is still inside the same safety bounds.
+			if ( classname in preferredClassnames )
+			{
+				if ( distSqr > bestPreferredDistSqr )
+					continue;
+				bestPreferredDistSqr = distSqr;
+				bestPreferred = item;
+			}
+			else
+			{
+				if ( distSqr > bestFallbackDistSqr )
+					continue;
+				bestFallbackDistSqr = distSqr;
+				bestFallback = item;
+			}
 		}
 	}
-	return best;
+	return ( bestPreferred != null ) ? bestPreferred : bestFallback;
 }
 
 // Debug only: what was standing right next to the soldier that it would NOT
@@ -679,12 +787,21 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 		return;
 	}
 
-	// A help! reinforcement never runs errands. It follows the caller for one
-	// minute and then leaves, so anything it collected - a first aid kit, a
-	// defibrillator, a weapon off the floor - would be carried away and
-	// destroyed with it when it despawns. Gated here, at the single entry
-	// point, so an ordinary follower's behaviour is untouched.
-	if ( ( "cf_soldier_help_temp" in scope ) && scope.cf_soldier_help_temp )
+	// A help! reinforcement runs no errand that would take something off the
+	// map. It follows the caller for one minute and then leaves, so anything it
+	// collected - a first aid kit, a defibrillator, a weapon off the floor -
+	// would be carried away and destroyed with it when it despawns.
+	//
+	// v2.3.0 carves out exactly one exception, and only because the objection
+	// does not apply to it: ammunition is CONSUMED at the pile, not carried, so
+	// a reinforcement that restocks and then withdraws has removed nothing. The
+	// carve-out is deliberately not widened past that - see
+	// reinforcement_ammo_errand, which remains separately configurable.
+	//
+	// Everything else stays gated here at the single entry point, so an
+	// ordinary follower's behaviour is untouched.
+	local temporaryHelp = ( "cf_soldier_help_temp" in scope ) && scope.cf_soldier_help_temp;
+	if ( temporaryHelp && !cf_soldier_spawner.reinforcement_ammo_errand )
 	{
 		cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
 		return;
@@ -717,7 +834,7 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 	// FindErrandWeapon would let a follower set off for a weapon and then have
 	// the errand cancelled by this check partway there, every time.
 	local errandTypeNow = ( "cf_soldier_errand_type" in scope ) ? scope["cf_soldier_errand_type"] : null;
-	local maxSeparation = ( errandTypeNow == "weapon" )
+	local maxSeparation = ( errandTypeNow == "weapon" || errandTypeNow == "ammo" )
 		? cf_soldier_spawner.errand_weapon_owner_max_separation
 		: cf_soldier_spawner.errand_owner_max_separation;
 	if ( ( soldier.GetOrigin() - owner.GetOrigin() ).LengthSqr() > maxSeparation * maxSeparation )
@@ -745,9 +862,57 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 			cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
 			// Same reasoning as the weapon branch's own give-up below: an
 			// unarmed follower must not stop looking for ten seconds.
-			scope["cf_soldier_errand_next_scan"] <- now + ( ( errandType == "weapon" )
+			scope["cf_soldier_errand_next_scan"] <- now + ( ( errandType == "weapon" || errandType == "ammo" )
 				? cf_soldier_spawner.errand_weapon_retry_delay
 				: cf_soldier_spawner.errand_retry_delay );
+			return;
+		}
+
+		// Restocking at a map ammo pile. Finished the moment the soldier has
+		// something it can fire again - which is asked of FindHeldClassWeapon
+		// with requireAmmo rather than of the pile, because a pile that is
+		// shared with the real survivors may run out mid-walk and because the
+		// soldier may equally have been re-armed by something else while it
+		// walked.
+		if ( errandType == "ammo" )
+		{
+			if ( !cf_soldier_spawner.SoldierAllowsAmmoPileResupply( soldier ) )
+			{
+				cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+				scope["cf_soldier_errand_next_scan"] <- 0.0;
+				return;
+			}
+
+			local ammoConfig = cf_soldier_spawner.GetSoldierConfigForScope( scope );
+			if ( ammoConfig == null
+				|| cf_soldier_spawner.FindHeldClassWeapon( soldier, ammoConfig, true, true ) != null )
+			{
+				cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+				scope["cf_soldier_errand_next_scan"] <- 0.0;
+				return;
+			}
+
+			// Gave up: somebody emptied the dispenser, or the presses are spent.
+			if ( !cf_soldier_spawner.IsValidErrandPickup( target )
+				|| scope["cf_soldier_errand_use_attempts"] >= cf_soldier_spawner.errand_max_use_attempts )
+			{
+				cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+				scope["cf_soldier_errand_next_scan"] <- now + cf_soldier_spawner.errand_weapon_retry_delay;
+				return;
+			}
+
+			// Mandatory resupply cannot yield merely because an infected is
+			// visible. A follower normally runs dry during a fight, and the exp2
+			// live capture kept m_hasVisibleThreats set for the rest of the
+			// encounter, starving this errand forever. A survivor needing rescue
+			// still outranks ammunition.
+			if ( cf_soldier_spawner.SurvivorsNeedHelp() )
+			{
+				cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+				return;
+			}
+
+			cf_soldier_spawner.RunErrandPickup( soldier, scope, now, target );
 			return;
 		}
 
@@ -812,13 +977,37 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 			// finished only on the rifle - "holding something of my class" was
 			// already true before it set off, so sharing that test would end
 			// the errand on the tick it started.
+			//
+			// v2.3.0-exp2: this test has to ask the SAME question the scan that
+			// started the errand asked, requireAmmo included. exp1 passed
+			// requireAmmo at the two scan sites and not here, and the result was
+			// the failure mode this comment already warns about, arriving by a
+			// different door: a soldier keeps its spent weapon, so "holding
+			// something of my class" was true on the tick the errand started and
+			// it completed immediately, every time. The live exp1 log shows it
+			// exactly - 59 "picked up a weapon and is armed again" lines for one
+			// soldier, each followed straight back by "is unarmed", while the
+			// diagnostics show it holding the same weapon entity, clip 0, for
+			// the whole session. It never walked anywhere.
 			local config = cf_soldier_spawner.GetSoldierConfigForScope( scope );
 			local upgrading = scope["cf_soldier_errand_goal"] == "preferred";
+			local needsAmmo = !cf_soldier_spawner.SoldierHasUnlimitedAmmo( scope );
 			if ( config != null
-				&& cf_soldier_spawner.FindHeldClassWeapon( soldier, config, !upgrading ) != null )
+				&& cf_soldier_spawner.FindHeldClassWeapon( soldier, config, !upgrading, needsAmmo ) != null )
 			{
 				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][ERRAND] entIndex=" + soldier.GetEntityIndex()
 					+ " picked up a weapon and is armed again." );
+				cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+				scope["cf_soldier_errand_next_scan"] <- 0.0;
+				return;
+			}
+
+			// Resolve a duplicate in-flight claim before either soldier can fire
+			// Use. This also repairs errands inherited across a script hot reload;
+			// selection-time reservation alone cannot rewrite state already stored
+			// in two soldier scopes.
+			if ( cf_soldier_spawner.IsErrandWeaponReservedForAnother( soldier, target ) )
+			{
 				cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
 				scope["cf_soldier_errand_next_scan"] <- 0.0;
 				return;
@@ -850,10 +1039,12 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 				return;
 			}
 
-			// A fight outranks shopping, even for a weapon. A follower with a
-			// pistol is still a shooter, and native AI has to be free to use
-			// it rather than being marched across a firefight.
-			if ( NetProps.GetPropInt( soldier, "m_hasVisibleThreats" )
+			// A fight still outranks an optional trade-up. It must not cancel a
+			// mandatory re-arm, though: exp2 proved a dry follower can retain the
+			// visible-threat flag indefinitely and otherwise never reach either
+			// ammunition or a replacement weapon. Rescue remains higher priority
+			// in both cases.
+			if ( ( upgrading && NetProps.GetPropInt( soldier, "m_hasVisibleThreats" ) )
 				|| cf_soldier_spawner.SurvivorsNeedHelp() )
 			{
 				cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
@@ -890,6 +1081,60 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 		return;
 	scope["cf_soldier_errand_next_scan"] <- now + cf_soldier_spawner.errand_scan_interval;
 
+	// AMMUNITION FIRST, ahead of a replacement weapon and ahead of medical
+	// supplies both.
+	//
+	// A soldier that still HAS its own weapon and only lacks ammunition for it
+	// is far better served by a pile than by settling for somebody else's gun:
+	// a pile restocks the weapon this soldier already owns, and cf_soldier_
+	// weapon, the cross-map carryover record, the defib restore and the laser
+	// bit are all keyed off that one classname. Trading it away for a loaded
+	// SMG throws all of that at a problem a few presses at a pile would solve.
+	//
+	// The two conditions read together: "cannot fire anything of its class"
+	// AND "is nonetheless carrying something of its class". That second half is
+	// what distinguishes a soldier that is merely OUT from one that has been
+	// DISARMED - the disarmed one has nothing for a pile to refill and belongs
+	// in the weapon branch below.
+	local ammoConfig = cf_soldier_spawner.GetSoldierConfigForScope( scope );
+	local wantsAmmo = temporaryHelp
+		? cf_soldier_spawner.reinforcement_ammo_errand
+		: cf_soldier_spawner.follower_ammo_errand;
+	wantsAmmo = wantsAmmo && cf_soldier_spawner.SoldierAllowsAmmoPileResupply( soldier );
+	if ( wantsAmmo && ammoConfig != null
+		&& !cf_soldier_spawner.SoldierHasUnlimitedAmmo( scope )
+		&& cf_soldier_spawner.FindHeldClassWeapon( soldier, ammoConfig, true, true ) == null
+		&& cf_soldier_spawner.FindHeldClassWeapon( soldier, ammoConfig, true, false ) != null )
+	{
+		// Unlike optional shopping, mandatory resupply must be allowed to start
+		// during a fight. Dry followers commonly keep m_hasVisibleThreats set and
+		// exp2 showed that waiting for it to clear can mean waiting forever.
+		if ( cf_soldier_spawner.SurvivorsNeedHelp() )
+			return;
+
+		local pile = cf_soldier_spawner.FindErrandPickup( soldier,
+			cf_soldier_spawner.errand_ammo_classnames,
+			cf_soldier_spawner.errand_ammo_search_radius );
+		if ( pile != null )
+		{
+			scope["cf_soldier_errand_type"] <- "ammo";
+			scope["cf_soldier_errand_target"] <- pile;
+			scope["cf_soldier_errand_goal"] <- null;
+			scope["cf_soldier_errand_until"] <- now + cf_soldier_spawner.errand_weapon_move_timeout;
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][ERRAND] entIndex=" + soldier.GetEntityIndex()
+				+ " is out of ammunition and going for a " + pile.GetClassname() + "." );
+			return;
+		}
+	}
+
+	// Everything below this line takes something off the map permanently, so
+	// it is ordinary followers only. A reinforcement reaches here solely
+	// because the ammo carve-out above let it past the gate at the top of this
+	// function; it must not go on to collect a weapon, a kit or paddles it
+	// would destroy on withdrawal.
+	if ( temporaryHelp )
+		return;
+
 	// Being armed outranks everything else a follower can be doing. A soldier
 	// with only the stopgap pistol has lost the thing it exists for, and a
 	// medkit does not help with that.
@@ -914,11 +1159,23 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 		// follower carrying an SMG is a working soldier, and should not be
 		// barred from collecting a first aid kit just because it would prefer
 		// a rifle it cannot see.
+		// v2.3.0: a spent weapon counts as no weapon here, so a follower that
+		// has run dry goes looking exactly as a disarmed one does - which is
+		// what makes depletion reuse this whole machinery instead of needing a
+		// second copy of it.
+		//
+		// Only when this soldier's ammunition is actually finite. Under
+		// unlimited ammo a weapon can read as momentarily spent between the
+		// clip emptying and HandleSoldierAmmo topping it back up - most of all
+		// the M60, which carries no reserve at all and is replaced outright -
+		// and treating that as "unarmed" would send a Special Class follower
+		// shopping every time it emptied a belt.
 		local weaponConfig = cf_soldier_spawner.GetSoldierConfigForScope( scope );
+		local needsAmmo = !cf_soldier_spawner.SoldierHasUnlimitedAmmo( scope );
 		if ( weaponConfig != null
-			&& cf_soldier_spawner.FindHeldClassWeapon( soldier, weaponConfig, false ) == null )
+			&& cf_soldier_spawner.FindHeldClassWeapon( soldier, weaponConfig, false, needsAmmo ) == null )
 		{
-			local unarmed = cf_soldier_spawner.FindHeldClassWeapon( soldier, weaponConfig, true ) == null;
+			local unarmed = cf_soldier_spawner.FindHeldClassWeapon( soldier, weaponConfig, true, needsAmmo ) == null;
 
 			// Look again sooner than the shared scan interval allows. Half a
 			// second between looks is right for a follower deciding whether to
@@ -946,15 +1203,13 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 
 			local state = unarmed ? "is unarmed" : "wants a better weapon";
 
-			if ( NetProps.GetPropInt( soldier, "m_hasVisibleThreats" ) )
+			// Visible infected veto only an optional trade-up. An unarmed/dry
+			// follower must keep looking or a continuous fight starves the only
+			// paths that can make its primary usable again.
+			if ( !unarmed && NetProps.GetPropInt( soldier, "m_hasVisibleThreats" ) )
 			{
-				if ( report && unarmed )
-					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][ERRAND] entIndex=" + soldier.GetEntityIndex()
-						+ " " + state + " but will not go for a weapon - infected in sight." );
-				// An armed follower still has medical shopping to consider,
-				// and that branch does its own threat check.
-				if ( unarmed )
-					return;
+				// An armed follower still has medical shopping to consider, and
+				// that branch applies its own combat gate below.
 			}
 			else if ( cf_soldier_spawner.SurvivorsNeedHelp() )
 			{
@@ -969,7 +1224,7 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 				// Trading up searches ONLY the weapons this class actually
 				// wants. Including the second-choice list would let a follower
 				// carrying an SMG set off after another SMG, forever.
-				local gun = cf_soldier_spawner.FindErrandWeapon( soldier, weaponConfig, owner, unarmed );
+				local gun = cf_soldier_spawner.FindErrandWeapon( soldier, weaponConfig, owner, unarmed, needsAmmo );
 				if ( gun == null && report && unarmed )
 				{
 					cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][ERRAND] entIndex=" + soldier.GetEntityIndex()

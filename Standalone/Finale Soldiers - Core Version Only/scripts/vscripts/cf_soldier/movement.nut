@@ -313,6 +313,10 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 
 	local scope = player.GetScriptScope();
 	cf_soldier_spawner.InitializeSoldierVoiceState( player, scope );
+	// L4B2 attaches its bot think at player_spawn + 0.01s; this setup replaces
+	// it at +0.1s. Normalize any reload-disable bit that short ownership window
+	// left behind before the guard think takes over permanently.
+	cf_soldier_spawner.MaintainSoldierReloadCompatibility( player, scope );
 	scope["cf_soldier_hold_origin"] <- holdOrigin;
 	scope["cf_soldier_hold_angles"] <- player.GetAngles();
 	scope["cf_soldier_had_rescue_target"] <- false;
@@ -380,6 +384,7 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 			// entity. Leaving it set would hand a real player a character that
 			// fires by itself.
 			cf_soldier_spawner.CancelSoldierErrand( self, this );
+			cf_soldier_spawner.ReleaseSoldierReloadCompatibility( self, this );
 			AddThinkToEnt( self, null );
 			return -1;
 		}
@@ -401,6 +406,8 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		// same map - without the entity being written to at all.
 		if ( !cf_soldier_spawner.round_active )
 			return 1.0;
+
+		cf_soldier_spawner.MaintainSoldierReloadCompatibility( self, this );
 
 		// Silence only this soldier's native survivor scenes. Re-registering
 		// also restores its g_rr rule after a response-scope rebuild.
@@ -483,7 +490,12 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 				cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] ReviveFromIncap did not clear the hang flag - resuming guard anyway." );
 				this.cf_soldier_ledge_first_seen = 0.0;
 				this.cf_soldier_ledge_rescue_attempted = false;
-				this.cf_soldier_hold_origin = self.GetOrigin();
+				// An ordinary displaced post-holder adopts the safe pull-up spot as
+				// its new post. A go/defend order already owns a deliberate destination;
+				// replacing it here would make the ledge position look like arrival,
+				// freeze the soldier there and clear the order later in this tick.
+				if ( !( ( "cf_soldier_go_order" in this ) && this.cf_soldier_go_order ) )
+					this.cf_soldier_hold_origin = self.GetOrigin();
 				this.cf_soldier_return_last_distSqr = -1.0;
 				this.cf_soldier_return_stall_ticks = 0;
 				// Fall through to normal guarding below instead of returning.
@@ -501,7 +513,11 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] Soldier exited ledge-hang state (resolved cleanly)." );
 			this.cf_soldier_ledge_first_seen = 0.0;
 			this.cf_soldier_ledge_rescue_attempted = false;
-			this.cf_soldier_hold_origin = self.GetOrigin();
+			// Keep an in-flight go/defend destination so the ordinary walk-back
+			// controller resumes the march below. Non-ordered soldiers retain the
+			// original behavior and settle at their safe recovery position.
+			if ( !( ( "cf_soldier_go_order" in this ) && this.cf_soldier_go_order ) )
+				this.cf_soldier_hold_origin = self.GetOrigin();
 			this.cf_soldier_return_last_distSqr = -1.0;
 			this.cf_soldier_return_stall_ticks = 0;
 		}
@@ -861,6 +877,14 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		{
 			NetProps.SetPropInt( self, "m_iTeamNum", desiredTeam );
 			NetProps.SetPropInt( self, "m_iInitialTeamNum", desiredTeam );
+			// A team netprop write does not make a survivor bot discard the AI
+			// schedule it selected on the old team. Mirror the established follow
+			// and finale handoffs: make the bot re-read its new team, then acquire
+			// or release RRM ownership immediately instead of one guard tick later.
+			CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = self } );
+			cf_soldier_spawner.DebugLog( "[CFRRMDIAG] entIndex=" + self.GetEntityIndex()
+				+ " at=teamchange team=" + desiredTeam + " botCmdReset=1" );
+			cf_soldier_spawner.MaintainSoldierReloadCompatibility( self, this );
 			if ( desiredTeam == 2 )
 				cf_soldier_spawner.SyncManaCatInventory( self );
 		}
@@ -1456,6 +1480,12 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner, announce = t
 		scope["cf_soldier_following"] <- true;
 		scope["cf_soldier_follow_owner"] <- ownerUserId;
 		scope["cf_soldier_was_returning"] <- false;
+		// v2.3.0: a follower is on finite ammunition from this moment, so the
+		// pending post resupply is void. Cleared rather than left to expire,
+		// because a stale future timestamp would keep SoldierHasUnlimitedAmmo
+		// answering "no" for a soldier that has since been posted again.
+		if ( "cf_soldier_post_resupply_at" in scope )
+			delete scope["cf_soldier_post_resupply_at"];
 		// Any "<name> go" order in flight is over the moment the soldier is
 		// following again - see SendSoldierToPoint.
 		scope["cf_soldier_go_order"] <- false;
@@ -1495,6 +1525,7 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner, announce = t
 		cf_soldier_spawner.SyncManaCatInventory( soldier );
 		NetProps.SetPropInt( soldier, "m_MoveType", 2 );
 		CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
+		cf_soldier_spawner.MaintainSoldierReloadCompatibility( soldier, scope );
 
 		// Followers glow blue like the survivor bots, on the same terms the
 		// game gives them (no outline on Expert/Realism) - see ApplySoldierGlow.
@@ -1521,6 +1552,17 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner, announce = t
 
 	scope["cf_soldier_following"] <- false;
 	scope["cf_soldier_go_order"] <- false;
+	// v2.3.0: holding a post restores the unlimited supply a posted soldier has
+	// always had - but not on the instant the order is given.
+	//
+	// `go` and `defend` both call this function to end the follow BEFORE they
+	// issue their move order (see SendSoldierToPoint), so from here on this
+	// soldier is "stationary" as far as SoldierHasUnlimitedAmmo is concerned.
+	// Without a delay, `all defend` would be a free squad-wide resupply on a
+	// command the player issues freely, mid-fight. post_resupply_delay is what
+	// makes it a genuine posting rather than a button; set it to 0.0 to have
+	// the supply come back immediately.
+	scope["cf_soldier_post_resupply_at"] <- Time() + cf_soldier_spawner.post_resupply_delay;
 	scope["cf_soldier_hold_origin"] <- soldier.GetOrigin();
 	scope["cf_soldier_hold_angles"] <- soldier.GetAngles();
 	scope["cf_soldier_return_last_distSqr"] <- -1.0;
@@ -1542,6 +1584,7 @@ cf_soldier_spawner.ToggleSoldierFollow <- function( soldier, owner, announce = t
 	NetProps.SetPropInt( soldier, "m_iTeamNum", restoredTeam );
 	NetProps.SetPropInt( soldier, "m_iInitialTeamNum", restoredTeam );
 	CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
+	cf_soldier_spawner.MaintainSoldierReloadCompatibility( soldier, scope );
 
 	// Back to guarding a post - drop the follower outline immediately.
 	cf_soldier_spawner.ApplySoldierGlow( soldier );
