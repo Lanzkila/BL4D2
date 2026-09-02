@@ -1,0 +1,563 @@
+"InfectedConfig"
+{
+    "supertank"
+    {
+        "mode"    "supertank"
+        "submode"    "random"
+        "target"    ""
+    }
+
+    "randomtank"
+    {
+        "mode"    "supertank"
+        "submode"    "random"
+        "target"    ""
+    }
+
+    "hiddentank"
+    {
+        "mode"    "supertank"
+        "submode"    "hidden"
+        "target"    ""
+    }
+
+    "shieldtank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Shield_Tank"
+    }
+
+    "swifttank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Swift_Tank"
+    }
+
+    "blackholetank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Black_Hole_Tank"
+    }
+
+    "boomertank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Boomer_Tank"
+    }
+
+    "illusiontank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Illusion_Tank"
+    }
+
+    "lightningtank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Lightning_Tank"
+    }
+
+    "deathtank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Death_Tank"
+    }
+
+    "firetank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Fire_Tank"
+    }
+
+    "spawnertank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Spawner_Tank"
+    }
+
+    "injurytank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Injury_Tank"
+    }
+
+    "explosivetank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Explosive_Tank"
+    }
+
+    "earthquaketank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Earthquake_Tank"
+    }
+
+    "bloodlusttank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Bloodlust_Tank"
+    }
+
+    "alchemisttank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Alchemist_Tank"
+    }
+
+    "meteortank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Meteor_Tank"
+    }
+
+    "reflectortank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Reflector_Tank"
+    }
+
+    "immortaltank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Immortal_Tank"
+    }
+
+    "acidtank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Acid_Tank"
+    }
+
+    "freezingtank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Freezing_Tank"
+    }
+
+    "necromancertank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Necromancer_Tank"
+    }
+
+    "mechtank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Mech_Tank"
+    }
+
+    "trickstertank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Trickster_Tank"
+    }
+
+    "admintank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Admin_Tank"
+    }
+
+    "phantomtank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Phantom_Tank"
+    }
+
+    "enragetank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Enrage_Tank"
+    }
+
+    "windtank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Wind_Tank"
+    }
+
+    "steelweavertank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Steelweaver_Tank"
+    }
+
+    "thieftank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Thief_Tank"
+    }
+
+    "bindertank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Binder_Tank"
+    }
+
+    "poisontank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Poison_Tank"
+    }
+
+    "policetank"
+    {
+        "mode"    "supertank"
+        "submode"    "common"
+        "target"    "Police_Tank"
+    }
+
+    "fortress"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Shield_Tank"
+    }
+
+    "shift"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Swift_Tank"
+    }
+
+    "singularity"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Black_Hole_Tank"
+    }
+
+    "corrupted"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Boomer_Tank"
+    }
+
+    "delusion"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Illusion_Tank"
+    }
+
+    "thunderstorm"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Lightning_Tank"
+    }
+
+    "void"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Death_Tank"
+    }
+
+    "hellfire"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Fire_Tank"
+    }
+
+    "general"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Spawner_Tank"
+    }
+
+    "infectious"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Injury_Tank"
+    }
+
+    "nuke"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Explosive_Tank"
+    }
+
+    "disruptive"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Earthquake_Tank"
+    }
+
+    "bloodhunger"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Bloodlust_Tank"
+    }
+
+    "elementalist"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Alchemist_Tank"
+    }
+
+    "doomsday"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Meteor_Tank"
+    }
+
+    "disarm"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Reflector_Tank"
+    }
+
+    "samsara"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Immortal_Tank"
+    }
+
+    "corrosive"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Acid_Tank"
+    }
+
+    "hydrofrost"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Freezing_Tank"
+    }
+
+    "shaman"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Necromancer_Tank"
+    }
+
+    "legion"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Mech_Tank"
+    }
+
+    "jester"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Trickster_Tank"
+    }
+
+    "abusive"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Admin_Tank"
+    }
+
+    "wraith"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Phantom_Tank"
+    }
+
+    "berserker"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Enrage_Tank"
+    }
+
+    "tempest"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Wind_Tank"
+    }
+
+    "steelforge"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Steelweaver_Tank"
+    }
+
+    "purloiner"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Thief_Tank"
+    }
+
+    "linker"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Binder_Tank"
+    }
+
+    "venomous"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Poison_Tank"
+    }
+
+    "swat"
+    {
+        "mode"    "supertank"
+        "submode"    "variant"
+        "target"    "Police_Tank"
+    }
+
+    "aegisbreaker"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Shield_Tank"
+    }
+
+    "voidwalker"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Swift_Tank"
+    }
+
+    "eventhorizon"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Black_Hole_Tank"
+    }
+
+    "cataclysm"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Boomer_Tank"
+    }
+
+    "thunderwrath"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Lightning_Tank"
+    }
+
+    "soulrender"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Death_Tank"
+    }
+
+    "inferno"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Fire_Tank"
+    }
+
+    "broodlord"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Spawner_Tank"
+    }
+
+    "annihilator"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Explosive_Tank"
+    }
+
+    "armageddon"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Meteor_Tank"
+    }
+
+    "mirrorbane"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Reflector_Tank"
+    }
+
+    "eternaldread"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Immortal_Tank"
+    }
+
+    "frostreaper"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Freezing_Tank"
+    }
+
+    "gravecaller"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Necromancer_Tank"
+    }
+
+    "aetherion"
+    {
+        "mode"    "supertank"
+        "submode"    "overlord"
+        "target"    "Mech_Tank"
+    }
+
+}

@@ -29,7 +29,7 @@
     // --- MISC / QUEST ITEMS ---
     "gnome"
     {
-        "target"    "gnome"
+        "target"    "weapon_gnome"
     }
     "cola"
     {

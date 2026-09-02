@@ -1,0 +1,600 @@
+"InfectedConfig"
+{
+    // Common (31)
+    "k84shieldtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_001_Shield_Tank"
+    }
+
+    "k84swifttank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_002_Swift_Tank"
+    }
+
+    "k84illusiontank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_003_Illusion_Tank"
+    }
+
+    "k84blackholetank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_004_Black_Hole_Tank"
+    }
+
+    "k84boomertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_005_Boomer_Tank"
+    }
+
+    "k84lightningtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_006_Lightning_Tank"
+    }
+
+    "k84deathtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_007_Death_Tank"
+    }
+
+    "k84firetank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_008_Fire_Tank"
+    }
+
+    "k84spawnertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_009_Spawner_Tank"
+    }
+
+    "k84injurytank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_010_Injury_Tank"
+    }
+
+    "k84explosivetank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_011_Explosive_Tank"
+    }
+
+    "k84earthquaketank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_012_Earthquake_Tank"
+    }
+
+    "k84bloodlusttank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_013_Bloodlust_Tank"
+    }
+
+    "k84alchemisttank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_014_Alchemist_Tank"
+    }
+
+    "k84meteortank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_015_Meteor_Tank"
+    }
+
+    "k84reflectortank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_016_Reflector_Tank"
+    }
+
+    "k84immortaltank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_017_Immortal_Tank"
+    }
+
+    "k84acidtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_018_Acid_Tank"
+    }
+
+    "k84freezingtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_019_Freezing_Tank"
+    }
+
+    "k84necromancertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_020_Necromancer_Tank"
+    }
+
+    "k84mechtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_021_Mech_Tank"
+    }
+
+    "k84trickstertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_022_Trickster_Tank"
+    }
+
+    "k84admintank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_023_Admin_Tank"
+    }
+
+    "k84phantomtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_024_Phantom_Tank"
+    }
+
+    "k84enragetank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_025_Enrage_Tank"
+    }
+
+    "k84windtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_026_Wind_Tank"
+    }
+
+    "k84steelweavertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_027_Steelweaver_Tank"
+    }
+
+    "k84thieftank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_028_Thief_Tank"
+    }
+
+    "k84bindertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_029_Binder_Tank"
+    }
+
+    "k84poisontank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_030_Poison_Tank"
+    }
+
+    "k84policetank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_031_Police_Tank"
+    }
+
+
+    // Variant (31)
+    "k84fortresstank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_032_Fortress_Tank"
+    }
+
+    "k84shifttank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_033_Shift_Tank"
+    }
+
+    "k84singularitytank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_034_Singularity_Tank"
+    }
+
+    "k84corruptedtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_035_Corrupted_Tank"
+    }
+
+    "k84thunderstormtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_036_Thunderstorm_Tank"
+    }
+
+    "k84voidtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_037_Void_Tank"
+    }
+
+    "k84hellfiretank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_038_Hellfire_Tank"
+    }
+
+    "k84generaltank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_039_General_Tank"
+    }
+
+    "k84nuketank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_040_Nuke_Tank"
+    }
+
+    "k84doomsdaytank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_041_Doomsday_Tank"
+    }
+
+    "k84rupturetank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_042_Rupture_Tank"
+    }
+
+    "k84elementalisttank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_043_Elementalist_Tank"
+    }
+
+    "k84infectioustank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_044_Infectious_Tank"
+    }
+
+    "k84bloodhungertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_045_Bloodhunger_Tank"
+    }
+
+    "k84samsaratank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_046_Samsara_Tank"
+    }
+
+    "k84hydrofrosttank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_047_Hydrofrost_Tank"
+    }
+
+    "k84corrosivetank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_048_Corrosive_Tank"
+    }
+
+    "k84delusiontank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_049_Delusion_Tank"
+    }
+
+    "k84disarmtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_050_Disarm_Tank"
+    }
+
+    "k84legiontank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_051_Legion_Tank"
+    }
+
+    "k84jestertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_052_Jester_Tank"
+    }
+
+    "k84shamantank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_053_Shaman_Tank"
+    }
+
+    "k84abusivetank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_054_Abusive_Tank"
+    }
+
+    "k84wraithtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_055_Wraith_Tank"
+    }
+
+    "k84berserkertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_056_Berserker_Tank"
+    }
+
+    "k84tempesttank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_057_Tempest_Tank"
+    }
+
+    "k84steelforgetank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_058_Steelforge_Tank"
+    }
+
+    "k84purloinertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_059_Purloiner_Tank"
+    }
+
+    "k84linkertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_060_Linker_Tank"
+    }
+
+    "k84venomoustank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_061_Venomous_Tank"
+    }
+
+    "k84swattank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_062_SWAT_Tank"
+    }
+
+
+    // Overlord (15)
+    "k84infernotank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_063_Inferno_Tank"
+    }
+
+    "k84thunderwrathtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_064_Thunderwrath_Tank"
+    }
+
+    "k84voidwalkertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_065_Voidwalker_Tank"
+    }
+
+    "k84soulrendertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_066_Soulrender_Tank"
+    }
+
+    "k84cataclysmtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_067_Cataclysm_Tank"
+    }
+
+    "k84aegisbreakertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_068_Aegisbreaker_Tank"
+    }
+
+    "k84eventhorizontank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_069_Eventhorizon_Tank"
+    }
+
+    "k84annihilatortank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_070_Annihilator_Tank"
+    }
+
+    "k84gravecallertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_071_Gravecaller_Tank"
+    }
+
+    "k84armageddontank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_072_Armageddon_Tank"
+    }
+
+    "k84eternaldreadtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_073_Eternaldread_Tank"
+    }
+
+    "k84frostreapertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_074_Frostreaper_Tank"
+    }
+
+    "k84broodlordtank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_075_Broodlord_Tank"
+    }
+
+    "k84atheriontank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_076_Atherion_Tank"
+    }
+
+    "k84mirrorbanetank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_077_Mirrorbane_Tank"
+    }
+
+
+    // Hidden-Inspired (2)
+    "k84authoritytank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_078_Authority_Tank"
+    }
+
+    "k84arcanatank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_079_Arcana_Tank"
+    }
+
+
+    // Custom Suggestions (5)
+    "k84sorcerertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_080_Sorcerer_Tank"
+    }
+
+    "k84blazetank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_081_Blaze_Tank"
+    }
+
+    "k84destroyertank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_082_Destroyer_Tank"
+    }
+
+    "k84spectretank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_083_Spectre_Tank"
+    }
+
+    "k84abyssaltank"
+    {
+        "mode"      "supertank"
+        "submode"   "custom"
+        "target"    "Kirin84_084_Abyssal_Tank"
+    }
+
+}

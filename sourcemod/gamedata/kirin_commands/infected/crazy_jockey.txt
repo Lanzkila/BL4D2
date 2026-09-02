@@ -1,0 +1,105 @@
+"InfectedConfig"
+{
+    "crazyjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "random"
+    }
+
+    "randomjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "random"
+    }
+
+    "originaljockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "original"
+    }
+
+    "bunnyjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "0"
+    }
+
+    "sonicjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "1"
+    }
+
+    "boomerjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "2"
+    }
+
+    "acidjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "3"
+    }
+
+    "sneakyjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "4"
+    }
+
+    "propanejockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "5"
+    }
+
+    "enderjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "6"
+    }
+
+    "rocketjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "7"
+    }
+
+    "killerjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "8"
+    }
+
+    "flickerjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "9"
+    }
+
+    "invertedjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "10"
+    }
+
+    "defaultjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "11"
+    }
+
+    "stealerjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "12"
+    }
+
+    "tankjockey"
+    {
+        "mode"    "crazy_jockey"
+        "target"    "13"
+    }
+
+}

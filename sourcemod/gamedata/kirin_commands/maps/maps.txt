@@ -1,0 +1,345 @@
+"InfectedConfig"
+{
+    "hotel"
+    {
+        "mode"      "map"
+        "target"    "c1m1_hotel"
+    }
+
+    "streets"
+    {
+        "mode"      "map"
+        "target"    "c1m2_streets"
+    }
+
+    "mall"
+    {
+        "mode"      "map"
+        "target"    "c1m3_mall"
+    }
+
+    "atrium"
+    {
+        "mode"      "map"
+        "target"    "c1m4_atrium"
+    }
+
+    "riverbank"
+    {
+        "mode"      "map"
+        "target"    "c6m1_riverbank"
+    }
+
+    "underground"
+    {
+        "mode"      "map"
+        "target"    "c6m2_bedlam"
+    }
+
+    "passing_port"
+    {
+        "mode"      "map"
+        "target"    "c6m3_port"
+    }
+
+    "highway"
+    {
+        "mode"      "map"
+        "target"    "c2m1_highway"
+    }
+
+    "fairgrounds"
+    {
+        "mode"      "map"
+        "target"    "c2m2_fairgrounds"
+    }
+
+    "coaster"
+    {
+        "mode"      "map"
+        "target"    "c2m3_coaster"
+    }
+
+    "barns"
+    {
+        "mode"      "map"
+        "target"    "c2m4_barns"
+    }
+
+    "concert"
+    {
+        "mode"      "map"
+        "target"    "c2m5_concert"
+    }
+
+    "plankcountry"
+    {
+        "mode"      "map"
+        "target"    "c3m1_plankcountry"
+    }
+
+    "swamp"
+    {
+        "mode"      "map"
+        "target"    "c3m2_swamp"
+    }
+
+    "shantytown"
+    {
+        "mode"      "map"
+        "target"    "c3m3_shantytown"
+    }
+
+    "plantation"
+    {
+        "mode"      "map"
+        "target"    "c3m4_plantation"
+    }
+
+    "milltown"
+    {
+        "mode"      "map"
+        "target"    "c4m1_milltown_a"
+    }
+
+    "sugarmill"
+    {
+        "mode"      "map"
+        "target"    "c4m2_sugarmill_a"
+    }
+
+    "mill_escape"
+    {
+        "mode"      "map"
+        "target"    "c4m3_sugarmill_b"
+    }
+
+    "return_town"
+    {
+        "mode"      "map"
+        "target"    "c4m4_milltown_b"
+    }
+
+    "town_escape"
+    {
+        "mode"      "map"
+        "target"    "c4m5_milltown_escape"
+    }
+
+    "waterfront"
+    {
+        "mode"      "map"
+        "target"    "c5m1_waterfront"
+    }
+
+    "park"
+    {
+        "mode"      "map"
+        "target"    "c5m2_park"
+    }
+
+    "cemetery"
+    {
+        "mode"      "map"
+        "target"    "c5m3_cemetery"
+    }
+
+    "quarter"
+    {
+        "mode"      "map"
+        "target"    "c5m4_quarter"
+    }
+
+    "bridge_finale"
+    {
+        "mode"      "map"
+        "target"    "c5m5_bridge"
+    }
+
+    "alpinecreek"
+    {
+        "mode"      "map"
+        "target"    "c13m1_alpinecreek"
+    }
+
+    "southpinedraw"
+    {
+        "mode"      "map"
+        "target"    "c13m2_southpinedraw"
+    }
+
+    "memorialbridge"
+    {
+        "mode"      "map"
+        "target"    "c13m3_memorialbridge"
+    }
+
+    "cutthroatcreek"
+    {
+        "mode"      "map"
+        "target"    "c13m4_cutthroatcreek"
+    }
+
+    "apartments"
+    {
+        "mode"      "map"
+        "target"    "c8m1_apartment"
+    }
+
+    "subway"
+    {
+        "mode"      "map"
+        "target"    "c8m2_subway"
+    }
+
+    "sewers"
+    {
+        "mode"      "map"
+        "target"    "c8m3_sewers"
+    }
+
+    "hospital"
+    {
+        "mode"      "map"
+        "target"    "c8m4_interior"
+    }
+
+    "rooftop"
+    {
+        "mode"      "map"
+        "target"    "c8m5_rooftop"
+    }
+
+    "alleys"
+    {
+        "mode"      "map"
+        "target"    "c9m1_alleys"
+    }
+
+    "truckdepot"
+    {
+        "mode"      "map"
+        "target"    "c9m2_lots"
+    }
+
+    "caves"
+    {
+        "mode"      "map"
+        "target"    "c10m1_caves"
+    }
+
+    "drainage"
+    {
+        "mode"      "map"
+        "target"    "c10m2_drainage"
+    }
+
+    "church"
+    {
+        "mode"      "map"
+        "target"    "c10m3_ranchhouse"
+    }
+
+    "town"
+    {
+        "mode"      "map"
+        "target"    "c10m4_mainstreet"
+    }
+
+    "boathouse"
+    {
+        "mode"      "map"
+        "target"    "c10m5_houseboat"
+    }
+
+    "greenhouse"
+    {
+        "mode"      "map"
+        "target"    "c11m1_greenhouse"
+    }
+
+    "crane"
+    {
+        "mode"      "map"
+        "target"    "c11m2_offices"
+    }
+
+    "construction"
+    {
+        "mode"      "map"
+        "target"    "c11m3_garage"
+    }
+
+    "terminal"
+    {
+        "mode"      "map"
+        "target"    "c11m4_terminal"
+    }
+
+    "runway"
+    {
+        "mode"      "map"
+        "target"    "c11m5_runway"
+    }
+
+    "hilltop"
+    {
+        "mode"      "map"
+        "target"    "c12m1_hilltop"
+    }
+
+    "traintunnel"
+    {
+        "mode"      "map"
+        "target"    "c12m2_traintunnel"
+    }
+
+    "bh_bridge"
+    {
+        "mode"      "map"
+        "target"    "c12m3_bridge"
+    }
+
+    "station"
+    {
+        "mode"      "map"
+        "target"    "c12m4_barn"
+    }
+
+    "farmhouse"
+    {
+        "mode"      "map"
+        "target"    "c12m5_cornfield"
+    }
+
+    "docks"
+    {
+        "mode"      "map"
+        "target"    "c7m1_docks"
+    }
+
+    "barge"
+    {
+        "mode"      "map"
+        "target"    "c7m2_barge"
+    }
+
+    "sacrifice_port"
+    {
+        "mode"      "map"
+        "target"    "c7m3_port"
+    }
+
+    "junkyard"
+    {
+        "mode"      "map"
+        "target"    "c14m1_junkyard"
+    }
+
+    "lighthouse"
+    {
+        "mode"      "map"
+        "target"    "c14m2_lighthouse"
+    }
+
+}

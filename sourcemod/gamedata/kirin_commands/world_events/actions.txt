@@ -1,0 +1,683 @@
+"InfectedConfig"
+{
+    "kill_coach"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "survivor"
+        "target"    "coach"
+    }
+
+    "kill_nick"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "survivor"
+        "target"    "nick"
+    }
+
+    "kill_rochelle"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "survivor"
+        "target"    "rochelle"
+    }
+
+    "kill_ellis"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "survivor"
+        "target"    "ellis"
+    }
+
+    "kill_bill"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "survivor"
+        "target"    "bill"
+    }
+
+    "kill_zoey"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "survivor"
+        "target"    "zoey"
+    }
+
+    "kill_louis"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "survivor"
+        "target"    "louis"
+    }
+
+    "kill_francis"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "survivor"
+        "target"    "francis"
+    }
+
+    "kill_boomer"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "infected"
+        "target"    "boomer"
+    }
+
+    "kill_smoker"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "infected"
+        "target"    "smoker"
+    }
+
+    "kill_hunter"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "infected"
+        "target"    "hunter"
+    }
+
+    "kill_spitter"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "infected"
+        "target"    "spitter"
+    }
+
+    "kill_jockey"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "infected"
+        "target"    "jockey"
+    }
+
+    "kill_charger"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "infected"
+        "target"    "charger"
+    }
+
+    "kill_tank"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "infected"
+        "target"    "tank"
+    }
+
+    "kill_witch"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "infected"
+        "target"    "witch"
+    }
+
+    "kill_witch_bride"
+    {
+        "mode"      "action"
+        "action"    "kill"
+        "team"      "infected"
+        "target"    "witch_bride"
+    }
+
+    "stagger_coach"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "survivor"
+        "target"    "coach"
+    }
+
+    "stagger_nick"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "survivor"
+        "target"    "nick"
+    }
+
+    "stagger_rochelle"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "survivor"
+        "target"    "rochelle"
+    }
+
+    "stagger_ellis"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "survivor"
+        "target"    "ellis"
+    }
+
+    "stagger_bill"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "survivor"
+        "target"    "bill"
+    }
+
+    "stagger_zoey"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "survivor"
+        "target"    "zoey"
+    }
+
+    "stagger_louis"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "survivor"
+        "target"    "louis"
+    }
+
+    "stagger_francis"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "survivor"
+        "target"    "francis"
+    }
+
+    "stagger_boomer"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "infected"
+        "target"    "boomer"
+    }
+
+    "stagger_smoker"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "infected"
+        "target"    "smoker"
+    }
+
+    "stagger_hunter"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "infected"
+        "target"    "hunter"
+    }
+
+    "stagger_spitter"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "infected"
+        "target"    "spitter"
+    }
+
+    "stagger_jockey"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "infected"
+        "target"    "jockey"
+    }
+
+    "stagger_charger"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "infected"
+        "target"    "charger"
+    }
+
+    "stagger_tank"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "infected"
+        "target"    "tank"
+    }
+
+    "stagger_witch"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "infected"
+        "target"    "witch"
+    }
+
+    "stagger_witch_bride"
+    {
+        "mode"      "action"
+        "action"    "stagger"
+        "team"      "infected"
+        "target"    "witch_bride"
+    }
+
+    "vomit_coach"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "survivor"
+        "target"    "coach"
+    }
+
+    "vomit_nick"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "survivor"
+        "target"    "nick"
+    }
+
+    "vomit_rochelle"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "survivor"
+        "target"    "rochelle"
+    }
+
+    "vomit_ellis"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "survivor"
+        "target"    "ellis"
+    }
+
+    "vomit_bill"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "survivor"
+        "target"    "bill"
+    }
+
+    "vomit_zoey"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "survivor"
+        "target"    "zoey"
+    }
+
+    "vomit_louis"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "survivor"
+        "target"    "louis"
+    }
+
+    "vomit_francis"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "survivor"
+        "target"    "francis"
+    }
+
+    "vomit_boomer"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "infected"
+        "target"    "boomer"
+    }
+
+    "vomit_smoker"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "infected"
+        "target"    "smoker"
+    }
+
+    "vomit_hunter"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "infected"
+        "target"    "hunter"
+    }
+
+    "vomit_spitter"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "infected"
+        "target"    "spitter"
+    }
+
+    "vomit_jockey"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "infected"
+        "target"    "jockey"
+    }
+
+    "vomit_charger"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "infected"
+        "target"    "charger"
+    }
+
+    "vomit_tank"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "infected"
+        "target"    "tank"
+    }
+
+    "vomit_witch"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "infected"
+        "target"    "witch"
+    }
+
+    "vomit_witch_bride"
+    {
+        "mode"      "action"
+        "action"    "vomit"
+        "team"      "infected"
+        "target"    "witch_bride"
+    }
+
+    "ignite_coach"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "survivor"
+        "target"    "coach"
+    }
+
+    "ignite_nick"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "survivor"
+        "target"    "nick"
+    }
+
+    "ignite_rochelle"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "survivor"
+        "target"    "rochelle"
+    }
+
+    "ignite_ellis"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "survivor"
+        "target"    "ellis"
+    }
+
+    "ignite_bill"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "survivor"
+        "target"    "bill"
+    }
+
+    "ignite_zoey"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "survivor"
+        "target"    "zoey"
+    }
+
+    "ignite_louis"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "survivor"
+        "target"    "louis"
+    }
+
+    "ignite_francis"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "survivor"
+        "target"    "francis"
+    }
+
+    "ignite_boomer"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "infected"
+        "target"    "boomer"
+    }
+
+    "ignite_smoker"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "infected"
+        "target"    "smoker"
+    }
+
+    "ignite_hunter"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "infected"
+        "target"    "hunter"
+    }
+
+    "ignite_spitter"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "infected"
+        "target"    "spitter"
+    }
+
+    "ignite_jockey"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "infected"
+        "target"    "jockey"
+    }
+
+    "ignite_charger"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "infected"
+        "target"    "charger"
+    }
+
+    "ignite_tank"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "infected"
+        "target"    "tank"
+    }
+
+    "ignite_witch"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "infected"
+        "target"    "witch"
+    }
+
+    "ignite_witch_bride"
+    {
+        "mode"      "action"
+        "action"    "ignite"
+        "team"      "infected"
+        "target"    "witch_bride"
+    }
+
+    "ext_coach"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "survivor"
+        "target"    "coach"
+    }
+
+    "ext_nick"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "survivor"
+        "target"    "nick"
+    }
+
+    "ext_rochelle"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "survivor"
+        "target"    "rochelle"
+    }
+
+    "ext_ellis"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "survivor"
+        "target"    "ellis"
+    }
+
+    "ext_bill"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "survivor"
+        "target"    "bill"
+    }
+
+    "ext_zoey"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "survivor"
+        "target"    "zoey"
+    }
+
+    "ext_louis"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "survivor"
+        "target"    "louis"
+    }
+
+    "ext_francis"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "survivor"
+        "target"    "francis"
+    }
+
+    "ext_boomer"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "infected"
+        "target"    "boomer"
+    }
+
+    "ext_smoker"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "infected"
+        "target"    "smoker"
+    }
+
+    "ext_hunter"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "infected"
+        "target"    "hunter"
+    }
+
+    "ext_spitter"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "infected"
+        "target"    "spitter"
+    }
+
+    "ext_jockey"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "infected"
+        "target"    "jockey"
+    }
+
+    "ext_charger"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "infected"
+        "target"    "charger"
+    }
+
+    "ext_tank"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "infected"
+        "target"    "tank"
+    }
+
+    "ext_witch"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "infected"
+        "target"    "witch"
+    }
+
+    "ext_witch_bride"
+    {
+        "mode"      "action"
+        "action"    "extinguish"
+        "team"      "infected"
+        "target"    "witch_bride"
+    }
+
+}

@@ -1,0 +1,297 @@
+"InfectedConfig"
+{
+    "warphere"
+    {
+        "mode"    "warp"
+        "target"    "warp_here"
+        "subject"    "all"
+    }
+
+    "warpbotshere"
+    {
+        "mode"    "warp"
+        "target"    "warp_here"
+        "subject"    "bot"
+    }
+
+    "warpmhere"
+    {
+        "mode"    "warp"
+        "target"    "warp_here"
+        "subject"    "me"
+    }
+
+    "warpcheckpoint"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_cp"
+        "subject"    "all"
+    }
+
+    "warpsaferoom"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_cp"
+        "subject"    "all"
+    }
+
+    "warpstart"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_start"
+        "subject"    "all"
+    }
+
+    "warpbattle"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_battle"
+        "subject"    "all"
+    }
+
+    "warpfinale"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_finale"
+        "subject"    "all"
+    }
+
+    "warpcoachhere"
+    {
+        "mode"    "warp"
+        "target"    "warp_here"
+        "subject"    "coach"
+    }
+
+    "warpcoachcheckpoint"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_cp"
+        "subject"    "coach"
+    }
+
+    "warpcoachstart"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_start"
+        "subject"    "coach"
+    }
+
+    "warpnickhere"
+    {
+        "mode"    "warp"
+        "target"    "warp_here"
+        "subject"    "gambler"
+    }
+
+    "warpnickcheckpoint"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_cp"
+        "subject"    "gambler"
+    }
+
+    "warpnickstart"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_start"
+        "subject"    "gambler"
+    }
+
+    "warprochellehere"
+    {
+        "mode"    "warp"
+        "target"    "warp_here"
+        "subject"    "producer"
+    }
+
+    "warprochellecheckpoint"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_cp"
+        "subject"    "producer"
+    }
+
+    "warprochellestart"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_start"
+        "subject"    "producer"
+    }
+
+    "warpellishere"
+    {
+        "mode"    "warp"
+        "target"    "warp_here"
+        "subject"    "mechanic"
+    }
+
+    "warpellischeckpoint"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_cp"
+        "subject"    "mechanic"
+    }
+
+    "warpellisstart"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_start"
+        "subject"    "mechanic"
+    }
+
+    "warpbillhere"
+    {
+        "mode"    "warp"
+        "target"    "warp_here"
+        "subject"    "namvet"
+    }
+
+    "warpbillcheckpoint"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_cp"
+        "subject"    "namvet"
+    }
+
+    "warpbillstart"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_start"
+        "subject"    "namvet"
+    }
+
+    "warpzoeyhere"
+    {
+        "mode"    "warp"
+        "target"    "warp_here"
+        "subject"    "teenangst"
+    }
+
+    "warpzoeycheckpoint"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_cp"
+        "subject"    "teenangst"
+    }
+
+    "warpzoeystart"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_start"
+        "subject"    "teenangst"
+    }
+
+    "warplouishere"
+    {
+        "mode"    "warp"
+        "target"    "warp_here"
+        "subject"    "manager"
+    }
+
+    "warplouischeckpoint"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_cp"
+        "subject"    "manager"
+    }
+
+    "warplouisstart"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_start"
+        "subject"    "manager"
+    }
+
+    "warpfrancishere"
+    {
+        "mode"    "warp"
+        "target"    "warp_here"
+        "subject"    "biker"
+    }
+
+    "warpfrancischeckpoint"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_cp"
+        "subject"    "biker"
+    }
+
+    "warpfrancisstart"
+    {
+        "mode"    "warp"
+        "target"    "warp_to_start"
+        "subject"    "biker"
+    }
+
+    "warpsi"
+    {
+        "mode"    "warp"
+        "target"    "infected"
+        "subject"    "all"
+    }
+
+    "warpsmoker"
+    {
+        "mode"    "warp"
+        "target"    "infected"
+        "subject"    "smoker"
+    }
+
+    "warpboomer"
+    {
+        "mode"    "warp"
+        "target"    "infected"
+        "subject"    "boomer"
+    }
+
+    "warphunter"
+    {
+        "mode"    "warp"
+        "target"    "infected"
+        "subject"    "hunter"
+    }
+
+    "warpspitter"
+    {
+        "mode"    "warp"
+        "target"    "infected"
+        "subject"    "spitter"
+    }
+
+    "warpjockey"
+    {
+        "mode"    "warp"
+        "target"    "infected"
+        "subject"    "jockey"
+    }
+
+    "warpcharger"
+    {
+        "mode"    "warp"
+        "target"    "infected"
+        "subject"    "charger"
+    }
+
+    "warptank"
+    {
+        "mode"    "warp"
+        "target"    "infected"
+        "subject"    "tank"
+    }
+
+    "warpwitch"
+    {
+        "mode"    "warp"
+        "target"    "infected"
+        "subject"    "witch"
+    }
+
+    "warpbride"
+    {
+        "mode"    "warp"
+        "target"    "infected"
+        "subject"    "bride"
+    }
+
+}
