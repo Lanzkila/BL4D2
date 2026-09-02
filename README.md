@@ -5,8 +5,8 @@
 **Backup / Mirror • Left 4 Dead 2 • SourceMod • VScript • Addon Assets**
 
 [![Tracker](https://img.shields.io/github/actions/workflow/status/Lanzkila/BL4D2/bl4d2.yml?label=ADL4D2%20BACKUP&logo=githubactions)](https://github.com/Lanzkila/BL4D2/actions)
-![Tracked Files](https://img.shields.io/badge/Tracked%20Files-1797-informational)
-![Vault Size](https://img.shields.io/badge/Vault%20Size-663MiB-blueviolet)
+![Tracked Files](https://img.shields.io/badge/Tracked%20Files-1799-informational)
+![Vault Size](https://img.shields.io/badge/Vault%20Size-682MiB-blueviolet)
 
 </div>
 
@@ -18,10 +18,10 @@
 | :-- | :-- |
 | 🟢 Backup Engine | **Active** |
 | 🪞 Repository Role | **ADL4D2 Backup / Mirror** |
-| 🕒 Last Update | `01 Sep 2026 • 22:46 MYT` |
-| 📦 Tracked Files | **1797** |
-| 💾 Tracked Size | **663MiB** |
-| 🔖 Latest Commit | [`9ea0f82`](https://github.com/Lanzkila/BL4D2/commit/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0) — Update |
+| 🕒 Last Update | `02 Sep 2026 • 15:09 MYT` |
+| 📦 Tracked Files | **1799** |
+| 💾 Tracked Size | **682MiB** |
+| 🔖 Latest Commit | [`2d32abb`](https://github.com/Lanzkila/BL4D2/commit/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098) — Update |
 | 👤 Commit Author | **Lanz Magick** |
 
 ## 🧩 Component Inventory
@@ -33,7 +33,7 @@
 | 🔗 Includes | **68** | `.inc` libraries |
 | 🔩 VScript | **364** | `.nut` scripts |
 | ⚙️ Config & Data | **374** | `.cfg` / `.txt` / `.vdf` |
-| 📦 Packages | **4** | `.vpk` / `.zip` / `.rar` |
+| 📦 Packages | **6** | `.vpk` / `.zip` / `.rar` |
 | 🖼️ Materials | **830** | `.vtf` / `.vmt` |
 | 🌀 Tools | **2** | `.bat` helpers |
 
@@ -44,42 +44,42 @@
 
 ## 📦 Latest Package
 
-> 📦 **[Standalone/Player Infection in Campaign/sourcemod version/vpk/myl4d2addons_infectionv2_8p.vpk](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/Standalone/Player%20Infection%20in%20Campaign/sourcemod%20version/vpk/myl4d2addons_infectionv2_8p.vpk)** • 1.1MiB  
-> 🕒 Updated: **19 Aug 2026 • 08:41 MYT**
+> 📦 **[Standalone/Crazy Special/Jockey/cjockeycustom.vpk](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Crazy%20Special/Jockey/cjockeycustom.vpk)** • 19MiB  
+> 🕒 Updated: **02 Sep 2026 • 15:09 MYT**
 
 ## 🕒 Recent Updates
 
 | Type | File | Size | Updated |
 | :--: | :-- | --: | :-- |
-| 📝 | [`EMS/kurochama/holy rest area/holy rest area.txt`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/EMS/kurochama/holy%20rest%20area/holy%20rest%20area.txt) | 2.6KiB | _just now_ |
-| 🔩 | [`Standalone/Kirin Better/scripts/vscripts/chch_gas_pour_trap.nut`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/Standalone/Kirin%20Better/scripts/vscripts/chch_gas_pour_trap.nut) | 11KiB | _just now_ |
-| 🔩 | [`Standalone/Kirin Better/scripts/vscripts/restore_checkpoint/restore_checkpoint.nut`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/Standalone/Kirin%20Better/scripts/vscripts/restore_checkpoint/restore_checkpoint.nut) | 67KiB | _just now_ |
-| 🔌 | [`sourcemod/plugins/Anomaly.smx`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/sourcemod/plugins/Anomaly.smx) | 26KiB | _just now_ |
-| 🔌 | [`sourcemod/plugins/Barricade Custom.smx`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/sourcemod/plugins/Barricade%20Custom.smx) | 56KiB | _just now_ |
-| 🔌 | [`sourcemod/plugins/Minigun Flamethrower.smx`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/sourcemod/plugins/Minigun%20Flamethrower.smx) | 22KiB | _just now_ |
-| 🔌 | [`sourcemod/plugins/PTG.smx`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/sourcemod/plugins/PTG.smx) | 44KiB | _just now_ |
+| 📦 | [`Standalone/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Crazy%20Special/Jockey/cjockeycustom.vpk) | 19MiB | _just now_ |
+| 🔩 | [`Standalone/Crazy Special/Jockey/scripts/vscripts/crazyjockeys.nut`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Crazy%20Special/Jockey/scripts/vscripts/crazyjockeys.nut) | 116KiB | _just now_ |
+| 🔩 | [`Standalone/Crazy Special/Jockey/scripts/vscripts/crazyjockeys_v.nut`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Crazy%20Special/Jockey/scripts/vscripts/crazyjockeys_v.nut) | 116KiB | _just now_ |
+| 📝 | [`Standalone/Finale Soldiers - Core Version Only/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/addoninfo.txt) | 1.1KiB | _just now_ |
+| 🔩 | [`Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/combat.nut`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/combat.nut) | 48KiB | _just now_ |
+| 🔩 | [`Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/commands.nut`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/commands.nut) | 77KiB | _just now_ |
+| 🔩 | [`Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/defib.nut`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/defib.nut) | 81KiB | _just now_ |
 
 ## ⬆️ Recent Uploads
 
 | Type | File | Size | Added |
 | :--: | :-- | --: | :-- |
-| 🚀 | [`sourcemod/plugins/Barricade Custom.smx`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/sourcemod/plugins/Barricade%20Custom.smx) | 56KiB | _just now_ |
-| 🚀 | [`sourcemod/plugins/Minigun Flamethrower.smx`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/sourcemod/plugins/Minigun%20Flamethrower.smx) | 22KiB | _just now_ |
-| 🚀 | [`sourcemod/plugins/Pure Smoker.smx`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/sourcemod/plugins/Pure%20Smoker.smx) | 13KiB | _just now_ |
-| 🚀 | [`sourcemod/plugins/Saferoom Health.smx`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/sourcemod/plugins/Saferoom%20Health.smx) | 13KiB | _just now_ |
-| 🚀 | [`sourcemod/plugins/SpawnAlert_v3_Horde.smx`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/sourcemod/plugins/SpawnAlert_v3_Horde.smx) | 6.1KiB | _just now_ |
-| 🚀 | [`sourcemod/plugins/Stagger Gacha.smx`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/sourcemod/plugins/Stagger%20Gacha.smx) | 9.7KiB | _just now_ |
-| 🚀 | [`sourcemod/plugins/disabled/DissolveInfected.smx`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/sourcemod/plugins/disabled/DissolveInfected.smx) | 9.6KiB | _2 months ago_ |
+| 🚀 | [`Standalone/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Crazy%20Special/Jockey/cjockeycustom.vpk) | 19MiB | _2 months ago_ |
+| 🚀 | [`Standalone/Universal Downpour.zip`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Universal%20Downpour.zip) | 33KiB | _just now_ |
+| 🚀 | [`sourcemod/plugins/Barricade Custom.smx`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/sourcemod/plugins/Barricade%20Custom.smx) | 56KiB | _16 hours ago_ |
+| 🚀 | [`sourcemod/plugins/Minigun Flamethrower.smx`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/sourcemod/plugins/Minigun%20Flamethrower.smx) | 22KiB | _16 hours ago_ |
+| 🚀 | [`sourcemod/plugins/Pure Smoker.smx`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/sourcemod/plugins/Pure%20Smoker.smx) | 13KiB | _16 hours ago_ |
+| 🚀 | [`sourcemod/plugins/Saferoom Health.smx`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/sourcemod/plugins/Saferoom%20Health.smx) | 13KiB | _16 hours ago_ |
+| 🚀 | [`sourcemod/plugins/SpawnAlert_v3_Horde.smx`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/sourcemod/plugins/SpawnAlert_v3_Horde.smx) | 6.1KiB | _16 hours ago_ |
 
 ## ⚖️ Largest Tracked Files
 
 | File | Size |
 | :-- | --: |
-| 📦 [`Standalone/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/Standalone/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
-| 🖼️ [`Standalone/Kirin Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vtf`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/Standalone/Kirin%20Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vtf) | **6.1MiB** |
-| 🖼️ [`Standalone/SI Skins/materials/models/infected/witch/witch_body_08_wounded.vtf`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/Standalone/SI%20Skins/materials/models/infected/witch/witch_body_08_wounded.vtf) | **5.4MiB** |
-| 🖼️ [`Standalone/SI Skins/materials/models/infected/witch/witch_body_08.vtf`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/Standalone/SI%20Skins/materials/models/infected/witch/witch_body_08.vtf) | **5.4MiB** |
-| 🖼️ [`Standalone/SI Skins/materials/models/infected/witch/witch_clothes_04_wounded.vtf`](https://github.com/Lanzkila/BL4D2/blob/9ea0f825b5bf7bc3a70c15a5aba69144a22e64d0/Standalone/SI%20Skins/materials/models/infected/witch/witch_clothes_04_wounded.vtf) | **5.4MiB** |
+| 📦 [`Standalone/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
+| 📦 [`Standalone/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Crazy%20Special/Jockey/cjockeycustom.vpk) | **19MiB** |
+| 🖼️ [`Standalone/Kirin Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vtf`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/Kirin%20Mutation/materials/vgui/loadingscreen_l4d2_tanksplayground_wide.vtf) | **6.1MiB** |
+| 🖼️ [`Standalone/SI Skins/materials/models/infected/witch/witch_body_08_wounded.vtf`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/SI%20Skins/materials/models/infected/witch/witch_body_08_wounded.vtf) | **5.4MiB** |
+| 🖼️ [`Standalone/SI Skins/materials/models/infected/witch/witch_body_08.vtf`](https://github.com/Lanzkila/BL4D2/blob/2d32abbdeeedc1ebff177be6ee0e6b7a773c5098/Standalone/SI%20Skins/materials/models/infected/witch/witch_body_08.vtf) | **5.4MiB** |
 
 ---
 
