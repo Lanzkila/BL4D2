@@ -95,7 +95,12 @@ cf_soldier_spawner.RecordDeadSoldier <- function( userid )
 		adopted_previous_model = ( "cf_soldier_adopted_previous_model" in scope )
 			? scope["cf_soldier_adopted_previous_model"] : null,
 		adopted_previous_character = ( "cf_soldier_adopted_previous_character" in scope )
-			? scope["cf_soldier_adopted_previous_character"] : null
+			? scope["cf_soldier_adopted_previous_character"] : null,
+		// v2.3.3-exp1: an earned laser sight survives death the way the name,
+		// the weapon and the post already do. ReviveByDefib may replace the
+		// entity scope outright, so the flag cannot be left to survive on its
+		// own - it is restored explicitly with the rest of the identity.
+		has_laser = ( "cf_soldier_has_laser" in scope ) && scope["cf_soldier_has_laser"]
 	};
 
 	// Confirmed live 2026-07-22: this DOES control the native "Your
@@ -1615,6 +1620,11 @@ cf_soldier_spawner.RestoreDefibrillatedSoldier <- function( userid, attempt = 0,
 			( "spawn_post" in saved ) ? saved.spawn_post : saved.origin );
 		scope.rawset( "cf_soldier_display_name", displayName );
 		scope.rawset( "cf_soldier_weapon", weaponName );
+		// See RecordDeadSoldier: restored explicitly because a preserved scope is
+		// not guaranteed. UpdateSoldierLaserSight re-stamps the bit onto the
+		// replacement weapon on its next pass.
+		if ( ( "has_laser" in saved ) && saved.has_laser )
+			scope.rawset( "cf_soldier_has_laser", true );
 		// v1.5.15: re-flag an adopted soldier, whether or not ReviveByDefib
 		// kept the old scope. Without this the revived body looks like an
 		// ordinary spawned soldier to CleanupSoldier, which would kill an

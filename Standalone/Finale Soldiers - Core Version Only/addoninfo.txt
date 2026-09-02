@@ -2,7 +2,7 @@
 {
 	addonSteamAppID		"550"
 	addonTitle			"Finale Soldiers - Core"
-	addonVersion		"4.3.1"
+	addonVersion		"4.3.3"
 	addonAuthor			"DrStr4nge"
 	addonDescription	"Friendly AI soldier bots that guard a spot you mark - or come with you. REQUIRES exactly one Finale Soldiers Model Pack enabled alongside it.
 
@@ -17,5 +17,5 @@ NEW - Follow: aim at a soldier and press E to follow, press E again to hold posi
 - HUD menu with dedicated chat fallback (!cfmenu), optional numpad.
 
 No models included - enable ONE Model Pack, they are alternatives, not additions.
-Inspired by Cold Front. Equivalent to Standalone 2.3.1."
+Inspired by Cold Front. Equivalent to Standalone 2.3.3."
 }

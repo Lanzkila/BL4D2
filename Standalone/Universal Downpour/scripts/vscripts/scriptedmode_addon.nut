@@ -1,5 +1,14 @@
 Msg("whole lotta rain\n");
 
+if("KIRIN_UNIVERSAL_DOWNPOUR_INTERNAL" in getroottable())
+{
+    ::KIRIN_UNIVERSAL_DOWNPOUR_INTERNAL = "Universal Downpour"
+}
+else
+{
+    ::KIRIN_UNIVERSAL_DOWNPOUR_INTERNAL <- "Universal Downpour"
+}
+
 IncludeScript("rulescript_base", this)
 IncludeScript("response_testbed", null)
 
@@ -12,6 +21,7 @@ DirectorOptions <-
 
 Settings <-
 {
+	enabled = 1
 	low_particles = 0
 	remove_fire = 0
 	speak_lines = 1
@@ -73,14 +83,22 @@ SetSettings()
 StoreSettings()
 
 	worldspawn <- Entities.FindByClassname (null, "worldspawn");
-    worldspawn.__KeyValueFromString("skyname", "sky_l4d_c4m4_hdr")
-	if(Settings.change_witch == 1)
+	if(Settings.enabled == 1)
 	{
-    worldspawn.__KeyValueFromString("timeofday", "0")
+    worldspawn.__KeyValueFromString("skyname", "sky_l4d_c4m4_hdr")
+		if(Settings.change_witch == 1)
+		{
+        worldspawn.__KeyValueFromString("timeofday", "0")
+		}
 	}
 
 function OnGameplayStart()
 {
+    if(Settings.enabled != 1)
+    {
+        return
+    }
+
     RegFog()
     for (local sun; sun = Entities.FindByClassname(sun, "env_sun"); )
     {
@@ -123,6 +141,10 @@ EntFire("sound_mainrain", "ToggleSound", "", 0, null)
 
 function StormFog()
 {
+if(Settings.enabled != 1)
+{
+    return
+}
    Convars.SetValue( "fog_override", "1");
    Convars.SetValue( "fog_enable", "1");
    Convars.SetValue( "fog_enableskybox", "1");
@@ -139,6 +161,10 @@ function StormFog()
 
 function RegFog()
 {
+if(Settings.enabled != 1)
+{
+    return
+}
    Convars.SetValue( "fog_override", "1");
    Convars.SetValue( "fog_enable", "1");
    Convars.SetValue( "fog_enableskybox", "1");
@@ -155,6 +181,10 @@ function RegFog()
 
 function StartSpawningShit()
 {
+if(Settings.enabled != 1)
+{
+    return
+}
 printl("spawning storm stuff")
 local blendout = SpawnEntityFromTable("logic_relay", { targetname = "relay_mix_blendout_coop", spawnflags = 0 } )
 blendout.ValidateScriptScope()
@@ -266,7 +296,7 @@ timer2.ValidateScriptScope()
 EntityOutputs.AddOutput(timer2, "OnTimer", "relay_storm_blendout", "Trigger", "", 0.0, -1)
 EntityOutputs.AddOutput(timer2, "OnTimer", "timer_stormtime", "Disable", "", 0.01, -1)
 
-local query = SpawnEntityFromTable("logic_director_query", { distribution = 3, maxAngerRange = 10, minAngerRange = 1, noise = 0 } )
+local query = SpawnEntityFromTable("logic_director_query", { targetname = "ldq_storm_trigger", distribution = 3, maxAngerRange = 10, minAngerRange = 1, noise = 0 } )
 query.ValidateScriptScope()
 
 local ent = null;
@@ -321,6 +351,10 @@ rain4.SetOrigin(rain4.GetOrigin() + Vector(0, 0, 512))
 
 function OnGameEvent_player_transitioned( params )
 {
+if(Settings.enabled != 1)
+{
+    return
+}
 EntFire("sound_mainrain", "Stopsound", "", 0, null)
 EntFire("sound_mainrain", "ToggleSound", "", 0, null)	
 if(g_ModeScript.HasSpawnedRain != 1)
@@ -340,6 +374,10 @@ g_ModeScript.HasSpawnedRain <- 1
 
 function OnGameEvent_player_spawn( params )
 {
+if(Settings.enabled != 1)
+{
+    return
+}
 SetSettings()
 StoreSettings()
 local player = GetPlayerFromUserID(params.userid)
@@ -347,7 +385,7 @@ if(player.IsSurvivor() && Director.GetMapName() != "c4m3_sugarmill_b" && Directo
 {
 if(Settings.low_particles == 0)
 {
-local rain3 = SpawnEntityFromTable("info_particle_system", { effect_name = "Rain_01_fog", start_active = 1 } )
+local rain3 = SpawnEntityFromTable("info_particle_system", { targetname = "chch_player_rain", effect_name = "Rain_01_fog", start_active = 1 } )
 rain3.ValidateScriptScope()
 NetProps.SetPropEntity(rain3, "moveparent", player)
 rain3.SetOrigin(rain3.GetOrigin() + Vector(0, 0, 952))
@@ -358,6 +396,10 @@ rain3.SetOrigin(rain3.GetOrigin() + Vector(0, 0, 952))
 
 function SpawnRain()
 {
+if(Settings.enabled != 1)
+{
+    return
+}
 	local tblKeyvalues =
 	{
 		targetname  =   "ChCh_Rain",
@@ -377,6 +419,132 @@ function SpawnRain()
 	DoEntFire( "!self", "AddOutput", "solid 0", 0, null, trigger );
 	DoEntFire( "!self", "Alpha", "100", 0, null, trigger );
 }
+
+
+// -----------------------------------------------------------------------------
+// Kirin runtime toggle bridge.
+// SourceMod can call ::UniversalDownpour.GetEnabled() / SetEnabled(bool).
+// The state is persisted through the addon's existing settings.nut.
+// -----------------------------------------------------------------------------
+
+function UniversalDownpour_StopRuntime()
+{
+    EntFire("sound_mainrain", "StopSound", "", 0, null)
+    EntFire("sound_drip", "StopSound", "", 0, null)
+    EntFire("sound_thunder", "StopSound", "", 0, null)
+
+    local killNames =
+    [
+        "ChCh_Rain",
+        "chch_player_rain",
+        "relay_mix_blendout_coop",
+        "relay_mix_blendin_coop",
+        "relay_mix_blendout_voip",
+        "relay_mix_blendin_voip",
+        "rainLayer_voip",
+        "rainLayer_coop",
+        "wind_storm",
+        "color_correction_main",
+        "sound_drip",
+        "sound_thunder",
+        "sound_mainrain",
+        "relay_storm_start",
+        "relay_tonemap_flash",
+        "relay_storm_blendin",
+        "relay_storm_blendout",
+        "timer_storm_lightning_strike",
+        "timer_stormtime",
+        "ldq_storm_trigger",
+        "ldq_stormtime"
+    ]
+
+    foreach (name in killNames)
+    {
+        EntFire(name, "Kill", "", 0, null)
+    }
+
+    Convars.SetValue("fog_override", "0")
+    g_ModeScript.HasSpawnedRain <- 0
+}
+
+function UniversalDownpour_StartRuntime()
+{
+    if(Settings.enabled != 1)
+    {
+        return
+    }
+
+    worldspawn = Entities.FindByClassname(null, "worldspawn")
+    if(worldspawn)
+    {
+        worldspawn.__KeyValueFromString("skyname", "sky_l4d_c4m4_hdr")
+        if(Settings.change_witch == 1)
+        {
+            worldspawn.__KeyValueFromString("timeofday", "0")
+        }
+    }
+
+    RegFog()
+
+    if(
+        Director.GetMapName() != "c4m3_sugarmill_b" &&
+        Director.GetMapName() != "c4m4_milltown_b" &&
+        Director.GetMapName() != "c4m5_milltown_escape" &&
+        Director.GetMapName() != "c6m1_riverbank"
+    )
+    {
+        StartSpawningShit()
+        EntFire("sound_mainrain", "StopSound", "", 0, null)
+        EntFire("sound_mainrain", "ToggleSound", "", 0, null)
+    }
+}
+
+local KirinUniversalDownpourBridge =
+{
+    InternalName = "Universal Downpour",
+    Scope = this,
+
+    GetEnabled = function()
+    {
+        return this.Scope.Settings.enabled == 1
+    },
+
+    SetEnabled = function(value)
+    {
+        local scope = this.Scope
+        local wanted = value ? 1 : 0
+
+        if(scope.Settings.enabled == wanted)
+        {
+            scope.StoreSettings()
+            return true
+        }
+
+        scope.Settings.enabled = wanted
+        scope.StoreSettings()
+
+        if(scope.Settings.enabled == 1)
+        {
+            scope.UniversalDownpour_StartRuntime()
+        }
+        else
+        {
+            scope.UniversalDownpour_StopRuntime()
+        }
+
+        return true
+    }
+}
+
+if("UniversalDownpour" in getroottable())
+{
+    ::UniversalDownpour = KirinUniversalDownpourBridge
+}
+else
+{
+    ::UniversalDownpour <- KirinUniversalDownpourBridge
+}
+
 
 local newrules =
 [

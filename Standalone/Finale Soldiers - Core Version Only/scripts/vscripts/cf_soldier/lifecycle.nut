@@ -564,6 +564,15 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 		scope["cf_soldier_missing_weapon_ticks"] <- 0;
 		scope["cf_soldier_removing"] <- false;
 		scope["cf_soldier_next_assist_shot"] <- 0.0;
+
+		// v2.3.3-exp1: a laser sight the soldier already owned travels with it.
+		// Both restores that rebuild a soldier from a record - the cross-map
+		// carryover and the defibrillator replacement - hand the flag in here,
+		// because the body and its scope are new and UpdateSoldierLaserSight has
+		// nothing else to read. It re-stamps the bit onto the issued weapon on
+		// its next pass, exactly as it does after any other weapon churn.
+		if ( ( "laser" in spawnData ) && spawnData.laser )
+			scope["cf_soldier_has_laser"] <- true;
 	}
 
 	// Install the soldier-only response guard before GiveItem. Inventory
@@ -721,7 +730,7 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 // forcedHealth: null (default) leaves the fresh body's own full health alone.
 // The cross-map carryover path passes the health the soldier ended the last
 // map on, and only for a genuine transition - see RestoreCarriedFollowers.
-cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, owner = null, source = "manual", postOrigin = null, crouch = false, patientWalkIn = false, deferThink = false, forcedWeapon = null, suppressSpawnVoice = false, bypassSlotBudget = false, followOwner = null, forcedDisplayName = null, forcedHealth = null )
+cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, owner = null, source = "manual", postOrigin = null, crouch = false, patientWalkIn = false, deferThink = false, forcedWeapon = null, suppressSpawnVoice = false, bypassSlotBudget = false, followOwner = null, forcedDisplayName = null, forcedHealth = null, forcedLaser = false )
 {
 	if ( cf_soldier_spawner.spawn_busy )
 	{
@@ -786,7 +795,8 @@ cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, own
 		suppressSpawnVoice = suppressSpawnVoice,
 		followOwner = followOwner,
 		displayName = forcedDisplayName,
-		health = forcedHealth
+		health = forcedHealth,
+		laser = forcedLaser
 	};
 
 	cf_soldier_spawner.pending_spawns.append( spawnData );
@@ -2073,9 +2083,16 @@ cf_soldier_spawner.RefreshCarryoverRecord <- function()
 		// the receiving end (see SetupSoldier), not here.
 		local health = soldier.GetHealth();
 
+		// The laser sight travels for the same reason the name and the weapon do:
+		// a real survivor keeps their sights through a saferoom, and a soldier that
+		// earned one at an upgrade box should walk into the next chapter with it
+		// rather than silently arriving bare. Written as 1/0, read back by index -
+		// a record from an older build is simply short by one field.
+		local laser = ( ( "cf_soldier_has_laser" in scope ) && scope["cf_soldier_has_laser"] ) ? "1" : "0";
+
 		// Fields are ";" separated, NOT space: a display name is "Sgt. Miller"
 		// and splitting those on space would lose half of it.
-		parts.append( soldierType + ";" + weapon + ";" + displayName + ";" + health );
+		parts.append( soldierType + ";" + weapon + ";" + displayName + ";" + health + ";" + laser );
 	}
 
 	local text = "";
@@ -2203,7 +2220,10 @@ cf_soldier_spawner.LoadCarryover <- function()
 			soldier_type = cf_soldier_spawner.NormalizeType( strip( bits[0] ) ),
 			weapon = ( bits.len() > 1 && strip( bits[1] ) != "-" ) ? strip( bits[1] ) : null,
 			display_name = ( bits.len() > 2 && strip( bits[2] ) != "-" ) ? strip( bits[2] ) : null,
-			health = health
+			health = health,
+			// Newest field of all, so a record written by any earlier build is short
+			// by one and reads back as "no laser" - the behavior those builds had.
+			laser = ( bits.len() > 4 && strip( bits[4] ) == "1" )
 		} );
 	}
 
@@ -2378,7 +2398,8 @@ cf_soldier_spawner.AdoptCarriedFollower <- function( record, owner )
 		followOwner = holdingOnly ? null : owner,
 		forceMortal = holdingOnly ? true : null,
 		displayName = wanted,
-		health = ( "health" in record ) ? record.health : null
+		health = ( "health" in record ) ? record.health : null,
+		laser = ( "laser" in record ) ? record.laser : false
 	};
 
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: adopting the "
@@ -2977,7 +2998,8 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20, chain
 		false, false,
 		owner,
 		( "display_name" in record ) ? record.display_name : null,
-		( "health" in record ) ? record.health : null );
+		( "health" in record ) ? record.health : null,
+		( "laser" in record ) ? record.laser : false );
 
 	// Refused, not failed. The roster-not-built refusal is expected on the
 	// first pass after a transition and clears itself within a second or two,

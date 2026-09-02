@@ -901,10 +901,43 @@ cf_soldier_spawner.AdoptScavengedSoldierWeapon <- function( player, scope, confi
 		return null;
 
 	local previous = ( "cf_soldier_weapon" in scope ) ? scope["cf_soldier_weapon"] : null;
+	local previousEntity = ( "cf_soldier_weapon_entity" in scope ) ? scope["cf_soldier_weapon_entity"] : null;
 	local classname = found.GetClassname();
 
 	scope["cf_soldier_weapon"] <- classname;
 	scope.rawset( "cf_soldier_weapon_entity", found );
+
+	// A weapon taken off the floor brings its own upgrades and nothing else.
+	//
+	// cf_soldier_has_laser is a permanent scope flag and UpdateSoldierLaserSight
+	// re-asserts it onto whichever weapon the soldier is holding at the time.
+	// That is right for the entity churn this addon causes itself - a refill, a
+	// defib restore and a disarm recovery all destroy and recreate the same
+	// issued weapon - but a scavenged replacement is a different weapon that was
+	// never upgraded. Live-reported 2026-09-02: a follower emptied a laser-sighted
+	// primary, armed itself from the floor, and the replacement arrived wearing a
+	// laser sight it never picked up.
+	//
+	// Read the adopted weapon's own bit instead, and clear the scan throttle so a
+	// soldier still standing at an upgrade box can earn one again honestly on the
+	// next pass. Re-adopting the SAME entity - a soldier taking its own dropped
+	// weapon back after a pin - is not a swap and keeps what that weapon carries.
+	if ( found != previousEntity )
+	{
+		local earned = false;
+		try
+		{
+			earned = ( NetProps.GetPropInt( found, "m_upgradeBitVec" )
+				& cf_soldier_spawner.UPGRADE_LASER_SIGHT ) != 0;
+		}
+		catch ( error )
+		{
+			// A modded weapon entity may not carry the upgrade field at all.
+			// Treat that as no laser rather than keeping one it cannot show.
+		}
+		scope["cf_soldier_has_laser"] <- earned;
+		scope["cf_soldier_next_laser_check"] <- 0.0;
+	}
 
 	if ( previous != classname )
 		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] entIndex=" + player.GetEntityIndex()

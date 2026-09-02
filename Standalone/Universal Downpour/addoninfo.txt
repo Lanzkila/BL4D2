@@ -3,7 +3,7 @@
 
 	addonSteamAppID		550
     	addontitle			"Universal Downpour (mutation and script)"
-    	addonversion	    	1
+    	addonversion	    	"3"
     	addontagline		"Hard Rain storm on any campaign map chapter"
 	addonauthor 		"ChimiChamo"
 	addonauthorSteamID 	"chimichamo"
