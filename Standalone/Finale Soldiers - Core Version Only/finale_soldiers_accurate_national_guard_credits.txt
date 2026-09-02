@@ -1,0 +1,15 @@
+Finale Soldiers - Accurate National Guard - Credits
+====================================================
+
+Soldier models (rifleman, marksman, machinegunner) - mesh, textures, and
+materials - created by Sgt.willy92, provided for use with the
+"Finale Soldiers - Core" addon for Left 4 Dead 2
+(companion to the Cold Front campaign,
+https://steamcommunity.com/workshop/filedetails/?id=3135470026).
+
+Unlike the Default US Military / Canadian Military packs (which reuse
+Cold Front's original soldier mesh with different textures), this pack
+is a genuinely different, independently modeled soldier.
+
+Finale Soldiers (the Core addon) is fan-made, unofficial, and not
+affiliated with or endorsed by the Cold Front team.
