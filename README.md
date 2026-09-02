@@ -18,10 +18,10 @@
 | :-- | :-- |
 | 🟢 Backup Engine | **Active** |
 | 🪞 Repository Role | **ADL4D2 Backup / Mirror** |
-| 🕒 Last Update | `02 Sep 2026 • 15:13 MYT` |
+| 🕒 Last Update | `03 Sep 2026 • 01:54 MYT` |
 | 📦 Tracked Files | **1858** |
 | 💾 Tracked Size | **797MiB** |
-| 🔖 Latest Commit | [`a59985a`](https://github.com/Lanzkila/BL4D2/commit/a59985a75ddc27e88e0938a4131e78235daaa060) — Delete Universal Downpour.zip |
+| 🔖 Latest Commit | [`7817733`](https://github.com/Lanzkila/BL4D2/commit/78177330068d763a31b1136738010fbc2cf47965) — BL4D2 Patch |
 | 👤 Commit Author | **Lanz Magick** |
 
 ## 🧩 Component Inventory
@@ -44,42 +44,42 @@
 
 ## 📦 Latest Package
 
-> 📦 **[Standalone/Crazy Special/Jockey/cjockeycustom.vpk](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Crazy%20Special/Jockey/cjockeycustom.vpk)** • 19MiB  
+> 📦 **[Standalone/Crazy Special/Jockey/cjockeycustom.vpk](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Crazy%20Special/Jockey/cjockeycustom.vpk)** • 19MiB  
 > 🕒 Updated: **02 Sep 2026 • 15:09 MYT**
 
 ## 🕒 Recent Updates
 
 | Type | File | Size | Updated |
 | :--: | :-- | --: | :-- |
-| 📝 | [`Standalone/Finale Soldiers - Core Version Only/finale_soldiers_accurate_national_guard_credits.txt`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/finale_soldiers_accurate_national_guard_credits.txt) | 712B | _2 mins ago_ |
-| 🖼️ | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardbody.vmt`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardbody.vmt) | 144B | _2 mins ago_ |
-| 🖼️ | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardbody.vtf`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardbody.vtf) | 1.4MiB | _2 mins ago_ |
-| 🖼️ | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardbody_normal.vtf`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardbody_normal.vtf) | 1.4MiB | _2 mins ago_ |
-| 🖼️ | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vmt`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vmt) | 87B | _2 mins ago_ |
-| 🖼️ | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vtf`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vtf) | 22KiB | _2 mins ago_ |
-| 🖼️ | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardeyeball_r.vmt`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardeyeball_r.vmt) | 87B | _2 mins ago_ |
+| 📝 | [`Standalone/Finale Soldiers - Core Version Only/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/addoninfo.txt) | 1.1KiB | _just now_ |
+| 🔩 | [`Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/defib.nut`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/defib.nut) | 81KiB | _just now_ |
+| 🔩 | [`Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/lifecycle.nut) | 140KiB | _just now_ |
+| 🔩 | [`Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/weapons.nut`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/weapons.nut) | 87KiB | _just now_ |
+| 🔩 | [`Standalone/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier_spawner.nut`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier_spawner.nut) | 128KiB | _just now_ |
+| 📝 | [`Standalone/Universal Downpour/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Universal%20Downpour/addoninfo.txt) | 1.4KiB | _just now_ |
+| 🔩 | [`Standalone/Universal Downpour/scripts/vscripts/scriptedmode_addon.nut`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Universal%20Downpour/scripts/vscripts/scriptedmode_addon.nut) | 28KiB | _just now_ |
 
 ## ⬆️ Recent Uploads
 
 | Type | File | Size | Added |
 | :--: | :-- | --: | :-- |
-| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/finale_soldiers_accurate_national_guard_credits.txt`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/finale_soldiers_accurate_national_guard_credits.txt) | 712B | _2 mins ago_ |
-| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardbody.vmt`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardbody.vmt) | 144B | _2 mins ago_ |
-| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardbody.vtf`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardbody.vtf) | 1.4MiB | _2 mins ago_ |
-| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardbody_normal.vtf`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardbody_normal.vtf) | 1.4MiB | _2 mins ago_ |
-| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vmt`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vmt) | 87B | _2 mins ago_ |
-| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vtf`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vtf) | 22KiB | _2 mins ago_ |
-| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardeyeball_r.vmt`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardeyeball_r.vmt) | 87B | _2 mins ago_ |
+| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/finale_soldiers_accurate_national_guard_credits.txt`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/finale_soldiers_accurate_national_guard_credits.txt) | 712B | _10 hours ago_ |
+| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardbody.vmt`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardbody.vmt) | 144B | _10 hours ago_ |
+| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardbody.vtf`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardbody.vtf) | 1.4MiB | _10 hours ago_ |
+| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardbody_normal.vtf`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardbody_normal.vtf) | 1.4MiB | _10 hours ago_ |
+| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vmt`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vmt) | 87B | _10 hours ago_ |
+| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vtf`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardeyeball_l.vtf) | 22KiB | _10 hours ago_ |
+| 🚀 | [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/anfrien_shephardeyeball_r.vmt`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/anfrien_shephardeyeball_r.vmt) | 87B | _10 hours ago_ |
 
 ## ⚖️ Largest Tracked Files
 
 | File | Size |
 | :-- | --: |
-| 🖼️ [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf) | **22MiB** |
-| 🖼️ [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf) | **22MiB** |
-| 🖼️ [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/iba_vest_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/iba_vest_nml.vtf) | **22MiB** |
-| 📦 [`Standalone/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
-| 📦 [`Standalone/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/a59985a75ddc27e88e0938a4131e78235daaa060/Standalone/Crazy%20Special/Jockey/cjockeycustom.vpk) | **19MiB** |
+| 🖼️ [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf) | **22MiB** |
+| 🖼️ [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf) | **22MiB** |
+| 🖼️ [`Standalone/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/iba_vest_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/iba_vest_nml.vtf) | **22MiB** |
+| 📦 [`Standalone/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
+| 📦 [`Standalone/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/78177330068d763a31b1136738010fbc2cf47965/Standalone/Crazy%20Special/Jockey/cjockeycustom.vpk) | **19MiB** |
 
 ---
 
