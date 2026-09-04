@@ -1,0 +1,2 @@
+IncludeScript("spmainfile");
+IncludeScript("spgameevents");

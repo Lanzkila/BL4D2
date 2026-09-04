@@ -1,0 +1,11 @@
+"AddonInfo"
+{
+     addonSteamAppID          550
+     addontitle               "CnC Superweapons"
+     addonversion	          1
+     addonContent_Campaign    0
+	 addonContent_Script      1
+	 addonauthor              "Everice"
+     addonauthorSteamID       "everember"
+     addonDescription         "Superweapons from CnC series"
+}
