@@ -179,15 +179,291 @@ cf_soldier_spawner.RestoreAccidentallyTeleportedSurvivors <- function( spawnData
 // no per-map data or manual flag needed either way.
 cf_soldier_spawner.NeedsCrouchAt <- function( origin )
 {
+	return cf_soldier_spawner.MeasureStandingClearance( origin )
+		< cf_soldier_spawner.standing_clearance_required;
+}
+
+// How much headroom there actually is above a floor point, in units, capped at
+// clearance_probe_height.
+//
+// Split out of NeedsCrouchAt in v2.3.4-exp3 for two reasons, both from the live
+// log of exp2. The crouch itself was confirmed working - `entIndex=5 has no
+// standing clearance at (..., 491.05) - crouching`, and the matching stand-up
+// on the way out - while the same build left soldiers standing with their heads
+// in the ceiling on top of a bank of filing cabinets in a different room.
+//
+// 1. The old test traced only as far as the threshold, so a failure told us
+//    nothing about how much room there really was. It now measures, and
+//    UpdateLowCeilingCrouch logs the number, so the next report carries the
+//    actual gap instead of another guess.
+// 2. The threshold it is compared against was too low - see
+//    standing_clearance_required.
+//
+// The trace starts floor_offset-ish above the point for the same reason the old
+// one did: a placement resting a unit or two inside the floor should not read
+// as a ceiling. That offset is included in the returned figure, so the result is
+// clearance measured from the soldier's feet.
+cf_soldier_spawner.MeasureStandingClearance <- function( origin )
+{
+	local probe = cf_soldier_spawner.clearance_probe_height;
+	local start = origin + Vector( 0, 0, 4 );
 	local clearanceTrace =
 	{
-		start = origin + Vector( 0, 0, 4 ),
-		end = origin + Vector( 0, 0, cf_soldier_spawner.standing_clearance_required ),
+		start = start,
+		end = start + Vector( 0, 0, probe ),
 		mask = 16387
 	};
 	TraceLine( clearanceTrace );
 
-	return ( "fraction" in clearanceTrace ) && clearanceTrace.fraction < 1.0;
+	if ( !( "fraction" in clearanceTrace ) )
+		return 4.0 + probe;
+
+	return 4.0 + ( clearanceTrace.fraction * probe );
+}
+
+// Low-ceiling posture, live-reported 2026-09-02: soldiers in a room with a
+// ceiling low enough to walk under but too low to stand up in "teleport their
+// head into the ceiling and stop functioning ... it looks like a barnacle got
+// them."
+//
+// That description is a standing hull placed where a standing hull does not
+// fit. Every soldier placement in this addon - the spawn itself, the walk-back
+// teleport home, the stall recovery, the follower stuck recovery - sets an
+// origin at FLOOR level and leaves the posture alone, so under a normal
+// ceiling the hull has room and under a low one it ends up intersecting the
+// ceiling brush. The engine's own stuck resolution then pushes the entity UP
+// out of the solid it is embedded in, which is exactly the "hoisted into the
+// ceiling, dangling, dead to all input" the report describes.
+//
+// The fix is the posture the game itself uses for the same problem, and the
+// one the vehicle-arrival path (SetupSoldier's cf_soldier_forced_duck) has
+// used since v1.2: duck. A duck hull fits under the clearance NeedsCrouchAt
+// rejects, so the soldier stands in the low room the way a player does rather
+// than being placed into the ceiling above it.
+//
+// Held state, not a one-shot: the soldier can WALK into a low-ceiling area
+// long after it spawned, and must stand back up on the way out. The scope flag
+// records that this module - not the vehicle-arrival path - owns the IN_DUCK
+// bit right now, so the release only ever clears a duck this function forced.
+// Removes the hover a spawn is placed with.
+//
+// Every placement in this addon adds floor_offset (4 units) so a body is never
+// created a fraction inside the floor, and every one of them then relies on
+// gravity to close that gap. That is the "he is actually floating in air then
+// fixes on the floor" half of the exp4 report: the drop is real, it is just
+// normally over within a tick or two. Where a standing hull does not fit, the
+// settle never happens and the hover is what is left on screen.
+//
+// A survivor or a Special Infected is not dropped in - it is placed on the
+// ground. This closes the gap at the moment of placement instead: a short trace
+// straight down from the spawn point, and the body goes one unit above whatever
+// it finds. The search is deliberately tiny - it is correcting a known 4-unit
+// offset, not looking for a floor - so it cannot find a lower surface the way
+// the v1.8.3 SnapOriginToGround did (see GetForwardSpawnOrigin's comment). If
+// there is nothing within that range, or the point is buried, the original is
+// returned untouched.
+cf_soldier_spawner.SnapSpawnToFloor <- function( origin )
+{
+	local snapTrace =
+	{
+		start = origin,
+		end = origin - Vector( 0, 0, cf_soldier_spawner.spawn_snap_search ),
+		mask = 16387
+	};
+	TraceLine( snapTrace );
+
+	if ( ( "startsolid" in snapTrace ) && snapTrace.startsolid )
+		return origin;
+
+	if ( !cf_soldier_spawner.TraceStoppedOnSomething( snapTrace ) || !( "pos" in snapTrace ) )
+		return origin;
+
+	return snapTrace.pos + Vector( 0, 0, 1 );
+}
+
+// Put the soldier in the ducked state outright, rather than asking it to duck.
+//
+// m_afButtonForced | IN_DUCK is a REQUEST. The engine reads it during movement
+// simulation and runs a duck transition, and that transition is what has caused
+// every float in this release series: with nothing underfoot it offsets the
+// origin upward instead of shrinking the hull downward, and a soldier whose
+// standing hull is already intersecting a ceiling never gets a grounded tick in
+// which to run the transition safely at all. Live-reported after exp4: "every
+// time we spawn the soldier he is actually floating in air then fixes on the
+// floor when there is enough headroom - when there isn't, the fix on the floor
+// doesn't apply so it stays floating."
+//
+// The engine's own duck state is a set of fields, and writing them directly sets
+// the END state with no transition to run: the hull is ducked from the first
+// frame the body exists, exactly the way a survivor or a Special Infected is
+// spawned already standing rather than dropped in and settled. The button is
+// still set alongside it, because the button is what KEEPS the posture across
+// the engine's own movement updates; this just means the posture does not have
+// to be acquired in mid-air first.
+//
+// Every write is individually guarded. These netprop paths are the least
+// empirically verified assumption in this file (the same caveat IN_DUCK itself
+// carries), and a wrong path name raises rather than returning null - which,
+// inside SetupSoldier, would abort a spawn. A miss here costs the direct state
+// and leaves the button behaving exactly as it did in exp4.
+cf_soldier_spawner.ApplySoldierDuckState <- function( soldier, ducked )
+{
+	local applied = 0;
+
+	try
+	{
+		NetProps.SetPropInt( soldier, "m_Local.m_bDucked", ducked ? 1 : 0 );
+		applied++;
+	}
+	catch ( error ) {}
+
+	try
+	{
+		NetProps.SetPropInt( soldier, "m_Local.m_bDucking", 0 );
+		applied++;
+	}
+	catch ( error ) {}
+
+	// A duck transition in flight would otherwise finish on the next movement
+	// update and undo the state just written.
+	try
+	{
+		NetProps.SetPropFloat( soldier, "m_Local.m_flDucktime", 0.0 );
+		applied++;
+	}
+	catch ( error ) {}
+
+	// FL_DUCKING, and this is the one that was missing for nine builds.
+	//
+	// m_Local.m_bDucked and its neighbours are the duck's own bookkeeping. The
+	// flag on m_fFlags is the DECLARATION - it is what the engine's own
+	// FinishDuck sets, and it is what everything downstream reads to answer "is
+	// this player crouched": the animation state, the movement speed code, and
+	// native bot locomotion. VSLib's IsDucking() checks exactly this flag and
+	// nothing else, which is what identified the omission.
+	//
+	// Without it the hull is ducked but nothing downstream knows: the speed
+	// logic never matches the posture, so a soldier spawned crouching walks
+	// slowly when it is told to follow, and keeps walking as though crouched
+	// after it stands up. Merged onto the exp6 base as the single fix exp10
+	// contributed that exp6 lacked.
+	try
+	{
+		local flags = NetProps.GetPropInt( soldier, "m_fFlags" );
+		NetProps.SetPropInt( soldier, "m_fFlags", ducked
+			? ( flags | cf_soldier_spawner.FL_DUCKING )
+			: ( flags & ~cf_soldier_spawner.FL_DUCKING ) );
+		applied++;
+	}
+	catch ( error ) {}
+
+	return applied;
+}
+
+cf_soldier_spawner.UpdateLowCeilingCrouch <- function( soldier, scope, origin )
+{
+	local clearance = cf_soldier_spawner.MeasureStandingClearance( origin );
+	local ducked = ( "cf_soldier_lowceiling_duck" in scope ) && scope.cf_soldier_lowceiling_duck;
+	// Asymmetric on purpose: a standing soldier ducks below the requirement, and
+	// a ducked one only stands up once it has clear room above that, so a
+	// soldier on the boundary cannot oscillate. See standing_clearance_release.
+	local needsCrouch = ducked
+		? ( clearance < cf_soldier_spawner.standing_clearance_release )
+		: ( clearance < cf_soldier_spawner.standing_clearance_required );
+
+	if ( needsCrouch == ducked )
+		return needsCrouch;
+
+	// A duck in mid-air moves the body; a duck on the ground shrinks it. Source
+	// keeps the feet planted when there is ground under them and shrinks the
+	// hull from the top, but with nothing underfoot it offsets the ORIGIN by the
+	// hull difference instead - the soldier rises. That is what exp1 shipped,
+	// because it ducked before the soldier had settled, and it is the floating
+	// the author reported.
+	//
+	// exp3 answered it by refusing to touch the button until FL_ONGROUND. That
+	// is worse, and the exp3 live test shows why: a soldier placed where a
+	// STANDING hull does not fit is pushed out of the ceiling by the engine on
+	// the spot, so it is never on the ground, so the duck that would have made
+	// it fit is never applied. It hangs there permanently. exp1 ducked too
+	// early; exp3 ducked too late.
+	//
+	// The duck is applied whenever it is decided, airborne or not, and the lift
+	// it may cause is CORRECTED instead of avoided: the point this decision was
+	// made for is recorded as an anchor, and the guard think re-asserts it every
+	// tick until the soldier is standing on the ground again or the window
+	// expires (see the low-ceiling anchor block in CFSoldierGuardThink). The
+	// soldier ducks, is snapped back to the floor point it was meant to occupy,
+	// and settles there in a hull that fits.
+
+	// The vehicle-arrival crouch owns the bit for its first tick and releases
+	// it itself (CFSoldierGuardThink). Never clear a duck this module did not
+	// set, and never fight that one while it is still in force.
+	if ( !needsCrouch && ( "cf_soldier_forced_duck" in scope ) && scope.cf_soldier_forced_duck )
+		return needsCrouch;
+
+	local forced = NetProps.GetPropInt( soldier, "m_afButtonForced" );
+	NetProps.SetPropInt( soldier, "m_afButtonForced", needsCrouch
+		? ( forced | cf_soldier_spawner.IN_DUCK )
+		: ( forced & ~cf_soldier_spawner.IN_DUCK ) );
+
+	// The button asks; this sets. See ApplySoldierDuckState - without it the
+	// posture has to be acquired through a transition, and a transition run in
+	// mid-air moves the body instead of resizing it.
+	local duckStateWrites = cf_soldier_spawner.ApplySoldierDuckState( soldier, needsCrouch );
+
+	scope["cf_soldier_lowceiling_duck"] <- needsCrouch;
+	// Where the soldier is supposed to be standing while this posture change
+	// settles. Only a duck needs it - an unduck lowers the body if anything,
+	// and a soldier standing up has room by definition.
+	if ( needsCrouch )
+		scope["cf_soldier_lowceiling_anchor"] <- origin;
+	else if ( "cf_soldier_lowceiling_anchor" in scope )
+		delete scope["cf_soldier_lowceiling_anchor"];
+	// The freeze-solid movetype gate reads this: a soldier told to duck has to
+	// stay on MOVETYPE_WALK long enough for the duck to actually be simulated,
+	// or it would be frozen mid-stand under the ceiling it was ducking to fit.
+	scope["cf_soldier_lowceiling_since"] <- needsCrouch ? Time() : 0.0;
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] entIndex=" + soldier.GetEntityIndex()
+		+ ( needsCrouch ? " has no standing clearance at " : " has standing clearance again at " )
+		+ origin + " - headroom=" + clearance + " of " + cf_soldier_spawner.standing_clearance_required
+		+ " needed (probe " + cf_soldier_spawner.clearance_probe_height + "), duckStateWrites="
+		+ duckStateWrites + ", ducking="
+		+ ( ( NetProps.GetPropInt( soldier, "m_fFlags" ) & cf_soldier_spawner.FL_DUCKING ) != 0 )
+		+ " - " + ( needsCrouch ? "crouching." : "standing up." ) );
+
+	return needsCrouch;
+}
+
+// Every soldier teleport goes through here so none of them can drop a standing
+// hull into a ceiling - see UpdateLowCeilingCrouch. The posture is decided for
+// the DESTINATION, and applied by the first grounded pass after the soldier has
+// settled there; it is deliberately NOT forced on the tick of the move, because
+// a duck applied in mid-air lifts the body rather than shrinking it.
+//
+// Velocity is zeroed for the same reason each of the call sites already did it
+// individually: a teleport that keeps its old momentum immediately walks the
+// soldier back off the point it was just recovered to. Re-issuing the bot
+// command is left to the caller, which knows what the soldier should do next.
+cf_soldier_spawner.TeleportSoldierTo <- function( soldier, scope, origin )
+{
+	// Posture for the DESTINATION, set before the body is moved there, so the
+	// hull that arrives is the hull that fits. exp1 did this with the forced
+	// button and floated the soldier, because the button starts a transition;
+	// ApplySoldierDuckState writes the end state instead, which is safe to do
+	// with the soldier still in the air (see UpdateLowCeilingCrouch).
+	if ( cf_soldier_spawner.MeasureStandingClearance( origin )
+		< cf_soldier_spawner.standing_clearance_required )
+		cf_soldier_spawner.ApplySoldierDuckState( soldier, true );
+
+	soldier.SetOrigin( origin );
+	NetProps.SetPropVector( soldier, "m_vecAbsVelocity", Vector() );
+	soldier.SetVelocity( Vector( 0, 0, 0 ) );
+
+	// Bookkeeping for the destination: sets the button, records the anchor the
+	// guard think holds until the soldier has settled, and logs the headroom.
+	cf_soldier_spawner.UpdateLowCeilingCrouch( soldier, scope, origin );
 }
 
 // v1.2.2+defibdebug: user observed a defibbed soldier is sometimes

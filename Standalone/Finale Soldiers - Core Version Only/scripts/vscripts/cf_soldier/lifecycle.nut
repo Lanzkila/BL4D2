@@ -519,6 +519,27 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 	// from AdoptNewReinforcements, which is what makes it unconditional there.
 	if ( cf_soldier_spawner.no_revive_mode )
 		cf_soldier_spawner.ApplyInstantDeathOnIncap( player );
+	// Close the placement hover before anything else reads the origin, so the
+	// soldier is put ON the floor rather than dropped the last few units onto
+	// it. spawnData.origin itself is updated, because later re-asserts (the
+	// post-setup guard below, the events.nut relocation guard) all compare
+	// against it and would otherwise lift the body back up.
+	if ( spawnData.origin != null )
+		spawnData.origin = cf_soldier_spawner.SnapSpawnToFloor( spawnData.origin );
+
+	// Spawn posture, decided and applied BEFORE the body is placed - the whole
+	// point of doing it here rather than leaving it to the guard think. A
+	// soldier whose standing hull does not fit where it is being put never gets
+	// a clean tick in which to duck afterwards: the engine pushes it out of the
+	// ceiling first, it never touches the ground, and it hangs there. Written as
+	// state rather than requested as a button so no transition runs in mid-air
+	// (see ApplySoldierDuckState); the guard think sets the button and the
+	// anchor a moment later and keeps the posture from then on.
+	if ( spawnData.origin != null
+		&& cf_soldier_spawner.MeasureStandingClearance( spawnData.origin )
+			< cf_soldier_spawner.standing_clearance_required )
+		cf_soldier_spawner.ApplySoldierDuckState( player, true );
+
 	if ( spawnData.origin != null )
 		player.SetOrigin( spawnData.origin );
 	if ( spawnData.angles != null )
@@ -620,6 +641,22 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 		NetProps.SetPropInt( player, "m_afButtonForced",
 			NetProps.GetPropInt( player, "m_afButtonForced" ) | cf_soldier_spawner.IN_DUCK );
 		player.GetScriptScope().cf_soldier_forced_duck <- true;
+	}
+
+	// Low-ceiling spawn. The vehicle crouch above is a per-map arrival case;
+	// this is the general one - a soldier placed anywhere a standing hull does
+	// not fit (a crawlspace, a vent, a low store room) would otherwise be
+	// created with its head inside the ceiling. The guard think re-decides this
+	// every so often as the soldier moves (UpdateLowCeilingCrouch).
+	//
+	// A soldier is airborne at this instant - it is placed floor_offset above
+	// the floor and gravity settles it - so this call records the decision and
+	// the first grounded guard pass applies it. Forcing the duck here directly
+	// is what left exp2's soldiers floating: a mid-air duck offsets the origin
+	// upward instead of shrinking the hull.
+	else if ( player.ValidateScriptScope() )
+	{
+		cf_soldier_spawner.UpdateLowCeilingCrouch( player, player.GetScriptScope(), player.GetOrigin() );
 	}
 
 	if ( cf_soldier_spawner.spawned.find( player ) == null )

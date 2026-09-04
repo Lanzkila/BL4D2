@@ -103,6 +103,93 @@ cf_soldier_spawner.UpdateReturnTeleportReadiness <- function( soldier, scope, no
 		>= cf_soldier_spawner.return_teleport_settle_time;
 }
 
+// Motionless in mid-air, off-post: a soldier wedged inside world geometry.
+//
+// Live report, 2026-09-02 (follow-up on the low-ceiling report v2.3.4-exp1 was
+// written for): the ceiling is NOT crouch height. It is "low enough to bump
+// your head if you jump" - well above a standing hull, so NeedsCrouchAt reads
+// it as clear and the crouch posture never applies. What actually happens is a
+// stationary soldier being driven UPWARD (a Tank punch, a Charger, an
+// explosion, a survivor standing on it - anything that would normally just
+// throw it into the air) into a ceiling close enough overhead that the hull
+// ends up embedded in the ceiling brush instead of arcing and landing.
+//
+// The lift is ordinary. What makes it permanent is this addon's own recovery
+// gate. BOTH hard teleports home - the displaced one and the walk-back stall
+// one - require canTeleportHome, and UpdateReturnTeleportReadiness only ever
+// returns true for a soldier that is FL_ONGROUND. A soldier stuck inside the
+// ceiling never touches ground again, so it is never eligible for the recovery
+// built for exactly this, and it hangs there until the map ends: "they teleport
+// their head into the ceiling and stop functioning ... it looks like a barnacle
+// got them."
+//
+// Deliberately mechanism-agnostic, the same way UpdateFollowerStuckRecovery is:
+// it does not try to identify what lifted the soldier or to detect ceilings.
+// The signature of being stuck in solid is enough and is not something a
+// healthy soldier ever produces - off its post, not on the ground, not pinned,
+// not incapacitated, not ledge-hanging, and not actually moving in ANY axis for
+// suspended_recovery_time. A thrown soldier has real velocity, a falling one
+// has real velocity, and one at the apex of a launch has it again within a
+// tick; only a wedged one sits still in mid-air for seconds.
+//
+// The recovery is the teleport the soldier was already owed, bypassing only the
+// grounded gate that can never be satisfied from inside a brush.
+cf_soldier_spawner.UpdateSuspendedRecovery <- function( soldier, scope, now, isPinned, onGround, atPost )
+{
+	if ( !( "cf_soldier_suspended_since" in scope ) )
+		scope.cf_soldier_suspended_since <- 0.0;
+
+	local suspect = !onGround && !atPost && !isPinned
+		&& !soldier.IsIncapacitated()
+		&& !soldier.IsHangingFromLedge()
+		&& ( "cf_soldier_hold_origin" in scope );
+
+	if ( suspect )
+	{
+		local velocity = NetProps.GetPropVector( soldier, "m_vecAbsVelocity" );
+		if ( velocity.Length() > cf_soldier_spawner.suspended_recovery_speed )
+			suspect = false;
+	}
+
+	if ( !suspect )
+	{
+		scope.cf_soldier_suspended_since = 0.0;
+		return false;
+	}
+
+	if ( scope.cf_soldier_suspended_since <= 0.0 )
+	{
+		scope.cf_soldier_suspended_since = now;
+		return false;
+	}
+
+	if ( ( now - scope.cf_soldier_suspended_since ) < cf_soldier_spawner.suspended_recovery_time )
+		return false;
+
+	// A follower's saved post can be a map behind it, so it goes to its leader
+	// the same way UpdateFollowerStuckRecovery sends it. Everything else -
+	// post-holder, ordered soldier, helper without a live owner - goes home.
+	local destination = scope.cf_soldier_hold_origin;
+	if ( ( "cf_soldier_following" in scope ) && scope.cf_soldier_following )
+	{
+		local ownerId = ( "cf_soldier_follow_owner" in scope ) ? scope.cf_soldier_follow_owner : -1;
+		local owner = GetPlayerFromUserID( ownerId );
+		if ( owner != null && owner.IsValid() && !owner.IsDead() )
+			destination = cf_soldier_spawner.GetCarryoverSpawnOrigin( owner );
+	}
+
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] UpdateSuspendedRecovery: entIndex=" + soldier.GetEntityIndex()
+		+ " has been motionless off the ground and off its post for " + cf_soldier_spawner.suspended_recovery_time
+		+ "s at " + soldier.GetOrigin() + " - stuck in geometry, recovering to " + destination + "." );
+
+	cf_soldier_spawner.TeleportSoldierTo( soldier, scope, destination );
+	CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
+
+	scope.cf_soldier_suspended_since = 0.0;
+	scope.cf_soldier_return_teleport_ready_since <- 0.0;
+	return true;
+}
+
 // A follower that has stopped getting anywhere is brought to its leader.
 //
 // Live-reported 2026-08-10: arriving at a safehouse, one soldier of a squad
@@ -221,9 +308,7 @@ cf_soldier_spawner.UpdateFollowerStuckRecovery <- function( soldier, scope, now,
 		+ " made no progress toward its leader for " + cf_soldier_spawner.follow_stuck_time
 		+ "s at " + sqrt( distSqr ).tointeger() + " units - bringing it in to " + destination + "." );
 
-	soldier.SetOrigin( destination );
-	NetProps.SetPropVector( soldier, "m_vecAbsVelocity", Vector() );
-	soldier.SetVelocity( Vector( 0, 0, 0 ) );
+	cf_soldier_spawner.TeleportSoldierTo( soldier, scope, destination );
 	// Native survivor AI has to re-read the world from the new position, the
 	// same handover ToggleSoldierFollow performs when a follow starts.
 	CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = soldier } );
@@ -289,6 +374,14 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 
 	CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = player } );
 	cf_soldier_spawner.MaintainSoldierVoiceState( player );
+
+	// Opens the [SETTLEDEBUG] window in CFSoldierGuardThink - see there.
+	if ( player.ValidateScriptScope() )
+	{
+		local settleScope = player.GetScriptScope();
+		settleScope["cf_soldier_settle_until"] <- Time() + cf_soldier_spawner.settle_debug_window;
+		settleScope["cf_soldier_settle_last"] <- 0.0;
+	}
 
 	// v1.8.2 added a ground-re-snap trace here (SnapOriginToGround) as a
 	// safety net against a float baked into the spawn origin. Live-tested
@@ -441,6 +534,82 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 			NetProps.SetPropInt( self, "m_afButtonForced",
 				NetProps.GetPropInt( self, "m_afButtonForced" ) & ~cf_soldier_spawner.IN_DUCK );
 			this.cf_soldier_forced_duck = false;
+		}
+
+		// Low-ceiling posture. Unlike the vehicle-arrival duck above - a
+		// one-off release at the spawn instant - this is held state that has
+		// to be re-decided as the soldier moves: it can walk into a crawlspace
+		// long after it spawned and must stand back up on the way out. See
+		// UpdateLowCeilingCrouch for what the report this fixes looked like.
+		// Placed above the ledge-hang and pin branches so it keeps running on
+		// the ticks those return early from, and throttled because it costs a
+		// trace and a ceiling does not move.
+		if ( !( "cf_soldier_lowceiling_checked" in this ) )
+			this.cf_soldier_lowceiling_checked <- 0.0;
+		if ( now - this.cf_soldier_lowceiling_checked >= cf_soldier_spawner.low_ceiling_check_interval )
+		{
+			this.cf_soldier_lowceiling_checked = now;
+			cf_soldier_spawner.UpdateLowCeilingCrouch( self, this, self.GetOrigin() );
+		}
+
+		// Hold the ducking soldier on the point the duck was decided for. A duck
+		// applied with nothing underfoot raises the origin by the hull
+		// difference instead of shrinking the hull downward, so without this the
+		// soldier ducks and rises at the same time - the reported float. The
+		// anchor is re-asserted every tick until the settle window expires, which
+		// cancels the lift while leaving the duck itself in place.
+		//
+		// Only a REAL lift is corrected: more than floor_offset away from the
+		// anchor point. exp5 writes the duck state directly before the body is
+		// placed, so a normal spawn or teleport has no lift at all - just the
+		// 1-unit gravity settle SnapSpawnToFloor leaves behind. Pinning that
+		// settle too (the old onGround-gated test did, because a falling body
+		// reads airborne) fights gravity for the whole window: the soldier hovers
+		// a unit up, stays off-ground, and the freeze below - which needs
+		// onGround - never engages until the window lapses. A ducked body held
+		// airborne with a forced duck and a simulated movetype is what starts
+		// the crouch-walk cycle the freeze then captures mid-stride. Small
+		// settles fall through so the soldier grounds in a tick or two exactly
+		// like a standing one; only a displacement no settle could explain is
+		// pulled back.
+		//
+		// Deliberately short-lived and only ever active while ducking: it must
+		// not become a second position lock competing with the walk-back
+		// machine, and a soldier that is pinned or down is left entirely alone.
+		if ( ( "cf_soldier_lowceiling_anchor" in this )
+			&& ( now - this.cf_soldier_lowceiling_since ) < cf_soldier_spawner.low_ceiling_settle_time
+			&& !self.IsIncapacitated() && !self.IsHangingFromLedge()
+			&& cf_soldier_spawner.GetPinnedAttacker( self ) == null )
+		{
+			local settled = ( self.GetOrigin() - this.cf_soldier_lowceiling_anchor ).Length() <= cf_soldier_spawner.floor_offset;
+			if ( !settled )
+			{
+				self.SetOrigin( this.cf_soldier_lowceiling_anchor );
+				NetProps.SetPropVector( self, "m_vecAbsVelocity", Vector() );
+				self.SetVelocity( Vector( 0, 0, 0 ) );
+			}
+		}
+
+		// Spawn settle diagnostics. The low-ceiling reports have all turned on
+		// exactly what this prints - is the body where the placement put it, is
+		// it on the ground, is it frozen, and how much headroom is actually
+		// there - and every round of them so far has been answered by inference
+		// from a screenshot instead. Debug-only, a fixed short window after the
+		// soldier is made stationary, and self-throttled.
+		if ( cf_soldier_spawner.debug_enabled && ( "cf_soldier_settle_until" in this )
+			&& now < this.cf_soldier_settle_until
+			&& ( now - this.cf_soldier_settle_last ) >= cf_soldier_spawner.settle_debug_interval )
+		{
+			this.cf_soldier_settle_last = now;
+			local settleOrigin = self.GetOrigin();
+			local settleHold = ( "cf_soldier_hold_origin" in this ) ? this.cf_soldier_hold_origin : settleOrigin;
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][SETTLEDEBUG] entIndex=" + self.GetEntityIndex()
+				+ " origin=" + settleOrigin + " holdOrigin=" + settleHold
+				+ " dz=" + ( settleOrigin.z - settleHold.z )
+				+ " onGround=" + ( ( NetProps.GetPropInt( self, "m_fFlags" ) & 1 ) != 0 )
+				+ " movetype=" + NetProps.GetPropInt( self, "m_MoveType" )
+				+ " duckForced=" + ( ( NetProps.GetPropInt( self, "m_afButtonForced" ) & cf_soldier_spawner.IN_DUCK ) != 0 )
+				+ " headroom=" + cf_soldier_spawner.MeasureStandingClearance( settleOrigin ) );
 		}
 
 		// A soldier is still IsSurvivor()==true under the hood, so it can
@@ -622,6 +791,17 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 				<= ( cf_soldier_spawner.displacement_tolerance * cf_soldier_spawner.displacement_tolerance ) );
 		cf_soldier_spawner.UpdateSoldierVoiceThink( self, this, now, atPost, isPinned, hazardThreat );
 		local canTeleportHome = cf_soldier_spawner.UpdateReturnTeleportReadiness( self, this, now, isPinned );
+
+		// Checked before anything else acts on the position: a soldier embedded
+		// in world geometry can never satisfy canTeleportHome, so every recovery
+		// below is closed to it until this one frees it. See its own header.
+		if ( cf_soldier_spawner.UpdateSuspendedRecovery( self, this, now, isPinned, onGround, atPost ) )
+		{
+			this.cf_soldier_was_returning = false;
+			this.cf_soldier_return_last_distSqr = -1.0;
+			this.cf_soldier_return_stall_ticks = 0;
+			return 0.2;
+		}
 		// A soldier that starts following from a standstill is, for one
 		// tick, still grounded AND still at its post - so without the
 		// follow term this would freeze it solid (MOVETYPE_NONE) and the
@@ -633,6 +813,20 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		// follower is never frozen, so it keeps normal FL_ONGROUND behavior
 		// and the fall-mute sweep continues to work on it unchanged. No
 		// conflict, but re-read both when editing either.
+		// A ducked post-holder freezes exactly like a standing one. exp1 kept a
+		// soldier on MOVETYPE_WALK for a settle window after forcing the duck,
+		// because forced buttons are only read while the player is simulated and
+		// freezing on the same tick would have locked the standing hull into the
+		// ceiling. exp5 made that reasoning obsolete: the duck state (and since
+		// exp10/12 the FL_DUCKING declaration too) is written BEFORE the body is
+		// placed, so the hull that arrives is already the hull that fits and
+		// there is no transition left for the window to protect. What the window
+		// does instead is keep the soldier mobile - simulated, with a forced
+		// duck, held off the ground by the anchor above - for 1.5s, which is
+		// what starts the crouch-walk cycle the freeze then captures mid-stride
+		// (faint footsteps, frozen mid-stride, shove fixes it via a real walk
+		// plus arrival RESET landing idle). The onGround term already gives a
+		// settling body its tick or two of simulation, same as standing.
 		local desiredMoveType = ( onGround && atPost && !isPinned && !hazardNeedsMovement && !following ) ? 0 : 2;
 		if ( NetProps.GetPropInt( self, "m_MoveType" ) != desiredMoveType )
 			NetProps.SetPropInt( self, "m_MoveType", desiredMoveType );
@@ -1303,9 +1497,7 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 				+ " displaced " + sqrt( distSqr ).tointeger() + " units (beyond " + cf_soldier_spawner.walkback_teleport_distance
 				+ ") - teleporting home instantly instead of walking: currentOrigin=" + self.GetOrigin()
 				+ " -> holdOrigin=" + this.cf_soldier_hold_origin );
-			self.SetOrigin( this.cf_soldier_hold_origin );
-			NetProps.SetPropVector( self, "m_vecAbsVelocity", Vector() );
-			self.SetVelocity( Vector( 0, 0, 0 ) );
+			cf_soldier_spawner.TeleportSoldierTo( self, this, this.cf_soldier_hold_origin );
 			CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = self } );
 			this.cf_soldier_was_returning = false;
 			this.cf_soldier_return_last_distSqr = -1.0;
@@ -1347,9 +1539,7 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][GROUNDDEBUG] entIndex=" + self.GetEntityIndex()
 				+ " walk-back STALLED, teleporting: currentOrigin=" + self.GetOrigin()
 				+ " -> holdOrigin=" + this.cf_soldier_hold_origin );
-			self.SetOrigin( this.cf_soldier_hold_origin );
-			NetProps.SetPropVector( self, "m_vecAbsVelocity", Vector() );
-			self.SetVelocity( Vector( 0, 0, 0 ) );
+			cf_soldier_spawner.TeleportSoldierTo( self, this, this.cf_soldier_hold_origin );
 			CommandABot( { cmd = DirectorScript.BOT_CMD_RESET, bot = self } );
 			this.cf_soldier_was_returning = false;
 			this.cf_soldier_return_last_distSqr = -1.0;
