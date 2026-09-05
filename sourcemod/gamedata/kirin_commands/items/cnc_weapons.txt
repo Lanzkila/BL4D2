@@ -1,0 +1,74 @@
+"WeaponConfig"
+{
+    "cnc"
+    {
+        "mode"      "cnc"
+        "target"    "menu"
+    }
+
+    "cncweapons"
+    {
+        "mode"      "cnc"
+        "target"    "menu"
+    }
+
+    "vacuum"
+    {
+        "mode"      "cnc"
+        "target"    "Vacuum_imploder"
+    }
+
+    "vacuumimploder"
+    {
+        "mode"      "cnc"
+        "target"    "Vacuum_imploder"
+    }
+
+    "ion"
+    {
+        "mode"      "cnc"
+        "target"    "Ion_cannon"
+    }
+
+    "ioncannon"
+    {
+        "mode"      "cnc"
+        "target"    "Ion_cannon"
+    }
+
+    "scud"
+    {
+        "mode"      "cnc"
+        "target"    "Scud_storm"
+    }
+
+    "scudstorm"
+    {
+        "mode"      "cnc"
+        "target"    "Scud_storm"
+    }
+
+    "cryo"
+    {
+        "mode"      "cnc"
+        "target"    "Cryoshot"
+    }
+
+    "cryoshot"
+    {
+        "mode"      "cnc"
+        "target"    "Cryoshot"
+    }
+
+    "lightning"
+    {
+        "mode"      "cnc"
+        "target"    "Lightning_storm"
+    }
+
+    "lightningstorm"
+    {
+        "mode"      "cnc"
+        "target"    "Lightning_storm"
+    }
+}
