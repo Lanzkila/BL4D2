@@ -1,1 +1,0 @@
-bind <Insert letter> "show_menu turret"
