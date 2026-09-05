@@ -1,0 +1,18 @@
+"jockeystorm" // Name of the game mode and also the name of the vscript that will automatically load when a game mode is started, either via console or GUI.
+{
+	"base"				"coop" // Game mechanics are inherited from this mode. It can be coop/versus/survival/scavenge/realism or an other mutation. It can also be "none" for novel game modes.
+	"maxplayers"    		"4" // Set the number of players allowed. Allowed values are 1, 4 and 8.
+	"hasdifficulty"			"1" // Sets if difficulty is allowed and if it's displayed next to the mutation name in the lobby screen. (Optional/Partially inheritable)
+	"singlechapter"			"0" // Checks if there is only one level (Used in Survival/Scavenge). (Optional/Inheritable)
+	"playercontrolledzombies"	"0" // Allows/Disallows players to control infected. Setting it to 1 also changes the maximum number of specials to 4 and disables pills conversion.
+
+	// These settings control how the mode is displayed in the Mutations menu.
+	"DisplayTitle"			"GHOST JOCKEYS! Jockey Storm (COOP)"
+	"Description"			"Survive a relentless storm of Jockeys! This mutation adds dense fog, torrential rain, and endless hordes of Jockeys. Accept the Wizard Jockey's offer of Double Jump for a crucial mobility advantage at a huge cost."
+	"ShortDescription"		"Endless waves of invisible Jockeys under the fury of the storm."
+	"Image"			"vgui/cjock"
+	"Author"		"Corøna"
+ 
+	// This is the part where cvars can be added to alter the game mode, this allows hidden cvars as well.
+	// KIRIN: mode CVar block removed; use external/Kirin Better settings.
+}

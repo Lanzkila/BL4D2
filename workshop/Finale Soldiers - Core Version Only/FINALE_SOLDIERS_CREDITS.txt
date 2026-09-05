@@ -1,0 +1,18 @@
+Finale Soldiers - Core - Credits
+================================
+
+This addon (Core) contains only original VScript logic - no Cold Front
+assets or code ship inside it. It is designed to integrate with the Cold
+Front campaign for Left 4 Dead 2
+(https://steamcommunity.com/workshop/filedetails/?id=3135470026): on Cold
+Front's own maps it makes sure the campaign's own director script still
+loads instead of being shadowed, and the FinaleSpawn feature's design is
+inspired by Cold Front's own finale rescue sequence.
+
+The soldier models themselves are Cold Front assets and ship separately in
+the required "Finale Soldiers - Default Model Pack" addon (or any other
+compatible Model Pack) - see that addon's own CREDITS.txt for the full
+Cold Front development team credit list.
+
+Finale Soldiers is a fan-made, unofficial companion script and is not
+affiliated with or endorsed by the Cold Front team.

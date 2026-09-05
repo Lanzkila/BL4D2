@@ -1,0 +1,15 @@
+"AddonInfo"
+{
+    // MAKLUMAT ASAS
+    "addontitle"            "Kirin Mutation"
+    "addonversion"          "1.0"
+    "addonauthor"           "Kirin"
+    "addonDescription"      "Gabungan semua mutation mode di dalam workshop left 4 dead 2."
+    "addonSteamAppID"       "550"
+
+    // JENIS KANDUNGAN
+    "addonContent_Script"   "1"
+	
+	// TAG KATEGORI
+	"addonTag_Script"       "1"
+}

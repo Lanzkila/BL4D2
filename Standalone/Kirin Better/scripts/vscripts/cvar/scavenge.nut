@@ -1,8 +1,0 @@
-Convars.SetValue("scavenge_cluster_bonus_time", 90)
-Convars.SetValue("scavenge_score_bonus_time", 90)
-Convars.SetValue("scavenge_overtime_grace_time", 20)
-Convars.SetValue("scavenge_item_respawn_delay", 20)
-Convars.SetValue("scavenge_wanderer_respawn_chance", 5)
-Convars.SetValue("scavenge_round_initial_time", 180)
-Convars.SetValue("scavenge_round_setup_time", 90)
-Convars.SetValue("scavenge_round_restart_delay", 20)

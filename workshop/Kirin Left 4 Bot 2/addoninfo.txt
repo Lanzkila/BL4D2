@@ -1,0 +1,30 @@
+"AddonInfo"
+{
+    // MAKLUMAT ASAS
+    "addontitle"            "Left 4 Bots 2"
+    "addonversion"          "1.8"
+    "addonauthor"           "Kirin"
+    "addonDescription"      "Improvements for the L4D2 survivor bots. Original by smilzo"
+    "addonSteamAppID"       "550"
+
+    // JENIS KANDUNGAN (Set 1 jika ada folder berkaitan dalam VPK)
+    "addonContent_Script"         "1"    // Folder: scripts, vscripts, population
+    "addonContent_Skin"           "0"    // Folder: models, materials (untuk karakter/senjata)
+    "addonContent_Sound"          "0"    // Folder: sound
+    "addonContent_Music"          "0"    // Muzik latar belakang
+    "addonContent_Map"            "1"    // Folder: maps (untuk map baru)
+    "addonContent_Campaign"       "1"    // Jika ini adalah kempen penuh (.vpk misi)
+    "addonContent_Weapon"         "0"    // Jika ubah senjata
+    "addonContent_CommonInfected" "0"    // Jika ubah zombie biasa
+    "addonContent_BossInfected"   "0"    // Jika ubah Tank/Witch/Special Infected
+    "addonContent_Survivor"       "1"    // Jika ubah Survivor
+    "addonContent_Prop"           "0"    // Barang hiasan/objek statik
+
+    // TAG KATEGORI (Hanya untuk rujukan menu/Steam Workshop)
+    "addonTag_Population"   "0"
+    "addonTag_Script"       "1"
+    "addonTag_Weapon"       "0"
+    "addonTag_Infected"     "0"
+    "addonTag_Survivor"     "1"
+    "addonTag_Map"          "1"
+}

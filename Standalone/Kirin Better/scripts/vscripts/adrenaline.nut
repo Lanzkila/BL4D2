@@ -1,6 +1,0 @@
-Convars.SetValue("adrenaline_duration", 90)
-Convars.SetValue("adrenaline_health_buffer", 60)
-Convars.SetValue("adrenaline_run_speed", 300)
-Convars.SetValue("ammo_adrenaline_max", 1)
-Convars.SetValue("adrenaline_backpack_speedup", 0.5)
-Convars.SetValue("adrenaline_revive_speedup", 1.0)

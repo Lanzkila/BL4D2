@@ -1,0 +1,13 @@
+"AddonInfo"
+{
+
+    addonSteamAppID		550
+    addontitle			"CRAZY CHARGERS!"
+    addonversion	    1.0
+    addontagline		"CHARGERS GOT CRAZY! THEY ARE NOW FASTER AND CAN MOVE FREELY. RUN!!!"
+    addonauthor 		"Corøna"
+    addonauthorSteamID "corona33"
+    addonContent_Campaign		1
+    addonDescription "CHARGERS GOT CRAZY! THEY ARE NOW FASTER AND CAN MOVE FREELY. RUN!!!"
+    addonContent_Script 1
+}

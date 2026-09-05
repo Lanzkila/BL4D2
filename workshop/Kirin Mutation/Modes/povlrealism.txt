@@ -1,0 +1,35 @@
+"povlrealism"  // Name of the game mode and also the name of the vscript that will automatically load when a game mode is started, either via console or GUI.
+{
+	"base"				"realism" // Game mechanics are inherited from this mode. It can be coop/versus/survival/scavenge/realism or an other mutation. It can also be "none" for novel game modes.
+	"maxplayers"    		"4" // Set the number of players allowed. Allowed values are 1, 4 and 8.
+	"hasdifficulty"			"1" // Sets if difficulty is allowed.
+	"singlechapter"			"0" // Checks if there is only one level (Used in Survival/Scavenge).
+	"playercontrolledzombies"	"0" // Allows/Disallows players to control infected.
+	"hasroundlimit"			"0" // Has rounds?
+
+	// These settings control how the mode is displayed in the Mutations menu.
+	"DisplayTitle"			"Population Overload Realism"
+	"Description"			"Double amount of common infected in a realism manner"
+	"Author"			"LargeUselessness"
+	"Image"				"none" // Normally 512 x 256 pixels
+ 
+	// This is the part where cvars can be added to alter the game mode, this allows hidden cvars as well.
+	convar 
+	{ 
+
+director_always_allow_wanderers 1 //	0 	"sv", "cheat"
+
+z_mega_mob_size 100 // 50 		
+z_mob_spawn_finale_size 40 // 	20 	"sv", "cheat" 	
+z_mob_spawn_max_size 60 // 	30 	"sv", "cheat" 	
+z_mob_spawn_min_size 20 // 	10 	"sv", "cheat"
+
+ammo_assaultrifle_max 420 // 	360 	"rep", "cl", "launcher" 	
+ammo_autoshotgun_max 110 //	90 	"rep", "cl", "launcher"
+ammo_huntingrifle_max 165 // 	150
+ammo_shotgun_max 96 // 72
+ammo_smg_max 750 // 650
+ammo_sniperrifle_max 210 // 180 
+
+	}
+}

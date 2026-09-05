@@ -1,7 +1,0 @@
-Convars.SetValue("ammo_assaultrifle_max", 999)
-Convars.SetValue("ammo_autoshotgun_max", 999)
-Convars.SetValue("ammo_shotgun_max", 999)
-Convars.SetValue("ammo_smg_max", 999)
-Convars.SetValue("ammo_huntingrifle_max", 999)
-Convars.SetValue("ammo_sniperrifle_max", 999)
-Convars.SetValue("ammo_m60_max", 999)
