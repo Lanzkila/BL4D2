@@ -1,5 +1,5 @@
 Cryoshot_radius = 400
-Vacuum_imploder_enable = 0
+Vacuum_imploder_enable = 1
 Ion_cannon_enable = 0
 Scud_storm_toxin_radius = 180
 Vacuum_imploder_interval = 0.5
