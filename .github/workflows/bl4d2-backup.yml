@@ -52,8 +52,13 @@ jobs:
             -o -name '*.inc'
           )
 
+          TRACKED_GIT=(
+            '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp'
+            '*.vtf' '*.vmt' '*.bat' '*.vdf' '*.inc'
+          )
+
           get_emoji() {
-            case "$1" in
+            case "${1,,}" in
               *.smx) echo '🔌' ;;
               *.sp)  echo '📜' ;;
               *.inc) echo '🔗' ;;
@@ -75,6 +80,7 @@ jobs:
             local now diff
             now=$(date +%s)
             diff=$((now - ts))
+            (( diff < 0 )) && diff=0
             (( diff < 60 )) && { echo 'just now'; return; }
             (( diff < 3600 )) && { echo "$((diff / 60)) mins ago"; return; }
             (( diff < 86400 )) && { echo "$((diff / 3600)) hours ago"; return; }
@@ -93,18 +99,24 @@ jobs:
             printf 'https://github.com/%s/blob/%s/%s' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$encoded"
           }
 
+          percent() {
+            local part="${1:-0}"
+            local whole="${2:-0}"
+            awk -v p="$part" -v w="$whole" 'BEGIN { if (w <= 0) printf "0.0"; else printf "%.1f", (p / w) * 100 }'
+          }
+
           TOTAL=$(find . -type f \( "${TRACKED_FIND[@]}" \) -not -path './.git/*' | wc -l | tr -d ' ')
           TOTAL_BYTES=$(find . -type f \( "${TRACKED_FIND[@]}" \) -not -path './.git/*' -printf '%s\n' | awk '{s+=$1} END {print s+0}')
           TOTAL_SIZE=$(numfmt --to=iec-i --suffix=B "$TOTAL_BYTES")
 
-          SP_TOTAL=$(find . -type f -name '*.sp' -not -path './.git/*' | wc -l | tr -d ' ')
-          SMX_TOTAL=$(find . -type f -name '*.smx' -not -path './.git/*' | wc -l | tr -d ' ')
-          INC_TOTAL=$(find . -type f -name '*.inc' -not -path './.git/*' | wc -l | tr -d ' ')
-          NUT_TOTAL=$(find . -type f -name '*.nut' -not -path './.git/*' | wc -l | tr -d ' ')
-          CFG_TOTAL=$(find . -type f \( -name '*.cfg' -o -name '*.txt' -o -name '*.vdf' \) -not -path './.git/*' | wc -l | tr -d ' ')
-          PKG_TOTAL=$(find . -type f \( -name '*.vpk' -o -name '*.zip' -o -name '*.rar' \) -not -path './.git/*' | wc -l | tr -d ' ')
-          ASSET_TOTAL=$(find . -type f \( -name '*.vtf' -o -name '*.vmt' \) -not -path './.git/*' | wc -l | tr -d ' ')
-          TOOL_TOTAL=$(find . -type f -name '*.bat' -not -path './.git/*' | wc -l | tr -d ' ')
+          SP_TOTAL=$(find . -type f -iname '*.sp' -not -path './.git/*' | wc -l | tr -d ' ')
+          SMX_TOTAL=$(find . -type f -iname '*.smx' -not -path './.git/*' | wc -l | tr -d ' ')
+          INC_TOTAL=$(find . -type f -iname '*.inc' -not -path './.git/*' | wc -l | tr -d ' ')
+          NUT_TOTAL=$(find . -type f -iname '*.nut' -not -path './.git/*' | wc -l | tr -d ' ')
+          CFG_TOTAL=$(find . -type f \( -iname '*.cfg' -o -iname '*.txt' -o -iname '*.vdf' \) -not -path './.git/*' | wc -l | tr -d ' ')
+          PKG_TOTAL=$(find . -type f \( -iname '*.vpk' -o -iname '*.zip' -o -iname '*.rar' \) -not -path './.git/*' | wc -l | tr -d ' ')
+          ASSET_TOTAL=$(find . -type f \( -iname '*.vtf' -o -iname '*.vmt' \) -not -path './.git/*' | wc -l | tr -d ' ')
+          TOOL_TOTAL=$(find . -type f -iname '*.bat' -not -path './.git/*' | wc -l | tr -d ' ')
 
           COMMIT_MESSAGE=$(git log -1 --format='%s')
           COMMIT_AUTHOR=$(git log -1 --format='%an')
@@ -127,10 +139,9 @@ jobs:
             echo
             echo '## 🪞 Backup Vault Overview'
             echo
-            echo "| Status | Details |"
-            echo "| :-- | :-- |"
-            echo "| 🟢 Backup Engine | **Active** |"
-            echo "| 🪞 Repository Role | **ADL4D2 Backup / Mirror** |"
+            echo '| Status | Details |'
+            echo '| :-- | :-- |'
+            echo '| 🟢 Engine | **Active** |'
             echo "| 🕒 Last Update | \`$(date +'%d %b %Y • %H:%M MYT')\` |"
             echo "| 📦 Tracked Files | **$TOTAL** |"
             echo "| 💾 Tracked Size | **$TOTAL_SIZE** |"
@@ -150,7 +161,62 @@ jobs:
             echo "| 🖼️ Materials | **$ASSET_TOTAL** | \`.vtf\` / \`.vmt\` |"
             echo "| 🌀 Tools | **$TOOL_TOTAL** | \`.bat\` helpers |"
             echo
+            echo '## 📊 File Type Statistics'
+            echo
+            echo '| Component | Files | Share |'
+            echo '| :-- | --: | --: |'
+            echo "| 📜 SourcePawn | **$SP_TOTAL** | **$(percent "$SP_TOTAL" "$TOTAL")%** |"
+            echo "| 🔌 SourceMod Plugins | **$SMX_TOTAL** | **$(percent "$SMX_TOTAL" "$TOTAL")%** |"
+            echo "| 🔗 Includes | **$INC_TOTAL** | **$(percent "$INC_TOTAL" "$TOTAL")%** |"
+            echo "| 🔩 VScript | **$NUT_TOTAL** | **$(percent "$NUT_TOTAL" "$TOTAL")%** |"
+            echo "| ⚙️ Config & Data | **$CFG_TOTAL** | **$(percent "$CFG_TOTAL" "$TOTAL")%** |"
+            echo "| 📦 Packages | **$PKG_TOTAL** | **$(percent "$PKG_TOTAL" "$TOTAL")%** |"
+            echo "| 🖼️ Materials | **$ASSET_TOTAL** | **$(percent "$ASSET_TOTAL" "$TOTAL")%** |"
+            echo "| 🌀 Tools | **$TOOL_TOTAL** | **$(percent "$TOOL_TOTAL" "$TOTAL")%** |"
+            echo
+            echo '## 📂 Top Folders'
+            echo
+            echo '| Folder | Files | Size |'
+            echo '| :-- | --: | --: |'
           } > README.md
+
+          python3 <<'PY' >> README.md
+          from pathlib import Path
+          from collections import defaultdict
+
+          tracked = {'.vpk', '.txt', '.nut', '.cfg', '.zip', '.rar', '.smx', '.sp', '.vtf', '.vmt', '.bat', '.vdf', '.inc'}
+          folders = defaultdict(lambda: [0, 0])
+
+          for path in Path('.').rglob('*'):
+              if not path.is_file() or '.git' in path.parts or path.suffix.lower() not in tracked:
+                  continue
+              folder = path.parent.as_posix()
+              if folder == '.':
+                  folder = '(repository root)'
+              try:
+                  size = path.stat().st_size
+              except OSError:
+                  size = 0
+              folders[folder][0] += 1
+              folders[folder][1] += size
+
+          def human_size(value):
+              units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+              value = float(value)
+              for unit in units:
+                  if value < 1024 or unit == units[-1]:
+                      return f'{value:.0f} {unit}' if unit == 'B' else f'{value:.1f} {unit}'
+                  value /= 1024
+
+          rows = sorted(folders.items(), key=lambda item: (item[1][0], item[1][1]), reverse=True)[:7]
+          if not rows:
+              print('| — | 0 | 0 B |')
+          else:
+              for folder, (count, size) in rows:
+                  safe = folder.replace('|', '\\|')
+                  print(f'| `{safe}` | **{count}** | **{human_size(size)}** |')
+          print()
+          PY
 
           # GitHub Latest Release
           RELEASE_JSON=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" 2>/dev/null || true)
@@ -173,7 +239,7 @@ jobs:
             } >> README.md
           fi
 
-          # Latest package tracked in git (more reliable than checkout mtime).
+          # Latest package tracked in git.
           LATEST_PACKAGE=''
           while IFS= read -r f; do
             if [[ -f "$f" ]]; then
@@ -181,6 +247,7 @@ jobs:
               break
             fi
           done < <(git log -n 100 --name-only --pretty=format: -- '*.vpk' '*.zip' '*.rar' | sed '/^$/d' | awk '!seen[$0]++')
+
           if [[ -n "${LATEST_PACKAGE:-}" ]]; then
             PACKAGE_TS=$(git log -1 --format='%at' -- "$LATEST_PACKAGE")
             PACKAGE_DATE=$(TZ='Asia/Kuala_Lumpur' date -d "@$PACKAGE_TS" +'%d %b %Y • %H:%M MYT')
@@ -191,6 +258,29 @@ jobs:
               echo
               echo "> $(get_emoji "$LATEST_PACKAGE") **[$LATEST_PACKAGE]($PACKAGE_URL)** • $PACKAGE_SIZE  "
               echo "> 🕒 Updated: **$PACKAGE_DATE**"
+              echo
+            } >> README.md
+          fi
+
+          # Latest source code file (.sp / .nut / .inc).
+          LATEST_SOURCE=''
+          while IFS= read -r f; do
+            if [[ -f "$f" ]]; then
+              LATEST_SOURCE="$f"
+              break
+            fi
+          done < <(git log -n 100 --name-only --pretty=format: -- '*.sp' '*.nut' '*.inc' | sed '/^$/d' | awk '!seen[$0]++')
+
+          if [[ -n "${LATEST_SOURCE:-}" ]]; then
+            SOURCE_TS=$(git log -1 --format='%at' -- "$LATEST_SOURCE")
+            SOURCE_DATE=$(TZ='Asia/Kuala_Lumpur' date -d "@$SOURCE_TS" +'%d %b %Y • %H:%M MYT')
+            SOURCE_SIZE=$(file_size "$LATEST_SOURCE")
+            SOURCE_URL=$(file_link "$LATEST_SOURCE")
+            {
+              echo '## 🧾 Latest Source Update'
+              echo
+              echo "> $(get_emoji "$LATEST_SOURCE") **[$LATEST_SOURCE]($SOURCE_URL)** • $SOURCE_SIZE  "
+              echo "> 🕒 Updated: **$SOURCE_DATE**"
               echo
             } >> README.md
           fi
@@ -209,7 +299,7 @@ jobs:
             echo "| $(get_emoji "$f") | [\`$f\`]($URL) | $SIZE | _${AGO}_ |" >> README.md
             RECENT_COUNT=$((RECENT_COUNT + 1))
             (( RECENT_COUNT >= 7 )) && break
-          done < <(git log -n 100 --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.vmt' '*.bat' '*.vdf' '*.inc' | sed '/^$/d' | awk '!seen[$0]++')
+          done < <(git log -n 100 --name-only --pretty=format: -- "${TRACKED_GIT[@]}" | sed '/^$/d' | awk '!seen[$0]++')
           (( RECENT_COUNT == 0 )) && echo '| — | _No tracked updates yet_ | — | — |' >> README.md
 
           {
@@ -229,11 +319,270 @@ jobs:
             echo "| 🚀 | [\`$f\`]($URL) | $SIZE | _${AGO}_ |" >> README.md
             UPLOAD_COUNT=$((UPLOAD_COUNT + 1))
             (( UPLOAD_COUNT >= 7 )) && break
-          done < <(git log --diff-filter=A -n 100 --name-only --pretty=format: -- '*.vpk' '*.txt' '*.nut' '*.cfg' '*.zip' '*.rar' '*.smx' '*.sp' '*.vtf' '*.vmt' '*.bat' '*.vdf' '*.inc' | sed '/^$/d' | awk '!seen[$0]++')
+          done < <(git log --diff-filter=A -n 100 --name-only --pretty=format: -- "${TRACKED_GIT[@]}" | sed '/^$/d' | awk '!seen[$0]++')
           (( UPLOAD_COUNT == 0 )) && echo '| — | _No tracked uploads yet_ | — | — |' >> README.md
+
+          # Recent deleted files.
+          {
+            echo
+            echo '## 🗑️ Recent Deleted Files'
+            echo
+            echo '| Type | File | Deleted | Commit |'
+            echo '| :--: | :-- | :-- | :--: |'
+          } >> README.md
+          DELETE_COUNT=0
+          while IFS= read -r f; do
+            [[ -n "$f" ]] || continue
+            HASH=$(git log --diff-filter=D -1 --format='%H' -- "$f" || true)
+            [[ -n "$HASH" ]] || continue
+            TS=$(git show -s --format='%at' "$HASH")
+            AGO=$(get_time_ago "$TS")
+            SHORT=$(git rev-parse --short=7 "$HASH")
+            echo "| $(get_emoji "$f") | \`$f\` | _${AGO}_ | [\`$SHORT\`](https://github.com/$GITHUB_REPOSITORY/commit/$HASH) |" >> README.md
+            DELETE_COUNT=$((DELETE_COUNT + 1))
+            (( DELETE_COUNT >= 7 )) && break
+          done < <(git log --diff-filter=D -n 100 --name-only --pretty=format: -- "${TRACKED_GIT[@]}" | sed '/^$/d' | awk '!seen[$0]++')
+          (( DELETE_COUNT == 0 )) && echo '| — | _No tracked deletions yet_ | — | — |' >> README.md
+
+          # Recent renamed or moved files.
+          {
+            echo
+            echo '## 🔀 Recent Renamed / Moved Files'
+            echo
+            echo '| Type | From | To | Changed |'
+            echo '| :--: | :-- | :-- | :-- |'
+          } >> README.md
+          RENAME_COUNT=0
+          while IFS=$'\t' read -r STATUS OLD NEW; do
+            [[ "$STATUS" == R* && -n "${OLD:-}" && -n "${NEW:-}" ]] || continue
+            HASH=$(git log --follow --diff-filter=R -1 --format='%H' -- "$NEW" 2>/dev/null || true)
+            TS=''
+            if [[ -n "$HASH" ]]; then
+              TS=$(git show -s --format='%at' "$HASH")
+            fi
+            AGO=$(get_time_ago "$TS")
+            if [[ -f "$NEW" ]]; then
+              NEW_URL=$(file_link "$NEW")
+              NEW_CELL="[\`$NEW\`]($NEW_URL)"
+            else
+              NEW_CELL="\`$NEW\`"
+            fi
+            echo "| $(get_emoji "$NEW") | \`$OLD\` | $NEW_CELL | _${AGO}_ |" >> README.md
+            RENAME_COUNT=$((RENAME_COUNT + 1))
+            (( RENAME_COUNT >= 7 )) && break
+          done < <(git log --diff-filter=R -M -n 100 --name-status --pretty=format: -- "${TRACKED_GIT[@]}" | awk -F '\t' '$1 ~ /^R/ && !seen[$2 FS $3]++ {print $1 FS $2 FS $3}')
+          (( RENAME_COUNT == 0 )) && echo '| — | _No tracked renames or moves yet_ | — | — |' >> README.md
+
+          # SourcePawn ↔ SMX pair status by basename, regardless of folder.
+          declare -A SP_NAMES=()
+          declare -A SMX_NAMES=()
+          while IFS= read -r f; do
+            base=$(basename "$f")
+            name="${base%.*}"
+            SP_NAMES["${name,,}"]=1
+          done < <(find . -type f -iname '*.sp' -not -path './.git/*' -printf '%p\n')
+          while IFS= read -r f; do
+            base=$(basename "$f")
+            name="${base%.*}"
+            SMX_NAMES["${name,,}"]=1
+          done < <(find . -type f -iname '*.smx' -not -path './.git/*' -printf '%p\n')
+
+          PAIRED=0
+          SOURCE_ONLY=0
+          SMX_ONLY=0
+          for name in "${!SP_NAMES[@]}"; do
+            if [[ -n "${SMX_NAMES[$name]:-}" ]]; then
+              PAIRED=$((PAIRED + 1))
+            else
+              SOURCE_ONLY=$((SOURCE_ONLY + 1))
+            fi
+          done
+          for name in "${!SMX_NAMES[@]}"; do
+            [[ -n "${SP_NAMES[$name]:-}" ]] || SMX_ONLY=$((SMX_ONLY + 1))
+          done
 
           {
             echo
+            echo '## 🔌 SourceMod Pair Status'
+            echo
+            echo '| Status | Count |'
+            echo '| :-- | --: |'
+            echo "| ✅ Source + compiled pair | **$PAIRED** |"
+            echo "| ⚠️ \`.sp\` without matching \`.smx\` | **$SOURCE_ONLY** |"
+            echo "| ⚠️ \`.smx\` without matching \`.sp\` | **$SMX_ONLY** |"
+            echo
+          } >> README.md
+
+          if (( SOURCE_ONLY > 0 )); then
+            echo '<details>' >> README.md
+            echo '<summary>SP files without matching SMX</summary>' >> README.md
+            echo >> README.md
+            shown=0
+            while IFS= read -r name; do
+              [[ -n "${SMX_NAMES[$name]:-}" ]] && continue
+              echo "- \`$name.sp\`" >> README.md
+              shown=$((shown + 1))
+              (( shown >= 10 )) && break
+            done < <(printf '%s\n' "${!SP_NAMES[@]}" | sort)
+            echo >> README.md
+            echo '</details>' >> README.md
+            echo >> README.md
+          fi
+
+          if (( SMX_ONLY > 0 )); then
+            echo '<details>' >> README.md
+            echo '<summary>SMX files without matching SP</summary>' >> README.md
+            echo >> README.md
+            shown=0
+            while IFS= read -r name; do
+              [[ -n "${SP_NAMES[$name]:-}" ]] && continue
+              echo "- \`$name.smx\`" >> README.md
+              shown=$((shown + 1))
+              (( shown >= 10 )) && break
+            done < <(printf '%s\n' "${!SMX_NAMES[@]}" | sort)
+            echo >> README.md
+            echo '</details>' >> README.md
+            echo >> README.md
+          fi
+
+          # Latest detected versions, duplicate filenames, and orphan materials.
+          python3 <<'PY' >> README.md
+          import os
+          import re
+          from pathlib import Path
+          from collections import defaultdict
+          from urllib.parse import quote
+
+          tracked = {'.vpk', '.txt', '.nut', '.cfg', '.zip', '.rar', '.smx', '.sp', '.vtf', '.vmt', '.bat', '.vdf', '.inc'}
+          repo = os.environ.get('GITHUB_REPOSITORY', '')
+          sha = os.environ.get('GITHUB_SHA', 'main')
+
+          files = [p for p in Path('.').rglob('*') if p.is_file() and '.git' not in p.parts and p.suffix.lower() in tracked]
+
+          def file_url(path):
+              rel = path.as_posix().lstrip('./')
+              return f'https://github.com/{repo}/blob/{sha}/{quote(rel, safe="/")}'
+
+          def version_tuple(text):
+              return tuple(int(part) for part in re.split(r'[._-]', text) if part.isdigit())
+
+          version_re = re.compile(r'(?i)(?P<prefix>^|[_\-\s])(v(?:ersion)?[._-]?)(?P<version>\d+(?:[._-]\d+)*)')
+          groups = defaultdict(list)
+          for path in files:
+              match = version_re.search(path.stem)
+              if not match:
+                  continue
+              normalized_stem = version_re.sub(lambda m: f'{m.group("prefix")}v{{version}}', path.stem, count=1).lower()
+              key = f'{path.parent.as_posix().lower()}/{normalized_stem}{path.suffix.lower()}'
+              groups[key].append((version_tuple(match.group('version')), match.group('version'), path))
+
+          print('## 🏷️ Latest Version Detector')
+          print()
+          print('| Family | Latest | File |')
+          print('| :-- | :--: | :-- |')
+          version_rows = []
+          for key, entries in groups.items():
+              if len(entries) < 2:
+                  continue
+              entries.sort(key=lambda item: item[0], reverse=True)
+              latest = entries[0]
+              family = Path(key).name.replace('{version}', '*').replace('|', '\\|')
+              version_rows.append((latest[0], family, latest[1], latest[2]))
+          version_rows.sort(key=lambda item: item[0], reverse=True)
+          if not version_rows:
+              print('| — | — | _No version families detected yet_ |')
+          else:
+              for _, family, version, path in version_rows[:10]:
+                  rel = path.as_posix().lstrip('./').replace('|', '\\|')
+                  print(f'| `{family}` | **v{version}** | [`{rel}`]({file_url(path)}) |')
+          print()
+
+          by_name = defaultdict(list)
+          for path in files:
+              by_name[path.name.lower()].append(path)
+          duplicates = [(name, paths) for name, paths in by_name.items() if len(paths) > 1]
+          duplicates.sort(key=lambda item: (-len(item[1]), item[0]))
+
+          print('## ⚠️ Duplicate Filename Detector')
+          print()
+          print('| Filename | Copies | Locations |')
+          print('| :-- | --: | :-- |')
+          if not duplicates:
+              print('| — | **0** | _No duplicate filenames detected_ |')
+          else:
+              for name, paths in duplicates[:10]:
+                  locations = '<br>'.join(f'`{p.as_posix().lstrip("./").replace("|", "\\|")}`' for p in paths[:5])
+                  if len(paths) > 5:
+                      locations += f'<br>_+{len(paths) - 5} more_'
+                  print(f'| `{name.replace("|", "\\|")}` | **{len(paths)}** | {locations} |')
+          print()
+
+          vtfs = [p for p in files if p.suffix.lower() == '.vtf']
+          vmts = [p for p in files if p.suffix.lower() == '.vmt']
+          vtf_repo_paths = {p.as_posix().lower().lstrip('./') for p in vtfs}
+          vmt_repo_paths = {p.as_posix().lower().lstrip('./') for p in vmts}
+
+          orphan_vtfs = []
+          for p in vtfs:
+              partner = p.with_suffix('.vmt').as_posix().lower().lstrip('./')
+              if partner not in vmt_repo_paths:
+                  orphan_vtfs.append(p)
+
+          base_re = re.compile(r'(?im)^\s*"?\$basetexture"?\s+"?([^"\r\n]+)"?')
+          missing_refs = []
+          for vmt in vmts:
+              try:
+                  text = vmt.read_text(encoding='utf-8', errors='ignore')
+              except OSError:
+                  continue
+              match = base_re.search(text)
+              if not match:
+                  continue
+              ref = match.group(1).strip().replace('\\', '/').strip('"')
+              ref = re.sub(r'^materials/', '', ref, flags=re.I)
+              if not ref.lower().endswith('.vtf'):
+                  ref += '.vtf'
+              candidates = {
+                  ref.lower().lstrip('./'),
+                  f'materials/{ref.lower().lstrip("./")}',
+              }
+              if not any(candidate in vtf_repo_paths for candidate in candidates):
+                  missing_refs.append((vmt, ref))
+
+          print('## 🖼️ Orphan Asset Detector')
+          print()
+          print('| Check | Count | Details |')
+          print('| :-- | --: | :-- |')
+          print(f'| VTF without same-name VMT | **{len(orphan_vtfs)}** | Repository pair check |')
+          print(f'| VMT `$basetexture` not found in repo | **{len(missing_refs)}** | May also be a base-game texture |')
+          print()
+
+          if orphan_vtfs:
+              print('<details>')
+              print('<summary>VTF files without same-name VMT</summary>')
+              print()
+              for path in orphan_vtfs[:15]:
+                  print(f'- `{path.as_posix().lstrip("./")}`')
+              if len(orphan_vtfs) > 15:
+                  print(f'- _+{len(orphan_vtfs) - 15} more_')
+              print()
+              print('</details>')
+              print()
+
+          if missing_refs:
+              print('<details>')
+              print('<summary>VMT base textures not found inside this repository</summary>')
+              print()
+              for path, ref in missing_refs[:15]:
+                  print(f'- `{path.as_posix().lstrip("./")}` → `{ref}`')
+              if len(missing_refs) > 15:
+                  print(f'- _+{len(missing_refs) - 15} more_')
+              print()
+              print('</details>')
+              print()
+          PY
+
+          {
             echo '## ⚖️ Largest Tracked Files'
             echo
             echo '| File | Size |'
@@ -247,7 +596,63 @@ jobs:
             echo "| $(get_emoji "$F") [\`$F\`]($URL) | **$SIZE** |" >> README.md
           done < <(find . -type f \( "${TRACKED_FIND[@]}" \) -not -path './.git/*' -printf '%s\t%p\n' | sort -nr | sed -n '1,5p')
 
+          # Auto-generate CHANGELOG.md from recent commits touching tracked files.
           {
+            echo '# 📋 ADL4D2 Backup Auto Changelog'
+            echo
+            echo '> Automatically generated by **ADL4D2 Backup File Tracker** from Git history.'
+            echo
+            echo "_Generated: $(date +'%d %b %Y • %H:%M MYT')_"
+            echo
+          } > CHANGELOG.md
+
+          CHANGE_COUNT=0
+          while IFS= read -r HASH; do
+            [[ -n "$HASH" ]] || continue
+            SHORT=$(git rev-parse --short=7 "$HASH")
+            MESSAGE=$(git show -s --format='%s' "$HASH")
+            AUTHOR=$(git show -s --format='%an' "$HASH")
+            TS=$(git show -s --format='%at' "$HASH")
+            DATE_LOCAL=$(TZ='Asia/Kuala_Lumpur' date -d "@$TS" +'%d %b %Y • %H:%M MYT')
+            {
+              echo "## $DATE_LOCAL — \`$SHORT\`"
+              echo
+              echo "**$MESSAGE**  "
+              echo "By **$AUTHOR** • [View commit](https://github.com/$GITHUB_REPOSITORY/commit/$HASH)"
+              echo
+            } >> CHANGELOG.md
+
+            CHANGE_LINES=0
+            while IFS=$'\t' read -r STATUS A B; do
+              [[ -n "${STATUS:-}" ]] || continue
+              case "$STATUS" in
+                A*) LABEL='➕ Added'; FILE="$A" ;;
+                D*) LABEL='➖ Deleted'; FILE="$A" ;;
+                M*) LABEL='✏️ Updated'; FILE="$A" ;;
+                R*) LABEL='🔀 Renamed'; FILE="$A → $B" ;;
+                C*) LABEL='📑 Copied'; FILE="$A → $B" ;;
+                *)  LABEL='🔧 Changed'; FILE="$A" ;;
+              esac
+              echo "- $LABEL: \`$FILE\`" >> CHANGELOG.md
+              CHANGE_LINES=$((CHANGE_LINES + 1))
+              (( CHANGE_LINES >= 20 )) && break
+            done < <(git diff-tree --root --no-commit-id --name-status -r -M "$HASH" -- "${TRACKED_GIT[@]}")
+
+            (( CHANGE_LINES == 0 )) && echo '- _No tracked file details available._' >> CHANGELOG.md
+            echo >> CHANGELOG.md
+            CHANGE_COUNT=$((CHANGE_COUNT + 1))
+            (( CHANGE_COUNT >= 15 )) && break
+          done < <(git log -n 15 --format='%H' -- "${TRACKED_GIT[@]}")
+
+          if (( CHANGE_COUNT == 0 )); then
+            echo '_No tracked changes yet._' >> CHANGELOG.md
+          fi
+
+          {
+            echo
+            echo '## 📋 Auto Changelog'
+            echo
+            echo '> Recent tracked-file history is generated automatically in **[CHANGELOG.md](CHANGELOG.md)**.'
             echo
             echo '---'
             echo
@@ -258,16 +663,16 @@ jobs:
             echo '</div>'
           } >> README.md
 
-      - name: Commit & push README
+      - name: Commit & push tracker files
         shell: bash
         run: |
           set -euo pipefail
           git config --local user.email 'action@github.com'
           git config --local user.name 'Kirin-Bot'
-          git add README.md
+          git add README.md CHANGELOG.md
           if git diff --cached --quiet; then
-            echo 'No README changes to commit.'
+            echo 'No tracker changes to commit.'
           else
-            git commit -m 'ADL4D2 Backup Tracker: Update mirror dashboard [skip ci]'
+            git commit -m 'ADL4D2 Backup Tracker: Update mirror dashboard & changelog [skip ci]'
             git push origin main
           fi
