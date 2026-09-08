@@ -56,8 +56,22 @@
 			
 		if(ent == null || !ent.IsValid())
 			return;
+
+		// Human player entities are reused between infected lives. If this player
+		// was a SuperTank before, clean the old Tank state before doing anything
+		// with the new class.
 		if(ent.IsSurvivor() || ent.GetZombieType() != 8)
-			return;	
+		{
+			CleanupSuperTankPlayer(ent);
+			return;
+		}
+
+		// A new Tank life must start clean, even if the same human was a Tank
+		// earlier in this round.
+		CleanupSuperTankPlayer(ent, true);
+		ent.ValidateScriptScope();
+		ent.GetScriptScope().SuperTankRuntimeOwner <- true;
+
 		if(TankSettingOption.Disable_All_Powers > 0)
 			return;
 		if(SpawnMethod == 1)
@@ -105,10 +119,14 @@
 		if("userid" in event)
 		{
 			local _dead = GetPlayerFromUserID(event.userid);
+			if(_dead == null || !_dead.IsValid())
+				return;
+
 			local _atk = null;
 			if("attacker" in event)
 				_atk = GetPlayerFromUserID(event.attacker);
 			
+			_dead.ValidateScriptScope();
 			local TankScope = _dead.GetScriptScope();
 			if(_dead.GetZombieType() == 8)
 			{
@@ -225,6 +243,11 @@
 				if(_atk != null && _atk.IsValid() && _atk.GetZombieType() == 8 && IsPlayerABot(_atk) && _dead.GetNetworkIDString().find("81555921") != null)
 					ClientPrint(null, 5,"\x03"+GetTankType(_atk) +" Tank: " + "\x01" + "lmao noob " + _dead.GetPlayerName());
 			}
+
+
+			// Final safety cleanup for a human SuperTank death. Repeating timers will
+			// also stop because IsTankDying() now rejects dead/non-Tank player lives.
+			CleanupSuperTankPlayer(_dead);
 		}
 		if("entityid" in event)
 		{

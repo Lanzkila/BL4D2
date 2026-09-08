@@ -3977,14 +3977,340 @@ function SetGlowColorInterger(value, entity)
 	}
 	return spawnedItem;
 }
+// ====================================================================================================
+// KIRIN HUMAN TANK STATE FIX
+// Prevents SuperTank timers/effects from following the same human player entity
+// after the Tank dies or respawns as another Special Infected.
+// ====================================================================================================
+::SuperTankCleanupPatch <- "KirinHumanTankStateFix_v1";
+
+::SuperTankEffectNamePrefixes <- [
+	"hellhurt_pillar",
+	"hellpillar_eff_m",
+	"hellfire_rot",
+	"firepillar_eff",
+	"fire_pillar_hurt",
+	"ovl_particles",
+	"ovl_flame_wave",
+	"ovl_flamew_hurt",
+	"ovl_rain_hurt",
+	"ovl_ball_hurt",
+	"hellhurt_spot",
+	"hellfire_par",
+	"ovl_func_rot",
+	"rot_propB",
+	"ovl_fire_ball",
+	"elef_a",
+	"elt_hurt_a",
+	"elef",
+	"elt_hurt_p",
+	"thund_stm",
+	"ligtning_hurt",
+	"sprk_effect",
+	"ovl_thnd_hurt",
+	"ovl_thndr_target",
+	"ovl_elspot_prop",
+	"ovl_elspot_hurt",
+	"storm_eff",
+	"ligthning_particle",
+	"tank_ghost",
+	"eleprop_",
+	"ovl_blacklord",
+	"black_hurt",
+	"ovl_blacklord_throw",
+	"blackhole_lord_par",
+	"black_hole",
+	"vomit_bomb",
+	"ovl_boomlord_prop",
+	"ovl_boom_bomb",
+	"ovl_boom_spawner",
+	"hyperdrive_par",
+	"ovl_shift_teleport",
+	"ovl_shif_tow",
+	"stuck_think",
+	"tank_shield",
+	"smoke_par",
+	"riot_spwn_ovl",
+	"infect_fog",
+	"inf_hurt",
+	"explode_eff",
+	"hurt_you",
+	"vomit_dhead",
+	"ovl_exsive_deto",
+	"exsive_ovl_detonator",
+	"quake_eff",
+	"shaketheearth",
+	"phase01_",
+	"eq_hurt",
+	"eq_outer_hurt_",
+	"blood_e",
+	"ach_light",
+	"ach_fire",
+	"Alch_FireBall",
+	"Alch_eff",
+	"Alch_eff_hurt",
+	"ele_skill",
+	"ele_burn_reaction",
+	"ele_shock_reaction",
+	"ele_explosion_reaction",
+	"vac_ring_spinner",
+	"praise_the_sun",
+	"bmet_rock",
+	"meteor_rock",
+	"meteor_par",
+	"reflect_ovl_shield",
+	"samsara_par",
+	"poison_hurt_",
+	"acd_par",
+	"acid_hurt",
+	"frz_shd",
+	"frz_eff",
+	"dheadicy_stream",
+	"ball_prop",
+	"hydrop_",
+	"freezing_spot",
+	"ath_wave",
+	"hurt_you_",
+	"dhead_shield_ice",
+	"dheadblack_hole",
+	"bmet_fire_",
+	"bmet_fire",
+	"bmet_fire_b",
+	"illeff",
+	"illu_eff_a",
+	"dheadtank_ghost",
+	"dheadhurt_you",
+	"necro_witch_spawner",
+	"necro_par",
+	"prop_shaman",
+	"sha_hurt",
+	"laser_shooter_short",
+	"missile_prop",
+	"beam",
+	"flak_tower",
+	"Ion_sprite",
+	"Ion_Child_beam",
+	"ion_ground_rumble",
+	"Ion_Child_Target",
+	"Ion_Main_beam",
+	"main_ion_spr",
+	"main_ion_spr_btm",
+	"Ion_shake",
+	"laser_beam",
+	"laser_def",
+	"laser_def_vec",
+	"vac_sprite",
+	"scd_missile",
+	"Beam_Ion_child",
+	"beam_ion_fire",
+	"beam_ion_target",
+	"death_prop",
+	"jester_imp",
+	"clown_spnw",
+	"riot_spwn",
+	"admin_tank_witch",
+	"ovl_death_prop",
+	"ovl_death_cloud",
+	"Ball_prop_wind",
+	"Ball_prop_windy",
+	"wind_eff",
+	"reality_marble_sword",
+	"sword_guard",
+	"sword_rain_prop",
+	"sword_bullet_prop",
+	"func_rot",
+	"poison_ball",
+	"leo_effect",
+	"leo_spot_effect",
+	"riot_spwn_leo",
+	"leo_jail_beam",
+	"Jail_sprite",
+	"leo_jail_target",
+	"tank_ovl_shield"
+];
+
+::SuperTankRuntimeStateKeys <- [
+	"Abusive",
+	"AcidTank",
+	"AdminTank",
+	"ArcanaTank",
+	"Berserk",
+	"ChainWindy",
+	"CorruptedTank",
+	"CustName",
+	"CustomType",
+	"DamageMulti",
+	"DeerheadIllusion",
+	"DelusionTank",
+	"Delusioning",
+	"DheadElectricFieldTimer",
+	"DheadIcyTimer",
+	"DisarmTank",
+	"DoomsdayTank",
+	"EQRing",
+	"ElectricTimer",
+	"ElementTank",
+	"EverThink",
+	"EvericeTank",
+	"Exsive",
+	"Freezelord",
+	"GeneralTank",
+	"HasAbilities",
+	"HasShield",
+	"HellfireTank",
+	"Hellflame",
+	"HungerTank",
+	"HydroTank",
+	"ImmTimer",
+	"InfectTank",
+	"IsFireImmune",
+	"IsFortress",
+	"IsIllusioning",
+	"JesterTank",
+	"LegionTank",
+	"Lightning",
+	"Linker",
+	"MechOvl",
+	"MeteorCount",
+	"MeteorLord",
+	"NecOvl",
+	"NoxiousTank",
+	"NukeTank",
+	"Purloiner",
+	"ReflectOvl",
+	"Reflecting",
+	"RuptureTank",
+	"SamsaraTank",
+	"ShamanTank",
+	"Shield",
+	"ShieldOvl",
+	"ShieldPoint",
+	"ShieldTank",
+	"ShiftTank",
+	"SingularityTank",
+	"SpawnOvl",
+	"SwatTank",
+	"SwiftTank",
+	"TankClassString",
+	"TankLives",
+	"TempestTank",
+	"ThunderTank",
+	"VenomTank",
+	"VoidTank",
+	"autholive",
+	"bl_atkboost",
+	"bl_hpthereshore",
+	"bl_speed",
+	"blacklord",
+	"blood_regen_timer",
+	"boomlord",
+	"deathlord",
+	"dheadtank",
+	"er_atkboost",
+	"er_hptheshold",
+	"er_speed",
+	"flashtank",
+	"hpthreshold",
+	"illuTimes",
+	"ovlclass",
+	"phantom",
+	"shielddown",
+	"shieldlord",
+	"stforge",
+	"wraithtank"
+];
+
 ::IsTankDying <- function(entity)
 {
-	local Anim = NetProps.GetPropInt(entity, "m_nSequence");
-	if (Anim == 73 || Anim == 74)
-	{
+	// Original v7.1 only checked Tank death animations 73/74.
+	// A human player's entity is reused after respawn, so a Smoker/Jockey/etc
+	// could still look "alive" to old repeating Tank timers.
+	if(entity == null || !entity.IsValid())
 		return true;
-	}
+
+	if(entity.GetClassname() != "player")
+		return true;
+
+	if(entity.IsDead())
+		return true;
+
+	if(entity.GetZombieType() != 8)
+		return true;
+
+	local Anim = NetProps.GetPropInt(entity, "m_nSequence");
+	if(Anim == 73 || Anim == 74)
+		return true;
+
 	return false;
+}
+
+::CleanupSuperTankPlayer <- function(entity, force = false)
+{
+	if(entity == null || !entity.IsValid() || entity.GetClassname() != "player")
+		return false;
+
+	entity.ValidateScriptScope();
+	local scope = entity.GetScriptScope();
+	local owned = ("SuperTankRuntimeOwner" in scope);
+
+	if(!owned && !force)
+		return false;
+
+	// Remove only attached entities whose targetname belongs to this SuperTank
+	// addon. This avoids deleting Flashlight or other addon entities parented
+	// to the same player.
+	local child = Entities.First();
+	while(child != null)
+	{
+		local next = Entities.Next(child);
+
+		if(child != entity && child.IsValid() && child.GetMoveParent() == entity)
+		{
+			local childName = child.GetName();
+			local remove = false;
+
+			if(childName != null && childName.len() > 0)
+			{
+				foreach(prefix in ::SuperTankEffectNamePrefixes)
+				{
+					if(childName.find(prefix) == 0)
+					{
+						remove = true;
+						break;
+					}
+				}
+			}
+
+			if(remove)
+				DoEntFire("!self", "KillHierarchy", "", 0, null, child);
+		}
+
+		child = next;
+	}
+
+	// Restore player properties commonly modified by SuperTank abilities.
+	NetProps.SetPropInt(entity, "m_Glow.m_glowColorOverride", 0);
+	NetProps.SetPropInt(entity, "m_Glow.m_nGlowRange", 0);
+	NetProps.SetPropInt(entity, "m_Glow.m_iGlowType", 0);
+	NetProps.SetPropInt(entity, "m_Glow.m_bFlashing", 0);
+	NetProps.SetPropFloat(entity, "m_flLaggedMovementValue", 1.0);
+
+	entity.__KeyValueFromInt("rendermode", 0);
+	DoEntFire("!self", "Alpha", "255", 0, null, entity);
+	DoEntFire("!self", "Color", "255 255 255", 0, null, entity);
+
+	// Clear only keys owned by SuperTank. Do not clear the whole script scope,
+	// because other VScript addons may store state on the same player entity.
+	foreach(key in ::SuperTankRuntimeStateKeys)
+	{
+		if(key in scope)
+			delete scope[key];
+	}
+
+	if("SuperTankRuntimeOwner" in scope)
+		delete scope.SuperTankRuntimeOwner;
+
+	return true;
 }
 ::IsTankUsingThrow <- function(entity)
 {

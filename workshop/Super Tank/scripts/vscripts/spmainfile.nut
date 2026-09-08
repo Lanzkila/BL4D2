@@ -41,7 +41,7 @@
 *	Venomous/Poison Tank			=		6750132
 *	Swat/Police Tank				=		263173
 **/
-Msg("Super Tanks v7.1 by Everice loaded\n");
+Msg("Super Tanks v7.1 by Everice loaded [Kirin Human Tank State Fix v1]\n");
 Convars.SetValue("sv_consistency", "0"); //fix consistency error
 IncludeScript("spvslib"); //<- delete this
 //--------------------------------------------------------------------------------------------------------------------
