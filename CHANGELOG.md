@@ -4,6 +4,13 @@
 
 _Generated: 09 Sep 2026 • 14:51 MYT_
 
+## 09 Sep 2026 • 14:51 MYT — `a5c884f`
+
+**Kirin Menu 2.0**  
+By **Lanz Magick** • [View commit](https://github.com/Lanzkila/BL4D2/commit/a5c884febf91d002a78df34a95fb05c2b2952f94)
+
+- ➕ Added: `sourcemod/scripting/Kirin Menu 2.0 Modular.sp`
+
 ## 09 Sep 2026 • 14:50 MYT — `02349c1`
 
 **Kirin Menu Inc**  
@@ -240,11 +247,4 @@ By **Lanz Magick** • [View commit](https://github.com/Lanzkila/BL4D2/commit/86
 By **Lanz Magick** • [View commit](https://github.com/Lanzkila/BL4D2/commit/4cc66591ed897c0c9664f018be88d81ad7caacf7)
 
 - ➖ Deleted: `sourcemod/data/kirin/placements/c8m1_apartment.cfg`
-
-## 05 Sep 2026 • 03:12 MYT — `22c2a75`
-
-**Delete sourcemod/data/kirin_entity_collection.cfg**  
-By **Lanz Magick** • [View commit](https://github.com/Lanzkila/BL4D2/commit/22c2a7599ce1e5e5d557d30f7bc255c95e9d081c)
-
-- ➖ Deleted: `sourcemod/data/kirin_entity_collection.cfg`
 
