@@ -17,10 +17,10 @@
 | Status | Details |
 | :-- | :-- |
 | 🟢 Engine | **Active** |
-| 🕒 Last Update | `10 Sep 2026 • 17:07 MYT` |
+| 🕒 Last Update | `10 Sep 2026 • 17:11 MYT` |
 | 📦 Tracked Files | **1884** |
 | 💾 Tracked Size | **799MiB** |
-| 🔖 Latest Commit | [`ff19a94`](https://github.com/Lanzkila/BL4D2/commit/ff19a941449695a7e2d3f9de9057be9fad5ca736) — CnC Weapon Update |
+| 🔖 Latest Commit | [`7b4325b`](https://github.com/Lanzkila/BL4D2/commit/7b4325b95519f9c68a6e05afe13ae5bbea05e65f) — Finale Soldiers Update |
 | 👤 Commit Author | **Lanz Magick** |
 
 ## 🧩 Component Inventory
@@ -68,37 +68,37 @@
 
 ## 📦 Latest Package
 
-> 📦 **[workshop/Crazy Special/Charger/myl4d2addons_cchar.vpk](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Crazy%20Special/Charger/myl4d2addons_cchar.vpk)** • 431KiB  
+> 📦 **[workshop/Crazy Special/Charger/myl4d2addons_cchar.vpk](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Crazy%20Special/Charger/myl4d2addons_cchar.vpk)** • 431KiB  
 > 🕒 Updated: **06 Sep 2026 • 01:34 MYT**
 
 ## 🧾 Latest Source Update
 
-> 🔩 **[workshop/CnC Super Weapon/scripts/vscripts/cncultilities.nut](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/CnC%20Super%20Weapon/scripts/vscripts/cncultilities.nut)** • 11KiB  
-> 🕒 Updated: **10 Sep 2026 • 17:07 MYT**
+> 🔩 **[workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_autospawn.nut](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_autospawn.nut)** • 75KiB  
+> 🕒 Updated: **10 Sep 2026 • 17:11 MYT**
 
 ## 🕒 Recent Updates
 
 | Type | File | Size | Updated |
 | :--: | :-- | --: | :-- |
-| 🔩 | [`workshop/CnC Super Weapon/scripts/vscripts/cncultilities.nut`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/CnC%20Super%20Weapon/scripts/vscripts/cncultilities.nut) | 11KiB | _just now_ |
-| 🔩 | [`workshop/CnC Super Weapon/scripts/vscripts/cncweapons.nut`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/CnC%20Super%20Weapon/scripts/vscripts/cncweapons.nut) | 44KiB | _just now_ |
-| 🔩 | [`workshop/CnC Super Weapon/scripts/vscripts/kirin_cnc_bootstrap.nut`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/CnC%20Super%20Weapon/scripts/vscripts/kirin_cnc_bootstrap.nut) | 2.2KiB | _just now_ |
-| 🔩 | [`workshop/CnC Super Weapon/scripts/vscripts/kirin_cnc_bridge.nut`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/CnC%20Super%20Weapon/scripts/vscripts/kirin_cnc_bridge.nut) | 4.6KiB | _just now_ |
-| 🔩 | [`workshop/CnC Super Weapon/scripts/vscripts/scriptedmode_addon.nut`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/CnC%20Super%20Weapon/scripts/vscripts/scriptedmode_addon.nut) | 1.7KiB | _just now_ |
-| 📝 | [`sourcemod/translations/flare.phrases.txt`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/sourcemod/translations/flare.phrases.txt) | 1.5KiB | _12 hours ago_ |
-| 📝 | [`sourcemod/translations/flashlight.phrases.txt`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/sourcemod/translations/flashlight.phrases.txt) | 472B | _12 hours ago_ |
+| 📝 | [`workshop/Finale Soldiers - Core Version Only/FINALE_SOLDIERS_CREDITS.txt`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/FINALE_SOLDIERS_CREDITS.txt) | 917B | _just now_ |
+| 📝 | [`workshop/Finale Soldiers - Core Version Only/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/addoninfo.txt) | 1.1KiB | _just now_ |
+| ⚙️ | [`workshop/Finale Soldiers - Core Version Only/cfg/cf_soldier_spawner.cfg`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/cfg/cf_soldier_spawner.cfg) | 2.8KiB | _just now_ |
+| 🔩 | [`workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_autospawn.nut`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_autospawn.nut) | 75KiB | _just now_ |
+| 🔩 | [`workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_numpad_optin.nut`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_numpad_optin.nut) | 3.8KiB | _just now_ |
+| 🔩 | [`workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_showmarks.nut`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_showmarks.nut) | 20KiB | _just now_ |
+| 🔩 | [`workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/combat.nut`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/combat.nut) | 48KiB | _just now_ |
 
 ## ⬆️ Recent Uploads
 
 | Type | File | Size | Added |
 | :--: | :-- | --: | :-- |
-| 🚀 | [`workshop/CnC Super Weapon/scripts/vscripts/kirin_cnc_bootstrap.nut`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/CnC%20Super%20Weapon/scripts/vscripts/kirin_cnc_bootstrap.nut) | 2.2KiB | _just now_ |
-| 🚀 | [`workshop/CnC Super Weapon/scripts/vscripts/kirin_cnc_bridge.nut`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/CnC%20Super%20Weapon/scripts/vscripts/kirin_cnc_bridge.nut) | 4.6KiB | _just now_ |
-| 🚀 | [`sourcemod/translations/flare.phrases.txt`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/sourcemod/translations/flare.phrases.txt) | 1.5KiB | _12 hours ago_ |
-| 🚀 | [`sourcemod/translations/flashlight.phrases.txt`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/sourcemod/translations/flashlight.phrases.txt) | 472B | _12 hours ago_ |
-| 🚀 | [`sourcemod/configs/kirin_damage_uncommons.cfg`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/sourcemod/configs/kirin_damage_uncommons.cfg) | 1.4KiB | _12 hours ago_ |
-| 🚀 | [`sourcemod/scripting/kirin_menu/kirin_menu_all.inc`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/sourcemod/scripting/kirin_menu/kirin_menu_all.inc) | 336B | _1 days ago_ |
-| 🚀 | [`sourcemod/scripting/kirin_menu/kirin_menu_helpers.inc`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/sourcemod/scripting/kirin_menu/kirin_menu_helpers.inc) | 155KiB | _1 days ago_ |
+| 🚀 | [`workshop/CnC Super Weapon/scripts/vscripts/kirin_cnc_bootstrap.nut`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/CnC%20Super%20Weapon/scripts/vscripts/kirin_cnc_bootstrap.nut) | 2.2KiB | _4 mins ago_ |
+| 🚀 | [`workshop/CnC Super Weapon/scripts/vscripts/kirin_cnc_bridge.nut`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/CnC%20Super%20Weapon/scripts/vscripts/kirin_cnc_bridge.nut) | 4.6KiB | _4 mins ago_ |
+| 🚀 | [`sourcemod/translations/flare.phrases.txt`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/sourcemod/translations/flare.phrases.txt) | 1.5KiB | _12 hours ago_ |
+| 🚀 | [`sourcemod/translations/flashlight.phrases.txt`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/sourcemod/translations/flashlight.phrases.txt) | 472B | _12 hours ago_ |
+| 🚀 | [`sourcemod/configs/kirin_damage_uncommons.cfg`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/sourcemod/configs/kirin_damage_uncommons.cfg) | 1.4KiB | _12 hours ago_ |
+| 🚀 | [`sourcemod/scripting/kirin_menu/kirin_menu_all.inc`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/sourcemod/scripting/kirin_menu/kirin_menu_all.inc) | 336B | _1 days ago_ |
+| 🚀 | [`sourcemod/scripting/kirin_menu/kirin_menu_helpers.inc`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/sourcemod/scripting/kirin_menu/kirin_menu_helpers.inc) | 155KiB | _1 days ago_ |
 
 ## 🗑️ Recent Deleted Files
 
@@ -116,13 +116,13 @@
 
 | Type | From | To | Changed |
 | :--: | :-- | :-- | :-- |
-| 📜 | `sm_door.sp` | [`sourcemod/scripting/sm_door.sp`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/sourcemod/scripting/sm_door.sp) | _4 days ago_ |
-| 📝 | `Standalone/Admin Menu/addoninfo.txt` | [`workshop/Admin Menu/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Admin%20Menu/addoninfo.txt) | _4 days ago_ |
-| 📝 | `Standalone/Admin Menu/scripts/clientmenu.txt` | [`workshop/Admin Menu/scripts/clientmenu.txt`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Admin%20Menu/scripts/clientmenu.txt) | _4 days ago_ |
-| 🔩 | `Standalone/Admin System/Scripts/Vscripts/admin_system.nut` | [`workshop/Admin System/Scripts/Vscripts/admin_system.nut`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Admin%20System/Scripts/Vscripts/admin_system.nut) | _4 days ago_ |
-| 🔩 | `Standalone/Admin System/Scripts/Vscripts/admin_system/entitygroups/admin_alarmcar_group.nut` | [`workshop/Admin System/Scripts/Vscripts/admin_system/entitygroups/admin_alarmcar_group.nut`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Admin%20System/Scripts/Vscripts/admin_system/entitygroups/admin_alarmcar_group.nut) | _4 days ago_ |
-| 🔩 | `Standalone/Admin System/Scripts/Vscripts/admin_system/entitygroups/auto_autoshotgun_group.nut` | [`workshop/Admin System/Scripts/Vscripts/admin_system/entitygroups/auto_autoshotgun_group.nut`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Admin%20System/Scripts/Vscripts/admin_system/entitygroups/auto_autoshotgun_group.nut) | _4 days ago_ |
-| 🔩 | `Standalone/Admin System/Scripts/Vscripts/admin_system/entitygroups/auto_hunting_rifle_group.nut` | [`workshop/Admin System/Scripts/Vscripts/admin_system/entitygroups/auto_hunting_rifle_group.nut`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Admin%20System/Scripts/Vscripts/admin_system/entitygroups/auto_hunting_rifle_group.nut) | _4 days ago_ |
+| 📜 | `sm_door.sp` | [`sourcemod/scripting/sm_door.sp`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/sourcemod/scripting/sm_door.sp) | _4 days ago_ |
+| 📝 | `Standalone/Admin Menu/addoninfo.txt` | [`workshop/Admin Menu/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Admin%20Menu/addoninfo.txt) | _4 days ago_ |
+| 📝 | `Standalone/Admin Menu/scripts/clientmenu.txt` | [`workshop/Admin Menu/scripts/clientmenu.txt`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Admin%20Menu/scripts/clientmenu.txt) | _4 days ago_ |
+| 🔩 | `Standalone/Admin System/Scripts/Vscripts/admin_system.nut` | [`workshop/Admin System/Scripts/Vscripts/admin_system.nut`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Admin%20System/Scripts/Vscripts/admin_system.nut) | _4 days ago_ |
+| 🔩 | `Standalone/Admin System/Scripts/Vscripts/admin_system/entitygroups/admin_alarmcar_group.nut` | [`workshop/Admin System/Scripts/Vscripts/admin_system/entitygroups/admin_alarmcar_group.nut`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Admin%20System/Scripts/Vscripts/admin_system/entitygroups/admin_alarmcar_group.nut) | _4 days ago_ |
+| 🔩 | `Standalone/Admin System/Scripts/Vscripts/admin_system/entitygroups/auto_autoshotgun_group.nut` | [`workshop/Admin System/Scripts/Vscripts/admin_system/entitygroups/auto_autoshotgun_group.nut`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Admin%20System/Scripts/Vscripts/admin_system/entitygroups/auto_autoshotgun_group.nut) | _4 days ago_ |
+| 🔩 | `Standalone/Admin System/Scripts/Vscripts/admin_system/entitygroups/auto_hunting_rifle_group.nut` | [`workshop/Admin System/Scripts/Vscripts/admin_system/entitygroups/auto_hunting_rifle_group.nut`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Admin%20System/Scripts/Vscripts/admin_system/entitygroups/auto_hunting_rifle_group.nut) | _4 days ago_ |
 
 ## 🔌 SourceMod Pair Status
 
@@ -240,11 +240,11 @@
 
 | File | Size |
 | :-- | --: |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf) | **22MiB** |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf) | **22MiB** |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/iba_vest_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/iba_vest_nml.vtf) | **22MiB** |
-| 📦 [`workshop/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
-| 📦 [`workshop/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/ff19a941449695a7e2d3f9de9057be9fad5ca736/workshop/Crazy%20Special/Jockey/cjockeycustom.vpk) | **19MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf) | **22MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf) | **22MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/iba_vest_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/iba_vest_nml.vtf) | **22MiB** |
+| 📦 [`workshop/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
+| 📦 [`workshop/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/7b4325b95519f9c68a6e05afe13ae5bbea05e65f/workshop/Crazy%20Special/Jockey/cjockeycustom.vpk) | **19MiB** |
 
 ## 📋 Auto Changelog
 
