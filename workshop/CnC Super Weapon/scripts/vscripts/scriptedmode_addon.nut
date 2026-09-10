@@ -12,7 +12,7 @@ CnCInit <- ScriptMode_Init;
 function ScriptMode_Init( modename, mapname )
 {
 	local bScriptedModeValid = CnCInit( modename, mapname );
-	IncludeScript("CnCWeapons");
+	IncludeScript("kirin_cnc_bootstrap");
 	if ( !bScriptedModeValid )
 	{
 		printl( "Enabled ScriptMode for " + modename + " and now Initializing" );

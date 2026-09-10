@@ -42,15 +42,17 @@ IncludeScript("CnCUltilities");
 	Scud_storm_enable = 1
 	HostOnly = 1
 }
+
+if (!("KirinCnCRuntimeStarted" in getroottable()))
+	::KirinCnCRuntimeStarted <- false;
+
 PrecacheEntityFromTable({ classname = "env_beam", texture = "sprites/laserbeam.spr" });
 PrecacheEntityFromTable({ classname = "env_sprite", model = "sprites/light_glow03_nofog.vmt" });
 CnCEventTable <- 
 {
 	OnGameEvent_round_start_post_nav = function(event)
 	{
-		g_ModeScript.CnCPrecahceFunc();
-		g_ModeScript.StartFunctionThink();
-		g_ModeScript.LoadCnCSetting();
+		g_ModeScript.KirinCnCStartRuntime();
 	}
 	OnGameEvent_player_death = function(event)
 	{
@@ -1278,4 +1280,24 @@ function TrackingPipeBomb()
 	return table;
 }
 */
-__CollectEventCallbacks(CnCEventTable, "OnGameEvent_", "GameEventCallbacks", RegisterScriptGameEventListener);  
+
+// One guarded entry point is shared by the normal EMS event and Kirin's
+// unique bootstrap. This prevents duplicate cooldown thinkers when another
+// addon also causes scriptedmode_addon.nut to run.
+function KirinCnCStartRuntime()
+{
+	if (::KirinCnCRuntimeStarted)
+		return true;
+
+	CnCPrecahceFunc();
+	StartFunctionThink();
+	LoadCnCSetting();
+	::KirinCnCRuntimeStarted = true;
+	return true;
+}
+
+__CollectEventCallbacks(CnCEventTable, "OnGameEvent_", "GameEventCallbacks", RegisterScriptGameEventListener);
+
+// Stable trigger API used by Kirin Commands. Gameplay remains in the original
+// CnC functions; this bridge only validates and dispatches an exact weapon.
+IncludeScript("kirin_cnc_bridge");
