@@ -28,6 +28,28 @@
 // hold transform is the soldier's assigned post, not its death/corpse
 // location, so a revived soldier returns to the same mark even if it was
 // killed while displaced by a pin or knockback.
+// The installed server's rescue candidate predicates accept only team 2.
+// Keep the dead body on team 4: no respawn, removal, teleport, character swap,
+// or spectator transition. The recorded-body defib fallback is team-independent.
+// Recheck the exact entity because delayed work must never touch a replacement
+// player or a human who has taken over the slot.
+cf_soldier_spawner.ExcludeDeadSoldierFromRescue <- function( soldier )
+{
+	if ( !cf_soldier_spawner.round_active || soldier == null || !soldier.IsValid()
+		|| !IsPlayerABot( soldier ) || !( soldier.IsDead() || soldier.IsDying() ) )
+		return;
+	local key = soldier.GetPlayerUserId().tostring();
+	if ( !( key in cf_soldier_spawner.dead_soldiers ) )
+		return;
+	local saved = cf_soldier_spawner.dead_soldiers[ key ];
+	if ( !( "entity" in saved ) || saved.entity != soldier )
+		return;
+	if ( NetProps.GetPropInt( soldier, "m_iTeamNum" ) != 4 )
+		NetProps.SetPropInt( soldier, "m_iTeamNum", 4 );
+	if ( NetProps.GetPropInt( soldier, "m_iInitialTeamNum" ) != 4 )
+		NetProps.SetPropInt( soldier, "m_iInitialTeamNum", 4 );
+}
+
 cf_soldier_spawner.RecordDeadSoldier <- function( userid )
 {
 	local soldier = GetPlayerFromUserID( userid );
@@ -50,6 +72,7 @@ cf_soldier_spawner.RecordDeadSoldier <- function( userid )
 
 	cf_soldier_spawner.dead_soldiers[ key ] <-
 	{
+		entity = soldier,
 		soldier_type = soldierType,
 		// GetPlayerName() reads the entity's real underlying player name,
 		// not the SetFakeClientConVarValue override SetupSoldier applies -
@@ -127,17 +150,11 @@ cf_soldier_spawner.RecordDeadSoldier <- function( userid )
 	AddThinkToEnt( soldier, null );
 	cf_soldier_spawner.EnsureDefibFallbackThinker();
 
-	// Deliberately does NOT refresh the cross-map carryover record. A dead
-	// follower stays on it, so it comes back with the squad on the next map or
-	// after a restart.
-	//
-	// That is the same courtesy the game extends to real survivors: someone
-	// who died in chapter two is standing in the saferoom at the start of
-	// chapter three, and a team wipe restores everybody. A follower is meant
-	// to behave like a survivor, so it gets restored the same way. It also
-	// matters most in the case players actually care about - a wipe usually
-	// kills the whole squad, and dropping each one as it died would have left
-	// nothing to restore precisely when the round restarts.
+	cf_soldier_spawner.ExcludeDeadSoldierFromRescue( soldier );
+	// Retain the corpse record for this chapter's defib, but save only living
+	// followers for progression. Do not wait for the two-second health poll.
+	if ( cf_soldier_spawner.round_active )
+		cf_soldier_spawner.RefreshCarryoverRecord();
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] recorded dead mortal soldier userid=" + userid
 		+ " type=" + soldierType + " for possible defibrillator restoration." );
 }
@@ -1245,6 +1262,13 @@ cf_soldier_spawner.ConfirmReplacementDefib <- function( userid, attempt = 0 )
 
 cf_soldier_spawner.DefibFallbackThink <- function()
 {
+	// Reassert after the death event has settled. Native revival is left alone
+	// as soon as the body becomes alive; ordinary survivors are never recorded.
+	foreach ( key, saved in cf_soldier_spawner.dead_soldiers )
+	{
+		if ( "entity" in saved )
+			cf_soldier_spawner.ExcludeDeadSoldierFromRescue( saved.entity );
+	}
 	// Perf 2026-07-24: this thinker is created once on the first soldier
 	// death and NEVER detached (EnsureDefibFallbackThinker has no matching
 	// stop/remove), so before this fix it scanned every player + read
