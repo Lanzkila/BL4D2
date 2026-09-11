@@ -17,5 +17,5 @@ public Plugin myinfo =
     name = "[SPM] Spawn Menu Master",
     author = "Kirin & Gemini AI",
     description = "Script Khas Untuk Menu - Modular Source",
-    version = "73.68.30.22.5.5.6"
+    version = "73.68.30.22.5.6.0.4"
 };

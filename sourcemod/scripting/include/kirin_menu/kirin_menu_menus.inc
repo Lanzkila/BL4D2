@@ -23,7 +23,6 @@ public Action Command_SPMMain(int client, int args) {
     menu.AddItem("survivor_actions", "Survivor Menu");
 	menu.AddItem("guns", "Weapons Menu");
     menu.AddItem("maps", "Maps Menu");
-    menu.AddItem("cvar_settings", "CVar Settings");
     menu.AddItem("safezone", "Safezone Menu");
     menu.AddItem("woeve", "World Events");
     menu.AddItem("display_settings", "Display Menu");
@@ -35,7 +34,6 @@ public Action Command_SPMMain(int client, int args) {
         builderReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
     );
     menu.AddItem("map_control", "Map Control");
-    menu.AddItem("diagnostics_scan", "Diagnostics / Scan");
     menu.ExitButton = true;
     DisplayMenuRemembered(client, menu);
     return Plugin_Handled;
@@ -53,11 +51,9 @@ public int Handler_SPMMain(Menu menu, MenuAction action, int client, int item) {
         else if (StrEqual(info, "maps")) Menu_Maps(client);
 		else if (StrEqual(info, "safezone")) SafezoneMenu(client);
         else if (StrEqual(info, "display_settings")) Menu_DisplaySettings(client);
-        else if (StrEqual(info, "ext_common")) Menu_ExtendedCommon(client);
         else if (StrEqual(info, "vote")) Menu_VoteSystem(client);
         else if (StrEqual(info, "movement")) Menu_MovementSettings(client);
         else if (StrEqual(info, "woeve")) Menu_WorldEvents(client);
-        else if (StrEqual(info, "cvar_settings")) Menu_CVarSettings(client);
         else if (StrEqual(info, "builder_menu"))
         {
             if (GetCommandFlags("sm_kirinbuilder") != INVALID_FCVAR_FLAGS)
@@ -66,7 +62,6 @@ public int Handler_SPMMain(Menu menu, MenuAction action, int client, int item) {
                 CPrintToChat(client, "{olive}[Kirin]{default} Kirin Builder plugin belum loaded.");
         }
         else if (StrEqual(info, "map_control")) Menu_MapControl(client);
-        else if (StrEqual(info, "diagnostics_scan")) Menu_KirinDiagnostics(client);
 
     } else if (action == MenuAction_Cancel) {
         if (item == MenuCancel_Timeout || item == MenuCancel_Interrupted) {
@@ -81,7 +76,7 @@ public int Handler_SPMMain(Menu menu, MenuAction action, int client, int item) {
 
 
 // -----------------------------------------------------------------------------
-// 01A. DIAGNOSTICS / SCAN
+// 02A. ADMIN MENU -> DIAGNOSTICS / SCAN
 // -----------------------------------------------------------------------------
 // Runtime diagnostics only. Reports are written under addons/sourcemod/logs/.
 // This does not change gameplay CVar values or spawn/remove entities.
@@ -146,14 +141,14 @@ void KirinMenu_RunScan(int client)
     file.WriteLine("[BUILT-IN] Survivor Menu");
     file.WriteLine("[BUILT-IN] Weapons Menu");
     file.WriteLine("[BUILT-IN] Maps Menu");
-    file.WriteLine("[BUILT-IN] CVar Settings");
     file.WriteLine("[BUILT-IN] Safezone Menu");
     file.WriteLine("[BUILT-IN] World Events");
     file.WriteLine("[BUILT-IN] Display Menu");
+    file.WriteLine("[BUILT-IN] Display Menu -> CVar Controls");
     file.WriteLine("[BUILT-IN] Movement Menu");
     file.WriteLine("[BRIDGE]   Builder Menu -> sm_kirinbuilder");
     file.WriteLine("[BUILT-IN] Map Control");
-    file.WriteLine("[BUILT-IN] Diagnostics / Scan");
+    file.WriteLine("[BUILT-IN] Admin Menu -> Diagnostics / Scan");
     file.WriteLine("");
 
     file.WriteLine("[CRITICAL ROUTE CHECKLIST]");
@@ -277,7 +272,7 @@ public int Handler_KirinDiagnostics(Menu menu, MenuAction action, int client, in
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Command_SPMMain(client, 0);
+        Menu_VoteSystem(client);
     }
     else if (action == MenuAction_End)
     {
@@ -307,6 +302,7 @@ void Menu_VoteSystem(int client) {
     menu.AddItem("admin_player_status", "Player Status");
     menu.AddItem("admin_server", "Server Admin");
     menu.AddItem("admin_cleanup", "Cleanup / Emergency");
+    menu.AddItem("admin_diagnostics", "Diagnostics / Scan");
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -342,6 +338,10 @@ public int Handler_VoteSystem(Menu menu, MenuAction action, int client, int item
         }
         else if (StrEqual(info, "admin_cleanup")) {
             Menu_AdminCleanup(client);
+            return 0;
+        }
+        else if (StrEqual(info, "admin_diagnostics")) {
+            Menu_KirinDiagnostics(client);
             return 0;
         }
     }
@@ -817,18 +817,7 @@ void Menu_AdminIntegrationOverview(int client)
     Menu menu = new Menu(Handler_AdminIntegrationOverview);
     menu.SetTitle("== Admin: Integration Overview ==");
 
-    Admin_AddIntegrationStatus(menu, "Kirin Better", Integration_KirinBetterFilePresent());
-
-    // Population has several independent controllers now, so expose a dedicated
-    // status page instead of collapsing Common + SI/Boss into one disabled line.
-    char populationLabel[128];
-    Format(
-        populationLabel,
-        sizeof(populationLabel),
-        "Kirin Population: [%s] >",
-        (g_bKirinPopLoaded || g_bKirinSpecialLoaded) ? "READY" : "MISSING"
-    );
-    menu.AddItem("integration_population", populationLabel);
+    // Admin_AddIntegrationStatus(menu, "Kirin Better", Integration_KirinBetterFilePresent()); // frontend hidden
 
     Admin_AddIntegrationStatus(menu, "Everice Super Tanks", Everice_IsLoaded());
     Admin_AddIntegrationStatus(menu, "Crazy Jockeys", CrazyJockey_IsLoaded());
@@ -836,8 +825,8 @@ void Menu_AdminIntegrationOverview(int client)
     Admin_AddIntegrationStatus(menu, "Playable Witch", PlayableWitch_IsLoaded());
     Admin_AddIntegrationStatus(menu, "Kirin Crash", KirinCrash_IsLoaded());
     Admin_AddIntegrationStatus(menu, "CnC Superweapons", EvericeCnC_IsLoaded());
-    Admin_AddIntegrationStatus(menu, "Gnome Turret", GnomeTurretIntegration_IsLoaded());
-    Admin_AddIntegrationStatus(menu, "Turret Core", TurretCoreIntegration_IsLoaded());
+    // Admin_AddIntegrationStatus(menu, "Gnome Turret", GnomeTurretIntegration_IsLoaded()); // Kurochama turret .bak
+    // Admin_AddIntegrationStatus(menu, "Turret Core", TurretCoreIntegration_IsLoaded()); // Kurochama turret .bak
     Admin_AddIntegrationStatus(menu, "Super Shove", SuperShoveIntegration_IsLoaded());
     Admin_AddIntegrationStatus(menu, "Undead Survivors", UndeadSurvivorsIntegration_IsLoaded());
     Admin_AddIntegrationStatus(menu, "RSCP", RSCP_IsLoaded());
@@ -857,116 +846,11 @@ public int Handler_AdminIntegrationOverview(Menu menu, MenuAction action, int cl
         char info[64];
         menu.GetItem(item, info, sizeof(info));
 
-        if (StrEqual(info, "integration_population"))
-        {
-            Menu_AdminPopulationIntegrationOverview(client);
-            return 0;
-        }
+        // Actionable integration entries can be handled here when required.
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
         Menu_AdminServer(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-// -----------------------------------------------------------------------------
-// POPULATION INTEGRATION OVERVIEW
-// Read-only diagnostics for the Population suite. This does not parse/reload
-// population.txt and does not duplicate the existing Population controls.
-// -----------------------------------------------------------------------------
-void Menu_AdminPopulationIntegrationOverview(int client)
-{
-    Menu menu = new Menu(Handler_AdminPopulationIntegrationOverview);
-    menu.SetTitle("== Integration: Kirin Population ==");
-
-    Admin_AddIntegrationStatus(menu, "Common Population", g_bKirinPopLoaded);
-    Admin_AddIntegrationStatus(menu, "SI / Boss Population", g_bKirinSpecialLoaded);
-
-    char label[192];
-
-    if (KirinModelOverride_IsRuntimeActive())
-    {
-        FormatEx(
-            label,
-            sizeof(label),
-            "100%% Model Override: [ACTIVE] %s",
-            g_sKirinModelOverrideActive
-        );
-    }
-    else
-    {
-        strcopy(label, sizeof(label), "100% Model Override: [OFF]");
-    }
-    menu.AddItem("status", label, ITEMDRAW_DISABLED);
-
-    if (KirinModelOverride_IsRuntimeActive())
-    {
-        if (g_sKirinPopSuspended[0] != '\0')
-            FormatEx(label, sizeof(label), "Map Population: [SUSPENDED] %s", g_sKirinPopSuspended);
-        else
-            strcopy(label, sizeof(label), "Map Population: [SUSPENDED]");
-    }
-    else if (g_sKirinPopActive[0] != '\0')
-    {
-        FormatEx(label, sizeof(label), "Map Population: [ACTIVE] %s", g_sKirinPopActive);
-    }
-    else if (g_sKirinPopMissing[0] != '\0')
-    {
-        FormatEx(label, sizeof(label), "Map Population: [NATIVE] Missing: %s", g_sKirinPopMissing);
-    }
-    else
-    {
-        strcopy(label, sizeof(label), "Map Population: [NATIVE]");
-    }
-    menu.AddItem("status", label, ITEMDRAW_DISABLED);
-
-    if (g_sKirinSpecialActive[0] != '\0')
-        FormatEx(label, sizeof(label), "SI / Boss Preset: [ACTIVE] %s", g_sKirinSpecialActive);
-    else if (g_sKirinSpecialMissing[0] != '\0')
-        FormatEx(label, sizeof(label), "SI / Boss Preset: [NATIVE] Missing: %s", g_sKirinSpecialMissing);
-    else
-        strcopy(label, sizeof(label), "SI / Boss Preset: [NATIVE]");
-    menu.AddItem("status", label, ITEMDRAW_DISABLED);
-
-    char eventMode[96];
-
-    if (KirinEvent_ConfigExists(KIRIN_EVENT_CHURCH))
-    {
-        KirinEvent_ModeToLabel(KIRIN_EVENT_CHURCH, eventMode, sizeof(eventMode));
-        FormatEx(label, sizeof(label), "Church Guy: [CONFIGURED] %s", eventMode);
-    }
-    else
-    {
-        strcopy(label, sizeof(label), "Church Guy: [IDLE]");
-    }
-    menu.AddItem("status", label, ITEMDRAW_DISABLED);
-
-    if (KirinEvent_ConfigExists(KIRIN_EVENT_TRAIN))
-    {
-        KirinEvent_ModeToLabel(KIRIN_EVENT_TRAIN, eventMode, sizeof(eventMode));
-        FormatEx(label, sizeof(label), "Sacrifice Train Trap: [CONFIGURED] %s", eventMode);
-    }
-    else
-    {
-        strcopy(label, sizeof(label), "Sacrifice Train Trap: [IDLE]");
-    }
-    menu.AddItem("status", label, ITEMDRAW_DISABLED);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_AdminPopulationIntegrationOverview(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_AdminIntegrationOverview(client);
     }
     else if (action == MenuAction_End)
     {
@@ -1040,6 +924,7 @@ void Menu_Spawn(int client) {
     menu.AddItem("special", "Special Infected");
     menu.AddItem("common", "Common Infected");
     menu.AddItem("uncommon", "Uncommon Infected");
+    menu.AddItem("population_static", "Population Menu");
 
     // Integrations moved here from Kirin main menu.
     bool evericeReady = Everice_IsLoaded();
@@ -1054,7 +939,6 @@ void Menu_Spawn(int client) {
     );
 
     menu.AddItem("mob", "Horde / Panic Events");
-    menu.AddItem("population", "Population");
     menu.AddItem("gacha", "Gacha Menu");
     menu.AddItem("time_menu", "Time of Day");
 
@@ -1085,6 +969,10 @@ public int Handler_Cat(Menu menu, MenuAction action, int client, int item) {
         }
         if (StrEqual(info, "spawn_plus")) {
             Menu_KirinSpawnHub(client);
+            return 0;
+        }
+        if (StrEqual(info, "population_static")) {
+            Menu_InfectedPopulation(client);
             return 0;
         }
         if (StrEqual(info, "everice_tanks")) {
@@ -1119,10 +1007,6 @@ public int Handler_Cat(Menu menu, MenuAction action, int client, int item) {
                 StrongUncommon_PrintStatus(client);
                 Menu_Spawn(client);
             }
-            return 0;
-        }
-        if (StrEqual(info, "population")) {
-            Menu_InfectedPopulation(client);
             return 0;
         }
         if (StrEqual(info, "release_victim")) {
@@ -1483,25 +1367,11 @@ void KirinSpawn_DoRandomUncommon(int client, int amount, bool record)
     CPrintToChat(client, "{olive}[Spawn]{default} Random Uncommon x{lightgreen}%d{default}.", amount);
 }
 
-void KirinSpawn_DoRandomPopulation(int client, int amount, bool record)
-{
-    for (int i = 0; i < amount; i++)
-    {
-        int index = GetRandomInt(0, sizeof(g_sRandomPop) - 1);
-        SpawnInfectedByModel(client, g_sRandomPop[index]);
-    }
-
-    if (record)
-        KirinSpawn_Record(client, "random_pop", "", "Random Population Mix", amount);
-
-    CPrintToChat(client, "{olive}[Spawn]{default} Random Population x{lightgreen}%d{default}.", amount);
-}
-
 void KirinSpawn_DoMixedHorde(int client, int amount, bool record)
 {
     for (int i = 0; i < amount; i++)
     {
-        int kind = GetRandomInt(0, 2);
+        int kind = GetRandomInt(0, 1);
 
         if (kind == 0)
         {
@@ -1512,11 +1382,6 @@ void KirinSpawn_DoMixedHorde(int client, int amount, bool record)
         {
             int index = GetRandomInt(0, sizeof(g_sRandomUncommon) - 1);
             SpawnInfectedByModel(client, g_sRandomUncommon[index]);
-        }
-        else
-        {
-            int index = GetRandomInt(0, sizeof(g_sRandomPop) - 1);
-            SpawnInfectedByModel(client, g_sRandomPop[index]);
         }
     }
 
@@ -1664,8 +1529,6 @@ void KirinSpawn_ReplayHistory(int client, int historyIndex)
         KirinSpawn_DoRandomSpecialPopGender(client, true, amount, true);
     else if (StrEqual(mode, "random_uncommon"))
         KirinSpawn_DoRandomUncommon(client, amount, true);
-    else if (StrEqual(mode, "random_pop"))
-        KirinSpawn_DoRandomPopulation(client, amount, true);
     else if (StrEqual(mode, "mixed_horde"))
         KirinSpawn_DoMixedHorde(client, amount, true);
     else if (StrEqual(mode, "si_mix"))
@@ -1698,8 +1561,6 @@ void KirinSpawn_ReturnPending(int client)
         Menu_KirinCommonOccupation(client);
     else if (StrEqual(g_sKirinSpawnPendingReturn[client], "environment"))
         Menu_KirinCommonEnvironment(client);
-    else if (StrEqual(g_sKirinSpawnPendingReturn[client], "population_plus"))
-        Menu_KirinPopulationPlus(client);
     else
         Menu_KirinSpawnHub(client);
 }
@@ -1714,7 +1575,6 @@ void Menu_KirinSpawnHub(int client)
     menu.AddItem("special_plus", "Special Infected Plus");
     menu.AddItem("common_plus", "Common Plus");
     menu.AddItem("uncommon_plus", "Uncommon Plus");
-    menu.AddItem("population_plus", "Population Variants Plus");
     menu.AddItem("settings", "Spawn Settings");
     menu.AddItem("recent", "Recent Spawn / History");
     menu.AddItem(
@@ -1740,7 +1600,6 @@ public int Handler_KirinSpawnHub(Menu menu, MenuAction action, int client, int i
         else if (StrEqual(info, "special_plus")) Menu_KirinSpecialPlus(client);
         else if (StrEqual(info, "common_plus")) Menu_KirinCommonPlus(client);
         else if (StrEqual(info, "uncommon_plus")) Menu_KirinUncommonPlus(client);
-        else if (StrEqual(info, "population_plus")) Menu_KirinPopulationPlus(client);
         else if (StrEqual(info, "settings")) Menu_KirinSpawnSettings(client);
         else if (StrEqual(info, "recent")) Menu_KirinRecentSpawn(client);
         else if (StrEqual(info, "repeat"))
@@ -1776,7 +1635,6 @@ void Menu_KirinQuickSpawn(int client)
     menu.AddItem("random_boss", "Random Boss");
     menu.AddItem("random_common", "Random Common");
     menu.AddItem("random_uncommon", "Random Uncommon");
-    menu.AddItem("random_pop", "Random Population");
     Format(label, sizeof(label), "Mixed Horde x%d", amount);
     menu.AddItem("mixed_horde", label);
 
@@ -1798,7 +1656,6 @@ public int Handler_KirinQuickSpawn(Menu menu, MenuAction action, int client, int
         else if (StrEqual(info, "random_boss")) KirinSpawn_DoRandomBoss(client, amount, true);
         else if (StrEqual(info, "random_common")) KirinSpawn_DoRandomCommon(client, amount, true);
         else if (StrEqual(info, "random_uncommon")) KirinSpawn_DoRandomUncommon(client, amount, true);
-        else if (StrEqual(info, "random_pop")) KirinSpawn_DoRandomPopulation(client, amount, true);
         else if (StrEqual(info, "mixed_horde")) KirinSpawn_DoMixedHorde(client, amount, true);
 
         Menu_KirinQuickSpawn(client);
@@ -1822,7 +1679,6 @@ void Menu_KirinRandomSpawn(int client)
     menu.AddItem("random_boss", "Boss");
     menu.AddItem("random_common", "Common");
     menu.AddItem("random_uncommon", "Uncommon");
-    menu.AddItem("random_pop", "Population");
     menu.AddItem("mixed_horde", "Mixed Horde");
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -1888,8 +1744,6 @@ public int Handler_KirinRandomSpawnAmount(Menu menu, MenuAction action, int clie
             KirinSpawn_DoRandomCommon(client, amount, true);
         else if (StrEqual(g_sKirinRandomSpawnMode[client], "random_uncommon"))
             KirinSpawn_DoRandomUncommon(client, amount, true);
-        else if (StrEqual(g_sKirinRandomSpawnMode[client], "random_pop"))
-            KirinSpawn_DoRandomPopulation(client, amount, true);
         else if (StrEqual(g_sKirinRandomSpawnMode[client], "mixed_horde"))
             KirinSpawn_DoMixedHorde(client, amount, true);
 
@@ -1992,6 +1846,7 @@ void Menu_KirinCommonPlus(int client)
     menu.AddItem("random_female", label);
     menu.AddItem("occupation", "Occupation");
     menu.AddItem("environment", "Environment");
+    menu.AddItem("extended", "Extended Common Models");
     Format(label, sizeof(label), "Random Type x%d", amount);
     menu.AddItem("random_type", label);
     Format(label, sizeof(label), "Mixed Common x%d", amount);
@@ -2040,6 +1895,15 @@ public int Handler_KirinCommonPlus(Menu menu, MenuAction action, int client, int
         else if (StrEqual(info, "environment"))
         {
             Menu_KirinCommonEnvironment(client);
+        }
+        else if (StrEqual(info, "extended"))
+        {
+            strcopy(
+                g_sKirinSpawnLegacyReturn[client],
+                KIRIN_SPAWN_RETURN_LEN,
+                "common_plus"
+            );
+            Menu_ExtendedCommon(client);
         }
         else if (StrEqual(info, "random_type"))
         {
@@ -2209,80 +2073,6 @@ public int Handler_KirinUncommonPlus(Menu menu, MenuAction action, int client, i
     return 0;
 }
 
-void Menu_KirinPopulationPlus(int client)
-{
-    Menu menu = new Menu(Handler_KirinPopulationPlus);
-    int amount = KirinSpawn_GetDefaultAmount(client);
-    char label[64];
-
-    menu.SetTitle("== Population Variants Plus ==");
-    menu.AddItem("male", "Male (Original)");
-    menu.AddItem("female", "Female (Original)");
-    Format(label, sizeof(label), "Random Type x%d", amount);
-    menu.AddItem("random_type", label);
-    Format(label, sizeof(label), "Mixed Population x%d", amount);
-    menu.AddItem("mixed", label);
-    menu.AddItem("airport", "Theme: Airport");
-    menu.AddItem("hospital", "Theme: Hospital");
-    menu.AddItem("rural", "Theme: Rural");
-    menu.AddItem("swamp", "Theme: Swamp");
-    menu.AddItem("city", "Theme: City");
-    menu.AddItem("mall", "Theme: Mall / Fairgrounds");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinPopulationPlus(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char info[32], name[64];
-        menu.GetItem(item, info, sizeof(info), _, name, sizeof(name));
-        int amount = KirinSpawn_GetDefaultAmount(client);
-
-        if (StrEqual(info, "male"))
-        {
-            strcopy(g_sCategory, sizeof(g_sCategory), "pop");
-            strcopy(g_sLastSubMenu, sizeof(g_sLastSubMenu), "k_pm");
-            strcopy(g_sKirinSpawnLegacyReturn[client], KIRIN_SPAWN_RETURN_LEN, "population_plus");
-            Menu_SubPopMale(client);
-        }
-        else if (StrEqual(info, "female"))
-        {
-            strcopy(g_sCategory, sizeof(g_sCategory), "pop");
-            strcopy(g_sLastSubMenu, sizeof(g_sLastSubMenu), "k_pf");
-            strcopy(g_sKirinSpawnLegacyReturn[client], KIRIN_SPAWN_RETURN_LEN, "population_plus");
-            Menu_SubPopFemale(client);
-        }
-        else if (StrEqual(info, "random_type"))
-        {
-            int index = GetRandomInt(0, sizeof(g_sRandomPop) - 1);
-            KirinSpawn_DoModelExact(client, g_sRandomPop[index], "Random Population Type", amount, true);
-            Menu_KirinPopulationPlus(client);
-        }
-        else if (StrEqual(info, "mixed"))
-        {
-            KirinSpawn_DoRandomPopulation(client, amount, true);
-            Menu_KirinPopulationPlus(client);
-        }
-        else
-        {
-            // Remaining entries are themed populations.
-            KirinSpawn_SetPending(client, "theme", info, name, "population_plus");
-            Menu_KirinPendingAmount(client);
-        }
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_KirinSpawnHub(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-    return 0;
-}
 
 void Menu_KirinPendingAmount(int client)
 {
@@ -2480,7 +2270,7 @@ public int Handler_KirinSpawnSpread(Menu menu, MenuAction action, int client, in
 void Menu_KirinSpawnPlacement(int client)
 {
     Menu menu = new Menu(Handler_KirinSpawnPlacement);
-    menu.SetTitle("== Spawn Placement ==\nApplies to model/Common/Population spawn");
+    menu.SetTitle("== Spawn Placement ==\nApplies to model/Common/Uncommon spawn");
     menu.AddItem("crosshair", "Crosshair [Original]");
     menu.AddItem("front", "In Front of Player");
     menu.AddItem("around", "Around Player");
@@ -2569,3654 +2359,6 @@ public int Handler_KirinRecentSpawn(Menu menu, MenuAction action, int client, in
     return 0;
 }
 
-void Menu_InfectedPopulation(int client)
-{
-    Menu menu = new Menu(Handler_InfectedPopulation);
-    menu.SetTitle("== Infected Population ==");
-    menu.AddItem("pop", "Special Populations");
-    menu.AddItem("ext_common", "Extended Common");
-    // Keep the controller selectable even if population.txt failed to load.
-    // The submenu can then show the load status and retry through Reload Population Data.
-    menu.AddItem(
-        "map_population",
-        "Map Population Control",
-        ITEMDRAW_DEFAULT
-    );
-    menu.AddItem(
-        "special_population",
-        "SI / Boss Population Control",
-        ITEMDRAW_DEFAULT
-    );
-    menu.AddItem(
-        "model_override",
-        "100% Model Population Override",
-        ITEMDRAW_DEFAULT
-    );
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_InfectedPopulation(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-
-        if (StrEqual(info, "pop"))
-        {
-            strcopy(g_sCategory, sizeof(g_sCategory), "pop");
-            Menu_Names(client);
-        }
-        else if (StrEqual(info, "ext_common"))
-        {
-            Menu_ExtendedCommon(client);
-        }
-        else if (StrEqual(info, "map_population"))
-        {
-            // Retry the source when opening the controller. This covers addons/VPKs
-            // whose Valve filesystem search path becomes available after map start.
-            if (!g_bKirinPopLoaded)
-                KirinPop_ReloadData(false);
-
-            if (!KirinModelOverride_IsRuntimeActive())
-                KirinPop_LoadCurrentMapSelection();
-
-            Menu_KirinMapPopulationControl(client);
-        }
-        else if (StrEqual(info, "special_population"))
-        {
-            // Same source file as Common Population. Retry here in case the addon
-            // VPK was mounted after the first map-start read.
-            if (!g_bKirinSpecialLoaded)
-                KirinPop_ReloadData(false);
-
-            KirinSpecial_LoadCurrentMapSelection();
-
-            Menu_KirinSpecialPopulationControl(client);
-        }
-        else if (StrEqual(info, "model_override"))
-        {
-            g_iKirinModelSelectContext[client] = 1;
-            if (g_bKirinModelReplacementEnabled)
-                KirinModelOverride_LoadCurrent();
-            Menu_KirinModelOverride(client);
-        }
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_Spawn(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-    return 0;
-}
-
-
-// -----------------------------------------------------------------------------
-// KIRIN MAP POPULATION CONTROL - parser, persistence, menu and runtime hook
-// -----------------------------------------------------------------------------
-
-void KirinPop_InitStorage()
-{
-    if (g_hKirinPopNames == null)
-        g_hKirinPopNames = new ArrayList(ByteCountToCells(KIRIN_POP_NAME_LEN));
-
-    if (g_hKirinPopCounts == null)
-        g_hKirinPopCounts = new StringMap();
-
-    if (g_hKirinPopModels == null)
-        g_hKirinPopModels = new StringMap();
-
-    if (g_hKirinPopWeights == null)
-        g_hKirinPopWeights = new StringMap();
-
-    if (g_hKirinRuntimePopModels == null)
-        g_hKirinRuntimePopModels = new ArrayList(ByteCountToCells(KIRIN_POP_MODEL_LEN));
-
-    if (g_hKirinRuntimePopCumulative == null)
-        g_hKirinRuntimePopCumulative = new ArrayList();
-
-    if (g_hKirinSpecialNames == null)
-        g_hKirinSpecialNames = new ArrayList(ByteCountToCells(KIRIN_POP_NAME_LEN));
-
-    if (g_hKirinSpecialCounts == null)
-        g_hKirinSpecialCounts = new StringMap();
-
-    if (g_hKirinSpecialTypes == null)
-        g_hKirinSpecialTypes = new StringMap();
-
-    if (g_hKirinSpecialWeights == null)
-        g_hKirinSpecialWeights = new StringMap();
-}
-
-void KirinPop_ClearStorage()
-{
-    KirinPop_InitStorage();
-
-    g_hKirinPopNames.Clear();
-    g_hKirinPopCounts.Clear();
-    g_hKirinPopModels.Clear();
-    g_hKirinPopWeights.Clear();
-    g_hKirinRuntimePopModels.Clear();
-    g_hKirinRuntimePopCumulative.Clear();
-    g_sKirinRuntimePopName[0] = '\0';
-    g_fKirinRuntimePopTotal = 0.0;
-
-    g_hKirinSpecialNames.Clear();
-    g_hKirinSpecialCounts.Clear();
-    g_hKirinSpecialTypes.Clear();
-    g_hKirinSpecialWeights.Clear();
-
-    g_iKirinPopCommonModels = 0;
-    g_bKirinPopLoaded = false;
-    g_bKirinSpecialLoaded = false;
-}
-
-void KirinData_EnsureRelativeFolder(const char[] relativePath)
-{
-    char path[PLATFORM_MAX_PATH];
-    BuildPath(Path_SM, path, sizeof(path), relativePath);
-    if (!DirExists(path))
-        CreateDirectory(path, 511);
-}
-
-void KirinData_MigrateFile(const char[] oldRelative, const char[] newRelative)
-{
-    char oldPath[PLATFORM_MAX_PATH];
-    char newPath[PLATFORM_MAX_PATH];
-    BuildPath(Path_SM, oldPath, sizeof(oldPath), oldRelative);
-    BuildPath(Path_SM, newPath, sizeof(newPath), newRelative);
-
-    if (FileExists(oldPath) && !FileExists(newPath))
-    {
-        if (!RenameFile(newPath, oldPath))
-        {
-            LogError(
-                "[Kirin Data] Migration failed: %s -> %s",
-                oldRelative,
-                newRelative
-            );
-        }
-    }
-}
-
-void KirinPop_EnsureDataFolder()
-{
-    // Keep the root small and group persistent files by feature.
-    KirinData_EnsureRelativeFolder("data/kirin");
-    KirinData_EnsureRelativeFolder("data/kirin/map_resume");
-    KirinData_EnsureRelativeFolder("data/kirin/population");
-    KirinData_EnsureRelativeFolder("data/kirin/population/events");
-    KirinData_EnsureRelativeFolder("data/kirin/collections");
-
-    // One-time compatibility migration from the older flat layout.
-    KirinData_MigrateFile(KIRIN_OLD_POP_MAP_FILE, KIRIN_POP_MAP_FILE);
-    KirinData_MigrateFile(KIRIN_OLD_SPECIAL_MAP_FILE, KIRIN_SPECIAL_MAP_FILE);
-    KirinData_MigrateFile(KIRIN_OLD_MAPRESUME_HISTORY_FILE, MAPRESUME_HISTORY_FILE);
-}
-
-void KirinPop_GetMapConfigPath(char[] output, int maxlen)
-{
-    BuildPath(Path_SM, output, maxlen, KIRIN_POP_MAP_FILE);
-}
-
-void KirinPop_RegisterPopulation(const char[] population)
-{
-    if (population[0] == '\0')
-        return;
-
-    int count;
-    if (g_hKirinPopCounts.GetValue(population, count))
-        return;
-
-    g_hKirinPopCounts.SetValue(population, 0);
-    g_hKirinPopNames.PushString(population);
-}
-
-void KirinPop_MakeModelKey(
-    const char[] population,
-    int index,
-    char[] output,
-    int maxlen
-)
-{
-    FormatEx(output, maxlen, "%s#%d", population, index);
-}
-
-int KirinPop_GetModelCount(const char[] population)
-{
-    int count = 0;
-
-    if (g_hKirinPopCounts != null)
-        g_hKirinPopCounts.GetValue(population, count);
-
-    return count;
-}
-
-bool KirinPop_HasPopulation(const char[] population)
-{
-    return KirinPop_GetModelCount(population) > 0;
-}
-
-// -----------------------------------------------------------------------------
-// SPECIAL / BOSS POPULATION DATA (same scripts/population.txt)
-// Type values 1..6 intentionally match L4D2 SI zombieClass values.
-// Tank/Witch/Bride use Kirin-only values because they have separate spawn hooks.
-// -----------------------------------------------------------------------------
-
-bool KirinSpecial_TokenToType(const char[] token, int &type)
-{
-    type = 0;
-
-    if (StrEqual(token, "smoker", false)) type = 1;
-    else if (StrEqual(token, "boomer", false)) type = 2;
-    else if (StrEqual(token, "hunter", false)) type = 3;
-    else if (StrEqual(token, "spitter", false)) type = 4;
-    else if (StrEqual(token, "jockey", false)) type = 5;
-    else if (StrEqual(token, "charger", false)) type = 6;
-    else if (StrEqual(token, "tank", false)) type = KIRIN_SPECIAL_TANK;
-    else if (StrEqual(token, "witch", false)) type = KIRIN_SPECIAL_WITCH;
-    else if (StrEqual(token, "witch_bride", false)) type = KIRIN_SPECIAL_WITCH_BRIDE;
-
-    return type != 0;
-}
-
-void KirinSpecial_TypeToLabel(int type, char[] label, int maxlen)
-{
-    label[0] = '\0';
-
-    switch (type)
-    {
-        case 1: strcopy(label, maxlen, "Smoker");
-        case 2: strcopy(label, maxlen, "Boomer");
-        case 3: strcopy(label, maxlen, "Hunter");
-        case 4: strcopy(label, maxlen, "Spitter");
-        case 5: strcopy(label, maxlen, "Jockey");
-        case 6: strcopy(label, maxlen, "Charger");
-        case KIRIN_SPECIAL_TANK: strcopy(label, maxlen, "Tank");
-        case KIRIN_SPECIAL_WITCH: strcopy(label, maxlen, "Witch");
-        case KIRIN_SPECIAL_WITCH_BRIDE: strcopy(label, maxlen, "Witch Bride");
-        default: strcopy(label, maxlen, "Unknown");
-    }
-}
-
-void KirinSpecial_MakeKey(const char[] population, int index, char[] output, int maxlen)
-{
-    FormatEx(output, maxlen, "%s#%d", population, index);
-}
-
-int KirinSpecial_GetCount(const char[] population)
-{
-    int count = 0;
-    if (g_hKirinSpecialCounts != null)
-        g_hKirinSpecialCounts.GetValue(population, count);
-    return count;
-}
-
-bool KirinSpecial_HasPopulation(const char[] population)
-{
-    return KirinSpecial_GetCount(population) > 0;
-}
-
-void KirinSpecial_RegisterPopulation(const char[] population)
-{
-    if (population[0] == '\0')
-        return;
-
-    int count;
-    if (g_hKirinSpecialCounts.GetValue(population, count))
-        return;
-
-    g_hKirinSpecialCounts.SetValue(population, 0);
-    g_hKirinSpecialNames.PushString(population);
-}
-
-void KirinSpecial_AddEntry(const char[] population, const char[] token, float weight)
-{
-    if (population[0] == '\0' || token[0] == '\0' || weight <= 0.0)
-        return;
-
-    int type;
-    if (!KirinSpecial_TokenToType(token, type))
-        return;
-
-    KirinSpecial_RegisterPopulation(population);
-
-    int count = KirinSpecial_GetCount(population);
-    char key[160];
-    KirinSpecial_MakeKey(population, count, key, sizeof(key));
-
-    g_hKirinSpecialTypes.SetValue(key, type);
-    g_hKirinSpecialWeights.SetValue(key, weight);
-    g_hKirinSpecialCounts.SetValue(population, count + 1);
-}
-
-bool KirinSpecial_GetEntry(const char[] population, int index, int &type, float &weight)
-{
-    type = 0;
-    weight = 0.0;
-
-    if (index < 0 || index >= KirinSpecial_GetCount(population))
-        return false;
-
-    char key[160];
-    KirinSpecial_MakeKey(population, index, key, sizeof(key));
-
-    if (!g_hKirinSpecialTypes.GetValue(key, type))
-        return false;
-
-    if (!g_hKirinSpecialWeights.GetValue(key, weight))
-        weight = 1.0;
-
-    return type != 0 && weight > 0.0;
-}
-
-bool KirinSpecial_ChooseFromPopulation(const char[] population, int &type)
-{
-    type = 0;
-    int count = KirinSpecial_GetCount(population);
-    if (count <= 0)
-        return false;
-
-    float total = 0.0;
-    int candidate;
-    float weight;
-
-    for (int i = 0; i < count; i++)
-    {
-        if (KirinSpecial_GetEntry(population, i, candidate, weight))
-            total += weight;
-    }
-
-    if (total <= 0.0)
-        return false;
-
-    float roll = GetRandomFloat(0.0, total);
-    float cursor = 0.0;
-
-    for (int i = 0; i < count; i++)
-    {
-        if (!KirinSpecial_GetEntry(population, i, candidate, weight))
-            continue;
-
-        cursor += weight;
-        if (roll <= cursor)
-        {
-            type = candidate;
-            return true;
-        }
-    }
-
-    return false;
-}
-
-void KirinPop_AddCommonModel(
-    const char[] population,
-    const char[] model,
-    float weight,
-    bool allowPrecache
-)
-{
-    if (population[0] == '\0' || model[0] == '\0' || weight <= 0.0)
-        return;
-
-    // Map Population Control is deliberately common-infected only.
-    // Existing Special Populations menu remains responsible for SI/Boss pools.
-    if (StrContains(model, "common_", false) != 0)
-        return;
-
-    int count = KirinPop_GetModelCount(population);
-
-    char key[160];
-    KirinPop_MakeModelKey(population, count, key, sizeof(key));
-
-    g_hKirinPopModels.SetString(key, model);
-    g_hKirinPopWeights.SetValue(key, weight);
-
-    count++;
-    g_hKirinPopCounts.SetValue(population, count);
-    g_iKirinPopCommonModels++;
-
-    if (!allowPrecache)
-        return;
-
-    char modelPath[PLATFORM_MAX_PATH];
-    FormatEx(modelPath, sizeof(modelPath), "models/infected/%s.mdl", model);
-
-    if (FileExists(modelPath, true) && !IsModelPrecached(modelPath))
-        PrecacheModel(modelPath, true);
-}
-
-bool KirinPop_ReloadData(bool allowPrecache = false)
-{
-    KirinPop_ClearStorage();
-
-    // Search all Valve filesystem paths first. This is important when
-    // scripts/population.txt comes from a mounted addon VPK instead of a loose file.
-    File file = OpenFile(KIRIN_POP_SOURCE_FILE, "r", true, NULL_STRING);
-
-    // Fallbacks for servers whose filesystem exposes the file through a
-    // specific path ID or as a loose file in the game directory.
-    if (file == null)
-        file = OpenFile(KIRIN_POP_SOURCE_FILE, "r", true, "GAME");
-
-    if (file == null)
-        file = OpenFile(KIRIN_POP_SOURCE_FILE, "r", true, "MOD");
-
-    if (file == null)
-        file = OpenFile(KIRIN_POP_SOURCE_FILE, "r");
-
-    if (file == null)
-    {
-        LogError(
-            "[Kirin Population] Cannot open %s from Valve/loose filesystem paths.",
-            KIRIN_POP_SOURCE_FILE
-        );
-        return false;
-    }
-
-    char line[256];
-    char pending[KIRIN_POP_NAME_LEN];
-    char current[KIRIN_POP_NAME_LEN];
-
-    pending[0] = '\0';
-    current[0] = '\0';
-
-    bool inPopulationRoot = false;
-
-    while (!file.EndOfFile() && file.ReadLine(line, sizeof(line)))
-    {
-        ReplaceString(line, sizeof(line), "\r", "");
-        ReplaceString(line, sizeof(line), "\n", "");
-
-        int comment = StrContains(line, "//", false);
-        if (comment != -1)
-            line[comment] = '\0';
-
-        TrimString(line);
-
-        if (line[0] == '\0')
-            continue;
-
-        if (StrEqual(line, "Population", false))
-        {
-            strcopy(pending, sizeof(pending), "Population");
-            continue;
-        }
-
-        if (StrEqual(line, "{"))
-        {
-            if (pending[0] == '\0')
-                continue;
-
-            if (StrEqual(pending, "Population", false))
-            {
-                inPopulationRoot = true;
-            }
-            else if (inPopulationRoot)
-            {
-                strcopy(current, sizeof(current), pending);
-                KirinPop_RegisterPopulation(current);
-            }
-
-            pending[0] = '\0';
-            continue;
-        }
-
-        if (StrEqual(line, "}"))
-        {
-            if (current[0] != '\0')
-            {
-                current[0] = '\0';
-            }
-            else if (inPopulationRoot)
-            {
-                inPopulationRoot = false;
-            }
-
-            continue;
-        }
-
-        if (!inPopulationRoot)
-            continue;
-
-        if (current[0] == '\0')
-        {
-            strcopy(pending, sizeof(pending), line);
-            continue;
-        }
-
-        char model[KIRIN_POP_MODEL_LEN];
-        int next = BreakString(line, model, sizeof(model));
-
-        if (next == -1)
-            continue;
-
-        char weightText[32];
-        strcopy(weightText, sizeof(weightText), line[next]);
-        TrimString(weightText);
-
-        float weight = StringToFloat(weightText);
-        KirinPop_AddCommonModel(
-            current,
-            model,
-            weight,
-            allowPrecache
-        );
-        KirinSpecial_AddEntry(current, model, weight);
-    }
-
-    delete file;
-
-    g_bKirinSpecialLoaded =
-        g_hKirinSpecialNames != null &&
-        g_hKirinSpecialNames.Length > 0;
-
-    g_bKirinPopLoaded =
-        g_hKirinPopNames != null &&
-        g_hKirinPopNames.Length > 0 &&
-        g_iKirinPopCommonModels > 0;
-
-    if (!g_bKirinPopLoaded)
-    {
-        LogError(
-            "[Kirin Population] %s loaded but no common-infected population data was found.",
-            KIRIN_POP_SOURCE_FILE
-        );
-    }
-
-    return g_bKirinPopLoaded;
-}
-
-bool KirinPop_GetModel(
-    const char[] population,
-    int index,
-    char[] model,
-    int modelMax,
-    float &weight
-)
-{
-    model[0] = '\0';
-    weight = 0.0;
-
-    if (index < 0 || index >= KirinPop_GetModelCount(population))
-        return false;
-
-    char key[160];
-    KirinPop_MakeModelKey(population, index, key, sizeof(key));
-
-    if (!g_hKirinPopModels.GetString(key, model, modelMax))
-        return false;
-
-    if (!g_hKirinPopWeights.GetValue(key, weight))
-        weight = 1.0;
-
-    return model[0] != '\0' && weight > 0.0;
-}
-
-void KirinPop_ClearRuntimeCache()
-{
-    KirinPop_InitStorage();
-    g_hKirinRuntimePopModels.Clear();
-    g_hKirinRuntimePopCumulative.Clear();
-    g_sKirinRuntimePopName[0] = '\0';
-    g_fKirinRuntimePopTotal = 0.0;
-}
-
-void KirinPop_PrecachePopulation(const char[] population)
-{
-    if (!g_bKirinPopLoaded || population[0] == '\0')
-        return;
-
-    int count = KirinPop_GetModelCount(population);
-    char model[KIRIN_POP_MODEL_LEN];
-    float weight;
-    char path[PLATFORM_MAX_PATH];
-
-    for (int i = 0; i < count; i++)
-    {
-        if (!KirinPop_GetModel(population, i, model, sizeof(model), weight))
-            continue;
-
-        FormatEx(path, sizeof(path), "models/infected/%s.mdl", model);
-        if (FileExists(path, true) && !IsModelPrecached(path))
-            PrecacheModel(path, true);
-    }
-}
-
-void KirinPop_BuildRuntimeCache(const char[] population)
-{
-    KirinPop_ClearRuntimeCache();
-
-    if (!g_bKirinPopLoaded || population[0] == '\0')
-        return;
-
-    int count = KirinPop_GetModelCount(population);
-    char model[KIRIN_POP_MODEL_LEN];
-    float weight;
-    char path[PLATFORM_MAX_PATH];
-    float cumulative = 0.0;
-
-    for (int i = 0; i < count; i++)
-    {
-        if (!KirinPop_GetModel(population, i, model, sizeof(model), weight))
-            continue;
-
-        FormatEx(path, sizeof(path), "models/infected/%s.mdl", model);
-        if (!IsModelPrecached(path))
-            continue;
-
-        cumulative += weight;
-        g_hKirinRuntimePopModels.PushString(model);
-        g_hKirinRuntimePopCumulative.Push(view_as<int>(cumulative));
-    }
-
-    if (g_hKirinRuntimePopModels.Length > 0 && cumulative > 0.0)
-    {
-        strcopy(g_sKirinRuntimePopName, sizeof(g_sKirinRuntimePopName), population);
-        g_fKirinRuntimePopTotal = cumulative;
-    }
-}
-
-bool KirinPop_ChooseModel(
-    const char[] population,
-    char[] model,
-    int modelMax
-)
-{
-    model[0] = '\0';
-
-    if (
-        g_sKirinRuntimePopName[0] == '\0' ||
-        !StrEqual(g_sKirinRuntimePopName, population, false)
-    )
-    {
-        KirinPop_BuildRuntimeCache(population);
-    }
-
-    int count = g_hKirinRuntimePopModels != null ? g_hKirinRuntimePopModels.Length : 0;
-    if (count <= 0 || g_fKirinRuntimePopTotal <= 0.0)
-        return false;
-
-    float roll = GetRandomFloat(0.0, g_fKirinRuntimePopTotal);
-    int low = 0;
-    int high = count - 1;
-
-    while (low < high)
-    {
-        int mid = low + ((high - low) / 2);
-        float cumulative = view_as<float>(g_hKirinRuntimePopCumulative.Get(mid));
-        if (roll <= cumulative)
-            high = mid;
-        else
-            low = mid + 1;
-    }
-
-    g_hKirinRuntimePopModels.GetString(low, model, modelMax);
-    return model[0] != '\0';
-}
-
-bool KirinPop_ReadMapSelection(
-    const char[] mapName,
-    char[] population,
-    int maxlen
-)
-{
-    population[0] = '\0';
-
-    char path[PLATFORM_MAX_PATH];
-    KirinPop_GetMapConfigPath(path, sizeof(path));
-
-    if (!FileExists(path))
-        return false;
-
-    KeyValues kv = new KeyValues("KirinPopulationMaps");
-
-    if (!kv.ImportFromFile(path))
-    {
-        delete kv;
-        return false;
-    }
-
-    bool found = false;
-
-    if (kv.JumpToKey(mapName, false))
-    {
-        kv.GetString("population", population, maxlen, "");
-        found = population[0] != '\0';
-    }
-
-    delete kv;
-    return found;
-}
-
-bool KirinPop_SaveMapSelection(
-    const char[] mapName,
-    const char[] population
-)
-{
-    if (mapName[0] == '\0' || !KirinPop_HasPopulation(population))
-        return false;
-
-    KirinPop_EnsureDataFolder();
-
-    char path[PLATFORM_MAX_PATH];
-    KirinPop_GetMapConfigPath(path, sizeof(path));
-
-    KeyValues kv = new KeyValues("KirinPopulationMaps");
-
-    if (FileExists(path))
-        kv.ImportFromFile(path);
-
-    kv.JumpToKey(mapName, true);
-    kv.SetString("population", population);
-    kv.Rewind();
-
-    bool saved = kv.ExportToFile(path);
-    delete kv;
-
-    return saved;
-}
-
-bool KirinPop_RemoveMapSelection(const char[] mapName)
-{
-    char path[PLATFORM_MAX_PATH];
-    KirinPop_GetMapConfigPath(path, sizeof(path));
-
-    if (!FileExists(path))
-        return false;
-
-    KeyValues kv = new KeyValues("KirinPopulationMaps");
-
-    if (!kv.ImportFromFile(path))
-    {
-        delete kv;
-        return false;
-    }
-
-    bool removed = kv.DeleteKey(mapName);
-
-    if (removed)
-        kv.ExportToFile(path);
-
-    delete kv;
-    return removed;
-}
-
-void KirinPop_LoadCurrentMapSelection()
-{
-    g_sKirinPopActive[0] = '\0';
-    g_sKirinPopMissing[0] = '\0';
-
-    if (!g_bKirinPopLoaded)
-        return;
-
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    char population[KIRIN_POP_NAME_LEN];
-
-    if (!KirinPop_ReadMapSelection(
-        mapName,
-        population,
-        sizeof(population)
-    ))
-    {
-        return;
-    }
-
-    if (!KirinPop_HasPopulation(population))
-    {
-        strcopy(
-            g_sKirinPopMissing,
-            sizeof(g_sKirinPopMissing),
-            population
-        );
-
-        LogError(
-            "[Kirin Population] Saved mapping %s -> %s is missing/empty. Falling back to Native.",
-            mapName,
-            population
-        );
-        return;
-    }
-
-    strcopy(
-        g_sKirinPopActive,
-        sizeof(g_sKirinPopActive),
-        population
-    );
-    KirinPop_BuildRuntimeCache(g_sKirinPopActive);
-}
-
-bool KirinPop_ApplyCurrentMapSelection(
-    const char[] population,
-    bool saveMapping
-)
-{
-    if (!KirinPop_HasPopulation(population))
-        return false;
-
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    if (saveMapping && !KirinPop_SaveMapSelection(mapName, population))
-        return false;
-
-    if (KirinModelOverride_IsRuntimeActive())
-    {
-        // Keep the new baseline saved, but the exact-model replacement remains
-        // the only active common-population owner until it is toggled OFF/reset.
-        strcopy(g_sKirinPopSuspended, sizeof(g_sKirinPopSuspended), population);
-        g_sKirinPopActive[0] = '\0';
-        g_sKirinPopMissing[0] = '\0';
-        KirinPop_ClearRuntimeCache();
-        return true;
-    }
-
-    strcopy(
-        g_sKirinPopActive,
-        sizeof(g_sKirinPopActive),
-        population
-    );
-    KirinPop_PrecachePopulation(g_sKirinPopActive);
-    KirinPop_BuildRuntimeCache(g_sKirinPopActive);
-
-    g_sKirinPopMissing[0] = '\0';
-    return true;
-}
-
-void KirinPop_ResetCurrentMap()
-{
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    KirinPop_RemoveMapSelection(mapName);
-
-    g_sKirinPopActive[0] = '\0';
-    g_sKirinPopMissing[0] = '\0';
-    g_sKirinPopSuspended[0] = '\0';
-    KirinPop_ClearRuntimeCache();
-}
-
-void Menu_KirinMapPopulationControl(int client)
-{
-    Menu menu = new Menu(Handler_KirinMapPopulationControl);
-
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    char title[256];
-
-    if (!g_bKirinPopLoaded)
-    {
-        FormatEx(
-            title,
-            sizeof(title),
-            "== Map Population Control ==\nMap: %s\nSource: population.txt [NOT LOADED]",
-            mapName
-        );
-    }
-    else if (KirinModelOverride_IsRuntimeActive())
-    {
-        if (g_sKirinPopSuspended[0] != '\0')
-        {
-            FormatEx(
-                title,
-                sizeof(title),
-                "== Map Population Control ==\nMap: %s\nStatus: SUSPENDED by 100%% Model Override (%s)\nBaseline: %s",
-                mapName,
-                g_sKirinModelOverrideActive,
-                g_sKirinPopSuspended
-            );
-        }
-        else
-        {
-            FormatEx(
-                title,
-                sizeof(title),
-                "== Map Population Control ==\nMap: %s\nStatus: SUSPENDED by 100%% Model Override (%s)",
-                mapName,
-                g_sKirinModelOverrideActive
-            );
-        }
-    }
-    else if (g_sKirinPopActive[0] != '\0')
-    {
-        FormatEx(
-            title,
-            sizeof(title),
-            "== Map Population Control ==\nMap: %s\nActive: %s",
-            mapName,
-            g_sKirinPopActive
-        );
-    }
-    else if (g_sKirinPopMissing[0] != '\0')
-    {
-        FormatEx(
-            title,
-            sizeof(title),
-            "== Map Population Control ==\nMap: %s\nActive: Native\nMissing saved: %s",
-            mapName,
-            g_sKirinPopMissing
-        );
-    }
-    else
-    {
-        FormatEx(
-            title,
-            sizeof(title),
-            "== Map Population Control ==\nMap: %s\nActive: Native",
-            mapName
-        );
-    }
-
-    menu.SetTitle(title);
-
-    menu.AddItem(
-        "set",
-        "Set Population",
-        g_bKirinPopLoaded ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-
-    menu.AddItem(
-        "info",
-        "Current Population Info",
-        g_sKirinPopActive[0] != '\0'
-            ? ITEMDRAW_DEFAULT
-            : ITEMDRAW_DISABLED
-    );
-
-    menu.AddItem("saved", "Saved Map Populations");
-
-    menu.AddItem(
-        "reload",
-        "Reload Population Data",
-        ITEMDRAW_DEFAULT
-    );
-
-    menu.AddItem(
-        "reset",
-        "Reset Current Map to Native",
-        (g_sKirinPopActive[0] != '\0' || g_sKirinPopMissing[0] != '\0')
-            ? ITEMDRAW_DEFAULT
-            : ITEMDRAW_DISABLED
-    );
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinMapPopulationControl(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-
-        if (StrEqual(info, "set"))
-        {
-            Menu_KirinPopulationPicker(client);
-        }
-        else if (StrEqual(info, "info"))
-        {
-            Menu_KirinCurrentPopulationInfo(client);
-        }
-        else if (StrEqual(info, "saved"))
-        {
-            Menu_KirinSavedMapPopulations(client);
-        }
-        else if (StrEqual(info, "reload"))
-        {
-            bool loaded = KirinPop_ReloadData(false);
-            KirinPop_LoadCurrentMapSelection();
-            KirinSpecial_LoadCurrentMapSelection();
-
-            if (loaded)
-            {
-                CPrintToChat(
-                    client,
-                    "{olive}[Kirin Population]{default} population.txt sudah dibaca semula. Model baru yang belum precache aktif penuh pada map seterusnya."
-                );
-            }
-            else
-            {
-                CPrintToChat(
-                    client,
-                    "{olive}[Kirin Population]{default} Gagal membaca scripts/population.txt."
-                );
-            }
-
-            Menu_KirinMapPopulationControl(client);
-        }
-        else if (StrEqual(info, "reset"))
-        {
-            KirinPop_ResetCurrentMap();
-
-            CPrintToChat(
-                client,
-                "{olive}[Kirin Population]{default} Map ini kembali ke {lightgreen}Native{default}."
-            );
-
-            Menu_KirinMapPopulationControl(client);
-        }
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_InfectedPopulation(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_KirinPopulationPicker(int client)
-{
-    Menu menu = new Menu(Handler_KirinPopulationPicker);
-
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    char title[160];
-    FormatEx(
-        title,
-        sizeof(title),
-        "== Select Population ==\nMap: %s\nSelect = apply + save",
-        mapName
-    );
-
-    menu.SetTitle(title);
-
-    int added = 0;
-
-    if (g_hKirinPopNames != null)
-    {
-        char population[KIRIN_POP_NAME_LEN];
-
-        for (int i = 0; i < g_hKirinPopNames.Length; i++)
-        {
-            g_hKirinPopNames.GetString(
-                i,
-                population,
-                sizeof(population)
-            );
-
-            int count = KirinPop_GetModelCount(population);
-            if (count <= 0)
-                continue;
-
-            char label[112];
-            FormatEx(
-                label,
-                sizeof(label),
-                "%s (%d types)",
-                population,
-                count
-            );
-
-            menu.AddItem(population, label);
-            added++;
-        }
-    }
-
-    if (added == 0)
-        menu.AddItem("_none", "(No common population found)", ITEMDRAW_DISABLED);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinPopulationPicker(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char population[KIRIN_POP_NAME_LEN];
-        menu.GetItem(item, population, sizeof(population));
-
-        if (KirinPop_ApplyCurrentMapSelection(population, true))
-        {
-            char mapName[64];
-            GetCurrentMap(mapName, sizeof(mapName));
-
-            if (KirinModelOverride_IsRuntimeActive())
-            {
-                CPrintToChat(
-                    client,
-                    "{olive}[Kirin Population]{default} {lightgreen}%s{default} -> {lightgreen}%s{default} disimpan sebagai baseline, tetapi masih {yellow}SUSPENDED{default} oleh 100%% Model Override.",
-                    mapName,
-                    population
-                );
-            }
-            else
-            {
-                CPrintToChat(
-                    client,
-                    "{olive}[Kirin Population]{default} {lightgreen}%s{default} -> {lightgreen}%s{default}. Common yang spawn selepas ini ikut population tersebut.",
-                    mapName,
-                    population
-                );
-            }
-        }
-        else
-        {
-            CPrintToChat(
-                client,
-                "{olive}[Kirin Population]{default} Gagal save/apply population {red}%s{default}.",
-                population
-            );
-        }
-
-        Menu_KirinMapPopulationControl(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_KirinMapPopulationControl(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_KirinCurrentPopulationInfo(int client)
-{
-    Menu menu = new Menu(Handler_KirinCurrentPopulationInfo);
-
-    if (g_sKirinPopActive[0] == '\0')
-    {
-        menu.SetTitle("== Population Info ==\nActive: Native");
-        menu.AddItem("_native", "Director / map native population", ITEMDRAW_DISABLED);
-    }
-    else
-    {
-        int count = KirinPop_GetModelCount(g_sKirinPopActive);
-
-        char title[160];
-        FormatEx(
-            title,
-            sizeof(title),
-            "== Population Info ==\n%s\nCommon types: %d",
-            g_sKirinPopActive,
-            count
-        );
-
-        menu.SetTitle(title);
-
-        char model[KIRIN_POP_MODEL_LEN];
-        float weight;
-
-        for (int i = 0; i < count; i++)
-        {
-            if (!KirinPop_GetModel(
-                g_sKirinPopActive,
-                i,
-                model,
-                sizeof(model),
-                weight
-            ))
-            {
-                continue;
-            }
-
-            char label[112];
-            FormatEx(label, sizeof(label), "%s [%.2f]", model, weight);
-            menu.AddItem(model, label, ITEMDRAW_DISABLED);
-        }
-    }
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinCurrentPopulationInfo(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinMapPopulationControl(client);
-    else if (action == MenuAction_End)
-        delete menu;
-
-    return 0;
-}
-
-void Menu_KirinSavedMapPopulations(int client)
-{
-    Menu menu = new Menu(Handler_KirinSavedMapPopulations);
-    menu.SetTitle("== Saved Map Populations ==");
-
-    char path[PLATFORM_MAX_PATH];
-    KirinPop_GetMapConfigPath(path, sizeof(path));
-
-    int added = 0;
-
-    if (FileExists(path))
-    {
-        KeyValues kv = new KeyValues("KirinPopulationMaps");
-
-        if (kv.ImportFromFile(path) && kv.GotoFirstSubKey())
-        {
-            do
-            {
-                char mapName[64];
-                char population[KIRIN_POP_NAME_LEN];
-
-                kv.GetSectionName(mapName, sizeof(mapName));
-                kv.GetString(
-                    "population",
-                    population,
-                    sizeof(population),
-                    ""
-                );
-
-                if (mapName[0] == '\0' || population[0] == '\0')
-                    continue;
-
-                char label[144];
-
-                if (KirinPop_HasPopulation(population))
-                {
-                    FormatEx(
-                        label,
-                        sizeof(label),
-                        "%s -> %s",
-                        mapName,
-                        population
-                    );
-                }
-                else
-                {
-                    FormatEx(
-                        label,
-                        sizeof(label),
-                        "%s -> %s [MISSING]",
-                        mapName,
-                        population
-                    );
-                }
-
-                menu.AddItem(mapName, label, ITEMDRAW_DISABLED);
-                added++;
-            }
-            while (kv.GotoNextKey());
-        }
-
-        delete kv;
-    }
-
-    if (added == 0)
-        menu.AddItem("_none", "(No saved map mappings)", ITEMDRAW_DISABLED);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSavedMapPopulations(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinMapPopulationControl(client);
-    else if (action == MenuAction_End)
-        delete menu;
-
-    return 0;
-}
-
-// Called by SDKHooks whenever any entity is created.
-// Exact 100%% model override has priority over the weighted map population.
-// Manual SpawnInfectedByModel() still keeps its explicit model because it sets
-// the requested model after DispatchSpawn returns.
-public void OnEntityCreated(int entity, const char[] classname)
-{
-    if (!StrEqual(classname, "infected", false) || g_bKirinEventInternalCommonSpawn)
-        return;
-
-    bool exactActive = KirinModelOverride_IsRuntimeActive();
-    bool weightedActive = g_sKirinPopActive[0] != '\0' && g_bKirinPopLoaded;
-
-    if (!exactActive && !weightedActive)
-        return;
-
-    SDKHook(entity, SDKHook_SpawnPost, KirinPop_OnCommonSpawnPost);
-}
-
-public void KirinPop_OnCommonSpawnPost(int entity)
-{
-    if (entity <= MaxClients || !IsValidEntity(entity))
-        return;
-
-    char model[KIRIN_POP_MODEL_LEN];
-    model[0] = '\0';
-
-    if (KirinModelOverride_IsRuntimeActive())
-    {
-        strcopy(model, sizeof(model), g_sKirinModelOverrideActive);
-    }
-    else if (
-        g_sKirinPopActive[0] != '\0' &&
-        g_bKirinPopLoaded &&
-        KirinPop_ChooseModel(g_sKirinPopActive, model, sizeof(model))
-    )
-    {
-        // weighted model selected above
-    }
-    else
-    {
-        return;
-    }
-
-    char modelPath[PLATFORM_MAX_PATH];
-    FormatEx(modelPath, sizeof(modelPath), "models/infected/%s.mdl", model);
-
-    if (IsModelPrecached(modelPath))
-        SetEntityModel(entity, modelPath);
-}
-
-
-
-// -----------------------------------------------------------------------------
-// KIRIN 100% MODEL POPULATION OVERRIDE (v202.1.6.4)
-// One exact Common/Uncommon/Extended model can replace every newly spawned
-// common infected. Scope: temporary, one BSP/map, or whole campaign group.
-// Data is separate from scripts/population.txt.
-// -----------------------------------------------------------------------------
-void KirinModelOverride_GetConfigPath(char[] output, int maxlen)
-{
-    BuildPath(Path_SM, output, maxlen, KIRIN_MODEL_OVERRIDE_FILE);
-}
-
-void KirinModelOverride_GetCampaignKey(const char[] mapName, char[] output, int maxlen)
-{
-    output[0] = '\0';
-
-    // Official campaigns use c<number>m<number>_*; c<number> is the campaign key.
-    if ((mapName[0] == 'c' || mapName[0] == 'C') && mapName[1] >= '0' && mapName[1] <= '9')
-    {
-        int len = strlen(mapName);
-        for (int i = 2; i < len; i++)
-        {
-            if (mapName[i] == 'm' || mapName[i] == 'M')
-            {
-                strcopy(output, maxlen, mapName);
-                output[i] = '\0';
-                return;
-            }
-            if (mapName[i] < '0' || mapName[i] > '9')
-                break;
-        }
-    }
-
-    // Custom-map fallback: strip a trailing chapter number and separator.
-    strcopy(output, maxlen, mapName);
-    int end = strlen(output) - 1;
-    while (end >= 0 && output[end] >= '0' && output[end] <= '9')
-        end--;
-
-    if (end >= 0 && (output[end] == '_' || output[end] == '-'))
-        end--;
-
-    if (end >= 0 && end < strlen(output) - 1)
-    {
-        output[end + 1] = '\0';
-        return;
-    }
-
-    // If a custom map has no obvious chapter suffix, campaign scope safely
-    // resolves to that map only instead of guessing unrelated maps.
-    strcopy(output, maxlen, mapName);
-}
-
-bool KirinModelOverride_IsValidModel(const char[] model)
-{
-    if (model[0] == '\0' || StrContains(model, "common_", false) != 0)
-        return false;
-
-    char path[PLATFORM_MAX_PATH];
-    FormatEx(path, sizeof(path), "models/infected/%s.mdl", model);
-    return FileExists(path, true);
-}
-
-void KirinModelOverride_PrecacheOne(const char[] model)
-{
-    if (!KirinModelOverride_IsValidModel(model))
-        return;
-
-    char path[PLATFORM_MAX_PATH];
-    FormatEx(path, sizeof(path), "models/infected/%s.mdl", model);
-    if (!IsModelPrecached(path))
-        PrecacheModel(path, true);
-}
-
-bool KirinModelOverride_ReadSection(
-    KeyValues kv,
-    const char[] section,
-    const char[] key,
-    char[] model,
-    int maxlen
-)
-{
-    model[0] = '\0';
-    kv.Rewind();
-    if (!kv.JumpToKey(section, false))
-        return false;
-    if (!kv.JumpToKey(key, false))
-        return false;
-
-    kv.GetString("model", model, maxlen, "");
-    return KirinModelOverride_IsValidModel(model);
-}
-
-bool KirinEvent_ConfigExists(int eventId)
-{
-    char path[PLATFORM_MAX_PATH];
-    KirinEvent_GetConfigPath(eventId, path, sizeof(path));
-    return FileExists(path);
-}
-
-bool KirinModelOverride_HasSavedCurrent()
-{
-    char path[PLATFORM_MAX_PATH];
-    KirinModelOverride_GetConfigPath(path, sizeof(path));
-    if (!FileExists(path))
-        return false;
-
-    KeyValues kv = new KeyValues("KirinModelOverrides");
-    if (!kv.ImportFromFile(path))
-    {
-        delete kv;
-        return false;
-    }
-
-    char mapName[64], campaign[64], model[KIRIN_POP_MODEL_LEN];
-    GetCurrentMap(mapName, sizeof(mapName));
-    KirinModelOverride_GetCampaignKey(mapName, campaign, sizeof(campaign));
-
-    bool found = KirinModelOverride_ReadSection(kv, "maps", mapName, model, sizeof(model));
-    if (!found)
-        found = KirinModelOverride_ReadSection(kv, "campaigns", campaign, model, sizeof(model));
-
-    delete kv;
-    return found;
-}
-
-void KirinPopulation_SuspendWeightedForExact()
-{
-    if (g_sKirinPopActive[0] != '\0')
-        strcopy(g_sKirinPopSuspended, sizeof(g_sKirinPopSuspended), g_sKirinPopActive);
-
-    g_sKirinPopActive[0] = '\0';
-    KirinPop_ClearRuntimeCache();
-}
-
-void KirinPopulation_RestoreWeightedAfterExact()
-{
-    g_sKirinPopSuspended[0] = '\0';
-
-    if (KirinModelOverride_IsRuntimeActive())
-        return;
-
-    char mapName[64];
-    char savedPopulation[KIRIN_POP_NAME_LEN];
-    GetCurrentMap(mapName, sizeof(mapName));
-    if (!KirinPop_ReadMapSelection(mapName, savedPopulation, sizeof(savedPopulation)))
-        return;
-
-    if (!g_bKirinPopLoaded)
-        KirinPop_ReloadData(false);
-
-    KirinPop_LoadCurrentMapSelection();
-    if (g_sKirinPopActive[0] != '\0')
-    {
-        KirinPop_PrecachePopulation(g_sKirinPopActive);
-        KirinPop_BuildRuntimeCache(g_sKirinPopActive);
-    }
-}
-
-bool KirinModelOverride_IsRuntimeActive()
-{
-    return g_bKirinModelReplacementEnabled && g_sKirinModelOverrideActive[0] != '\0';
-}
-
-void KirinModelOverride_SetRuntimeEnabled(bool enabled)
-{
-    g_bKirinModelReplacementEnabled = enabled;
-
-    if (!enabled)
-    {
-        // Keep the saved/temporary model in memory, but stop replacing spawns.
-        // Reset is the action that actually deletes the override from data.
-        KirinPopulation_RestoreWeightedAfterExact();
-        return;
-    }
-
-    KirinModelOverride_LoadCurrent();
-    if (g_sKirinModelOverrideActive[0] != '\0')
-        KirinPopulation_SuspendWeightedForExact();
-}
-
-void KirinModelOverride_LoadCurrent()
-{
-    g_sKirinModelOverrideActive[0] = '\0';
-    g_sKirinModelOverrideScope[0] = '\0';
-
-    if (!g_bKirinModelReplacementEnabled)
-        return;
-
-    if (g_sKirinModelOverrideTemp[0] != '\0')
-    {
-        strcopy(g_sKirinModelOverrideActive, sizeof(g_sKirinModelOverrideActive), g_sKirinModelOverrideTemp);
-        strcopy(g_sKirinModelOverrideScope, sizeof(g_sKirinModelOverrideScope), "Temporary");
-        return;
-    }
-
-    char path[PLATFORM_MAX_PATH];
-    KirinModelOverride_GetConfigPath(path, sizeof(path));
-    if (!FileExists(path))
-        return;
-
-    KeyValues kv = new KeyValues("KirinModelOverrides");
-    if (!kv.ImportFromFile(path))
-    {
-        delete kv;
-        return;
-    }
-
-    char mapName[64];
-    char campaign[64];
-    char model[KIRIN_POP_MODEL_LEN];
-    GetCurrentMap(mapName, sizeof(mapName));
-    KirinModelOverride_GetCampaignKey(mapName, campaign, sizeof(campaign));
-
-    if (KirinModelOverride_ReadSection(kv, "maps", mapName, model, sizeof(model)))
-    {
-        strcopy(g_sKirinModelOverrideActive, sizeof(g_sKirinModelOverrideActive), model);
-        strcopy(g_sKirinModelOverrideScope, sizeof(g_sKirinModelOverrideScope), "This Map");
-    }
-    else if (KirinModelOverride_ReadSection(kv, "campaigns", campaign, model, sizeof(model)))
-    {
-        strcopy(g_sKirinModelOverrideActive, sizeof(g_sKirinModelOverrideActive), model);
-        strcopy(g_sKirinModelOverrideScope, sizeof(g_sKirinModelOverrideScope), "Whole Campaign");
-    }
-
-    delete kv;
-}
-
-bool KirinModelOverride_Save(const char[] section, const char[] key, const char[] model)
-{
-    if (!KirinModelOverride_IsValidModel(model))
-        return false;
-
-    char path[PLATFORM_MAX_PATH];
-    KirinModelOverride_GetConfigPath(path, sizeof(path));
-    KeyValues kv = new KeyValues("KirinModelOverrides");
-    if (FileExists(path))
-        kv.ImportFromFile(path);
-
-    kv.JumpToKey(section, true);
-    kv.JumpToKey(key, true);
-    kv.SetString("model", model);
-    kv.Rewind();
-    bool ok = kv.ExportToFile(path);
-    delete kv;
-    return ok;
-}
-
-bool KirinModelOverride_Remove(const char[] section, const char[] key)
-{
-    char path[PLATFORM_MAX_PATH];
-    KirinModelOverride_GetConfigPath(path, sizeof(path));
-    if (!FileExists(path))
-        return false;
-
-    KeyValues kv = new KeyValues("KirinModelOverrides");
-    if (!kv.ImportFromFile(path))
-    {
-        delete kv;
-        return false;
-    }
-
-    bool removed = false;
-    if (kv.JumpToKey(section, false))
-    {
-        removed = kv.DeleteKey(key);
-        kv.Rewind();
-        kv.ExportToFile(path);
-    }
-    delete kv;
-    return removed;
-}
-
-void KirinModelOverride_ApplyTemporary(const char[] model)
-{
-    KirinModelOverride_PrecacheOne(model);
-    g_bKirinModelReplacementEnabled = true;
-    strcopy(g_sKirinModelOverrideTemp, sizeof(g_sKirinModelOverrideTemp), model);
-    KirinModelOverride_LoadCurrent();
-    KirinPopulation_SuspendWeightedForExact();
-}
-
-bool KirinModelOverride_SaveCurrentMap(const char[] model)
-{
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-    bool ok = KirinModelOverride_Save("maps", mapName, model);
-    if (ok)
-    {
-        KirinModelOverride_PrecacheOne(model);
-        g_bKirinModelReplacementEnabled = true;
-        g_sKirinModelOverrideTemp[0] = '\0';
-        KirinModelOverride_LoadCurrent();
-        KirinPopulation_SuspendWeightedForExact();
-    }
-    return ok;
-}
-
-bool KirinModelOverride_SaveCurrentCampaign(const char[] model)
-{
-    char mapName[64];
-    char campaign[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-    KirinModelOverride_GetCampaignKey(mapName, campaign, sizeof(campaign));
-    bool ok = KirinModelOverride_Save("campaigns", campaign, model);
-    if (ok)
-    {
-        KirinModelOverride_PrecacheOne(model);
-        g_bKirinModelReplacementEnabled = true;
-        g_sKirinModelOverrideTemp[0] = '\0';
-        KirinModelOverride_LoadCurrent();
-        KirinPopulation_SuspendWeightedForExact();
-    }
-    return ok;
-}
-
-void KirinModelOverride_ResetMap()
-{
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-    g_sKirinModelOverrideTemp[0] = '\0';
-    KirinModelOverride_Remove("maps", mapName);
-    KirinModelOverride_LoadCurrent();
-    if (g_sKirinModelOverrideActive[0] == '\0')
-        KirinPopulation_RestoreWeightedAfterExact();
-}
-
-void KirinModelOverride_ResetCampaign()
-{
-    char mapName[64];
-    char campaign[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-    KirinModelOverride_GetCampaignKey(mapName, campaign, sizeof(campaign));
-    g_sKirinModelOverrideTemp[0] = '\0';
-    KirinModelOverride_Remove("campaigns", campaign);
-    KirinModelOverride_LoadCurrent();
-    if (g_sKirinModelOverrideActive[0] == '\0')
-        KirinPopulation_RestoreWeightedAfterExact();
-}
-
-void KirinModelOverride_ResetActive()
-{
-    if (StrEqual(g_sKirinModelOverrideScope, "Temporary", false))
-    {
-        g_sKirinModelOverrideTemp[0] = '\0';
-    }
-    else if (StrEqual(g_sKirinModelOverrideScope, "This Map", false))
-    {
-        char mapName[64];
-        GetCurrentMap(mapName, sizeof(mapName));
-        KirinModelOverride_Remove("maps", mapName);
-    }
-    else if (StrEqual(g_sKirinModelOverrideScope, "Whole Campaign", false))
-    {
-        char mapName[64], campaign[64];
-        GetCurrentMap(mapName, sizeof(mapName));
-        KirinModelOverride_GetCampaignKey(mapName, campaign, sizeof(campaign));
-        KirinModelOverride_Remove("campaigns", campaign);
-    }
-
-    g_sKirinModelOverrideTemp[0] = '\0';
-    g_sKirinModelOverrideActive[0] = '\0';
-    g_sKirinModelOverrideScope[0] = '\0';
-    g_bKirinModelReplacementEnabled = false;
-    KirinPopulation_RestoreWeightedAfterExact();
-}
-
-void KirinModel_PrettyLabel(const char[] model, char[] label, int maxlen)
-{
-    if (StrEqual(model, "common_male_ceda", false)) strcopy(label, maxlen, "CEDA Hazmat");
-    else if (StrEqual(model, "common_male_clown", false)) strcopy(label, maxlen, "Clown");
-    else if (StrEqual(model, "common_male_mud", false)) strcopy(label, maxlen, "Mudman");
-    else if (StrEqual(model, "common_male_roadcrew", false)) strcopy(label, maxlen, "Roadcrew");
-    else if (StrEqual(model, "common_male_riot", false)) strcopy(label, maxlen, "Riot Police");
-    else if (StrEqual(model, "common_male_jimmy", false)) strcopy(label, maxlen, "Jimmy Gibbs Jr");
-    else if (StrEqual(model, "common_male_parachutist", false)) strcopy(label, maxlen, "Parachutist");
-    else if (StrEqual(model, "common_male_fallen_survivor", false)) strcopy(label, maxlen, "Fallen Survivor");
-    else if (StrEqual(model, "common_male_inmate", false)) strcopy(label, maxlen, "Inmate");
-    else if (StrEqual(model, "common_male_sanitation", false)) strcopy(label, maxlen, "Sanitation");
-    else if (StrEqual(model, "common_male_fireman", false)) strcopy(label, maxlen, "Firefighter");
-    else if (StrEqual(model, "common_male_burger_tank", false)) strcopy(label, maxlen, "Burger Tank Male");
-    else if (StrEqual(model, "common_female_burger_tank", false)) strcopy(label, maxlen, "Burger Tank Female");
-    else if (StrEqual(model, "common_male_fisherman", false)) strcopy(label, maxlen, "Fisherman");
-    else if (StrEqual(model, "common_male_militia", false)) strcopy(label, maxlen, "Militia");
-    else if (StrEqual(model, "common_female_biker", false)) strcopy(label, maxlen, "Female Biker");
-    else if (StrEqual(model, "common_female_hoodie", false)) strcopy(label, maxlen, "Female Hoodie");
-    else if (StrEqual(model, "common_male_hoodie", false)) strcopy(label, maxlen, "Male Hoodie");
-    else if (StrEqual(model, "common_female_polo", false)) strcopy(label, maxlen, "Female Polo");
-    else if (StrEqual(model, "common_female_polo_generic", false)) strcopy(label, maxlen, "Female Polo Generic");
-    else if (StrEqual(model, "common_male_polo_generic", false)) strcopy(label, maxlen, "Male Polo Generic");
-    else strcopy(label, maxlen, model);
-}
-
-void Menu_KirinModelOverride(int client)
-{
-    Menu menu = new Menu(Handler_KirinModelOverride);
-    char mapName[64], campaign[64], title[320];
-    GetCurrentMap(mapName, sizeof(mapName));
-    KirinModelOverride_GetCampaignKey(mapName, campaign, sizeof(campaign));
-
-    if (g_sKirinModelOverrideActive[0] != '\0')
-    {
-        FormatEx(
-            title,
-            sizeof(title),
-            "== 100%% Model Override ==\nMap: %s | Campaign: %s\nModel: %s\nScope: %s | Replacement: %s",
-            mapName,
-            campaign,
-            g_sKirinModelOverrideActive,
-            g_sKirinModelOverrideScope,
-            KirinModelOverride_IsRuntimeActive() ? "ON" : "OFF"
-        );
-    }
-    else
-    {
-        FormatEx(
-            title,
-            sizeof(title),
-            "== 100%% Model Override ==\nMap: %s | Campaign: %s\nActive: Native/Population",
-            mapName,
-            campaign
-        );
-    }
-
-    menu.SetTitle(title);
-
-    bool hasSaved = KirinModelOverride_HasSavedCurrent() || g_sKirinModelOverrideTemp[0] != '\0';
-    char toggleLabel[96];
-    FormatEx(
-        toggleLabel,
-        sizeof(toggleLabel),
-        "Population Replacement: %s",
-        KirinModelOverride_IsRuntimeActive() ? "ON" : "OFF"
-    );
-    menu.AddItem(
-        "toggle",
-        toggleLabel,
-        hasSaved ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-    menu.AddItem("common", "Common - Choose Individual Model");
-    menu.AddItem("uncommon", "Uncommon - Choose Individual Model");
-    menu.AddItem("extended", "Extended Common - Choose Individual Model");
-    menu.AddItem("saved", "Saved Model Overrides");
-    menu.AddItem(
-        "reset_active",
-        "Reset Active Replacement (Delete Override)",
-        hasSaved ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-    menu.AddItem(
-        "reset_map",
-        "Reset This Map Override",
-        g_sKirinModelOverrideActive[0] != '\0' ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-    menu.AddItem("reset_campaign", "Reset Whole Campaign Override");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinModelOverride(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-        g_iKirinModelSelectContext[client] = 1;
-
-        if (StrEqual(info, "toggle"))
-        {
-            bool turnOn = !KirinModelOverride_IsRuntimeActive();
-            KirinModelOverride_SetRuntimeEnabled(turnOn);
-            CPrintToChat(
-                client,
-                "{olive}[Kirin Population]{default} Population Replacement: %s",
-                KirinModelOverride_IsRuntimeActive() ? "ON" : "OFF"
-            );
-            Menu_KirinModelOverride(client);
-        }
-        else if (StrEqual(info, "common")) Menu_KirinModelSelectCommon(client);
-        else if (StrEqual(info, "uncommon")) Menu_KirinModelSelectUncommon(client);
-        else if (StrEqual(info, "extended")) Menu_KirinModelSelectExtended(client);
-        else if (StrEqual(info, "saved")) Menu_KirinModelOverrideSaved(client);
-        else if (StrEqual(info, "reset_active"))
-        {
-            KirinModelOverride_ResetActive();
-            CPrintToChat(client, "{olive}[Kirin Population]{default} Active replacement dibuang dari data/runtime. Baseline population dipulihkan.");
-            Menu_KirinModelOverride(client);
-        }
-        else if (StrEqual(info, "reset_map"))
-        {
-            KirinModelOverride_ResetMap();
-            CPrintToChat(client, "{olive}[Kirin Population]{default} Override map dibuang.");
-            Menu_KirinModelOverride(client);
-        }
-        else if (StrEqual(info, "reset_campaign"))
-        {
-            KirinModelOverride_ResetCampaign();
-            CPrintToChat(client, "{olive}[Kirin Population]{default} Override campaign dibuang.");
-            Menu_KirinModelOverride(client);
-        }
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_InfectedPopulation(client);
-    else if (action == MenuAction_End)
-        delete menu;
-    return 0;
-}
-
-void Menu_KirinModelSelectCommon(int client)
-{
-    Menu menu = new Menu(Handler_KirinModelSelectExact);
-    menu.SetTitle("== Common Individual Model ==");
-    for (int i = 0; i < sizeof(g_sRandomCommonMix); i++)
-    {
-        char label[96];
-        KirinModel_PrettyLabel(g_sRandomCommonMix[i], label, sizeof(label));
-        menu.AddItem(g_sRandomCommonMix[i], label);
-    }
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-void Menu_KirinModelSelectUncommon(int client)
-{
-    Menu menu = new Menu(Handler_KirinModelSelectExact);
-    menu.SetTitle("== Uncommon Individual Model ==");
-    for (int i = 0; i < sizeof(g_sRandomUncommon); i++)
-    {
-        char label[96];
-        KirinModel_PrettyLabel(g_sRandomUncommon[i], label, sizeof(label));
-        menu.AddItem(g_sRandomUncommon[i], label);
-    }
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-void Menu_KirinModelSelectExtended(int client)
-{
-    Menu menu = new Menu(Handler_KirinModelSelectExtendedNav);
-    menu.SetTitle("== Extended Common Individual ==");
-    menu.AddItem("male", "Male");
-    menu.AddItem("female", "Female");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinModelSelectExtendedNav(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char info[16];
-        menu.GetItem(item, info, sizeof(info));
-        if (StrEqual(info, "male")) Menu_KirinModelSelectExtendedMale(client);
-        else if (StrEqual(info, "female")) Menu_KirinModelSelectExtendedFemale(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        if (g_iKirinModelSelectContext[client] == 1) Menu_KirinModelOverride(client);
-        else Menu_KirinSpecialEventDetail(client, g_iKirinModelSelectContext[client] == 2 ? KIRIN_EVENT_CHURCH : KIRIN_EVENT_TRAIN);
-    }
-    else if (action == MenuAction_End) delete menu;
-    return 0;
-}
-
-void Menu_KirinModelSelectExtendedMale(int client)
-{
-    Menu menu = new Menu(Handler_KirinModelSelectExact);
-    menu.SetTitle("== Extended Male - Individual ==");
-    menu.AddItem("common_military_male_l4d2", "Military");
-    menu.AddItem("common_police_male_l4d2", "Police");
-    menu.AddItem("common_male_inmate", "Inmate");
-    menu.AddItem("common_male_hoodie", "Hoodie");
-    menu.AddItem("common_male_tshirt_jeans", "Tshirt With Jeans");
-    menu.AddItem("common_male_trackjacket", "Trackjacket");
-    menu.AddItem("common_male_polo_generic", "Civilian Polo");
-    menu.AddItem("common_male_roadcrew02", "Roadcrew (No Ear Prot)");
-    menu.AddItem("common_worker_male_l4d2", "Worker");
-    menu.AddItem("common_male_fireman", "L4D2 Firefighters");
-    menu.AddItem("common_male_fireman_l4d1", "L4D1 Firefighters");
-    menu.AddItem("common_male_fisherman", "Fishermen");
-    menu.AddItem("common_male_sanitation", "Sanitation");
-    menu.AddItem("common_male_burger_tank", "Male Burger Tank");
-    menu.AddItem("common_male_militia", "Militia Members");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-void Menu_KirinModelSelectExtendedFemale(int client)
-{
-    Menu menu = new Menu(Handler_KirinModelSelectExact);
-    menu.SetTitle("== Extended Female - Individual ==");
-    menu.AddItem("common_female_tshirt_jeans", "Tshirt With Jeans");
-    menu.AddItem("common_female_biker", "Biker");
-    menu.AddItem("common_female_burger_tank", "Burger Tank");
-    menu.AddItem("common_female_hoodie", "Hoodie");
-    menu.AddItem("common_female_polo", "Polo");
-    menu.AddItem("common_female_polo_generic", "Polo Generic");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinModelSelectExact(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char model[KIRIN_POP_MODEL_LEN];
-        char label[96];
-        menu.GetItem(item, model, sizeof(model), _, label, sizeof(label));
-
-        if (g_iKirinModelSelectContext[client] == 1)
-        {
-            strcopy(g_sKirinModelPending[client], KIRIN_POP_MODEL_LEN, model);
-            strcopy(g_sKirinModelPendingLabel[client], 96, label);
-            Menu_KirinModelOverrideScope(client);
-        }
-        else
-        {
-            int eventId = g_iKirinModelSelectContext[client] == 2 ? KIRIN_EVENT_CHURCH : KIRIN_EVENT_TRAIN;
-            char mode[KIRIN_EVENT_MODE_LEN];
-            FormatEx(mode, sizeof(mode), "model:%s", model);
-            KirinModelOverride_PrecacheOne(model);
-            KirinEvent_SaveMode(eventId, mode);
-            KirinEvent_LoadConfig(eventId);
-            CPrintToChat(client, "{olive}[Kirin Event]{default} %s dipilih untuk event.", label);
-            Menu_KirinSpecialEventDetail(client, eventId);
-        }
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        if (g_iKirinModelSelectContext[client] == 1) Menu_KirinModelOverride(client);
-        else Menu_KirinSpecialEventDetail(client, g_iKirinModelSelectContext[client] == 2 ? KIRIN_EVENT_CHURCH : KIRIN_EVENT_TRAIN);
-    }
-    else if (action == MenuAction_End) delete menu;
-    return 0;
-}
-
-void Menu_KirinModelOverrideScope(int client)
-{
-    Menu menu = new Menu(Handler_KirinModelOverrideScope);
-    char title[192];
-    FormatEx(title, sizeof(title), "== Apply 100%% Model ==\n%s\n%s", g_sKirinModelPendingLabel[client], g_sKirinModelPending[client]);
-    menu.SetTitle(title);
-    menu.AddItem("temp", "Temporary Only (Current Map Session)");
-    menu.AddItem("map", "Save This Map / Chapter");
-    menu.AddItem("campaign", "Save Whole Campaign");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinModelOverrideScope(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char info[24];
-        menu.GetItem(item, info, sizeof(info));
-        bool ok = true;
-
-        if (StrEqual(info, "temp"))
-            KirinModelOverride_ApplyTemporary(g_sKirinModelPending[client]);
-        else if (StrEqual(info, "map"))
-            ok = KirinModelOverride_SaveCurrentMap(g_sKirinModelPending[client]);
-        else if (StrEqual(info, "campaign"))
-            ok = KirinModelOverride_SaveCurrentCampaign(g_sKirinModelPending[client]);
-
-        if (ok)
-        {
-            CPrintToChat(
-                client,
-                "{olive}[Kirin Population]{default} 100%% model aktif: {lightgreen}%s{default}.",
-                g_sKirinModelPending[client]
-            );
-        }
-        else
-        {
-            CPrintToChat(client, "{olive}[Kirin Population]{default} Gagal simpan override.");
-        }
-        Menu_KirinModelOverride(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinModelOverride(client);
-    else if (action == MenuAction_End)
-        delete menu;
-    return 0;
-}
-
-void Menu_KirinModelOverrideSaved(int client)
-{
-    Menu menu = new Menu(Handler_KirinModelOverrideSaved);
-    menu.SetTitle("== Saved 100%% Model Overrides ==");
-
-    char path[PLATFORM_MAX_PATH];
-    KirinModelOverride_GetConfigPath(path, sizeof(path));
-    int added = 0;
-    if (FileExists(path))
-    {
-        KeyValues kv = new KeyValues("KirinModelOverrides");
-        if (kv.ImportFromFile(path))
-        {
-            kv.Rewind();
-            if (kv.JumpToKey("maps", false) && kv.GotoFirstSubKey())
-            {
-                do
-                {
-                    char key[64], model[KIRIN_POP_MODEL_LEN], line[192];
-                    kv.GetSectionName(key, sizeof(key));
-                    kv.GetString("model", model, sizeof(model), "");
-                    FormatEx(line, sizeof(line), "Map %s -> %s", key, model);
-                    menu.AddItem(key, line, ITEMDRAW_DISABLED);
-                    added++;
-                }
-                while (kv.GotoNextKey());
-            }
-
-            kv.Rewind();
-            if (kv.JumpToKey("campaigns", false) && kv.GotoFirstSubKey())
-            {
-                do
-                {
-                    char key[64], model[KIRIN_POP_MODEL_LEN], line[192];
-                    kv.GetSectionName(key, sizeof(key));
-                    kv.GetString("model", model, sizeof(model), "");
-                    FormatEx(line, sizeof(line), "Campaign %s -> %s", key, model);
-                    menu.AddItem(key, line, ITEMDRAW_DISABLED);
-                    added++;
-                }
-                while (kv.GotoNextKey());
-            }
-        }
-        delete kv;
-    }
-
-    if (added == 0)
-        menu.AddItem("none", "(No saved model overrides)", ITEMDRAW_DISABLED);
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinModelOverrideSaved(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinModelOverride(client);
-    else if (action == MenuAction_End)
-        delete menu;
-    return 0;
-}
-
-// -----------------------------------------------------------------------------
-// KIRIN SI / BOSS POPULATION CONTROL (v202.1.6.3)
-// - Per-map force: Smoker/Boomer/Hunter/Spitter/Jockey/Charger/Tank/Witch/Bride.
-// - Per-map weighted preset: reads special blocks dynamically from population.txt.
-// - "church" and "river_docks_trap" are exposed with friendly labels.
-// - The override affects NEW Director/scripted spawn attempts; existing infected stay.
-// -----------------------------------------------------------------------------
-void KirinSpecial_GetConfigPath(char[] output, int maxlen)
-{
-    BuildPath(Path_SM, output, maxlen, KIRIN_SPECIAL_MAP_FILE);
-}
-
-bool KirinSpecial_ReadMapSelection(const char[] mapName, char[] mode, int maxlen)
-{
-    mode[0] = '\0';
-
-    char path[PLATFORM_MAX_PATH];
-    KirinSpecial_GetConfigPath(path, sizeof(path));
-    if (!FileExists(path))
-        return false;
-
-    KeyValues kv = new KeyValues("KirinSpecialPopulationMaps");
-    if (!kv.ImportFromFile(path))
-    {
-        delete kv;
-        return false;
-    }
-
-    bool found = false;
-    if (kv.JumpToKey(mapName, false))
-    {
-        kv.GetString("mode", mode, maxlen, "");
-        found = mode[0] != '\0';
-    }
-
-    delete kv;
-    return found;
-}
-
-bool KirinSpecial_SaveMapSelection(const char[] mapName, const char[] mode)
-{
-    KirinPop_EnsureDataFolder();
-
-    char path[PLATFORM_MAX_PATH];
-    KirinSpecial_GetConfigPath(path, sizeof(path));
-
-    KeyValues kv = new KeyValues("KirinSpecialPopulationMaps");
-    if (FileExists(path))
-        kv.ImportFromFile(path);
-
-    kv.JumpToKey(mapName, true);
-    kv.SetString("mode", mode);
-    kv.Rewind();
-
-    bool saved = kv.ExportToFile(path);
-    delete kv;
-    return saved;
-}
-
-bool KirinSpecial_RemoveMapSelection(const char[] mapName)
-{
-    char path[PLATFORM_MAX_PATH];
-    KirinSpecial_GetConfigPath(path, sizeof(path));
-    if (!FileExists(path))
-        return false;
-
-    KeyValues kv = new KeyValues("KirinSpecialPopulationMaps");
-    if (!kv.ImportFromFile(path))
-    {
-        delete kv;
-        return false;
-    }
-
-    bool removed = kv.DeleteKey(mapName);
-    if (removed)
-        kv.ExportToFile(path);
-
-    delete kv;
-    return removed;
-}
-
-bool KirinSpecial_ModeValid(const char[] mode)
-{
-    if (StrContains(mode, "type:", false) == 0)
-    {
-        int type;
-        return KirinSpecial_TokenToType(mode[5], type);
-    }
-
-    if (StrContains(mode, "pop:", false) == 0)
-        return KirinSpecial_HasPopulation(mode[4]);
-
-    return false;
-}
-
-void KirinSpecial_LoadCurrentMapSelection()
-{
-    g_sKirinSpecialActive[0] = '\0';
-    g_sKirinSpecialMissing[0] = '\0';
-
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    char mode[KIRIN_SPECIAL_MODE_LEN];
-    if (!KirinSpecial_ReadMapSelection(mapName, mode, sizeof(mode)))
-        return;
-
-    if (!KirinSpecial_ModeValid(mode))
-    {
-        strcopy(g_sKirinSpecialMissing, sizeof(g_sKirinSpecialMissing), mode);
-        LogError(
-            "[Kirin Special Population] Saved mapping %s -> %s is missing/invalid. Falling back to Native.",
-            mapName,
-            mode
-        );
-        return;
-    }
-
-    strcopy(g_sKirinSpecialActive, sizeof(g_sKirinSpecialActive), mode);
-}
-
-bool KirinSpecial_ApplyMode(const char[] mode, bool saveMapping)
-{
-    if (!KirinSpecial_ModeValid(mode))
-        return false;
-
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    if (saveMapping && !KirinSpecial_SaveMapSelection(mapName, mode))
-        return false;
-
-    strcopy(g_sKirinSpecialActive, sizeof(g_sKirinSpecialActive), mode);
-    g_sKirinSpecialMissing[0] = '\0';
-    return true;
-}
-
-void KirinSpecial_ResetCurrentMap()
-{
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-    KirinSpecial_RemoveMapSelection(mapName);
-
-    g_sKirinSpecialActive[0] = '\0';
-    g_sKirinSpecialMissing[0] = '\0';
-}
-
-bool KirinSpecial_GetDesiredType(int &type)
-{
-    type = 0;
-
-    if (g_sKirinSpecialActive[0] == '\0')
-        return false;
-
-    if (StrContains(g_sKirinSpecialActive, "type:", false) == 0)
-        return KirinSpecial_TokenToType(g_sKirinSpecialActive[5], type);
-
-    if (StrContains(g_sKirinSpecialActive, "pop:", false) == 0)
-        return KirinSpecial_ChooseFromPopulation(g_sKirinSpecialActive[4], type);
-
-    return false;
-}
-
-void KirinSpecial_ModeToLabel(const char[] mode, char[] label, int maxlen)
-{
-    label[0] = '\0';
-
-    if (mode[0] == '\0')
-    {
-        strcopy(label, maxlen, "Native");
-        return;
-    }
-
-    if (StrContains(mode, "type:", false) == 0)
-    {
-        int type;
-        if (KirinSpecial_TokenToType(mode[5], type))
-        {
-            char typeLabel[32];
-            KirinSpecial_TypeToLabel(type, typeLabel, sizeof(typeLabel));
-            FormatEx(label, maxlen, "%s Only", typeLabel);
-            return;
-        }
-    }
-    else if (StrContains(mode, "pop:", false) == 0)
-    {
-        char population[KIRIN_POP_NAME_LEN];
-        strcopy(population, sizeof(population), mode[4]);
-
-        if (StrEqual(population, "church", false))
-            FormatEx(label, maxlen, "Church Guy Pool [church]");
-        else if (StrEqual(population, "river_docks_trap", false))
-            FormatEx(label, maxlen, "Sacrifice Train Trap [river_docks_trap]");
-        else
-            FormatEx(label, maxlen, "%s [population]", population);
-        return;
-    }
-
-    strcopy(label, maxlen, "Invalid");
-}
-
-void Menu_KirinSpecialPopulationControl(int client)
-{
-    Menu menu = new Menu(Handler_KirinSpecialPopulationControl);
-
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    char activeLabel[128];
-    KirinSpecial_ModeToLabel(g_sKirinSpecialActive, activeLabel, sizeof(activeLabel));
-
-    char title[256];
-    if (g_sKirinSpecialMissing[0] != '\0')
-    {
-        FormatEx(
-            title,
-            sizeof(title),
-            "== SI / Boss Population ==\nMap: %s\nActive: Native\nMissing saved: %s",
-            mapName,
-            g_sKirinSpecialMissing
-        );
-    }
-    else
-    {
-        FormatEx(
-            title,
-            sizeof(title),
-            "== SI / Boss Population ==\nMap: %s\nActive: %s",
-            mapName,
-            activeLabel
-        );
-    }
-
-    menu.SetTitle(title);
-    menu.AddItem("force", "Force Whole Map Type");
-    menu.AddItem(
-        "preset",
-        "Special Population Preset",
-        g_bKirinSpecialLoaded ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-    menu.AddItem(
-        "info",
-        "Current Special Info",
-        g_sKirinSpecialActive[0] != '\0' ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-    menu.AddItem("saved", "Saved Map Special Overrides");
-    menu.AddItem("events", "Special Event Overrides");
-    menu.AddItem(
-        "reset",
-        "Reset Current Map to Native",
-        (g_sKirinSpecialActive[0] != '\0' || g_sKirinSpecialMissing[0] != '\0')
-            ? ITEMDRAW_DEFAULT
-            : ITEMDRAW_DISABLED
-    );
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialPopulationControl(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-
-        if (StrEqual(info, "force"))
-            Menu_KirinSpecialForceType(client);
-        else if (StrEqual(info, "preset"))
-            Menu_KirinSpecialPreset(client);
-        else if (StrEqual(info, "info"))
-            Menu_KirinSpecialInfo(client);
-        else if (StrEqual(info, "saved"))
-            Menu_KirinSpecialSavedMaps(client);
-        else if (StrEqual(info, "events"))
-            Menu_KirinSpecialEventOverrides(client);
-        else if (StrEqual(info, "reset"))
-        {
-            KirinSpecial_ResetCurrentMap();
-            CPrintToChat(
-                client,
-                "{olive}[Kirin SI Population]{default} Map ini kembali ke {lightgreen}Native{default}."
-            );
-            Menu_KirinSpecialPopulationControl(client);
-        }
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_InfectedPopulation(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-    return 0;
-}
-
-void Menu_KirinSpecialForceType(int client)
-{
-    Menu menu = new Menu(Handler_KirinSpecialForceType);
-    menu.SetTitle("== Force Whole Map Type ==\nAffects NEW SI/Tank/Witch/Bride spawns");
-
-    menu.AddItem("smoker", "Smoker Only");
-    menu.AddItem("boomer", "Boomer Only");
-    menu.AddItem("hunter", "Hunter Only");
-    menu.AddItem("spitter", "Spitter Only");
-    menu.AddItem("jockey", "Jockey Only");
-    menu.AddItem("charger", "Charger Only");
-    menu.AddItem("tank", "Tank Only");
-    menu.AddItem("witch", "Witch Only");
-    menu.AddItem("witch_bride", "Witch Bride Only");
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialForceType(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char token[32];
-        menu.GetItem(item, token, sizeof(token));
-
-        char mode[KIRIN_SPECIAL_MODE_LEN];
-        FormatEx(mode, sizeof(mode), "type:%s", token);
-
-        if (KirinSpecial_ApplyMode(mode, true))
-        {
-            char label[64];
-            int type;
-            KirinSpecial_TokenToType(token, type);
-            KirinSpecial_TypeToLabel(type, label, sizeof(label));
-
-            CPrintToChat(
-                client,
-                "{olive}[Kirin SI Population]{default} Whole-map override: {lightgreen}%s Only{default}. Spawn baru selepas ini ikut pilihan ini.",
-                label
-            );
-        }
-        else
-        {
-            CPrintToChat(client, "{olive}[Kirin SI Population]{default} Gagal save/apply override.");
-        }
-
-        Menu_KirinSpecialPopulationControl(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_KirinSpecialPopulationControl(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-    return 0;
-}
-
-void Menu_KirinSpecialPreset(int client)
-{
-    Menu menu = new Menu(Handler_KirinSpecialPreset);
-    menu.SetTitle("== Special Population Preset ==\nSource: scripts/population.txt");
-
-    int added = 0;
-    if (g_hKirinSpecialNames != null)
-    {
-        char population[KIRIN_POP_NAME_LEN];
-        for (int i = 0; i < g_hKirinSpecialNames.Length; i++)
-        {
-            g_hKirinSpecialNames.GetString(i, population, sizeof(population));
-            if (!KirinSpecial_HasPopulation(population))
-                continue;
-
-            char label[128];
-            if (StrEqual(population, "church", false))
-                FormatEx(label, sizeof(label), "Church Guy Pool [church]");
-            else if (StrEqual(population, "river_docks_trap", false))
-                FormatEx(label, sizeof(label), "Sacrifice Train Trap [river_docks_trap]");
-            else if (StrEqual(population, "new_special", false))
-                FormatEx(label, sizeof(label), "New Special Mix [new_special]");
-            else
-                strcopy(label, sizeof(label), population);
-
-            menu.AddItem(population, label);
-            added++;
-        }
-    }
-
-    if (added == 0)
-        menu.AddItem("_none", "(No special population found)", ITEMDRAW_DISABLED);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialPreset(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char population[KIRIN_POP_NAME_LEN];
-        menu.GetItem(item, population, sizeof(population));
-
-        char mode[KIRIN_SPECIAL_MODE_LEN];
-        FormatEx(mode, sizeof(mode), "pop:%s", population);
-
-        if (KirinSpecial_ApplyMode(mode, true))
-        {
-            char label[128];
-            KirinSpecial_ModeToLabel(mode, label, sizeof(label));
-            CPrintToChat(
-                client,
-                "{olive}[Kirin SI Population]{default} Map ini sekarang guna {lightgreen}%s{default}. Spawn baru ikut weight population.txt.",
-                label
-            );
-        }
-        else
-        {
-            CPrintToChat(client, "{olive}[Kirin SI Population]{default} Population special itu kosong/missing.");
-        }
-
-        Menu_KirinSpecialPopulationControl(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_KirinSpecialPopulationControl(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-    return 0;
-}
-
-void Menu_KirinSpecialInfo(int client)
-{
-    Menu menu = new Menu(Handler_KirinSpecialInfo);
-
-    char title[192];
-    char activeLabel[128];
-    KirinSpecial_ModeToLabel(g_sKirinSpecialActive, activeLabel, sizeof(activeLabel));
-    FormatEx(title, sizeof(title), "== Current Special Info ==\n%s", activeLabel);
-    menu.SetTitle(title);
-
-    if (StrContains(g_sKirinSpecialActive, "type:", false) == 0)
-    {
-        menu.AddItem("_force", "Every NEW SI/Boss spawn becomes this type", ITEMDRAW_DISABLED);
-    }
-    else if (StrContains(g_sKirinSpecialActive, "pop:", false) == 0)
-    {
-        char population[KIRIN_POP_NAME_LEN];
-        strcopy(population, sizeof(population), g_sKirinSpecialActive[4]);
-
-        int count = KirinSpecial_GetCount(population);
-        for (int i = 0; i < count; i++)
-        {
-            int type;
-            float weight;
-            if (!KirinSpecial_GetEntry(population, i, type, weight))
-                continue;
-
-            char typeLabel[32];
-            char line[96];
-            KirinSpecial_TypeToLabel(type, typeLabel, sizeof(typeLabel));
-            FormatEx(line, sizeof(line), "%s [%.2f]", typeLabel, weight);
-            menu.AddItem("_entry", line, ITEMDRAW_DISABLED);
-        }
-    }
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialInfo(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinSpecialPopulationControl(client);
-    else if (action == MenuAction_End)
-        delete menu;
-    return 0;
-}
-
-void Menu_KirinSpecialSavedMaps(int client)
-{
-    Menu menu = new Menu(Handler_KirinSpecialSavedMaps);
-    menu.SetTitle("== Saved Map Special Overrides ==");
-
-    char path[PLATFORM_MAX_PATH];
-    KirinSpecial_GetConfigPath(path, sizeof(path));
-    int added = 0;
-
-    if (FileExists(path))
-    {
-        KeyValues kv = new KeyValues("KirinSpecialPopulationMaps");
-        if (kv.ImportFromFile(path) && kv.GotoFirstSubKey())
-        {
-            do
-            {
-                char mapName[64];
-                char mode[KIRIN_SPECIAL_MODE_LEN];
-                char modeLabel[128];
-                char line[208];
-
-                kv.GetSectionName(mapName, sizeof(mapName));
-                kv.GetString("mode", mode, sizeof(mode), "");
-                KirinSpecial_ModeToLabel(mode, modeLabel, sizeof(modeLabel));
-                FormatEx(line, sizeof(line), "%s -> %s", mapName, modeLabel);
-                menu.AddItem(mapName, line, ITEMDRAW_DISABLED);
-                added++;
-            }
-            while (kv.GotoNextKey());
-        }
-        delete kv;
-    }
-
-    if (added == 0)
-        menu.AddItem("_none", "(No saved special overrides)", ITEMDRAW_DISABLED);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialSavedMaps(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinSpecialPopulationControl(client);
-    else if (action == MenuAction_End)
-        delete menu;
-    return 0;
-}
-
-
-// -----------------------------------------------------------------------------
-// KIRIN SPECIAL EVENT OVERRIDES (v202.1.6.4)
-// Church Guy (c10m3) and Sacrifice train trap (c7m1) are isolated from the
-// global population controllers. Each event can use Native, its population
-// pool, one SI/Boss type, or one exact Common/Uncommon/Extended model.
-// Health/Damage/Speed/Defense are stored per event under data/kirin/population/events.
-// -----------------------------------------------------------------------------
-void KirinEvent_GetConfigPath(int eventId, char[] output, int maxlen)
-{
-    BuildPath(
-        Path_SM,
-        output,
-        maxlen,
-        eventId == KIRIN_EVENT_CHURCH ? KIRIN_EVENT_CHURCH_FILE : KIRIN_EVENT_TRAIN_FILE
-    );
-}
-
-void KirinEvent_GetName(int eventId, char[] output, int maxlen)
-{
-    strcopy(output, maxlen, eventId == KIRIN_EVENT_CHURCH ? "Church Guy" : "Sacrifice Train Trap");
-}
-
-void KirinEvent_SetDefaults(int eventId)
-{
-    strcopy(g_sKirinEventMode[eventId], KIRIN_EVENT_MODE_LEN, "native");
-    g_iKirinEventHealth[eventId] = 0;
-    g_fKirinEventDamage[eventId] = 1.0;
-    g_fKirinEventSpeed[eventId] = 1.0;
-    g_fKirinEventDefense[eventId] = 0.0;
-}
-
-bool KirinEvent_WriteConfig(int eventId)
-{
-    char path[PLATFORM_MAX_PATH];
-    KirinEvent_GetConfigPath(eventId, path, sizeof(path));
-
-    KeyValues kv = new KeyValues("KirinSpecialEvent");
-    kv.SetString("mode", g_sKirinEventMode[eventId]);
-    kv.SetNum("health", g_iKirinEventHealth[eventId]);
-    kv.SetFloat("damage", g_fKirinEventDamage[eventId]);
-    kv.SetFloat("speed", g_fKirinEventSpeed[eventId]);
-    kv.SetFloat("defense", g_fKirinEventDefense[eventId]);
-    bool ok = kv.ExportToFile(path);
-    delete kv;
-    return ok;
-}
-
-void KirinEvent_LoadConfig(int eventId)
-{
-    KirinEvent_SetDefaults(eventId);
-
-    char path[PLATFORM_MAX_PATH];
-    KirinEvent_GetConfigPath(eventId, path, sizeof(path));
-    if (!FileExists(path))
-    {
-        // Optional feature: no data file = completely unconfigured / idle.
-        return;
-    }
-
-    KeyValues kv = new KeyValues("KirinSpecialEvent");
-    if (kv.ImportFromFile(path))
-    {
-        kv.GetString("mode", g_sKirinEventMode[eventId], KIRIN_EVENT_MODE_LEN, "native");
-        g_iKirinEventHealth[eventId] = kv.GetNum("health", 0);
-        g_fKirinEventDamage[eventId] = kv.GetFloat("damage", 1.0);
-        g_fKirinEventSpeed[eventId] = kv.GetFloat("speed", 1.0);
-        g_fKirinEventDefense[eventId] = kv.GetFloat("defense", 0.0);
-    }
-    delete kv;
-}
-
-void KirinEvent_LoadAllConfigs()
-{
-    for (int i = 0; i < KIRIN_EVENT_COUNT; i++)
-        KirinEvent_LoadConfig(i);
-}
-
-bool KirinEvent_DeleteConfig(int eventId)
-{
-    char path[PLATFORM_MAX_PATH];
-    KirinEvent_GetConfigPath(eventId, path, sizeof(path));
-
-    int oldEntity = EntRefToEntIndex(g_iKirinEventEntityRef[eventId]);
-    if (oldEntity > 0 && IsValidEntity(oldEntity))
-        SDKUnhook(oldEntity, SDKHook_OnTakeDamage, KirinEvent_OnEntityTakeDamage);
-
-    for (int client = 1; client <= MaxClients; client++)
-    {
-        if (IsClientInGame(client))
-            SDKUnhook(client, SDKHook_OnTakeDamage, KirinEvent_OnVictimTakeDamage);
-    }
-
-    KirinEvent_SetDefaults(eventId);
-    g_iKirinEventEntityRef[eventId] = INVALID_ENT_REFERENCE;
-
-    if (!FileExists(path))
-        return true;
-
-    return DeleteFile(path);
-}
-
-bool KirinEvent_HasActiveOverride()
-{
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    if (StrEqual(mapName, "c10m3_ranchhouse", false))
-        return KirinEvent_ConfigExists(KIRIN_EVENT_CHURCH) && !KirinEvent_ModeIsNative(KIRIN_EVENT_CHURCH);
-
-    if (StrEqual(mapName, "c7m1_docks", false))
-        return KirinEvent_ConfigExists(KIRIN_EVENT_TRAIN) && !KirinEvent_ModeIsNative(KIRIN_EVENT_TRAIN);
-
-    return false;
-}
-
-bool KirinEvent_HasPopulationMode()
-{
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    if (
-        StrEqual(mapName, "c10m3_ranchhouse", false) &&
-        KirinEvent_ConfigExists(KIRIN_EVENT_CHURCH)
-    )
-    {
-        return StrContains(g_sKirinEventMode[KIRIN_EVENT_CHURCH], "pop:", false) == 0;
-    }
-
-    if (
-        StrEqual(mapName, "c7m1_docks", false) &&
-        KirinEvent_ConfigExists(KIRIN_EVENT_TRAIN)
-    )
-    {
-        return StrContains(g_sKirinEventMode[KIRIN_EVENT_TRAIN], "pop:", false) == 0;
-    }
-
-    return false;
-}
-
-bool KirinEvent_SaveMode(int eventId, const char[] mode)
-{
-    if (eventId < 0 || eventId >= KIRIN_EVENT_COUNT)
-        return false;
-
-    strcopy(g_sKirinEventMode[eventId], KIRIN_EVENT_MODE_LEN, mode);
-    bool ok = KirinEvent_WriteConfig(eventId);
-    if (ok && !KirinEvent_ModeIsNative(eventId))
-        CreateTimer(0.1, Timer_KirinEventFindSpawners, 0, TIMER_FLAG_NO_MAPCHANGE);
-    return ok;
-}
-
-bool KirinEvent_ModeIsNative(int eventId)
-{
-    return StrEqual(g_sKirinEventMode[eventId], "native", false) || g_sKirinEventMode[eventId][0] == '\0';
-}
-
-void KirinEvent_ModeToLabel(int eventId, char[] label, int maxlen)
-{
-    char mode[KIRIN_EVENT_MODE_LEN];
-    strcopy(mode, sizeof(mode), g_sKirinEventMode[eventId]);
-
-    if (mode[0] == '\0' || StrEqual(mode, "native", false))
-    {
-        strcopy(label, maxlen, "Native");
-        return;
-    }
-
-    if (StrContains(mode, "pop:", false) == 0)
-    {
-        FormatEx(label, maxlen, "Follow [%s] Population", mode[4]);
-        return;
-    }
-
-    if (StrContains(mode, "type:", false) == 0)
-    {
-        int type;
-        if (KirinSpecial_TokenToType(mode[5], type))
-        {
-            KirinSpecial_TypeToLabel(type, label, maxlen);
-            return;
-        }
-    }
-
-    if (StrContains(mode, "model:", false) == 0)
-    {
-        char model[KIRIN_POP_MODEL_LEN];
-        strcopy(model, sizeof(model), mode[6]);
-        KirinModel_PrettyLabel(model, label, maxlen);
-        return;
-    }
-
-    strcopy(label, maxlen, "Invalid");
-}
-
-bool KirinEvent_GetDesired(int eventId, int &specialType, char[] commonModel, int modelMax)
-{
-    specialType = 0;
-    commonModel[0] = '\0';
-
-    char mode[KIRIN_EVENT_MODE_LEN];
-    strcopy(mode, sizeof(mode), g_sKirinEventMode[eventId]);
-    if (mode[0] == '\0' || StrEqual(mode, "native", false))
-        return false;
-
-    if (StrContains(mode, "type:", false) == 0)
-        return KirinSpecial_TokenToType(mode[5], specialType);
-
-    if (StrContains(mode, "pop:", false) == 0)
-        return KirinSpecial_ChooseFromPopulation(mode[4], specialType);
-
-    if (StrContains(mode, "model:", false) == 0)
-    {
-        strcopy(commonModel, modelMax, mode[6]);
-        return KirinModelOverride_IsValidModel(commonModel);
-    }
-
-    return false;
-}
-
-bool KirinEvent_GetEntityTargetName(int entity, char[] output, int maxlen)
-{
-    output[0] = '\0';
-    if (entity <= MaxClients || !IsValidEntity(entity))
-        return false;
-    if (!HasEntProp(entity, Prop_Data, "m_iName"))
-        return false;
-    GetEntPropString(entity, Prop_Data, "m_iName", output, maxlen);
-    return output[0] != '\0';
-}
-
-bool KirinEvent_FindSpawner(const char[] targetName, int eventId)
-{
-    int entity = -1;
-    while ((entity = FindEntityByClassname(entity, "info_zombie_spawn")) != -1)
-    {
-        char name[96];
-        if (!KirinEvent_GetEntityTargetName(entity, name, sizeof(name)))
-            continue;
-        if (!StrEqual(name, targetName, false))
-            continue;
-
-        float origin[3];
-        if (HasEntProp(entity, Prop_Send, "m_vecOrigin"))
-            GetEntPropVector(entity, Prop_Send, "m_vecOrigin", origin);
-        else if (HasEntProp(entity, Prop_Data, "m_vecAbsOrigin"))
-            GetEntPropVector(entity, Prop_Data, "m_vecAbsOrigin", origin);
-        else
-            continue;
-        if (eventId == KIRIN_EVENT_CHURCH)
-        {
-            g_bKirinChurchSpawnerFound = true;
-            g_vKirinChurchSpawner[0] = origin[0];
-            g_vKirinChurchSpawner[1] = origin[1];
-            g_vKirinChurchSpawner[2] = origin[2];
-        }
-        else
-        {
-            g_bKirinTrainSpawnerFound = true;
-            g_vKirinTrainSpawner[0] = origin[0];
-            g_vKirinTrainSpawner[1] = origin[1];
-            g_vKirinTrainSpawner[2] = origin[2];
-        }
-        g_iKirinEventSpawnerRef[eventId] = EntIndexToEntRef(entity);
-        return true;
-    }
-    return false;
-}
-
-void KirinEvent_FindMapSpawners()
-{
-    g_bKirinChurchSpawnerFound = false;
-    g_bKirinTrainSpawnerFound = false;
-    g_iKirinEventSpawnerRef[KIRIN_EVENT_CHURCH] = INVALID_ENT_REFERENCE;
-    g_iKirinEventSpawnerRef[KIRIN_EVENT_TRAIN] = INVALID_ENT_REFERENCE;
-
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    if (
-        StrEqual(mapName, "c10m3_ranchhouse", false) &&
-        KirinEvent_ConfigExists(KIRIN_EVENT_CHURCH) &&
-        !KirinEvent_ModeIsNative(KIRIN_EVENT_CHURCH)
-    )
-    {
-        KirinEvent_FindSpawner("spawn_church_zombie", KIRIN_EVENT_CHURCH);
-    }
-    else if (
-        StrEqual(mapName, "c7m1_docks", false) &&
-        KirinEvent_ConfigExists(KIRIN_EVENT_TRAIN) &&
-        !KirinEvent_ModeIsNative(KIRIN_EVENT_TRAIN)
-    )
-    {
-        if (!KirinEvent_FindSpawner("spawn_train_tank_coop", KIRIN_EVENT_TRAIN))
-            KirinEvent_FindSpawner("spawn_train_tank_versus", KIRIN_EVENT_TRAIN);
-
-        // Safe official fallback if an addon renamed/removed the targetname.
-        if (!g_bKirinTrainSpawnerFound)
-        {
-            g_bKirinTrainSpawnerFound = true;
-            g_vKirinTrainSpawner[0] = 6859.0;
-            g_vKirinTrainSpawner[1] = 480.0;
-            g_vKirinTrainSpawner[2] = 176.0;
-        }
-    }
-}
-
-public Action Timer_KirinEventFindSpawners(Handle timer, any data)
-{
-    KirinEvent_FindMapSpawners();
-    return Plugin_Stop;
-}
-
-float KirinEvent_DistanceSq(const float a[3], const float b[3])
-{
-    float x = a[0] - b[0];
-    float y = a[1] - b[1];
-    float z = a[2] - b[2];
-    return x * x + y * y + z * z;
-}
-
-int KirinEvent_MatchSpawn(const float vecPos[3])
-{
-    if (
-        KirinEvent_ModeIsNative(KIRIN_EVENT_CHURCH) &&
-        KirinEvent_ModeIsNative(KIRIN_EVENT_TRAIN)
-    )
-    {
-        return -1;
-    }
-
-    char mapName[64];
-    GetCurrentMap(mapName, sizeof(mapName));
-
-    if (
-        StrEqual(mapName, "c10m3_ranchhouse", false) &&
-        !KirinEvent_ModeIsNative(KIRIN_EVENT_CHURCH) &&
-        g_bKirinChurchSpawnerFound &&
-        KirinEvent_DistanceSq(vecPos, g_vKirinChurchSpawner) <= (420.0 * 420.0)
-    )
-    {
-        return KIRIN_EVENT_CHURCH;
-    }
-
-    if (
-        StrEqual(mapName, "c7m1_docks", false) &&
-        !KirinEvent_ModeIsNative(KIRIN_EVENT_TRAIN) &&
-        g_bKirinTrainSpawnerFound &&
-        KirinEvent_DistanceSq(vecPos, g_vKirinTrainSpawner) <= (420.0 * 420.0)
-    )
-    {
-        return KIRIN_EVENT_TRAIN;
-    }
-
-    return -1;
-}
-
-int KirinEvent_SpawnCommon(const char[] model, const float vecPos[3], const float vecAng[3])
-{
-    if (!KirinModelOverride_IsValidModel(model))
-        return -1;
-
-    char modelPath[PLATFORM_MAX_PATH];
-    FormatEx(modelPath, sizeof(modelPath), "models/infected/%s.mdl", model);
-    if (!IsModelPrecached(modelPath))
-    {
-        if (!FileExists(modelPath, true))
-            return -1;
-        PrecacheModel(modelPath, true);
-    }
-
-    g_bKirinEventInternalCommonSpawn = true;
-    int entity = CreateEntityByName("infected");
-    if (entity > MaxClients)
-    {
-        DispatchSpawn(entity);
-        SetEntityModel(entity, modelPath);
-        TeleportEntity(entity, vecPos, vecAng, NULL_VECTOR);
-        if (HasEntProp(entity, Prop_Send, "m_nSequence"))
-            SetEntProp(entity, Prop_Send, "m_nSequence", 0);
-    }
-    g_bKirinEventInternalCommonSpawn = false;
-    return entity;
-}
-
-int KirinEvent_SpawnSpecial(int type, const float vecPos[3], const float vecAng[3])
-{
-    int entity = -1;
-    g_bKirinEventInternalSpawn = true;
-
-    if (type >= 1 && type <= 6)
-        entity = L4D2_SpawnSpecial(type, vecPos, vecAng);
-    else if (type == KIRIN_SPECIAL_TANK)
-        entity = L4D2_SpawnTank(vecPos, vecAng);
-    else if (type == KIRIN_SPECIAL_WITCH)
-        entity = L4D2_SpawnWitch(vecPos, vecAng);
-    else if (type == KIRIN_SPECIAL_WITCH_BRIDE)
-        entity = L4D2_SpawnWitchBride(vecPos, vecAng);
-
-    g_bKirinEventInternalSpawn = false;
-    return entity;
-}
-
-void KirinEvent_ApplyStats(int eventId, int entity)
-{
-    if (entity <= 0)
-        return;
-
-    g_iKirinEventEntityRef[eventId] = EntIndexToEntRef(entity);
-
-    int hp = g_iKirinEventHealth[eventId];
-    if (hp > 0)
-    {
-        if (entity <= MaxClients)
-        {
-            if (IsClientInGame(entity))
-            {
-                SetEntityHealth(entity, hp);
-                if (HasEntProp(entity, Prop_Data, "m_iMaxHealth"))
-                    SetEntProp(entity, Prop_Data, "m_iMaxHealth", hp);
-            }
-        }
-        else if (IsValidEntity(entity))
-        {
-            if (HasEntProp(entity, Prop_Data, "m_iHealth"))
-                SetEntProp(entity, Prop_Data, "m_iHealth", hp);
-            if (HasEntProp(entity, Prop_Data, "m_iMaxHealth"))
-                SetEntProp(entity, Prop_Data, "m_iMaxHealth", hp);
-        }
-    }
-
-    float speed = g_fKirinEventSpeed[eventId];
-    if (speed > 0.0 && FloatAbs(speed - 1.0) > 0.001)
-    {
-        if (HasEntProp(entity, Prop_Send, "m_flLaggedMovementValue"))
-            SetEntPropFloat(entity, Prop_Send, "m_flLaggedMovementValue", speed);
-        else if (HasEntProp(entity, Prop_Data, "m_flLaggedMovementValue"))
-            SetEntPropFloat(entity, Prop_Data, "m_flLaggedMovementValue", speed);
-    }
-
-    if (g_fKirinEventDefense[eventId] > 0.0)
-        SDKHook(entity, SDKHook_OnTakeDamage, KirinEvent_OnEntityTakeDamage);
-
-    if (FloatAbs(g_fKirinEventDamage[eventId] - 1.0) > 0.001)
-    {
-        for (int client = 1; client <= MaxClients; client++)
-        {
-            if (IsClientInGame(client))
-                KirinEvent_HookClientDamage(client);
-        }
-    }
-}
-
-public Action KirinEvent_OnEntityTakeDamage(
-    int victim,
-    int &attacker,
-    int &inflictor,
-    float &damage,
-    int &damagetype
-)
-{
-    for (int eventId = 0; eventId < KIRIN_EVENT_COUNT; eventId++)
-    {
-        if (EntRefToEntIndex(g_iKirinEventEntityRef[eventId]) != victim)
-            continue;
-
-        float defense = g_fKirinEventDefense[eventId];
-        if (defense <= 0.0)
-            return Plugin_Continue;
-
-        if (defense > 95.0)
-            defense = 95.0;
-        damage *= (1.0 - defense / 100.0);
-        return Plugin_Changed;
-    }
-    return Plugin_Continue;
-}
-
-public Action KirinEvent_OnVictimTakeDamage(
-    int victim,
-    int &attacker,
-    int &inflictor,
-    float &damage,
-    int &damagetype
-)
-{
-    if (victim <= 0 || victim > MaxClients || !IsClientInGame(victim) || GetClientTeam(victim) != 2)
-        return Plugin_Continue;
-
-    for (int eventId = 0; eventId < KIRIN_EVENT_COUNT; eventId++)
-    {
-        int eventEntity = EntRefToEntIndex(g_iKirinEventEntityRef[eventId]);
-        if (eventEntity <= 0)
-            continue;
-        if (attacker != eventEntity && inflictor != eventEntity)
-            continue;
-
-        float mult = g_fKirinEventDamage[eventId];
-        if (mult <= 0.0 || FloatAbs(mult - 1.0) <= 0.001)
-            return Plugin_Continue;
-        damage *= mult;
-        return Plugin_Changed;
-    }
-    return Plugin_Continue;
-}
-
-void KirinEvent_HookClientDamage(int client)
-{
-    if (client <= 0 || client > MaxClients || !IsClientInGame(client))
-        return;
-    SDKUnhook(client, SDKHook_OnTakeDamage, KirinEvent_OnVictimTakeDamage);
-    SDKHook(client, SDKHook_OnTakeDamage, KirinEvent_OnVictimTakeDamage);
-}
-
-void KirinEvent_FinalizeTrainReplacement()
-{
-    int spawner = EntRefToEntIndex(g_iKirinEventSpawnerRef[KIRIN_EVENT_TRAIN]);
-    if (spawner > MaxClients && IsValidEntity(spawner))
-        AcceptEntityInput(spawner, "Kill");
-
-    int director = FindEntityByClassname(-1, "info_director");
-    if (director > MaxClients && IsValidEntity(director))
-        AcceptEntityInput(director, "DisableTankFrustration");
-}
-
-bool KirinEvent_ReplaceSpawn(int eventId, const float vecPos[3], const float vecAng[3])
-{
-    int specialType;
-    char commonModel[KIRIN_POP_MODEL_LEN];
-    if (!KirinEvent_GetDesired(eventId, specialType, commonModel, sizeof(commonModel)))
-        return false;
-
-    int entity = -1;
-    if (commonModel[0] != '\0')
-        entity = KirinEvent_SpawnCommon(commonModel, vecPos, vecAng);
-    else
-        entity = KirinEvent_SpawnSpecial(specialType, vecPos, vecAng);
-
-    if (entity <= 0)
-        return false;
-
-    KirinEvent_ApplyStats(eventId, entity);
-    if (eventId == KIRIN_EVENT_TRAIN)
-        KirinEvent_FinalizeTrainReplacement();
-    return true;
-}
-
-void Menu_KirinSpecialEventOverrides(int client)
-{
-    Menu menu = new Menu(Handler_KirinSpecialEventOverrides);
-    menu.SetTitle("== Special Event Overrides ==\nIndependent from population.txt");
-    menu.AddItem("church", "Church Guy");
-    menu.AddItem("train", "Sacrifice Train Trap");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialEventOverrides(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char info[16];
-        menu.GetItem(item, info, sizeof(info));
-        int eventId = StrEqual(info, "church") ? KIRIN_EVENT_CHURCH : KIRIN_EVENT_TRAIN;
-        g_iKirinEventTarget[client] = eventId;
-        Menu_KirinSpecialEventDetail(client, eventId);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinSpecialPopulationControl(client);
-    else if (action == MenuAction_End)
-        delete menu;
-    return 0;
-}
-
-void Menu_KirinSpecialEventDetail(int client, int eventId)
-{
-    g_iKirinEventTarget[client] = eventId;
-    Menu menu = new Menu(Handler_KirinSpecialEventDetail);
-    char name[64], modeLabel[128], title[384];
-    KirinEvent_GetName(eventId, name, sizeof(name));
-    KirinEvent_ModeToLabel(eventId, modeLabel, sizeof(modeLabel));
-    FormatEx(
-        title,
-        sizeof(title),
-        "== %s ==\nMode: %s\nHP: %d | DMG: %.2fx | SPD: %.2fx | DEF: %.0f%%",
-        name,
-        modeLabel,
-        g_iKirinEventHealth[eventId],
-        g_fKirinEventDamage[eventId],
-        g_fKirinEventSpeed[eventId],
-        g_fKirinEventDefense[eventId]
-    );
-    menu.SetTitle(title);
-    menu.AddItem("native", "Native");
-    menu.AddItem("follow", eventId == KIRIN_EVENT_CHURCH ? "Follow [church] Population" : "Follow [river_docks_trap] Population");
-    menu.AddItem("special", "SI / Boss - Choose Individual Type");
-    menu.AddItem("common", "Common - Choose Individual Model");
-    menu.AddItem("uncommon", "Uncommon - Choose Individual Model");
-    menu.AddItem("extended", "Extended Common - Choose Individual Model");
-    menu.AddItem("stats", "Event Stats");
-    menu.AddItem("reset", "Reset Event + Stats");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialEventDetail(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char info[24];
-        menu.GetItem(item, info, sizeof(info));
-        int eventId = g_iKirinEventTarget[client];
-
-        if (StrEqual(info, "native"))
-        {
-            KirinEvent_DeleteConfig(eventId);
-            Menu_KirinSpecialEventDetail(client, eventId);
-        }
-        else if (StrEqual(info, "follow"))
-        {
-            KirinEvent_SaveMode(eventId, eventId == KIRIN_EVENT_CHURCH ? "pop:church" : "pop:river_docks_trap");
-            Menu_KirinSpecialEventDetail(client, eventId);
-        }
-        else if (StrEqual(info, "special"))
-            Menu_KirinSpecialEventType(client, eventId);
-        else if (StrEqual(info, "common"))
-        {
-            g_iKirinModelSelectContext[client] = eventId == KIRIN_EVENT_CHURCH ? 2 : 3;
-            Menu_KirinModelSelectCommon(client);
-        }
-        else if (StrEqual(info, "uncommon"))
-        {
-            g_iKirinModelSelectContext[client] = eventId == KIRIN_EVENT_CHURCH ? 2 : 3;
-            Menu_KirinModelSelectUncommon(client);
-        }
-        else if (StrEqual(info, "extended"))
-        {
-            g_iKirinModelSelectContext[client] = eventId == KIRIN_EVENT_CHURCH ? 2 : 3;
-            Menu_KirinModelSelectExtended(client);
-        }
-        else if (StrEqual(info, "stats"))
-            Menu_KirinSpecialEventStats(client, eventId);
-        else if (StrEqual(info, "reset"))
-        {
-            KirinEvent_DeleteConfig(eventId);
-            Menu_KirinSpecialEventDetail(client, eventId);
-        }
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinSpecialEventOverrides(client);
-    else if (action == MenuAction_End)
-        delete menu;
-    return 0;
-}
-
-void Menu_KirinSpecialEventType(int client, int eventId)
-{
-    g_iKirinEventTarget[client] = eventId;
-    Menu menu = new Menu(Handler_KirinSpecialEventType);
-    menu.SetTitle("== Event SI / Boss Type ==");
-    menu.AddItem("smoker", "Smoker");
-    menu.AddItem("boomer", "Boomer");
-    menu.AddItem("hunter", "Hunter");
-    menu.AddItem("spitter", "Spitter");
-    menu.AddItem("jockey", "Jockey");
-    menu.AddItem("charger", "Charger");
-    menu.AddItem("tank", "Tank");
-    menu.AddItem("witch", "Witch");
-    menu.AddItem("witch_bride", "Witch Bride");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialEventType(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char token[32], mode[KIRIN_EVENT_MODE_LEN];
-        menu.GetItem(item, token, sizeof(token));
-        FormatEx(mode, sizeof(mode), "type:%s", token);
-        int eventId = g_iKirinEventTarget[client];
-        KirinEvent_SaveMode(eventId, mode);
-        Menu_KirinSpecialEventDetail(client, eventId);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinSpecialEventDetail(client, g_iKirinEventTarget[client]);
-    else if (action == MenuAction_End)
-        delete menu;
-    return 0;
-}
-
-void Menu_KirinSpecialEventStats(int client, int eventId)
-{
-    g_iKirinEventStatTarget[client] = eventId;
-    Menu menu = new Menu(Handler_KirinSpecialEventStats);
-    char title[256];
-    FormatEx(
-        title,
-        sizeof(title),
-        "== Event Stats ==\nHP %d | Damage %.2fx | Speed %.2fx | Defense %.0f%%",
-        g_iKirinEventHealth[eventId],
-        g_fKirinEventDamage[eventId],
-        g_fKirinEventSpeed[eventId],
-        g_fKirinEventDefense[eventId]
-    );
-    menu.SetTitle(title);
-    menu.AddItem("health", "Health");
-    menu.AddItem("damage", "Damage Multiplier");
-    menu.AddItem("speed", "Speed Multiplier");
-    menu.AddItem("defense", "Defense / Damage Reduction");
-    menu.AddItem("reset", "Reset Stats Only");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialEventStats(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char info[24];
-        menu.GetItem(item, info, sizeof(info));
-        if (StrEqual(info, "health")) Menu_KirinSpecialEventHealth(client);
-        else if (StrEqual(info, "damage")) Menu_KirinSpecialEventDamage(client);
-        else if (StrEqual(info, "speed")) Menu_KirinSpecialEventSpeed(client);
-        else if (StrEqual(info, "defense")) Menu_KirinSpecialEventDefense(client);
-        else if (StrEqual(info, "reset"))
-        {
-            int eventId = g_iKirinEventStatTarget[client];
-            g_iKirinEventHealth[eventId] = 0;
-            g_fKirinEventDamage[eventId] = 1.0;
-            g_fKirinEventSpeed[eventId] = 1.0;
-            g_fKirinEventDefense[eventId] = 0.0;
-            KirinEvent_WriteConfig(eventId);
-            Menu_KirinSpecialEventStats(client, eventId);
-        }
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinSpecialEventDetail(client, g_iKirinEventStatTarget[client]);
-    else if (action == MenuAction_End)
-        delete menu;
-    return 0;
-}
-
-void Menu_KirinSpecialEventHealth(int client)
-{
-    Menu menu = new Menu(Handler_KirinSpecialEventHealth);
-    menu.SetTitle("== Event Health ==\n0 = native/default health");
-    menu.AddItem("0", "Native / Default");
-    menu.AddItem("250", "250 HP");
-    menu.AddItem("500", "500 HP");
-    menu.AddItem("1000", "1000 HP");
-    menu.AddItem("1500", "1500 HP");
-    menu.AddItem("2500", "2500 HP");
-    menu.AddItem("4000", "4000 HP");
-    menu.AddItem("6000", "6000 HP");
-    menu.AddItem("10000", "10000 HP");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialEventHealth(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        char info[16];
-        menu.GetItem(item, info, sizeof(info));
-        int eventId = g_iKirinEventStatTarget[client];
-        g_iKirinEventHealth[eventId] = StringToInt(info);
-        KirinEvent_WriteConfig(eventId);
-        Menu_KirinSpecialEventStats(client, eventId);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinSpecialEventStats(client, g_iKirinEventStatTarget[client]);
-    else if (action == MenuAction_End) delete menu;
-    return 0;
-}
-
-void Menu_KirinSpecialEventDamage(int client)
-{
-    Menu menu = new Menu(Handler_KirinSpecialEventDamage);
-    menu.SetTitle("== Event Damage Multiplier ==");
-    menu.AddItem("0.50", "0.50x");
-    menu.AddItem("1.00", "1.00x Native");
-    menu.AddItem("1.25", "1.25x");
-    menu.AddItem("1.50", "1.50x");
-    menu.AddItem("2.00", "2.00x");
-    menu.AddItem("3.00", "3.00x");
-    menu.AddItem("5.00", "5.00x");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialEventDamage(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        char info[16];
-        menu.GetItem(item, info, sizeof(info));
-        int eventId = g_iKirinEventStatTarget[client];
-        g_fKirinEventDamage[eventId] = StringToFloat(info);
-        KirinEvent_WriteConfig(eventId);
-        Menu_KirinSpecialEventStats(client, eventId);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinSpecialEventStats(client, g_iKirinEventStatTarget[client]);
-    else if (action == MenuAction_End) delete menu;
-    return 0;
-}
-
-void Menu_KirinSpecialEventSpeed(int client)
-{
-    Menu menu = new Menu(Handler_KirinSpecialEventSpeed);
-    menu.SetTitle("== Event Speed Multiplier ==");
-    menu.AddItem("0.75", "0.75x");
-    menu.AddItem("1.00", "1.00x Native");
-    menu.AddItem("1.10", "1.10x");
-    menu.AddItem("1.20", "1.20x");
-    menu.AddItem("1.35", "1.35x");
-    menu.AddItem("1.50", "1.50x");
-    menu.AddItem("2.00", "2.00x");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialEventSpeed(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        char info[16];
-        menu.GetItem(item, info, sizeof(info));
-        int eventId = g_iKirinEventStatTarget[client];
-        g_fKirinEventSpeed[eventId] = StringToFloat(info);
-        KirinEvent_WriteConfig(eventId);
-        Menu_KirinSpecialEventStats(client, eventId);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinSpecialEventStats(client, g_iKirinEventStatTarget[client]);
-    else if (action == MenuAction_End) delete menu;
-    return 0;
-}
-
-void Menu_KirinSpecialEventDefense(int client)
-{
-    Menu menu = new Menu(Handler_KirinSpecialEventDefense);
-    menu.SetTitle("== Event Defense ==\nPercentage of incoming damage reduced");
-    menu.AddItem("0", "0% Native");
-    menu.AddItem("10", "10%");
-    menu.AddItem("25", "25%");
-    menu.AddItem("40", "40%");
-    menu.AddItem("50", "50%");
-    menu.AddItem("65", "65%");
-    menu.AddItem("75", "75%");
-    menu.AddItem("90", "90%");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinSpecialEventDefense(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        char info[16];
-        menu.GetItem(item, info, sizeof(info));
-        int eventId = g_iKirinEventStatTarget[client];
-        g_fKirinEventDefense[eventId] = StringToFloat(info);
-        KirinEvent_WriteConfig(eventId);
-        Menu_KirinSpecialEventStats(client, eventId);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinSpecialEventStats(client, g_iKirinEventStatTarget[client]);
-    else if (action == MenuAction_End) delete menu;
-    return 0;
-}
-
-bool KirinSpecial_SpawnReplacement(int type, const float vecPos[3], const float vecAng[3])
-{
-    if (type == 0)
-        return false;
-
-    int entity = -1;
-    g_bKirinSpecialInternalSpawn = true;
-
-    if (type >= 1 && type <= 6)
-        entity = L4D2_SpawnSpecial(type, vecPos, vecAng);
-    else if (type == KIRIN_SPECIAL_TANK)
-        entity = L4D2_SpawnTank(vecPos, vecAng);
-    else if (type == KIRIN_SPECIAL_WITCH)
-        entity = L4D2_SpawnWitch(vecPos, vecAng);
-    else if (type == KIRIN_SPECIAL_WITCH_BRIDE)
-        entity = L4D2_SpawnWitchBride(vecPos, vecAng);
-
-    g_bKirinSpecialInternalSpawn = false;
-    return entity > 0;
-}
-
-public Action L4D_OnSpawnSpecial(int &zombieClass, const float vecPos[3], const float vecAng[3])
-{
-    if (g_bKirinSpecialInternalSpawn || g_bKirinEventInternalSpawn)
-        return Plugin_Continue;
-
-    int eventId = KirinEvent_MatchSpawn(vecPos);
-    if (eventId != -1 && KirinEvent_ReplaceSpawn(eventId, vecPos, vecAng))
-        return Plugin_Handled;
-
-    if (g_sKirinSpecialActive[0] == '\0')
-        return Plugin_Continue;
-
-    int desired;
-    if (!KirinSpecial_GetDesiredType(desired))
-        return Plugin_Continue;
-
-    if (desired >= 1 && desired <= 6)
-    {
-        if (zombieClass != desired)
-        {
-            zombieClass = desired;
-            return Plugin_Changed;
-        }
-        return Plugin_Continue;
-    }
-
-    KirinSpecial_SpawnReplacement(desired, vecPos, vecAng);
-    return Plugin_Handled;
-}
-
-public Action L4D_OnSpawnTank(const float vecPos[3], const float vecAng[3])
-{
-    if (g_bKirinSpecialInternalSpawn || g_bKirinEventInternalSpawn)
-        return Plugin_Continue;
-
-    int eventId = KirinEvent_MatchSpawn(vecPos);
-    if (eventId != -1 && KirinEvent_ReplaceSpawn(eventId, vecPos, vecAng))
-        return Plugin_Handled;
-
-    if (g_sKirinSpecialActive[0] == '\0')
-        return Plugin_Continue;
-
-    int desired;
-    if (!KirinSpecial_GetDesiredType(desired) || desired == KIRIN_SPECIAL_TANK)
-        return Plugin_Continue;
-
-    KirinSpecial_SpawnReplacement(desired, vecPos, vecAng);
-    return Plugin_Handled;
-}
-
-public Action L4D_OnSpawnWitch(const float vecPos[3], const float vecAng[3])
-{
-    if (g_bKirinSpecialInternalSpawn || g_bKirinEventInternalSpawn)
-        return Plugin_Continue;
-
-    int eventId = KirinEvent_MatchSpawn(vecPos);
-    if (eventId != -1 && KirinEvent_ReplaceSpawn(eventId, vecPos, vecAng))
-        return Plugin_Handled;
-
-    if (g_sKirinSpecialActive[0] == '\0')
-        return Plugin_Continue;
-
-    int desired;
-    if (!KirinSpecial_GetDesiredType(desired) || desired == KIRIN_SPECIAL_WITCH)
-        return Plugin_Continue;
-
-    KirinSpecial_SpawnReplacement(desired, vecPos, vecAng);
-    return Plugin_Handled;
-}
-
-public Action L4D2_OnSpawnWitchBride(const float vecPos[3], const float vecAng[3])
-{
-    if (g_bKirinSpecialInternalSpawn || g_bKirinEventInternalSpawn)
-        return Plugin_Continue;
-
-    int eventId = KirinEvent_MatchSpawn(vecPos);
-    if (eventId != -1 && KirinEvent_ReplaceSpawn(eventId, vecPos, vecAng))
-        return Plugin_Handled;
-
-    if (g_sKirinSpecialActive[0] == '\0')
-        return Plugin_Continue;
-
-    int desired;
-    if (!KirinSpecial_GetDesiredType(desired) || desired == KIRIN_SPECIAL_WITCH_BRIDE)
-        return Plugin_Continue;
-
-    KirinSpecial_SpawnReplacement(desired, vecPos, vecAng);
-    return Plugin_Handled;
-}
-
 
 void Menu_Gacha(int client) {
     Menu menu = new Menu(Handler_Gacha);
@@ -6265,19 +2407,15 @@ public int Handler_Gacha(Menu menu, MenuAction action, int client, int item) {
             // existing SpawnInfectedByModel helper.
             int jumlah = GetRandomInt(5, 10);
             for (int i = 0; i < jumlah; i++) {
-                int jenis = GetRandomInt(1, 3); // Rawak: 1=Common, 2=Uncommon, 3=Pop
+                int jenis = GetRandomInt(1, 2); // Rawak: Common atau Uncommon
                 
                 if (jenis == 1) {
                     int idx = GetRandomInt(0, sizeof(g_sRandomCommonMix) - 1);
                     SpawnInfectedByModel(client, g_sRandomCommonMix[idx]);
                 }
-                else if (jenis == 2) {
+                else {
                     int idx = GetRandomInt(0, sizeof(g_sRandomUncommon) - 1);
                     SpawnInfectedByModel(client, g_sRandomUncommon[idx]);
-                }
-                else {
-                    int idx = GetRandomInt(0, sizeof(g_sRandomPop) - 1);
-                    SpawnInfectedByModel(client, g_sRandomPop[idx]);
                 }
             }
 
@@ -6295,6 +2433,53 @@ public int Handler_Gacha(Menu menu, MenuAction action, int client, int item) {
     return 0;
 }
 
+void Menu_InfectedPopulation(int client)
+{
+    Menu menu = new Menu(Handler_InfectedPopulation);
+    menu.SetTitle("== Population Menu ==");
+    menu.AddItem("special_pop", "Special Populations");
+    menu.AddItem("extended_pop", "Extended Population");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_InfectedPopulation(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+
+        char info[24];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrEqual(info, "special_pop"))
+        {
+            g_sKirinSpawnLegacyReturn[client][0] = '\0';
+            strcopy(g_sCategory, sizeof(g_sCategory), "pop");
+            Menu_Names(client);
+        }
+        else if (StrEqual(info, "extended_pop"))
+        {
+            strcopy(
+                g_sKirinSpawnLegacyReturn[client],
+                KIRIN_SPAWN_RETURN_LEN,
+                "population"
+            );
+            Menu_ExtendedCommon(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_Spawn(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+
+    return 0;
+}
+
 void Menu_Names(int client) {
     Menu menu = new Menu(Handler_Name);
     menu.SetTitle("== Pilih Sub-Kategori ==");
@@ -6308,13 +2493,13 @@ void Menu_Names(int client) {
     else if (StrEqual(g_sCategory, "uncommon")) {
         menu.AddItem("k_uc1", "Uncommon: L4D1");
         menu.AddItem("k_uc2", "Uncommon: L4D2");
-    } 
+    }
     else if (StrEqual(g_sCategory, "pop")) {
         menu.AddItem("k_pm", "Pop: Male");
         menu.AddItem("k_pf", "Pop: Female");
         menu.AddItem("k_random_pop_male", "Random Male");
         menu.AddItem("k_random_pop_female", "Random Female");
-    } 
+    }
     else {
         menu.AddItem("hunter", "Hunter");
         menu.AddItem("smoker", "Smoker");
@@ -6411,7 +2596,7 @@ void Menu_SubUncommonL4D1(int client) {
     DisplayMenuRemembered(client, menu);
 }
 
-// --- POP MALE ---
+// --- STATIC SPECIAL POPULATION: MALE ---
 void Menu_SubPopMale(int client) {
     Menu menu = new Menu(Handler_Final_Sub);
     menu.SetTitle("Jenis: Pop Male");
@@ -6426,7 +2611,7 @@ void Menu_SubPopMale(int client) {
     menu.AddItem("common_male_polo_generic", "Polo Generic");
     menu.AddItem("common_male_fireman", "Fireman L4D2");
     menu.AddItem("common_police_male_l4d2", "Police L4D2");
-    menu.AddItem("common_male_militia", "Militia");    
+    menu.AddItem("common_male_militia", "Militia");
     menu.AddItem("common_male_fireman_l4d1", "Fireman L4D1");
     menu.AddItem("common_male_burger_tank", "Burger Tank");
     menu.AddItem("common_male_fisherman", "Fisherman");
@@ -6435,7 +2620,7 @@ void Menu_SubPopMale(int client) {
     DisplayMenuRemembered(client, menu);
 }
 
-// --- POP FEMALE ---
+// --- STATIC SPECIAL POPULATION: FEMALE ---
 void Menu_SubPopFemale(int client) {
     Menu menu = new Menu(Handler_Final_Sub);
     menu.SetTitle("Jenis: Pop Female");
@@ -6458,8 +2643,7 @@ public int Handler_Name(Menu menu, MenuAction action, int client, int item) {
         strcopy(g_sTargetName, sizeof(g_sTargetName), name);
         strcopy(g_sLastSubMenu, sizeof(g_sLastSubMenu), info);
 
-        // Random Common gender uses only the static model lists above; it does
-        // not query or reload scripts/population.txt.
+        // Random Common gender uses only the static model lists above.
         if (StrEqual(info, "k_random_male"))
         {
             strcopy(g_sCategory, sizeof(g_sCategory), "common");
@@ -6496,7 +2680,6 @@ public int Handler_Name(Menu menu, MenuAction action, int client, int item) {
             Menu_Amount(client);
             return 0;
         }
-
         // 1. CEK: Jika yang dipilih adalah butang sub-menu
         if (StrContains(info, "k_", false) == 0)
             g_sKirinSpawnLegacyReturn[client][0] = '\0';
@@ -6556,15 +2739,10 @@ public int Handler_Final_Sub(Menu menu, MenuAction action, int client, int item)
             g_sKirinSpawnLegacyReturn[client][0] = '\0';
             Menu_KirinUncommonPlus(client);
         }
-        else if (StrEqual(g_sKirinSpawnLegacyReturn[client], "population_plus"))
-        {
-            g_sKirinSpawnLegacyReturn[client][0] = '\0';
-            Menu_KirinPopulationPlus(client);
-        }
         else
         {
             // Original hierarchy:
-            // Infected Menu -> Common/Uncommon/Population selector -> model list.
+            // Infected Menu -> Common/Uncommon selector -> model list.
             // Jadi Back dari model list mesti kembali satu level ke Menu_Names.
             Menu_Names(client);
         }
@@ -6614,8 +2792,7 @@ public int Handler_Final(Menu menu, MenuAction action, int client, int item) {
         menu.GetItem(item, sAmt, sizeof(sAmt));
         int count = StringToInt(sAmt);
         
-        // Random Male/Female from the Common selector. Keep this completely
-        // independent from Population Control and scripts/population.txt.
+        // Random Male/Female from the Common selector.
         if (StrEqual(g_sTargetCode, "__random_common_male"))
         {
             KirinSpawn_DoRandomCommonGender(client, false, count, true);
@@ -6640,7 +2817,6 @@ public int Handler_Final(Menu menu, MenuAction action, int client, int item) {
             ReturnToLastSubMenu(client);
             return 0;
         }
-
         char cmdType[32];
         if (StrEqual(g_sCategory, "special")) {
         strcopy(cmdType, sizeof(cmdType), "z_spawn");
@@ -6651,7 +2827,7 @@ public int Handler_Final(Menu menu, MenuAction action, int client, int item) {
       }
 
       for (int i = 0; i < count; i++) {
-      // Check kategori: Kalau common/uncommon/pop, terus spawn guna cara model (tak perlu panggil Executor)
+      // Common, Uncommon and static Population entries use direct model spawning.
       if (StrEqual(g_sCategory, "common") || StrEqual(g_sCategory, "uncommon") || StrEqual(g_sCategory, "pop")) {
         SpawnInfectedByModel(client, g_sTargetCode);
     } 
@@ -6980,7 +3156,7 @@ public int Handler_Horde(Menu menu, MenuAction action, int client, int item)
 // --- MENU UTAMA PILIH JANTINA ---
 void Menu_ExtendedCommon(int client) {
     Menu menu = new Menu(Handler_ExtCommonNav);
-    menu.SetTitle("== Extended Common ==");
+    menu.SetTitle("== Extended Population ==");
     menu.AddItem("male",   "Male");
     menu.AddItem("female", "Female");
     menu.AddItem("random_male", "Random Male");
@@ -6992,7 +3168,7 @@ void Menu_ExtendedCommon(int client) {
 // --- MENU MALE SKIN ---
 void Menu_ExtCommonMale(int client) {
     Menu menu = new Menu(Handler_ExtSpawnAction);
-    menu.SetTitle("== Common Male ==");
+    menu.SetTitle("== Extended Population Male ==");
     menu.AddItem("common_military_male_l4d2", "Military");
     menu.AddItem("common_police_male_l4d2", "Police");
     menu.AddItem("common_male_inmate", "Inmate");
@@ -7015,7 +3191,7 @@ void Menu_ExtCommonMale(int client) {
 // --- MENU FEMALE SKIN ---
 void Menu_ExtCommonFemale(int client) {
     Menu menu = new Menu(Handler_ExtSpawnAction);
-    menu.SetTitle("== Common Female ==");
+    menu.SetTitle("== Extended Population Female ==");
     menu.AddItem("common_female_tshirt_jeans", "Tshirt With Jeans");
     menu.AddItem("common_female_biker", "Biker");
     menu.AddItem("common_female_burger_tank", "Burger Tank");
@@ -7044,7 +3220,19 @@ public int Handler_ExtCommonNav(Menu menu, MenuAction action, int client, int it
             Menu_ExtendedCommon(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_InfectedPopulation(client);
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        if (StrEqual(g_sKirinSpawnLegacyReturn[client], "population"))
+        {
+            g_sKirinSpawnLegacyReturn[client][0] = '\0';
+            Menu_InfectedPopulation(client);
+        }
+        else
+        {
+            g_sKirinSpawnLegacyReturn[client][0] = '\0';
+            Menu_KirinCommonPlus(client);
+        }
+    }
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -9358,7 +5546,7 @@ void Menu_KirinCrash(int client)
     if (!KirinCrash_IsLoaded())
     {
         KirinCrash_PrintIntegrationStatus(client);
-        Menu_CVarSettings(client);
+        Menu_DisplaySettings(client);
         return;
     }
 
@@ -9373,11 +5561,34 @@ void Menu_KirinCrash(int client)
     Format(
         title,
         sizeof(title),
-        "== Kirin Crash Config ==\nAuto:%s | Commands:%s",
+        "== Kirin Crash ==\nAuto:%s | Commands:%s",
         autoEvents ? "ON" : "OFF",
         commands ? "ON" : "OFF"
     );
     menu.SetTitle(title);
+
+    // bool kuroReady = KirinKuroTurret_FilesPresent(); // Kurochama Turret disabled (.bak)
+    // bool kuroRuntime = KirinKuroTurret_RuntimeReady(); // Kurochama Turret disabled (.bak)
+    // bool kuroEnabled = kuroRuntime && KirinKuroTurret_GetEnabled(); // Kurochama Turret disabled (.bak)
+    bool kctFile = KirinCrashAddon_FilePresent(KIRIN_CRASH_TURRET_SCRIPT);
+    bool kctRuntime = KirinCrashTurret_RuntimeReady();
+    bool kctEnabled = kctRuntime && KirinCrashTurret_GetEnabled();
+    bool wciFile = KirinCrashAddon_FilePresent(KIRIN_CRASH_WCI_SCRIPT);
+    bool wciRuntime = KirinWCI_RuntimeReady();
+    bool wciEnabled = wciRuntime && KirinWCI_GetEnabled();
+    bool selfieReady = KirinCrashAddon_FilePresent(KIRIN_CRASH_SELFIE_SCRIPT);
+
+    char addonLabel[96];
+    // Format(addonLabel, sizeof(addonLabel), "Kurochama Turret [%s]", kuroRuntime ? (kuroEnabled ? "ON" : "OFF") : "WAIT");
+    // menu.AddItem("kc_kuro_turret", addonLabel, kuroReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
+    Format(addonLabel, sizeof(addonLabel), "Kirin Crash Turret [%s]", kctRuntime ? (kctEnabled ? "ON" : "OFF") : "WAIT");
+    menu.AddItem("kc_crash_turret", addonLabel, kctFile ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
+    Format(addonLabel, sizeof(addonLabel), "World Items / WCI [%s]", wciRuntime ? (wciEnabled ? "ON" : "OFF") : "WAIT");
+    menu.AddItem("kc_wci", addonLabel, wciFile ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
+    menu.AddItem("kc_selfie", "Selfie Camera", selfieReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
     menu.AddItem("kc_bridge", "Bridge Config");
     menu.AddItem("kc_plane", "Plane Config");
@@ -9412,7 +5623,28 @@ public int Handler_KirinCrash(
 
         ClientCommand(client, "play buttons/button14");
 
-        if (StrEqual(info, "kc_bridge"))
+        // Kurochama Turret menu disabled while scripts are stored as .bak.
+        // if (StrEqual(info, "kc_kuro_turret"))
+        // {
+        //     Menu_KirinCrashKuroTurret(client);
+        //     return 0;
+        // }
+        if (StrEqual(info, "kc_crash_turret"))
+        {
+            Menu_KirinCrashTurret(client);
+            return 0;
+        }
+        else if (StrEqual(info, "kc_wci"))
+        {
+            Menu_KirinCrashWCI(client);
+            return 0;
+        }
+        else if (StrEqual(info, "kc_selfie"))
+        {
+            Menu_KirinCrashSelfie(client);
+            return 0;
+        }
+        else if (StrEqual(info, "kc_bridge"))
         {
             g_eKirinCrashSelectedEvent[client] = KirinCrash_Bridge;
             Menu_KirinCrashConfig(client);
@@ -9465,13 +5697,14 @@ public int Handler_KirinCrash(
         else if (StrEqual(info, "kc_check"))
         {
             KirinCrash_PrintIntegrationStatus(client);
+            KirinCrash_PrintAddonStatus(client);
         }
 
         Menu_KirinCrash(client);
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Menu_CVarSettings(client);
+        Menu_DisplaySettings(client);
     }
     else if (action == MenuAction_End)
     {
@@ -12623,454 +8856,13 @@ public int Handler_MapsAction(Menu menu, MenuAction action, int client, int item
 
 
 // -----------------------------------------------------------------------------
-// 06. CVAR SETTINGS + SUBMENUS
+// 06. LEGACY CVAR MENU REMOVED
 // -----------------------------------------------------------------------------
-
-public void Menu_CVarSettings(int client) {
-    Menu menu = new Menu(Handler_CVarSettings);
-    menu.SetTitle("== Kirin CVar Settings ==");
-    
-    char infAmmo[64], godmode[64], blind[64], tankControl[64], sbFire[64];
-    char directorToggle[64];
-    Format(infAmmo, sizeof(infAmmo), "Infinite Ammo: %s", GetConVarBool(FindConVar("sv_infinite_ammo")) ? "ON" : "OFF");
-    Format(godmode, sizeof(godmode), "Godmode: %s", (GetEntProp(client, Prop_Data, "m_takedamage") == 0) ? "ON" : "OFF");
-    Format(blind, sizeof(blind), "Blind (Idle): %s", (GetConVarInt(FindConVar("nb_blind")) == 1) ? "ON" : "OFF");
-    Format(tankControl, sizeof(tankControl), "Tank Control: %s", (GetConVarInt(FindConVar("z_frustration")) == 0) ? "ON" : "OFF");
-    Format(sbFire, sizeof(sbFire), "Open Fire: %s", (GetConVarInt(FindConVar("sb_open_fire")) == 1) ? "ON" : "OFF");
-    Format(directorToggle, sizeof(directorToggle), "Director Spawn: %s", g_bDirectorActive ? "ON" : "OFF");
-    
-    menu.AddItem("toggle_ammo", infAmmo);
-    menu.AddItem("toggle_god", godmode);
-    menu.AddItem("toggle_blind", blind);
-    menu.AddItem("toggle_tank", tankControl);
-    menu.AddItem("toggle_sb_fire", sbFire);
-    menu.AddItem("director_toggle", directorToggle);
-    menu.AddItem("event_settings", "Event Settings");
-    char kirinBetterLabel[96];
-    bool kirinBetterReady = Integration_KirinBetterFilePresent();
-
-    Format(
-        kirinBetterLabel,
-        sizeof(kirinBetterLabel),
-        "Kirin Better Config"
-    );
-
-    menu.AddItem(
-        "kirin_better_config",
-        kirinBetterLabel,
-        kirinBetterReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-
-    bool crashReady = KirinCrash_IsLoaded();
-    menu.AddItem(
-        "kirin_crash",
-        "Kirin Crash Config",
-        crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-    
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_CVarSettings(Menu menu, MenuAction action, int client, int item) {
-    if (action == MenuAction_Select) {
-        RememberMenuPage(client, menu, item);
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-        
-        if (StrEqual(info, "toggle_ammo")) {
-            ConVar cvar = FindConVar("sv_infinite_ammo");
-            SetConVarInt(cvar, GetConVarBool(cvar) ? 0 : 1);
-        }
-        else if (StrEqual(info, "toggle_god")) {
-            int val = (GetEntProp(client, Prop_Data, "m_takedamage") == 0) ? 2 : 0;
-            SetEntProp(client, Prop_Data, "m_takedamage", val);
-        }
-        else if (StrEqual(info, "toggle_blind")) {
-            ConVar cvar = FindConVar("nb_blind");
-            SetConVarInt(cvar, (GetConVarInt(cvar) == 1) ? 0 : 1);
-        }
-        else if (StrEqual(info, "toggle_tank")) {
-            ConVar cvar = FindConVar("z_frustration");
-            SetConVarInt(cvar, (GetConVarInt(cvar) == 0) ? 1 : 0);
-        }
-        else if (StrEqual(info, "toggle_sb_fire")) {
-            ConVar cvar = FindConVar("sb_open_fire");
-            SetConVarInt(cvar, (GetConVarInt(cvar) == 1) ? 0 : 1);
-        }
-        else if (StrEqual(info, "director_toggle")) {
-            if (g_bDirectorActive) {
-                ExecuteDirectorToggleCommand(client, "director_stop");
-                g_bDirectorActive = false;
-            } else {
-                ExecuteDirectorToggleCommand(client, "director_start");
-                g_bDirectorActive = true;
-            }
-        }
-        else if (StrEqual(info, "event_settings")) {
-            Menu_EventSettings(client);
-            return 0;
-        }
-        else if (StrEqual(info, "kirin_better_config")) {
-            Menu_KirinBetterConfig(client);
-            return 0;
-        }
-        else if (StrEqual(info, "kirin_crash")) {
-            if (KirinCrash_IsLoaded())
-                Menu_KirinCrash(client);
-            else
-            {
-                KirinCrash_PrintIntegrationStatus(client);
-                Menu_CVarSettings(client);
-            }
-            return 0;
-        }
-        Menu_CVarSettings(client); // Refresh menu
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
-        Command_SPMMain(client, 0); // Balik main menu
-    }
-    else if (action == MenuAction_End) delete menu;
-    return 0;
-}
-
-
-// -----------------------------------------------------------------------------
-// KIRIN BETTER - INTERNAL CVAR CONFIG FRONTEND
-// -----------------------------------------------------------------------------
-// Reads active Convars.SetValue(...) lines directly from mounted Kirin Better
-// VScript files. Lines beginning with // are intentionally ignored.
-// -----------------------------------------------------------------------------
-
-
-void Menu_KirinBetterConfig(int client)
-{
-    if (!Integration_KirinBetterFilePresent())
-    {
-        CPrintToChat(
-            client,
-            "{green}[Kirin Better]{default} {red}Internal VScript Kirin Better tidak dikesan."
-        );
-        Menu_CVarSettings(client);
-        return;
-    }
-
-    Menu menu = new Menu(Handler_KirinBetterConfig);
-    menu.SetTitle("== Kirin Better Config ==\nActive VScript CVar Groups");
-
-    char info[16];
-
-    for (int i = 0; i < sizeof(g_sKirinBetterConfigPaths); i++)
-    {
-        if (!FileExists(g_sKirinBetterConfigPaths[i], true))
-            continue;
-
-        IntToString(i, info, sizeof(info));
-        menu.AddItem(info, g_sKirinBetterConfigLabels[i]);
-    }
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinBetterConfig(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[16];
-        menu.GetItem(item, info, sizeof(info));
-
-        int group = StringToInt(info);
-
-        if (
-            group >= 0 &&
-            group < sizeof(g_sKirinBetterConfigPaths) &&
-            FileExists(g_sKirinBetterConfigPaths[group], true)
-        )
-        {
-            g_iKirinBetterConfigGroup[client] = group;
-            Menu_KirinBetterConfigGroup(client);
-        }
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_CVarSettings(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_KirinBetterConfigGroup(int client)
-{
-    int group = g_iKirinBetterConfigGroup[client];
-
-    if (group < 0 || group >= sizeof(g_sKirinBetterConfigPaths))
-    {
-        Menu_KirinBetterConfig(client);
-        return;
-    }
-
-    File file = OpenFile(g_sKirinBetterConfigPaths[group], "r", true);
-
-    if (file == null)
-    {
-        Menu_KirinBetterConfig(client);
-        return;
-    }
-
-    Menu menu = new Menu(Handler_KirinBetterConfigGroup);
-
-    char title[128];
-    Format(
-        title,
-        sizeof(title),
-        "== Kirin Better: %s ==",
-        g_sKirinBetterConfigLabels[group]
-    );
-    menu.SetTitle(title);
-
-    StringMap seen = new StringMap();
-    char line[768];
-    char cvarName[96];
-    char defaultValue[192];
-    char currentValue[192];
-    char label[256];
-    int added = 0;
-
-    while (ReadFileLine(file, line, sizeof(line)))
-    {
-        if (!KirinBetter_ParseSetValueLine(
-                line,
-                cvarName,
-                sizeof(cvarName),
-                defaultValue,
-                sizeof(defaultValue)
-            ))
-        {
-            continue;
-        }
-
-        int marker;
-
-        if (seen.GetValue(cvarName, marker))
-            continue;
-
-        seen.SetValue(cvarName, 1);
-
-        ConVar cvar = FindConVar(cvarName);
-
-        if (cvar != null)
-        {
-            cvar.GetString(currentValue, sizeof(currentValue));
-            Format(label, sizeof(label), "%s [%s]", cvarName, currentValue);
-            menu.AddItem(cvarName, label);
-        }
-        else
-        {
-            Format(label, sizeof(label), "%s [UNAVAILABLE]", cvarName);
-            menu.AddItem(cvarName, label, ITEMDRAW_DISABLED);
-        }
-
-        added++;
-    }
-
-    delete seen;
-    delete file;
-
-    if (added <= 0)
-        menu.AddItem("_none", "(Tiada active Convars.SetValue)", ITEMDRAW_DISABLED);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinBetterConfigGroup(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char cvarName[96];
-        menu.GetItem(item, cvarName, sizeof(cvarName));
-
-        if (cvarName[0] != '_' && FindConVar(cvarName) != null)
-        {
-            strcopy(
-                g_sKirinBetterSelectedCVar[client],
-                sizeof(g_sKirinBetterSelectedCVar[]),
-                cvarName
-            );
-
-            KirinBetter_FindDefaultForCVar(
-                g_iKirinBetterConfigGroup[client],
-                cvarName,
-                g_sKirinBetterSelectedDefault[client],
-                sizeof(g_sKirinBetterSelectedDefault[])
-            );
-
-            Menu_KirinBetterConfigDetail(client);
-        }
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_KirinBetterConfig(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_KirinBetterConfigDetail(int client)
-{
-    char cvarName[96];
-    strcopy(cvarName, sizeof(cvarName), g_sKirinBetterSelectedCVar[client]);
-
-    ConVar cvar = FindConVar(cvarName);
-
-    if (cvar == null)
-    {
-        Menu_KirinBetterConfigGroup(client);
-        return;
-    }
-
-    char current[192];
-    cvar.GetString(current, sizeof(current));
-
-    char title[384];
-    Format(
-        title,
-        sizeof(title),
-        "== Kirin Better CVar ==\n%s\nCurrent: %s\nVPK Default: %s",
-        cvarName,
-        current,
-        g_sKirinBetterSelectedDefault[client][0] != '\0'
-            ? g_sKirinBetterSelectedDefault[client]
-            : "(dynamic)"
-    );
-
-    Menu menu = new Menu(Handler_KirinBetterConfigDetail);
-    menu.SetTitle(title);
-
-    menu.AddItem("custom", "Custom Value (Chat)");
-    menu.AddItem("toggle", "Toggle 0 / 1");
-
-    bool canReset = KirinBetter_IsLiteralDefault(
-        g_sKirinBetterSelectedDefault[client]
-    );
-
-    menu.AddItem(
-        "reset",
-        canReset ? "Reset to VPK Default" : "Reset to VPK Default [DYNAMIC]",
-        canReset ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinBetterConfigDetail(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[24];
-        menu.GetItem(item, info, sizeof(info));
-
-        char cvarName[96];
-        strcopy(cvarName, sizeof(cvarName), g_sKirinBetterSelectedCVar[client]);
-
-        ConVar cvar = FindConVar(cvarName);
-
-        if (cvar == null)
-        {
-            Menu_KirinBetterConfigGroup(client);
-            return 0;
-        }
-
-        if (StrEqual(info, "custom"))
-        {
-            g_bKirinBetterAwaitValue[client] = true;
-
-            CPrintToChat(
-                client,
-                "{green}[Kirin Better]{default} Taip nilai baru untuk {olive}%s{default}. Taip {red}cancel{default} untuk batal.",
-                cvarName
-            );
-            return 0;
-        }
-
-        if (StrEqual(info, "toggle"))
-        {
-            char current[64];
-            cvar.GetString(current, sizeof(current));
-
-            char nextValue[4];
-
-            if (StringToFloat(current) == 0.0)
-                strcopy(nextValue, sizeof(nextValue), "1");
-            else
-                strcopy(nextValue, sizeof(nextValue), "0");
-
-            KirinBetter_SetRuntimeValue(
-                cvarName,
-                nextValue,
-                true
-            );
-        }
-        else if (StrEqual(info, "reset"))
-        {
-            if (KirinBetter_IsLiteralDefault(g_sKirinBetterSelectedDefault[client]))
-            {
-                char value[192];
-                KirinBetter_NormalizeDefault(
-                    g_sKirinBetterSelectedDefault[client],
-                    value,
-                    sizeof(value)
-                );
-
-                if (KirinBetter_SetRuntimeValue(cvarName, value, false))
-                    KirinBetter_RemoveOverride(cvarName);
-            }
-        }
-
-        Menu_KirinBetterConfigDetail(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_KirinBetterConfigGroup(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
+// All former CVar Settings controls now live directly inside Display Settings.
+// No standalone CVar menu route remains.
+
+// Kirin Better internal CVar config frontend removed by request.
+// Restore Checkpoint and other independent Kirin Better-backed integrations are preserved.
 
 public void Menu_WarpSettings(int client) {
     Menu menu = new Menu(Handler_WarpSettings);
@@ -14666,7 +10458,7 @@ public int Handler_EventSettings(Menu menu, MenuAction action, int client, int i
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Menu_CVarSettings(client);
+        Menu_DisplaySettings(client);
     }
     else if (action == MenuAction_End)
     {
@@ -14684,19 +10476,89 @@ public int Handler_EventSettings(Menu menu, MenuAction action, int client, int i
 // SAFEZONE MENU REWORK
 // ============================================================================
 
+
+// SAFEZONE 2.0 MENUS
+
+void SafezoneAddToggleItem(Menu menu, const char[] info, const char[] name, bool enabled)
+{
+    char label[96];
+    Format(label, sizeof(label), "[%s] %s", enabled ? "ON" : "OFF", name);
+    menu.AddItem(info, label);
+}
+
+void SafezoneAddEffectItem(Menu menu, const char[] info, const char[] name, int effect)
+{
+    SafezoneAddToggleItem(menu, info, name, (g_iSafezoneExtraEffects & effect) != 0);
+}
+
+int SafezoneEffectFromInfo(const char[] info)
+{
+    if (StrEqual(info, "electric")) return SZFX_ELECTRIC;
+    if (StrEqual(info, "slow")) return SZFX_SLOW;
+    if (StrEqual(info, "gravity")) return SZFX_GRAVITY_REPULSE;
+    if (StrEqual(info, "weakness")) return SZFX_WEAKNESS;
+    if (StrEqual(info, "damage_shield")) return SZFX_DAMAGE_SHIELD;
+    if (StrEqual(info, "anti_pin")) return SZFX_ANTI_PIN;
+    if (StrEqual(info, "projectile")) return SZFX_PROJECTILE_SHIELD;
+    if (StrEqual(info, "reflect")) return SZFX_REFLECT_SHIELD;
+    if (StrEqual(info, "cleanse")) return SZFX_CLEANSE;
+    if (StrEqual(info, "recovery")) return SZFX_RECOVERY;
+    if (StrEqual(info, "supply")) return SZFX_SUPPLY;
+    if (StrEqual(info, "scanner")) return SZFX_THREAT_SCANNER;
+    if (StrEqual(info, "boss_refuge")) return SZFX_BOSS_REFUGE;
+    if (StrEqual(info, "common_refuge")) return SZFX_COMMON_REFUGE;
+    if (StrEqual(info, "one_way")) return SZFX_ONE_WAY;
+    if (StrEqual(info, "peace")) return SZFX_PEACE;
+    if (StrEqual(info, "adaptive")) return SZFX_ADAPTIVE;
+    if (StrEqual(info, "dual_ring")) return SZFX_DUAL_RING;
+    if (StrEqual(info, "charge")) return SZFX_CHARGE;
+    if (StrEqual(info, "rotating")) return SZFX_ROTATING;
+    if (StrEqual(info, "reverse")) return SZFX_REVERSE;
+    if (StrEqual(info, "rescue")) return SZFX_RESCUE_BEACON;
+    if (StrEqual(info, "fall_rescue")) return SZFX_FALL_RESCUE;
+    return 0;
+}
+
+void SafezoneToggleEffectInfo(const char[] info)
+{
+    int effect = SafezoneEffectFromInfo(info);
+    if (effect != 0)
+        SafezoneToggleExtraEffect(effect);
+}
+
 void SafezoneMenu(int client)
 {
     Menu menu = new Menu(Handler_SafezoneMain);
-    menu.SetTitle("== Safezone Settings ==");
+    char preset[48], title[160];
+    SafezoneGetPresetName(g_iSafezonePreset, preset, sizeof(preset));
+    Format(
+        title,
+        sizeof(title),
+        "== Safezone 2.0 ==\n%s | %s | %.0f/%.0f Integrity",
+        g_bSafeZoneActive ? "ACTIVE" : "INACTIVE",
+        preset,
+        g_fSafezoneIntegrity,
+        g_fSafezoneIntegrityMax
+    );
+    menu.SetTitle(title);
 
-    menu.AddItem("create", "Create Safezone");
-    menu.AddItem("mode", "Safezone Mode");
-    menu.AddItem("warp", "Warp To Safezone");
-    menu.AddItem("info", "Show Safezone Info");
-    menu.AddItem("clear_inf", "Clear Infected Inside");
-    menu.AddItem("heal_inside", "Heal Survivors Inside");
-    menu.AddItem("revive_inside", "Revive Survivors Inside");
-    menu.AddItem("remove", "Remove Safezone");
+    menu.AddItem("create", g_bSafeZoneActive ? "Move Safezone Here" : "Create Safezone Here");
+    menu.AddItem("presets", "Special Safezone Modes");
+    menu.AddItem("core", "Core Effect (Existing Modes)");
+    menu.AddItem("offensive", "Offensive Effects");
+    menu.AddItem("defensive", "Defensive Effects");
+    menu.AddItem("support", "Survivor Support");
+    menu.AddItem("behavior", "Special Behaviors");
+    menu.AddItem("filters", "Target Filters");
+    menu.AddItem("geometry", "Radius / Height / Duration");
+    menu.AddItem("integrity", "Integrity / Auto Regen");
+    menu.AddItem("presentation", "Visual / Sound / Chat");
+    menu.AddItem("builder", "Custom Safezone Builder");
+    menu.AddItem("status", "Status / Warp");
+    menu.AddItem("clear_inf", "Clear Infected Inside", g_bSafeZoneActive ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("heal_inside", "Heal Survivors Inside", g_bSafeZoneActive ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("revive_inside", "Revive Survivors Inside", g_bSafeZoneActive ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("remove", "Remove Safezone", g_bSafeZoneActive ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -14707,79 +10569,81 @@ public int Handler_SafezoneMain(Menu menu, MenuAction action, int client, int it
     if (action == MenuAction_Select)
     {
         RememberMenuPage(client, menu, item);
-
         char info[32];
         menu.GetItem(item, info, sizeof(info));
 
-        if (StrEqual(info, "create"))
-        {
-            SetZoneHere(client);
-            SafezoneMenu(client);
-        }
-        else if (StrEqual(info, "mode"))
-        {
-            Menu_SafezoneMode(client);
-        }
-        else if (StrEqual(info, "warp"))
-        {
-            WarpToSafezone(client);
-            SafezoneMenu(client);
-        }
-        else if (StrEqual(info, "info"))
-        {
-            ShowSafezoneInfo(client);
-            SafezoneMenu(client);
-        }
-        else if (StrEqual(info, "clear_inf"))
-        {
-            ClearInfectedInsideSafezone(client);
-            SafezoneMenu(client);
-        }
-        else if (StrEqual(info, "heal_inside"))
-        {
-            HealSurvivorsInsideSafezone(client);
-            SafezoneMenu(client);
-        }
-        else if (StrEqual(info, "revive_inside"))
-        {
-            ReviveSurvivorsInsideSafezone(client);
-            SafezoneMenu(client);
-        }
-        else if (StrEqual(info, "remove"))
-        {
-            RemoveSafezone(client);
-            SafezoneMenu(client);
-        }
+        if (StrEqual(info, "create")) { SetZoneHere(client); SafezoneMenu(client); }
+        else if (StrEqual(info, "presets")) Menu_SafezonePresets(client);
+        else if (StrEqual(info, "core")) Menu_SafezoneMode(client);
+        else if (StrEqual(info, "offensive")) Menu_SafezoneOffensive(client);
+        else if (StrEqual(info, "defensive")) Menu_SafezoneDefensive(client);
+        else if (StrEqual(info, "support")) Menu_SafezoneSupport(client);
+        else if (StrEqual(info, "behavior")) Menu_SafezoneBehavior(client);
+        else if (StrEqual(info, "filters")) Menu_SafezoneFilters(client);
+        else if (StrEqual(info, "geometry")) Menu_SafezoneGeometry(client);
+        else if (StrEqual(info, "integrity")) Menu_SafezoneIntegrity(client);
+        else if (StrEqual(info, "presentation")) Menu_SafezonePresentation(client);
+        else if (StrEqual(info, "builder")) Menu_SafezoneBuilder(client);
+        else if (StrEqual(info, "status")) Menu_SafezoneStatusWarp(client);
+        else if (StrEqual(info, "clear_inf")) { ClearInfectedInsideSafezone(client); SafezoneMenu(client); }
+        else if (StrEqual(info, "heal_inside")) { HealSurvivorsInsideSafezone(client); SafezoneMenu(client); }
+        else if (StrEqual(info, "revive_inside")) { ReviveSurvivorsInsideSafezone(client); SafezoneMenu(client); }
+        else if (StrEqual(info, "remove")) { RemoveSafezone(client); SafezoneMenu(client); }
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
         Command_SPMMain(client, 0);
-    }
     else if (action == MenuAction_End)
-    {
         delete menu;
-    }
+    return 0;
+}
 
+void Menu_SafezonePresets(int client)
+{
+    Menu menu = new Menu(Handler_SafezonePresets);
+    menu.SetTitle("== Special Safezone Modes ==\nSelecting a preset creates/moves it here");
+    menu.AddItem("1", g_iSafezonePreset == 1 ? "[X] Viy Holy Circle" : "Viy Holy Circle");
+    menu.AddItem("2", g_iSafezonePreset == 2 ? "[X] Moria Protection Ring" : "Moria Protection Ring");
+    menu.AddItem("3", g_iSafezonePreset == 3 ? "[X] Kirin Hybrid Sanctuary" : "Kirin Hybrid Sanctuary");
+    menu.AddItem("4", g_iSafezonePreset == 4 ? "[X] Emergency Dome" : "Emergency Dome");
+    menu.AddItem("5", g_iSafezonePreset == 5 ? "[X] Mobile Escort Ring" : "Mobile Escort Ring");
+    menu.AddItem("6", g_iSafezonePreset == 6 ? "[X] Last Stand Circle" : "Last Stand Circle");
+    menu.AddItem("custom", "Custom Safezone Builder");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezonePresets(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[16];
+        menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "custom"))
+            Menu_SafezoneBuilder(client);
+        else
+        {
+            SafezoneApplyPreset(client, StringToInt(info));
+            Menu_SafezonePresets(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
+    else if (action == MenuAction_End) delete menu;
     return 0;
 }
 
 void Menu_SafezoneMode(int client)
 {
     Menu menu = new Menu(Handler_SafezoneMode);
-    menu.SetTitle("== Safezone Mode ==");
-
-    menu.AddItem("0", (g_iSafezoneMode == 0) ? "[X] OFF" : "OFF");
-    menu.AddItem("1", (g_iSafezoneMode == 1) ? "[X] Mode Api" : "Mode Api");
-    menu.AddItem("2", (g_iSafezoneMode == 2) ? "[X] Mode Tolak" : "Mode Tolak");
-    menu.AddItem("3", (g_iSafezoneMode == 3) ? "[X] Mode Bunuh" : "Mode Bunuh");
-    menu.AddItem("4", (g_iSafezoneMode == 4) ? "[X] Mode Holy" : "Mode Holy");
-    menu.AddItem("5", (g_iSafezoneMode == 5) ? "[X] Mode Regen" : "Mode Regen");
-    menu.AddItem("6", (g_iSafezoneMode == 6) ? "[X] Mode Unl. Ammo" : "Mode Unlimited Ammo");
-    menu.AddItem("7", (g_iSafezoneMode == 7) ? "[X] Mode Barrier" : "Mode Barrier");
-    menu.AddItem("8", (g_iSafezoneMode == 8) ? "[X] Mode Freeze" : "Mode Freeze");
-    menu.AddItem("9", (g_iSafezoneMode == 9) ? "[X] Mode Stagger" : "Mode Stagger");
-    menu.AddItem("10", (g_iSafezoneMode == 10) ? "[X] Mode Vomit" : "Mode Vomit");
-
+    menu.SetTitle("== Core Effect ==\nOne core mode + compatible optional effects");
+    char info[8], label[64], name[32];
+    for (int mode = 0; mode <= 10; mode++)
+    {
+        IntToString(mode, info, sizeof(info));
+        SafezoneGetCoreModeName(mode, name, sizeof(name));
+        Format(label, sizeof(label), "%s%s", g_iSafezoneMode == mode ? "[X] " : "", name);
+        menu.AddItem(info, label);
+    }
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
 }
@@ -14789,39 +10653,427 @@ public int Handler_SafezoneMode(Menu menu, MenuAction action, int client, int it
     if (action == MenuAction_Select)
     {
         RememberMenuPage(client, menu, item);
-
-        char info[16];
+        char info[8];
         menu.GetItem(item, info, sizeof(info));
-
         g_iSafezoneMode = StringToInt(info);
-
-        if (g_iSafezoneMode == 0)
-        {
-            for (int i = 1; i <= MaxClients; i++)
-            {
-                if (IsClientInGame(i) && GetClientTeam(i) == 2)
-                {
-                    SetEntProp(i, Prop_Data, "m_takedamage", 2);
-                }
-            }
-        }
-
-        CPrintToChatAll(
-            "{green}[SafeZone]{default} Mode ditukar ke: {blue}%s",
-            GetModeName()
-        );
-
+        if (g_iSafezoneMode == 3)
+            g_iSafezoneExtraEffects &= ~SZFX_REVERSE;
+        SafezoneMarkCustom();
         Menu_SafezoneMode(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        SafezoneMenu(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
 
+void Menu_SafezoneOffensive(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneOffensive);
+    menu.SetTitle("== Offensive Effects ==");
+    SafezoneAddEffectItem(menu, "electric", "Electric Fence", SZFX_ELECTRIC);
+    SafezoneAddEffectItem(menu, "slow", "Slow Field", SZFX_SLOW);
+    SafezoneAddEffectItem(menu, "gravity", "Gravity Repulse", SZFX_GRAVITY_REPULSE);
+    SafezoneAddEffectItem(menu, "weakness", "Weakness Field", SZFX_WEAKNESS);
+    SafezoneAddEffectItem(menu, "boss_refuge", "Boss Refuge", SZFX_BOSS_REFUGE);
+    SafezoneAddEffectItem(menu, "common_refuge", "Common Refuge", SZFX_COMMON_REFUGE);
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneOffensive(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32]; menu.GetItem(item, info, sizeof(info));
+        SafezoneToggleEffectInfo(info);
+        Menu_SafezoneOffensive(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezoneDefensive(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneDefensive);
+    menu.SetTitle("== Defensive Effects ==\nProjectile and Reflect are mutually exclusive");
+    SafezoneAddEffectItem(menu, "damage_shield", "Damage Shield", SZFX_DAMAGE_SHIELD);
+    SafezoneAddEffectItem(menu, "anti_pin", "Anti-Pin Ward", SZFX_ANTI_PIN);
+    SafezoneAddEffectItem(menu, "projectile", "Projectile Shield", SZFX_PROJECTILE_SHIELD);
+    SafezoneAddEffectItem(menu, "reflect", "Reflect Shield", SZFX_REFLECT_SHIELD);
+    SafezoneAddEffectItem(menu, "one_way", "One-Way Sanctuary", SZFX_ONE_WAY);
+    SafezoneAddEffectItem(menu, "peace", "Peace Zone", SZFX_PEACE);
+    SafezoneAddEffectItem(menu, "adaptive", "Adaptive Defense", SZFX_ADAPTIVE);
+    SafezoneAddEffectItem(menu, "dual_ring", "Dual Ring", SZFX_DUAL_RING);
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneDefensive(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32]; menu.GetItem(item, info, sizeof(info));
+        SafezoneToggleEffectInfo(info);
+        Menu_SafezoneDefensive(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezoneSupport(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneSupport);
+    menu.SetTitle("== Survivor Support ==");
+    SafezoneAddEffectItem(menu, "cleanse", "Cleanse Ward", SZFX_CLEANSE);
+    SafezoneAddEffectItem(menu, "recovery", "Recovery Ward", SZFX_RECOVERY);
+    SafezoneAddEffectItem(menu, "supply", "Supply Station", SZFX_SUPPLY);
+    SafezoneAddEffectItem(menu, "charge", "Charge Zone", SZFX_CHARGE);
+    SafezoneAddEffectItem(menu, "rescue", "Rescue Beacon", SZFX_RESCUE_BEACON);
+    SafezoneAddEffectItem(menu, "fall_rescue", "Fall Rescue", SZFX_FALL_RESCUE);
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneSupport(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32]; menu.GetItem(item, info, sizeof(info));
+        SafezoneToggleEffectInfo(info);
+        Menu_SafezoneSupport(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezoneBehavior(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneBehavior);
+    menu.SetTitle("== Special Behaviors ==\nReverse disables Eliminate core");
+    SafezoneAddEffectItem(menu, "scanner", "Threat Scanner", SZFX_THREAT_SCANNER);
+    SafezoneAddEffectItem(menu, "rotating", "Rotating Effects", SZFX_ROTATING);
+    SafezoneAddEffectItem(menu, "reverse", "Reverse Quarantine", SZFX_REVERSE);
+    SafezoneAddToggleItem(menu, "mobile", "Follow Menu User", g_iSafezoneFollowUserId != 0);
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneBehavior(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32]; menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "mobile"))
+        {
+            g_iSafezoneFollowUserId = g_iSafezoneFollowUserId == 0 ? GetClientUserId(client) : 0;
+            SafezoneMarkCustom();
+        }
+        else SafezoneToggleEffectInfo(info);
+        Menu_SafezoneBehavior(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezoneFilters(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneFilters);
+    menu.SetTitle("== Safezone Target Filters ==");
+    SafezoneAddToggleItem(menu, "common", "Common Infected", g_bSafezoneTargetCommon);
+    SafezoneAddToggleItem(menu, "special", "Special Infected", g_bSafezoneTargetSpecial);
+    SafezoneAddToggleItem(menu, "boss", "Tank / Witch", g_bSafezoneTargetBoss);
+    SafezoneAddToggleItem(menu, "projectile", "Rock / Acid", g_bSafezoneTargetProjectile);
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneFilters(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[24]; menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "common")) g_bSafezoneTargetCommon = !g_bSafezoneTargetCommon;
+        else if (StrEqual(info, "special")) g_bSafezoneTargetSpecial = !g_bSafezoneTargetSpecial;
+        else if (StrEqual(info, "boss")) g_bSafezoneTargetBoss = !g_bSafezoneTargetBoss;
+        else if (StrEqual(info, "projectile")) g_bSafezoneTargetProjectile = !g_bSafezoneTargetProjectile;
+        SafezoneMarkCustom();
+        Menu_SafezoneFilters(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezoneGeometry(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneGeometry);
+    char label[96];
+    menu.SetTitle("== Safezone Geometry ==");
+    Format(label, sizeof(label), "Radius: %.0f", g_fSafezoneRadius); menu.AddItem("radius", label);
+    Format(label, sizeof(label), "Height: %.0f", g_fSafezoneHeight); menu.AddItem("height", label);
+    if (g_fSafezoneDuration <= 0.0) strcopy(label, sizeof(label), "Duration: Unlimited");
+    else Format(label, sizeof(label), "Duration: %.0f sec", g_fSafezoneDuration);
+    menu.AddItem("duration", label);
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneGeometry(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[16]; menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "radius")) Menu_SafezoneRadius(client);
+        else if (StrEqual(info, "height")) Menu_SafezoneHeight(client);
+        else if (StrEqual(info, "duration")) Menu_SafezoneDuration(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezoneRadius(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneRadius);
+    menu.SetTitle("== Safezone Radius ==\nCurrent: %.0f", g_fSafezoneRadius);
+    menu.AddItem("92", "92 (Viy compact)");
+    menu.AddItem("150", "150");
+    menu.AddItem("256", "256 (Moria width)");
+    menu.AddItem("350", "350");
+    menu.AddItem("500", "500");
+    menu.AddItem("750", "750");
+    menu.AddItem("1000", "1000");
+    menu.AddItem("1500", "1500");
+    menu.AddItem("2000", "2000");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneRadius(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[16]; menu.GetItem(item, info, sizeof(info));
+        g_fSafezoneRadius = StringToFloat(info);
+        SafezoneMarkCustom();
+        Menu_SafezoneRadius(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SafezoneGeometry(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezoneHeight(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneHeight);
+    menu.SetTitle("== Safezone Height ==\nCurrent: %.0f", g_fSafezoneHeight);
+    menu.AddItem("150", "150");
+    menu.AddItem("300", "300");
+    menu.AddItem("357", "357 (Viy)");
+    menu.AddItem("500", "500");
+    menu.AddItem("719", "719 (Moria)");
+    menu.AddItem("1000", "1000");
+    menu.AddItem("2000", "2000");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneHeight(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[16]; menu.GetItem(item, info, sizeof(info));
+        g_fSafezoneHeight = StringToFloat(info);
+        SafezoneMarkCustom();
+        Menu_SafezoneHeight(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SafezoneGeometry(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezoneDuration(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneDuration);
+    menu.SetTitle("== Safezone Duration ==");
+    menu.AddItem("0", "Unlimited");
+    menu.AddItem("30", "30 seconds");
+    menu.AddItem("37", "37 seconds (Moria)");
+    menu.AddItem("45", "45 seconds");
+    menu.AddItem("60", "60 seconds");
+    menu.AddItem("120", "2 minutes");
+    menu.AddItem("300", "5 minutes");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneDuration(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[16]; menu.GetItem(item, info, sizeof(info));
+        g_fSafezoneDuration = StringToFloat(info);
+        SafezoneRefreshExpiry();
+        SafezoneMarkCustom();
+        Menu_SafezoneDuration(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SafezoneGeometry(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezoneIntegrity(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneIntegrity);
+    char label[96];
+    menu.SetTitle("== Safezone Integrity ==\nCurrent %.0f / %.0f", g_fSafezoneIntegrity, g_fSafezoneIntegrityMax);
+    SafezoneAddToggleItem(menu, "regen", "Auto Regen", g_bSafezoneAutoRegen);
+    menu.AddItem("restore", "Restore Integrity Now");
+    Format(label, sizeof(label), "%sMax 100", g_fSafezoneIntegrityMax == 100.0 ? "[X] " : ""); menu.AddItem("100", label);
+    Format(label, sizeof(label), "%sMax 250", g_fSafezoneIntegrityMax == 250.0 ? "[X] " : ""); menu.AddItem("250", label);
+    Format(label, sizeof(label), "%sMax 500", g_fSafezoneIntegrityMax == 500.0 ? "[X] " : ""); menu.AddItem("500", label);
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneIntegrity(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[16]; menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "regen")) g_bSafezoneAutoRegen = !g_bSafezoneAutoRegen;
+        else if (StrEqual(info, "restore"))
+        {
+            g_fSafezoneIntegrity = g_fSafezoneIntegrityMax;
+            g_bSafezoneCollapsed = false;
+        }
+        else
+        {
+            g_fSafezoneIntegrityMax = StringToFloat(info);
+            g_fSafezoneIntegrity = g_fSafezoneIntegrityMax;
+            g_bSafezoneCollapsed = false;
+        }
+        SafezoneMarkCustom();
+        Menu_SafezoneIntegrity(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezonePresentation(int client)
+{
+    Menu menu = new Menu(Handler_SafezonePresentation);
+    char visual[64];
+    if (g_iSafezoneVisualStyle == 0) strcopy(visual, sizeof(visual), "Visual: OFF");
+    else if (g_iSafezoneVisualStyle == 1) strcopy(visual, sizeof(visual), "Visual: Ring");
+    else if (g_iSafezoneVisualStyle == 2) strcopy(visual, sizeof(visual), "Visual: Dome");
+    else strcopy(visual, sizeof(visual), "Visual: Pulse");
+    menu.SetTitle("== Visual / Sound / Chat ==");
+    menu.AddItem("visual", visual);
+    SafezoneAddToggleItem(menu, "sound", "Activation Sound", g_bSafezoneSound);
+    SafezoneAddToggleItem(menu, "chat", "Chat Notifications", g_bSafezoneChat);
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezonePresentation(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[16]; menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "visual")) g_iSafezoneVisualStyle = (g_iSafezoneVisualStyle + 1) % 4;
+        else if (StrEqual(info, "sound")) g_bSafezoneSound = !g_bSafezoneSound;
+        else if (StrEqual(info, "chat")) g_bSafezoneChat = !g_bSafezoneChat;
+        SafezoneMarkCustom();
+        Menu_SafezonePresentation(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezoneBuilder(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneBuilder);
+    menu.SetTitle("== Custom Safezone Builder ==\nBuild with compatible effect layers");
+    menu.AddItem("blank", "Start Blank Custom");
+    menu.AddItem("activate", g_bSafeZoneActive ? "Move / Rebuild Here" : "Create Here");
+    menu.AddItem("core", "Core Effect");
+    menu.AddItem("offensive", "Offensive Effects");
+    menu.AddItem("defensive", "Defensive Effects");
+    menu.AddItem("support", "Survivor Support");
+    menu.AddItem("behavior", "Special Behaviors");
+    menu.AddItem("filters", "Target Filters");
+    menu.AddItem("geometry", "Radius / Height / Duration");
+    menu.AddItem("integrity", "Integrity / Auto Regen");
+    menu.AddItem("presentation", "Visual / Sound / Chat");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneBuilder(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[24]; menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "blank")) { SafezoneResetCustomSettings(); Menu_SafezoneBuilder(client); }
+        else if (StrEqual(info, "activate")) { SetZoneHere(client); Menu_SafezoneBuilder(client); }
+        else if (StrEqual(info, "core")) Menu_SafezoneMode(client);
+        else if (StrEqual(info, "offensive")) Menu_SafezoneOffensive(client);
+        else if (StrEqual(info, "defensive")) Menu_SafezoneDefensive(client);
+        else if (StrEqual(info, "support")) Menu_SafezoneSupport(client);
+        else if (StrEqual(info, "behavior")) Menu_SafezoneBehavior(client);
+        else if (StrEqual(info, "filters")) Menu_SafezoneFilters(client);
+        else if (StrEqual(info, "geometry")) Menu_SafezoneGeometry(client);
+        else if (StrEqual(info, "integrity")) Menu_SafezoneIntegrity(client);
+        else if (StrEqual(info, "presentation")) Menu_SafezonePresentation(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SafezonePresets(client);
+    else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezoneStatusWarp(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneStatusWarp);
+    menu.SetTitle("== Safezone Status / Warp ==");
+    menu.AddItem("info", "Print Full Status To Chat", g_bSafeZoneActive ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("warp", "Warp Me To Safezone", g_bSafeZoneActive ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("warp_all", "Warp All Survivors", g_bSafeZoneActive ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneStatusWarp(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[16]; menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "info")) ShowSafezoneInfo(client);
+        else if (StrEqual(info, "warp")) WarpToSafezone(client);
+        else if (StrEqual(info, "warp_all")) WarpAllSurvivorsToSafezone(client);
+        Menu_SafezoneStatusWarp(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
+    else if (action == MenuAction_End) delete menu;
     return 0;
 }
 
@@ -16758,6 +13010,7 @@ void Menu_DisplaySettings(int client) {
     menu.SetTitle("== [SPM] Display Settings ==");
 
     char radarLabel[64], statsLabel[64], ptgLabel[64], viewDist[64], fbLabel[64], thirdPersonLabel[64], downpourLabel[96];
+    char infAmmo[64], godmode[64], blind[64], tankControl[64], sbFire[64], directorToggle[64];
     Format(radarLabel, sizeof(radarLabel), "World Scanner: [%s]", g_bShowRadar[client] ? "HIDUP" : "MATI");
     Format(statsLabel, sizeof(statsLabel), "Damage Stats: [%s]", g_bShowStats[client] ? "HIDUP" : "MATI");
     Format(ptgLabel, sizeof(ptgLabel), "Spawn PTG");
@@ -16769,12 +13022,35 @@ void Menu_DisplaySettings(int client) {
     Format(fbLabel, sizeof(fbLabel), "Fullbright Mode: %s", isFullbrightOn ? "ON" : "OFF");
     Format(thirdPersonLabel, sizeof(thirdPersonLabel), "3rd Person: [%s]", g_bThirdPerson[client] ? "HIDUP" : "MATI");
 
+    // Former CVar Settings status rows moved here.
+    Format(infAmmo, sizeof(infAmmo), "Infinite Ammo: %s", GetConVarBool(FindConVar("sv_infinite_ammo")) ? "ON" : "OFF");
+    Format(godmode, sizeof(godmode), "Godmode: %s", (GetEntProp(client, Prop_Data, "m_takedamage") == 0) ? "ON" : "OFF");
+    Format(blind, sizeof(blind), "Blind (Idle): %s", (GetConVarInt(FindConVar("nb_blind")) == 1) ? "ON" : "OFF");
+    Format(tankControl, sizeof(tankControl), "Tank Control: %s", (GetConVarInt(FindConVar("z_frustration")) == 0) ? "ON" : "OFF");
+    Format(sbFire, sizeof(sbFire), "Open Fire: %s", (GetConVarInt(FindConVar("sb_open_fire")) == 1) ? "ON" : "OFF");
+    Format(directorToggle, sizeof(directorToggle), "Director Spawn: %s", g_bDirectorActive ? "ON" : "OFF");
+
     menu.AddItem("world_scanner", radarLabel);
     menu.AddItem("damage_stats", statsLabel);
     menu.AddItem("ptg", ptgLabel);
     menu.AddItem("zview", viewDist);
     menu.AddItem("fullbright", fbLabel);
     menu.AddItem("thirdperson", thirdPersonLabel);
+
+    // CVar Settings merged into Display Menu.
+    menu.AddItem("toggle_ammo", infAmmo);
+    menu.AddItem("toggle_god", godmode);
+    menu.AddItem("toggle_blind", blind);
+    menu.AddItem("toggle_tank", tankControl);
+    menu.AddItem("toggle_sb_fire", sbFire);
+    menu.AddItem("director_toggle", directorToggle);
+    menu.AddItem("event_settings", "Event Settings");
+    bool crashReady = KirinCrash_IsLoaded();
+    menu.AddItem(
+        "kirin_crash",
+        "Kirin Crash",
+        crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    );
 
     // Flashlight controls live inside the dedicated Flashlight menu.
     bool flashlightReady = GetCommandFlags("sm_light") != INVALID_FCVAR_FLAGS;
@@ -16814,18 +13090,9 @@ void Menu_DisplaySettings(int client) {
         gasPourReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
     );
 
-    // Kirin All integrations live ONLY in Display Menu.
+    // Remaining Kirin All integrations stay in Display Menu.
+    // Kurochama Turret/Turret Core moved under Kirin Crash to keep both turret families together.
     // Availability is based on the internal VScript filenames, never the VPK name.
-    menu.AddItem(
-        "gnometurret",
-        "Gnome Turret",
-        GnomeTurretIntegration_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-    menu.AddItem(
-        "turretcore",
-        "Turret Core",
-        TurretCoreIntegration_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
     menu.AddItem(
         "supershove",
         "Super Shove",
@@ -16858,6 +13125,49 @@ public int Handler_DisplaySettings(Menu menu, MenuAction action, int client, int
         }
         else if (StrEqual(info, "damage_stats")) {
             Menu_DamageStats(client);
+            return 0;
+        }
+        else if (StrEqual(info, "toggle_ammo")) {
+            ConVar cvar = FindConVar("sv_infinite_ammo");
+            SetConVarInt(cvar, GetConVarBool(cvar) ? 0 : 1);
+        }
+        else if (StrEqual(info, "toggle_god")) {
+            int val = (GetEntProp(client, Prop_Data, "m_takedamage") == 0) ? 2 : 0;
+            SetEntProp(client, Prop_Data, "m_takedamage", val);
+        }
+        else if (StrEqual(info, "toggle_blind")) {
+            ConVar cvar = FindConVar("nb_blind");
+            SetConVarInt(cvar, (GetConVarInt(cvar) == 1) ? 0 : 1);
+        }
+        else if (StrEqual(info, "toggle_tank")) {
+            ConVar cvar = FindConVar("z_frustration");
+            SetConVarInt(cvar, (GetConVarInt(cvar) == 0) ? 1 : 0);
+        }
+        else if (StrEqual(info, "toggle_sb_fire")) {
+            ConVar cvar = FindConVar("sb_open_fire");
+            SetConVarInt(cvar, (GetConVarInt(cvar) == 1) ? 0 : 1);
+        }
+        else if (StrEqual(info, "director_toggle")) {
+            if (g_bDirectorActive) {
+                ExecuteDirectorToggleCommand(client, "director_stop");
+                g_bDirectorActive = false;
+            } else {
+                ExecuteDirectorToggleCommand(client, "director_start");
+                g_bDirectorActive = true;
+            }
+        }
+        else if (StrEqual(info, "event_settings")) {
+            Menu_EventSettings(client);
+            return 0;
+        }
+        else if (StrEqual(info, "kirin_crash")) {
+            if (KirinCrash_IsLoaded())
+                Menu_KirinCrash(client);
+            else
+            {
+                KirinCrash_PrintIntegrationStatus(client);
+                Menu_DisplaySettings(client);
+            }
             return 0;
         }
         else if (StrEqual(info, "ptg")) { // Logik ikut greater witch
@@ -16952,28 +13262,6 @@ public int Handler_DisplaySettings(Menu menu, MenuAction action, int client, int
             }
 
             Menu_GasPourTrap(client);
-            return 0;
-        }
-        else if (StrEqual(info, "gnometurret")) {
-            if (!GnomeTurretIntegration_IsLoaded())
-            {
-                GnomeTurretIntegration_PrintStatus(client);
-                Menu_DisplaySettings(client);
-                return 0;
-            }
-
-            Menu_GnomeTurretIntegration(client);
-            return 0;
-        }
-        else if (StrEqual(info, "turretcore")) {
-            if (!TurretCoreIntegration_IsLoaded())
-            {
-                TurretCoreIntegration_PrintStatus(client);
-                Menu_DisplaySettings(client);
-                return 0;
-            }
-
-            Menu_TurretCoreIntegration(client);
             return 0;
         }
         else if (StrEqual(info, "supershove")) {
@@ -17078,8 +13366,17 @@ public int Handler_FlashlightSettings(Menu menu, MenuAction action, int client, 
                 return 0;
             }
 
+            // Manual master switch for Survivor bots only. OFF stays OFF until
+            // the admin presses this same button again; ON explicitly restores
+            // bot flashlights. Spawn/team sync only preserves this chosen state.
             g_bKirinFlashlightBotsOnly = !g_bKirinFlashlightBotsOnly;
+            g_iKirinFlashlightControllerUserId = GetClientUserId(client);
             int changed = KirinFlashlight_ApplyBotsOnly(client, g_bKirinFlashlightBotsOnly);
+
+            // Silvers Flashlight 2.23+ creates/restores the light about 1 second
+            // after spawn. Re-assert the selected Bots Only state after that
+            // delayed creation window so OFF cannot be overwritten back to ON.
+            CreateTimer(1.35, Timer_KirinFlashlightBotStateSync, 0, TIMER_FLAG_NO_MAPCHANGE);
 
             CPrintToChat(
                 client,
@@ -17120,11 +13417,49 @@ public int Handler_FlashlightSettings(Menu menu, MenuAction action, int client, 
     return 0;
 }
 
-// Apply an explicit state to alive survivor bots only.
-// "white" is used for ON so the result is deterministic; calling sm_lightclient
-// without a color would merely toggle each bot and could leave mixed states.
+// Find a real in-game admin that can execute Silvers' sm_lightclient.
+// Prefer the admin who last changed Bots Only so delayed spawn/bot-replace sync
+// behaves exactly like the working manual menu command path.
+int KirinFlashlight_FindController()
+{
+    int client = GetClientOfUserId(g_iKirinFlashlightControllerUserId);
+    if (client > 0 && client <= MaxClients && IsClientInGame(client) && !IsFakeClient(client) &&
+        CheckCommandAccess(client, "sm_lightclient", ADMFLAG_ROOT, true))
+    {
+        return client;
+    }
+
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsClientInGame(i) || IsFakeClient(i))
+            continue;
+
+        if (!CheckCommandAccess(i, "sm_lightclient", ADMFLAG_ROOT, true))
+            continue;
+
+        g_iKirinFlashlightControllerUserId = GetClientUserId(i);
+        return i;
+    }
+
+    return 0;
+}
+
+// Apply an explicit state to every alive Survivor bot (L4D1 + L4D2 models).
+// IMPORTANT: use FakeClientCommand from a valid admin client. The previous 0.3
+// regression changed this to ServerCommand, which can leave sm_lightclient
+// doing nothing on setups where the plugin expects a client/admin command context.
+// "white" is used for ON so we never depend on toggle state.
 int KirinFlashlight_ApplyBotsOnly(int client, bool enable)
 {
+    if (GetCommandFlags("sm_lightclient") == INVALID_FCVAR_FLAGS)
+        return 0;
+
+    if (client <= 0 || client > MaxClients || !IsClientInGame(client) || IsFakeClient(client) ||
+        !CheckCommandAccess(client, "sm_lightclient", ADMFLAG_ROOT, true))
+    {
+        return 0;
+    }
+
     int changed = 0;
 
     for (int i = 1; i <= MaxClients; i++)
@@ -17641,8 +13976,8 @@ void Menu_GnomeTurretIntegration(int client)
 
     char label[96];
     int demolition = KuroDisplay_GetSetting("gnome", "DemolitionShot", 1);
-    int damage = KuroDisplay_GetSetting("gnome", "GnomeTurretDamage", 50);
-    int ammo = KuroDisplay_GetSetting("gnome", "GnomeTurretAmmoBase", 300);
+    int damage = KuroDisplay_GetSetting("gnome", "GnomeTurretDamage", 500);
+    int ammo = KuroDisplay_GetSetting("gnome", "GnomeTurretAmmoBase", 999);
 
     Format(label, sizeof(label), "Demolition Shot: [%s]", demolition > 0 ? "ON" : "OFF");
     menu.AddItem("demolition", label);
@@ -17722,8 +14057,8 @@ void Menu_TurretCoreIntegration(int client)
     menu.SetTitle("== Turret Core [Integration] ==");
 
     char label[96];
-    int damage = KuroDisplay_GetSetting("turret", "sv_turret_damage", 50);
-    int ammo = KuroDisplay_GetSetting("turret", "sv_turret_max_ammo", 300);
+    int damage = KuroDisplay_GetSetting("turret", "sv_turret_damage", 500);
+    int ammo = KuroDisplay_GetSetting("turret", "sv_turret_max_ammo", 999);
     int range = KuroDisplay_GetSetting("turret", "sv_turret_max_range", 6666);
     int angle = KuroDisplay_GetSetting("turret", "sv_turret_view_angle", 180);
 

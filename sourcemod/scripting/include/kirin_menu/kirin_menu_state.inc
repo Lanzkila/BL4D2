@@ -76,10 +76,81 @@ float g_vSafeZoneCenter[3];
 bool  g_bSafeZoneActive = false;
 int   g_iSafezoneMode = 0;
 float g_fSafezoneEffectCooldown[MAXPLAYERS + 1];
-bool  g_bSafezoneFrozen[MAXPLAYERS + 1]; 
+bool  g_bSafezoneFrozen[MAXPLAYERS + 1];
+bool  g_bSafezoneSlowed[MAXPLAYERS + 1];
+float g_fSafezonePreviousSpeed[MAXPLAYERS + 1];
+int   g_iSafezonePreviousMoveType[MAXPLAYERS + 1];
 int   g_iBeamSprite;
 int   g_iFireSprite;
 bool g_bDirectorActive = true;
+
+// Safezone 2.0 keeps one legacy core mode and layers optional effects on top.
+// This avoids duplicating Fire/Push/Holy/Regen/Barrier while still allowing
+// compatible effects to run together from one shared timer.
+#define SAFEZONE_DEFAULT_RADIUS 1000.0
+#define SAFEZONE_DEFAULT_HEIGHT 500.0
+#define SAFEZONE_MIN_RADIUS      150.0
+#define SAFEZONE_MAX_RADIUS     2000.0
+#define SAFEZONE_ENTITY_LIMIT     2049
+
+#define SZFX_ELECTRIC          (1 << 0)
+#define SZFX_SLOW              (1 << 1)
+#define SZFX_GRAVITY_REPULSE   (1 << 2)
+#define SZFX_WEAKNESS          (1 << 3)
+#define SZFX_DAMAGE_SHIELD     (1 << 4)
+#define SZFX_ANTI_PIN          (1 << 5)
+#define SZFX_PROJECTILE_SHIELD (1 << 6)
+#define SZFX_REFLECT_SHIELD    (1 << 7)
+#define SZFX_CLEANSE           (1 << 8)
+#define SZFX_RECOVERY          (1 << 9)
+#define SZFX_SUPPLY            (1 << 10)
+#define SZFX_THREAT_SCANNER    (1 << 11)
+#define SZFX_BOSS_REFUGE       (1 << 12)
+#define SZFX_COMMON_REFUGE     (1 << 13)
+#define SZFX_ONE_WAY           (1 << 14)
+#define SZFX_PEACE             (1 << 15)
+#define SZFX_ADAPTIVE          (1 << 16)
+#define SZFX_DUAL_RING         (1 << 17)
+#define SZFX_CHARGE            (1 << 18)
+#define SZFX_ROTATING          (1 << 19)
+#define SZFX_REVERSE           (1 << 20)
+#define SZFX_RESCUE_BEACON     (1 << 21)
+#define SZFX_FALL_RESCUE       (1 << 22)
+
+float g_fSafezoneRadius = SAFEZONE_DEFAULT_RADIUS;
+float g_fSafezoneHeight = SAFEZONE_DEFAULT_HEIGHT;
+float g_fSafezoneDuration = 0.0;
+float g_fSafezoneExpiresAt = 0.0;
+float g_fSafezoneIntegrity = 100.0;
+float g_fSafezoneIntegrityMax = 100.0;
+float g_fSafezoneLastIntegrityHit = 0.0;
+float g_fSafezoneNextNpcScan = 0.0;
+float g_fSafezoneNextProjectileScan = 0.0;
+float g_fSafezoneNextScannerChat = 0.0;
+float g_fSafezoneNextRotation = 0.0;
+float g_fSafezoneNextRescueScan = 0.0;
+float g_fSafezoneNextAdaptiveCheck = 0.0;
+float g_fSafezoneEntityNextTick[SAFEZONE_ENTITY_LIMIT];
+float g_fSafezoneNextSupply[MAXPLAYERS + 1];
+float g_fSafezoneCharge[MAXPLAYERS + 1];
+float g_vSafezoneLastSafePos[MAXPLAYERS + 1][3];
+bool  g_bSafezoneHasLastSafePos[MAXPLAYERS + 1];
+bool  g_bSafezoneNpcDamageHooked[SAFEZONE_ENTITY_LIMIT];
+bool  g_bSafezoneAutoRegen = true;
+bool  g_bSafezoneCollapsed = false;
+bool  g_bSafezoneSound = true;
+bool  g_bSafezoneChat = true;
+bool  g_bSafezoneTargetCommon = true;
+bool  g_bSafezoneTargetSpecial = true;
+bool  g_bSafezoneTargetBoss = true;
+bool  g_bSafezoneTargetProjectile = true;
+bool  g_bSafezoneReflecting = false;
+int   g_iSafezoneExtraEffects = 0;
+int   g_iSafezonePreset = 0;
+int   g_iSafezoneVisualStyle = 1;
+int   g_iSafezoneFollowUserId = 0;
+int   g_iSafezoneRotationIndex = 0;
+int   g_iSafezoneAdaptiveStage = 0;
 
 
 enum KirinHordeEventMode
@@ -105,7 +176,11 @@ bool g_bShowStats[MAXPLAYERS+1] = {false, ...};
 bool g_bThirdPerson[MAXPLAYERS+1] = {false, ...};
 // Server-wide Kirin menu state for survivor BOT flashlights only.
 // Reset every map because flashlight entities do not survive transitions.
-bool g_bKirinFlashlightBotsOnly = false;
+bool g_bKirinFlashlightBotsOnly = true;
+// Last human admin who used Bots Only. Delayed sync uses the same client command
+// context because Silvers' sm_lightclient is a client/admin command, not a
+// reliable ServerCommand path on every build.
+int g_iKirinFlashlightControllerUserId = 0;
 
 // v202.1.10 - Display / World Scanner rework.
 // These are per-client display preferences only; no gameplay CVar is changed.
@@ -351,7 +426,6 @@ bool g_bInfiniteIncendiary[MAXPLAYERS + 1] = {false, ...};
 bool g_bInfiniteExplosive[MAXPLAYERS + 1] = {false, ...};
 bool g_bInfiniteLaser[MAXPLAYERS + 1] = {false, ...};
 
-#define SAFEZONE_RADIUS 1000.0
 #define PI 3.14159265
 #define SOUND_CLIMB "player/footsteps/concrete/run1.wav"
 
@@ -393,6 +467,9 @@ bool g_bSecurityAlarm[2048];
 #define KIRIN_CRASH_BRIDGE_CONFIG  "ems/kirin crash/bridge_settings.nut"
 #define KIRIN_CRASH_PLANE_CONFIG   "ems/kirin crash/plane_settings.nut"
 #define KIRIN_CRASH_GAS_CONFIG     "ems/kirin crash/gas_settings.nut"
+#define KIRIN_CRASH_TURRET_SCRIPT    "scripts/vscripts/kirin_crash_turret.nut"
+#define KIRIN_CRASH_WCI_SCRIPT       "scripts/vscripts/world_items.nut"
+#define KIRIN_CRASH_SELFIE_SCRIPT    "scripts/vscripts/selfie_camera.nut"
 
 // Restore Checkpoint System from kirin better.vpk.
 // Kirin Menu is only a SourceMod frontend; the actual save/restore logic stays
@@ -420,12 +497,8 @@ char g_sStrongUncommonEditKey[MAXPLAYERS + 1][32];
 char g_sDisplayVScriptEditSystem[MAXPLAYERS + 1][24];
 char g_sDisplayVScriptEditKey[MAXPLAYERS + 1][40];
 
-#define KIRIN_BETTER_OVERRIDE_FILE "data/kirin/kirin_better_cvars.cfg"
-
-int  g_iKirinBetterConfigGroup[MAXPLAYERS + 1];
-char g_sKirinBetterSelectedCVar[MAXPLAYERS + 1][96];
-char g_sKirinBetterSelectedDefault[MAXPLAYERS + 1][192];
-bool g_bKirinBetterAwaitValue[MAXPLAYERS + 1];
+// Kirin Better internal CVar editor frontend removed.
+// Restore Checkpoint / Gas Pour integrations remain active and independent.
 
 // Finale Soldiers Kirin frontend state.
 
@@ -433,96 +506,6 @@ bool g_bKirinBetterAwaitValue[MAXPLAYERS + 1];
 bool g_bKirinHumanPlayerTank = false;
 bool g_bKirinInstantTankSwap = false;
 int  g_iKirinWitchAggroMode[MAXPLAYERS + 1]; // 0=all, 1=normal Witch, 2=Witch Bride
-
-char g_sKirinBetterConfigPaths[][] =
-{
-    "scripts/vscripts/adrenaline.nut",
-    "scripts/vscripts/bilebomb.nut",
-    "scripts/vscripts/chainsaw.nut",
-    "scripts/vscripts/defib.nut",
-    "scripts/vscripts/devlosglm60fix.nut",
-    "scripts/vscripts/falldmg.nut",
-    "scripts/vscripts/flashlight.nut",
-    "scripts/vscripts/glauncher.nut",
-    "scripts/vscripts/incap.nut",
-    "scripts/vscripts/maxammo.nut",
-    "scripts/vscripts/medkit.nut",
-    "scripts/vscripts/molotov.nut",
-    "scripts/vscripts/pain pills.nut",
-    "scripts/vscripts/pipebomb.nut",
-    "scripts/vscripts/shoves.nut",
-    "scripts/vscripts/upgrades.nut",
-    "scripts/vscripts/cvar/alarmcar.nut",
-    "scripts/vscripts/cvar/barrel.nut",
-    "scripts/vscripts/cvar/boomer.nut",
-    "scripts/vscripts/cvar/charger.nut",
-    "scripts/vscripts/cvar/common.nut",
-    "scripts/vscripts/cvar/density.nut",
-    "scripts/vscripts/cvar/fallen.nut",
-    "scripts/vscripts/cvar/ghost.nut",
-    "scripts/vscripts/cvar/hunter.nut",
-    "scripts/vscripts/cvar/jockey.nut",
-    "scripts/vscripts/cvar/limit.nut",
-    "scripts/vscripts/cvar/minigun.nut",
-    "scripts/vscripts/cvar/scavenge.nut",
-    "scripts/vscripts/cvar/setting.nut",
-    "scripts/vscripts/cvar/smoker.nut",
-    "scripts/vscripts/cvar/spitter.nut",
-    "scripts/vscripts/cvar/survival.nut",
-    "scripts/vscripts/cvar/tank.nut",
-    "scripts/vscripts/cvar/turret.nut",
-    "scripts/vscripts/cvar/versus.nut",
-    "scripts/vscripts/cvar/witch.nut",
-    "scripts/vscripts/glow/itemg.nut",
-    "scripts/vscripts/glow/shealth.nut",
-    "scripts/vscripts/glow/special.nut",
-    "scripts/vscripts/glow/survivor.nut"
-};
-
-char g_sKirinBetterConfigLabels[][] =
-{
-    "Adrenaline",
-    "Bile Bomb",
-    "Chainsaw",
-    "Defibrillator",
-    "GL / M60 Fix",
-    "Fall Damage",
-    "Flashlight",
-    "Grenade Launcher",
-    "Incapacitated",
-    "Max Ammo",
-    "Medkit",
-    "Molotov",
-    "Pain Pills",
-    "Pipe Bomb",
-    "Shoves",
-    "Upgrades",
-    "Alarm Car",
-    "Barrel",
-    "Boomer",
-    "Charger",
-    "Common Infected",
-    "Density",
-    "Fallen Survivor",
-    "Ghost",
-    "Hunter",
-    "Jockey",
-    "Limits",
-    "Minigun",
-    "Scavenge",
-    "General Setting",
-    "Smoker",
-    "Spitter",
-    "Survival",
-    "Tank",
-    "Turret",
-    "Versus",
-    "Witch",
-    "Glow - Items",
-    "Glow - Health",
-    "Glow - Special",
-    "Glow - Survivor"
-};
 
 char g_sEvericeCnCSelectedWeapon[MAXPLAYERS + 1][32];
 char g_sEvericeCnCSelectedKey[MAXPLAYERS + 1][64];
@@ -965,9 +948,8 @@ char g_sRandomCommonMix[][] = {
     "common_female_rural01", "common_female_tankTop_jeans", "common_female_tshirt_skirt", "common_female_formal",
     "common_female_tshirt_skirt_swamp", "common_female_tankTop_jeans_rain", "common_female01_suit", "common_female_baggagehandler_01"
 };
-// Static Common gender pools for Random Male / Random Female.
-// These are intentionally independent from scripts/population.txt and only
-// reuse the models already present in the original Common Male/Female menus.
+// Static Common gender pools for Random Male / Random Female. They reuse the
+// models already present in the original Common Male/Female menus.
 char g_sRandomCommonMaleOnly[][] = {
     "common_male01", "common_male02", "common_male_tshirt_cargos", "common_male_suit",
     "common_police_male01", "common_military_male01", "common_worker_male01",
@@ -987,8 +969,7 @@ char g_sRandomCommonFemaleOnly[][] = {
     "common_female01_suit", "common_female_baggagehandler_01"
 };
 
-// Static Extended Common pools. These mirror the existing Extended Common menus
-// and do NOT read/reload scripts/population.txt.
+// Static Extended Common pools that mirror the existing Extended Common menus.
 char g_sRandomExtendedMaleOnly[][] = {
     "common_military_male_l4d2", "common_police_male_l4d2", "common_male_inmate",
     "common_male_hoodie", "common_male_tshirt_jeans", "common_male_trackjacket",
@@ -1002,8 +983,8 @@ char g_sRandomExtendedFemaleOnly[][] = {
     "common_female_hoodie", "common_female_polo", "common_female_polo_generic"
 };
 
-// Static Special Populations gender pools. These mirror Menu_SubPopMale/Female
-// only; Map Population Control and population.txt parsing remain untouched.
+// Static Special Population pools. These fixed model lists are used only by
+// the spawn menus below and never touch an external Population data source.
 char g_sRandomSpecialPopMaleOnly[][] = {
     "common_male_inmate", "common_male_sanitation", "common_male_roadcrew02",
     "common_worker_male_l4d2", "common_male_roadcrew_rain02", "common_male_hoodie",
@@ -1017,16 +998,6 @@ char g_sRandomSpecialPopFemaleOnly[][] = {
     "common_female_hoodie", "common_female_biker", "common_female_polo",
     "common_female_polo_generic", "common_female_burger_tank"
 };
-
-char g_sRandomPop[][] = {
-    "common_male_inmate", "common_male_sanitation", "common_male_roadcrew02", "common_worker_male_l4d2",
-    "common_male_roadcrew_rain02", "common_male_hoodie", "common_military_male_l4d2", "common_male_trackjacket",
-    "common_male_polo_generic", "common_male_fireman", "common_police_male_l4d2",
-    "common_male_militia", "common_male_fireman_l4d1", "common_male_burger_tank", "common_male_fisherman",
-    "common_shadertest", "common_female_hoodie", "common_female_biker", "common_female_polo", "common_female_polo_generic", 
-    "common_female_burger_tank"
-};
-
 
 // -----------------------------------------------------------------------------
 // KIRIN SPAWN INFECTED+ (v202.1)
@@ -1066,7 +1037,7 @@ char g_sKirinSpawnHistoryCode[MAXPLAYERS + 1][KIRIN_SPAWN_HISTORY_MAX][KIRIN_SPA
 char g_sKirinSpawnHistoryName[MAXPLAYERS + 1][KIRIN_SPAWN_HISTORY_MAX][KIRIN_SPAWN_NAME_LEN];
 int  g_iKirinSpawnHistoryAmount[MAXPLAYERS + 1][KIRIN_SPAWN_HISTORY_MAX];
 
-// Map/environment themed model pools used by Common Plus and Population Plus.
+// Map/environment themed model pools used by Common Plus.
 char g_sKirinSpawnThemeAirport[][] = {
     "common_male_baggagehandler_01", "common_male_baggagehandler_02",
     "common_female_baggagehandler_01", "common_tsaagent_male01", "common_male_pilot"
@@ -1096,96 +1067,6 @@ char g_sKirinSpawnThemeRain[][] = {
     "common_male_tankTop_jeans_rain", "common_male_roadcrew_rain",
     "common_male_roadcrew_rain02", "common_female_tankTop_jeans_rain"
 };
-
-
-// -----------------------------------------------------------------------------
-// KIRIN MAP POPULATION CONTROL (v202.1.6)
-// Single source of truth: scripts/population.txt
-// - Reads population blocks dynamically from Valve's GAME filesystem.
-// - Saves only map -> population name mappings.
-// - Native mode leaves Director population behavior untouched.
-// - Selected mode re-rolls newly spawned common infected models from the
-//   selected population pool. Special/boss blocks are exposed separately in SI / Boss Population Control.
-// -----------------------------------------------------------------------------
-#define KIRIN_POP_SOURCE_FILE "scripts/population.txt"
-#define KIRIN_POP_MAP_FILE "data/kirin/population/map_population.cfg"
-#define KIRIN_SPECIAL_MAP_FILE "data/kirin/population/special_population.cfg"
-#define KIRIN_MODEL_OVERRIDE_FILE "data/kirin/population/model_overrides.cfg"
-#define KIRIN_EVENT_CHURCH_FILE "data/kirin/population/events/church_guy.cfg"
-#define KIRIN_EVENT_TRAIN_FILE "data/kirin/population/events/train_trap.cfg"
-
-// Legacy paths are migration-only. New writes always use the organized layout.
-#define KIRIN_OLD_POP_MAP_FILE "data/kirin/population_maps.cfg"
-#define KIRIN_OLD_SPECIAL_MAP_FILE "data/kirin/special_population_maps.cfg"
-#define KIRIN_OLD_MAPRESUME_HISTORY_FILE "data/kirin/map_resume_history.cfg"
-
-#define KIRIN_POP_NAME_LEN 64
-#define KIRIN_POP_MODEL_LEN 72
-#define KIRIN_SPECIAL_MODE_LEN 96
-#define KIRIN_MODEL_SCOPE_LEN 24
-#define KIRIN_EVENT_MODE_LEN 96
-#define KIRIN_EVENT_CHURCH 0
-#define KIRIN_EVENT_TRAIN 1
-#define KIRIN_EVENT_COUNT 2
-
-ArrayList g_hKirinPopNames = null;
-StringMap g_hKirinPopCounts = null;
-StringMap g_hKirinPopModels = null;
-StringMap g_hKirinPopWeights = null;
-
-bool g_bKirinPopLoaded = false;
-char g_sKirinPopActive[KIRIN_POP_NAME_LEN];
-char g_sKirinPopMissing[KIRIN_POP_NAME_LEN];
-char g_sKirinPopSuspended[KIRIN_POP_NAME_LEN];
-int g_iKirinPopCommonModels = 0;
-
-// v202.1.6.4.2: runtime cache for the ONE active weighted common population.
-// This avoids rescanning population.txt data twice for every common infected spawn.
-ArrayList g_hKirinRuntimePopModels = null;
-ArrayList g_hKirinRuntimePopCumulative = null;
-char g_sKirinRuntimePopName[KIRIN_POP_NAME_LEN];
-float g_fKirinRuntimePopTotal = 0.0;
-
-// v202.1.6.3: special/boss populations are read from the SAME population.txt.
-// A map can either force one type (Smoker/Tank/Witch/Bride/etc.) or use a
-// weighted special population block such as church/new_special/river_docks_trap.
-ArrayList g_hKirinSpecialNames = null;
-StringMap g_hKirinSpecialCounts = null;
-StringMap g_hKirinSpecialTypes = null;
-StringMap g_hKirinSpecialWeights = null;
-
-bool g_bKirinSpecialLoaded = false;
-bool g_bKirinSpecialInternalSpawn = false;
-char g_sKirinSpecialActive[KIRIN_SPECIAL_MODE_LEN];
-char g_sKirinSpecialMissing[KIRIN_SPECIAL_MODE_LEN];
-
-// v202.1.6.4: exact-model population override. This sits above the weighted
-// Map Population Control and never edits scripts/population.txt.
-char g_sKirinModelOverrideActive[KIRIN_POP_MODEL_LEN];
-char g_sKirinModelOverrideScope[KIRIN_MODEL_SCOPE_LEN];
-char g_sKirinModelOverrideTemp[KIRIN_POP_MODEL_LEN];
-char g_sKirinModelPending[MAXPLAYERS + 1][KIRIN_POP_MODEL_LEN];
-char g_sKirinModelPendingLabel[MAXPLAYERS + 1][96];
-int  g_iKirinModelSelectContext[MAXPLAYERS + 1]; // 1=100% override, 2=church, 3=train
-bool g_bKirinModelReplacementEnabled = true; // runtime ON/OFF; saved data is preserved until Reset
-
-// Event-local overrides. Church Guy and the Sacrifice train trap use their own
-// data files and stats; they do not modify population.txt or global SI settings.
-char g_sKirinEventMode[KIRIN_EVENT_COUNT][KIRIN_EVENT_MODE_LEN];
-int  g_iKirinEventHealth[KIRIN_EVENT_COUNT];
-float g_fKirinEventDamage[KIRIN_EVENT_COUNT];
-float g_fKirinEventSpeed[KIRIN_EVENT_COUNT];
-float g_fKirinEventDefense[KIRIN_EVENT_COUNT];
-int  g_iKirinEventEntityRef[KIRIN_EVENT_COUNT];
-int  g_iKirinEventSpawnerRef[KIRIN_EVENT_COUNT];
-int  g_iKirinEventTarget[MAXPLAYERS + 1];
-int  g_iKirinEventStatTarget[MAXPLAYERS + 1];
-bool g_bKirinEventInternalSpawn = false;
-bool g_bKirinEventInternalCommonSpawn = false;
-bool g_bKirinChurchSpawnerFound = false;
-bool g_bKirinTrainSpawnerFound = false;
-float g_vKirinChurchSpawner[3];
-float g_vKirinTrainSpawner[3];
 
 
 public int Handler_MapsAction(Menu menu, MenuAction action, int client, int item);

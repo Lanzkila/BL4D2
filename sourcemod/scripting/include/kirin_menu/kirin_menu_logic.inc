@@ -70,7 +70,13 @@ public void OnClientDisconnect(int client)
     if (client >= 1 && client <= MaxClients)
     {
         g_bThirdPerson[client] = false;
-            g_iKirinWitchAggroMode[client] = 0;
+        g_iKirinWitchAggroMode[client] = 0;
+        g_bSafezoneSlowed[client] = false;
+        g_bSafezoneFrozen[client] = false;
+        g_bSafezoneHasLastSafePos[client] = false;
+        g_fSafezoneEffectCooldown[client] = 0.0;
+        g_fSafezoneNextSupply[client] = 0.0;
+        g_fSafezoneCharge[client] = 0.0;
 
         if (g_mMenuPages[client] != null)
         {
@@ -78,6 +84,12 @@ public void OnClientDisconnect(int client)
             g_mMenuPages[client] = null;
         }
     }
+}
+
+public void OnPluginEnd()
+{
+    for (int client = 1; client <= MaxClients; client++)
+        SafezoneRestoreClient(client);
 }
 
 
@@ -431,6 +443,12 @@ public void OnPluginStart() {
     CreateTimer(1.0, Timer_RefreshRadar, _, TIMER_REPEAT);
     CreateTimer(1.0, Timer_HealPlayers, _, TIMER_REPEAT);
 
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        if (IsClientInGame(client))
+            SDKHook(client, SDKHook_OnTakeDamage, Safezone_OnTakeDamage);
+    }
+
     HookEvent("player_hurt", Event_Damage);
     HookEvent("infected_hurt", Event_Damage);
     HookEvent("round_start", Event_Reset);
@@ -439,6 +457,15 @@ public void OnPluginStart() {
     HookEvent("item_pickup", Event_InfiniteUpgradePickup, EventHookMode_Post);
     HookEvent("tank_spawn", Event_KirinTankSpawn, EventHookMode_Post);
 
+    // Keep Bots Only authoritative for both L4D1 and L4D2 Survivor bots.
+    // Silvers Flashlight may restore its own default/cookie state on spawn or
+    // when a human is replaced by a bot, so re-apply Kirin's current state
+    // shortly after those roster changes.
+    HookEvent("player_spawn", Event_KirinFlashlightBotStateSync, EventHookMode_Post);
+    HookEvent("player_team", Event_KirinFlashlightBotStateSync, EventHookMode_Post);
+    HookEvent("player_bot_replace", Event_KirinFlashlightBotStateSync, EventHookMode_Post);
+    HookEvent("bot_player_replace", Event_KirinFlashlightBotStateSync, EventHookMode_Post);
+
    // Force precache kesemua 8 model survivor bila map/plugin load
     ConVar cvPrecache = FindConVar("precache_all_survivors");
     if (cvPrecache != null) {
@@ -446,13 +473,11 @@ public void OnPluginStart() {
         cvPrecache.SetInt(1);
     }
     LoadAllInfectedConfigs();
-    KirinPop_InitStorage();
-    KirinPop_EnsureDataFolder();
-    // Optional population features are lazy. Missing data files stay completely idle.
-    KirinEvent_LoadAllConfigs();
-    g_bKirinModelReplacementEnabled = true;
-    KirinModelOverride_LoadCurrent();
     g_hSpawnedObjects = new ArrayList();
+
+    // Unique CnC bootstrap does not depend on whichever addon currently owns
+    // scriptedmode_addon.nut. A second delayed attempt covers late plugin load.
+    CreateTimer(1.0, Timer_KirinCnCBootstrap, 0, TIMER_FLAG_NO_MAPCHANGE);
 
 
     KirinCrash_EnsureConfigFiles();
@@ -465,8 +490,12 @@ public void OnPluginStart() {
 }
 
 public void OnMapStart() {
-    // Flashlight entities reset with the map, so reset the Kirin Bots Only status too.
-    g_bKirinFlashlightBotsOnly = false;
+    // Flashlight entities reset with the map, but the Bots Only switch is manual.
+    // Preserve the admin's last ON/OFF choice across map transitions; only reset
+    // the command controller and re-apply that same choice after Silvers creates
+    // the new map's flashlight entities.
+    g_iKirinFlashlightControllerUserId = 0;
+    CreateTimer(1.35, Timer_KirinFlashlightBotStateSync, 0, TIMER_FLAG_NO_MAPCHANGE);
 
     // Horde Event timer uses TIMER_FLAG_NO_MAPCHANGE, so the engine destroys it
     // during a map transition. Clear our handle/state for the new map without
@@ -501,6 +530,7 @@ public void OnMapStart() {
     g_iFireSprite = PrecacheModel("materials/sprites/fire.vmt");
     PrecacheModel("models/w_models/weapons/w_laser_sights.mdl", true);
     PrecacheSound(SOUND_CLIMB, true);
+    SafezoneResetForMap();
     MapResume_OnMapStart();
 
     PrecacheModel("models/survivors/survivor_namvet.mdl", true);   // Bill
@@ -516,80 +546,11 @@ public void OnMapStart() {
         KirinDisplay_ResetClientSettings(i);
     LoadAllInfectedConfigs();
 
-    // ---------------------------------------------------------------------
-    // v202.1.6.4.2 LAZY POPULATION RUNTIME
-    // Missing optional data files = no parser, no extra precache, no event scan.
-    // ---------------------------------------------------------------------
-    g_sKirinModelOverrideTemp[0] = '\0';
-    g_sKirinPopSuspended[0] = '\0';
-    g_iKirinEventEntityRef[KIRIN_EVENT_CHURCH] = INVALID_ENT_REFERENCE;
-    g_iKirinEventEntityRef[KIRIN_EVENT_TRAIN] = INVALID_ENT_REFERENCE;
-    KirinPop_ClearRuntimeCache();
-
-    g_bKirinModelReplacementEnabled = true;
-    KirinModelOverride_LoadCurrent();
-    if (g_sKirinModelOverrideActive[0] != '\0')
-    {
-        // Precache only the exact model that is actually selected.
-        KirinModelOverride_PrecacheOne(g_sKirinModelOverrideActive);
-    }
-
-    KirinEvent_LoadAllConfigs();
-
-    char currentMap[64];
-    char rawMapPopulation[KIRIN_POP_NAME_LEN];
-    char rawSpecialMode[KIRIN_SPECIAL_MODE_LEN];
-    GetCurrentMap(currentMap, sizeof(currentMap));
-
-    // Only current-map mappings activate runtime work. A config containing entries
-    // for other maps does not cause population.txt parsing on this map.
-    bool hasMapPopulationData = KirinPop_ReadMapSelection(
-        currentMap,
-        rawMapPopulation,
-        sizeof(rawMapPopulation)
-    );
-    bool hasSpecialPopulationData = KirinSpecial_ReadMapSelection(
-        currentMap,
-        rawSpecialMode,
-        sizeof(rawSpecialMode)
-    );
-    bool eventNeedsPopulationSource = KirinEvent_HasPopulationMode();
-
-    // Parse population.txt only if an existing configured feature actually needs it.
-    if (
-        (hasMapPopulationData && !KirinModelOverride_IsRuntimeActive()) ||
-        hasSpecialPopulationData ||
-        eventNeedsPopulationSource
-    )
-    {
-        KirinPop_ReloadData(false);
-    }
-
-    if (hasMapPopulationData && !KirinModelOverride_IsRuntimeActive() && g_bKirinPopLoaded)
-    {
-        KirinPop_LoadCurrentMapSelection();
-        if (g_sKirinPopActive[0] != '\0')
-        {
-            // Only the selected population gets precached, not the entire source file.
-            KirinPop_PrecachePopulation(g_sKirinPopActive);
-            KirinPop_BuildRuntimeCache(g_sKirinPopActive);
-        }
-    }
-    else if (KirinModelOverride_IsRuntimeActive())
-    {
-        KirinPopulation_SuspendWeightedForExact();
-    }
-
-    if (hasSpecialPopulationData && g_bKirinSpecialLoaded)
-        KirinSpecial_LoadCurrentMapSelection();
-    else
-    {
-        g_sKirinSpecialActive[0] = '\0';
-        g_sKirinSpecialMissing[0] = '\0';
-    }
-
-    if (KirinEvent_HasActiveOverride())
-        CreateTimer(0.5, Timer_KirinEventFindSpawners, 0, TIMER_FLAG_NO_MAPCHANGE);
+    // Load the CnC core early enough for its models, particles and event
+    // callbacks. The bootstrap is idempotent, so retries cannot add duplicate
+    // cooldown thinkers.
+    CreateTimer(0.25, Timer_KirinCnCBootstrap, 0, TIMER_FLAG_NO_MAPCHANGE);
+    CreateTimer(2.0, Timer_KirinCnCBootstrap, 0, TIMER_FLAG_NO_MAPCHANGE);
 
     // Guard Cat VScript creates GC_DMG_FACTOR during map script load. Apply
     // Kirin's current runtime selection shortly afterwards without reloading VPK.
@@ -597,18 +558,32 @@ public void OnMapStart() {
 
     // v73.68.24: CnC config is never forced/reset on map start.
     // Kirin only reads/writes the original known modsetting.txt keys.
-    // Kirin Better may re-apply its own defaults during VScript startup.
-    // Re-apply only overrides explicitly saved from Kirin Menu.
-    CreateTimer(
-        4.0,
-        Timer_KirinBetterApplyOverrides,
-        0,
-        TIMER_FLAG_NO_MAPCHANGE
-    );
+}
+
+public void Event_KirinFlashlightBotStateSync(Event event, const char[] name, bool dontBroadcast)
+{
+    // Silvers Flashlight 2.23+ deliberately delays light creation by 1 second
+    // after spawn. 0.45s was too early: Kirin sent OFF first, then Silvers
+    // created the bot light afterwards. Run after that delayed creation instead.
+    CreateTimer(1.35, Timer_KirinFlashlightBotStateSync, 0, TIMER_FLAG_NO_MAPCHANGE);
+}
+
+public Action Timer_KirinFlashlightBotStateSync(Handle timer, any data)
+{
+    int controller = KirinFlashlight_FindController();
+    if (controller > 0)
+        KirinFlashlight_ApplyBotsOnly(controller, g_bKirinFlashlightBotsOnly);
+
+    return Plugin_Stop;
 }
 
 public void OnClientPutInServer(int client) 
 {
+    // Also retry when a human admin joins; map-start sync may run before any
+    // valid sm_lightclient command owner exists. Use >1s to stay behind
+    // Silvers' delayed flashlight creation.
+    CreateTimer(1.35, Timer_KirinFlashlightBotStateSync, 0, TIMER_FLAG_NO_MAPCHANGE);
+
     ResetMenuPages(client);
     // Reset semua setting pergerakan
     g_bBhopEnabled[client] = false;
@@ -628,10 +603,6 @@ public void OnClientPutInServer(int client)
     g_eKirinCrashSelectedEvent[client] = KirinCrash_Bridge;
     g_eKirinCrashEditEvent[client] = KirinCrash_Bridge;
     g_sKirinCrashEditKey[client][0] = '\0';
-    g_iKirinBetterConfigGroup[client] = 0;
-    g_sKirinBetterSelectedCVar[client][0] = '\0';
-    g_sKirinBetterSelectedDefault[client][0] = '\0';
-    g_bKirinBetterAwaitValue[client] = false;
     g_iKirinWitchAggroMode[client] = 0;
 
     // Spawn Infected+ defaults. Normal ±80 + Crosshair preserves the old model
@@ -640,9 +611,6 @@ public void OnClientPutInServer(int client)
     g_iKirinSpawnSpreadMode[client] = KIRIN_SPAWN_SPREAD_NORMAL;
     g_iKirinSpawnPlacement[client] = KIRIN_SPAWN_PLACE_CROSSHAIR;
     g_iKirinSpawnHistoryCount[client] = 0;
-    g_iKirinModelSelectContext[client] = 0;
-    g_iKirinEventTarget[client] = KIRIN_EVENT_CHURCH;
-    g_iKirinEventStatTarget[client] = KIRIN_EVENT_CHURCH;
     g_sKirinRandomSpawnMode[client][0] = '\0';
     g_sKirinSpawnPendingMode[client][0] = '\0';
     g_sKirinSpawnPendingCode[client][0] = '\0';
@@ -662,22 +630,14 @@ public void OnClientPutInServer(int client)
     g_sMovementCfgKey[client][0] = '\0';
     g_iLastButtons[client] = 0;
 
-    // Do not hook every client unless an active event replacement actually uses
-    // outgoing damage scaling.
-    bool needEventDamageHook = false;
-    for (int eventId = 0; eventId < KIRIN_EVENT_COUNT; eventId++)
-    {
-        if (
-            EntRefToEntIndex(g_iKirinEventEntityRef[eventId]) > 0 &&
-            FloatAbs(g_fKirinEventDamage[eventId] - 1.0) > 0.001
-        )
-        {
-            needEventDamageHook = true;
-            break;
-        }
-    }
-    if (needEventDamageHook)
-        KirinEvent_HookClientDamage(client);
+    g_bSafezoneSlowed[client] = false;
+    g_bSafezoneFrozen[client] = false;
+    g_bSafezoneHasLastSafePos[client] = false;
+    g_fSafezoneEffectCooldown[client] = 0.0;
+    g_fSafezoneNextSupply[client] = 0.0;
+    g_fSafezoneCharge[client] = 0.0;
+
+    SDKHook(client, SDKHook_OnTakeDamage, Safezone_OnTakeDamage);
 }
 
 public Action OnClientSayCommand(int client, const char[] command, const char[] sArgs) {
@@ -697,41 +657,6 @@ public Action OnClientSayCommand(int client, const char[] command, const char[] 
     char sChatArgs[128];
     strcopy(sChatArgs, sizeof(sChatArgs), sArgs);
     StripQuotes(sChatArgs);
-
-    if (g_bKirinBetterAwaitValue[client])
-    {
-        g_bKirinBetterAwaitValue[client] = false;
-
-        if (StrEqual(sChatArgs, "cancel", false))
-        {
-            CPrintToChat(client, "{green}[Kirin Better]{default} Edit dibatalkan.");
-            Menu_KirinBetterConfigDetail(client);
-            return Plugin_Handled;
-        }
-
-        if (sChatArgs[0] == '\0')
-        {
-            Menu_KirinBetterConfigDetail(client);
-            return Plugin_Handled;
-        }
-
-        if (KirinBetter_SetRuntimeValue(
-                g_sKirinBetterSelectedCVar[client],
-                sChatArgs,
-                true
-            ))
-        {
-            CPrintToChat(
-                client,
-                "{green}[Kirin Better]{default} {olive}%s{default} = {lightgreen}%s",
-                g_sKirinBetterSelectedCVar[client],
-                sChatArgs
-            );
-        }
-
-        Menu_KirinBetterConfigDetail(client);
-        return Plugin_Handled;
-    }
 
     // -----------------------------------------------------------------
     // CHAT ACTION
@@ -917,14 +842,22 @@ public Action OnClientSayCommand(int client, const char[] command, const char[] 
             KirinCommands_RunWarp(client, sTarget, sSubject);
             return Plugin_Handled;
         }
+        else if (StrEqual(sMode, "cnc", false))
+        {
+            if (StrEqual(sTarget, "menu", false))
+                Menu_EvericeCnCWeapons(client);
+            else
+                KirinCommands_RunCnC(client, sTarget);
+
+            return Plugin_Handled;
+        }
 
         // 1. LOGIK GACHA & RANDOM
         if (StrEqual(sMode, "random_common", false)) {
             for (int i = 0; i < amount; i++) {
-                int jenis = GetRandomInt(1, 3);
+                int jenis = GetRandomInt(1, 2);
                 if (jenis == 1) SpawnInfectedByModel(client, g_sRandomUncommon[GetRandomInt(0, sizeof(g_sRandomUncommon)-1)]);
-                else if (jenis == 2) SpawnInfectedByModel(client, g_sRandomCommonMix[GetRandomInt(0, sizeof(g_sRandomCommonMix)-1)]);
-                else SpawnInfectedByModel(client, g_sRandomPop[GetRandomInt(0, sizeof(g_sRandomPop)-1)]);
+                else SpawnInfectedByModel(client, g_sRandomCommonMix[GetRandomInt(0, sizeof(g_sRandomCommonMix)-1)]);
             }
             CPrintToChat(client, "{olive}[RANDOM]{default} Berjaya spawn {lightgreen}%d {default}Random Zombies.", amount);
             return Plugin_Handled;
@@ -950,10 +883,9 @@ public Action OnClientSayCommand(int client, const char[] command, const char[] 
             // Spawn CI directly and leave z_common_limit untouched.
             int jumlah = GetRandomInt(5, 10);
             for (int i = 0; i < jumlah; i++) {
-                int jenis = GetRandomInt(1, 3);
+                int jenis = GetRandomInt(1, 2);
                 if (jenis == 1) SpawnInfectedByModel(client, g_sRandomCommonMix[GetRandomInt(0, sizeof(g_sRandomCommonMix) - 1)]);
-                else if (jenis == 2) SpawnInfectedByModel(client, g_sRandomUncommon[GetRandomInt(0, sizeof(g_sRandomUncommon) - 1)]);
-                else SpawnInfectedByModel(client, g_sRandomPop[GetRandomInt(0, sizeof(g_sRandomPop) - 1)]);
+                else SpawnInfectedByModel(client, g_sRandomUncommon[GetRandomInt(0, sizeof(g_sRandomUncommon) - 1)]);
             }
             CPrintToChat(client, "{olive}[GACHA]{default} Gacha CI: {lightgreen}%d {default}gerombolan telah muncul!", jumlah);
             return Plugin_Handled;
@@ -1510,8 +1442,8 @@ bool KuroDisplay_EnsureConfig(const char[] system)
             return false;
 
         WriteFileLine(file, "DemolitionShot 1");
-        WriteFileLine(file, "GnomeTurretDamage 50");
-        WriteFileLine(file, "GnomeTurretAmmoBase 300");
+        WriteFileLine(file, "GnomeTurretDamage 500");
+        WriteFileLine(file, "GnomeTurretAmmoBase 999");
         delete file;
         return true;
     }
@@ -1710,13 +1642,13 @@ int KuroDisplay_GetDefault(const char[] system, const char[] key)
     if (StrEqual(system, "gnome"))
     {
         if (StrEqual(key, "DemolitionShot")) return 1;
-        if (StrEqual(key, "GnomeTurretDamage")) return 50;
-        if (StrEqual(key, "GnomeTurretAmmoBase")) return 300;
+        if (StrEqual(key, "GnomeTurretDamage")) return 500;
+        if (StrEqual(key, "GnomeTurretAmmoBase")) return 999;
     }
     else if (StrEqual(system, "turret"))
     {
-        if (StrEqual(key, "sv_turret_damage")) return 50;
-        if (StrEqual(key, "sv_turret_max_ammo")) return 300;
+        if (StrEqual(key, "sv_turret_damage")) return 500;
+        if (StrEqual(key, "sv_turret_max_ammo")) return 999;
         if (StrEqual(key, "sv_turret_max_range")) return 6666;
         if (StrEqual(key, "sv_turret_view_angle")) return 180;
     }
@@ -1756,36 +1688,36 @@ void KuroDisplay_ClampSetting(const char[] system, const char[] key, int &value)
     {
         if (StrEqual(key, "GnomeTurretDamage"))
         {
-            minValue = 1;
-            maxValue = 10000;
+            minValue = 500;
+            maxValue = 5000;
         }
         else if (StrEqual(key, "GnomeTurretAmmoBase"))
         {
-            minValue = 50;
-            maxValue = 10000;
+            minValue = 999;
+            maxValue = 9999;
         }
     }
     else if (StrEqual(system, "turret"))
     {
         if (StrEqual(key, "sv_turret_damage"))
         {
-            minValue = 1;
-            maxValue = 10000;
+            minValue = 500;
+            maxValue = 5000;
         }
         else if (StrEqual(key, "sv_turret_max_ammo"))
         {
-            minValue = 1;
-            maxValue = 10000;
+            minValue = 999;
+            maxValue = 9999;
         }
         else if (StrEqual(key, "sv_turret_max_range"))
         {
-            minValue = 100;
-            maxValue = 30000;
+            minValue = 500;
+            maxValue = 9999;
         }
         else if (StrEqual(key, "sv_turret_view_angle"))
         {
-            minValue = 1;
-            maxValue = 180;
+            minValue = 180;
+            maxValue = 360;
         }
     }
     else if (StrEqual(system, "shove"))
@@ -1977,8 +1909,8 @@ void KuroDisplay_ApplySystem(int client, const char[] system, bool notify)
     if (StrEqual(system, "gnome"))
     {
         anyLive |= KuroDisplay_SetRuntimeInt("DemolitionShot", KuroDisplay_GetSetting(system, "DemolitionShot", 1));
-        anyLive |= KuroDisplay_SetRuntimeInt("GnomeTurretDamage", KuroDisplay_GetSetting(system, "GnomeTurretDamage", 50));
-        anyLive |= KuroDisplay_SetRuntimeInt("GnomeTurretAmmoBase", KuroDisplay_GetSetting(system, "GnomeTurretAmmoBase", 300));
+        anyLive |= KuroDisplay_SetRuntimeInt("GnomeTurretDamage", KuroDisplay_GetSetting(system, "GnomeTurretDamage", 500));
+        anyLive |= KuroDisplay_SetRuntimeInt("GnomeTurretAmmoBase", KuroDisplay_GetSetting(system, "GnomeTurretAmmoBase", 999));
     }
     else if (StrEqual(system, "shove"))
     {
@@ -2019,13 +1951,13 @@ void KuroDisplay_ResetSystem(int client, const char[] system)
     if (StrEqual(system, "gnome"))
     {
         KuroDisplay_SetSetting(client, system, "DemolitionShot", 1, false);
-        KuroDisplay_SetSetting(client, system, "GnomeTurretDamage", 50, false);
-        KuroDisplay_SetSetting(client, system, "GnomeTurretAmmoBase", 300, false);
+        KuroDisplay_SetSetting(client, system, "GnomeTurretDamage", 500, false);
+        KuroDisplay_SetSetting(client, system, "GnomeTurretAmmoBase", 999, false);
     }
     else if (StrEqual(system, "turret"))
     {
-        KuroDisplay_SetSetting(client, system, "sv_turret_damage", 50, false);
-        KuroDisplay_SetSetting(client, system, "sv_turret_max_ammo", 300, false);
+        KuroDisplay_SetSetting(client, system, "sv_turret_damage", 500, false);
+        KuroDisplay_SetSetting(client, system, "sv_turret_max_ammo", 999, false);
         KuroDisplay_SetSetting(client, system, "sv_turret_max_range", 6666, false);
         KuroDisplay_SetSetting(client, system, "sv_turret_view_angle", 180, false);
     }
@@ -2865,6 +2797,247 @@ void KirinCommands_RunWarp(int client, const char[] warpType, const char[] subje
     }
 
     CPrintToChat(client, "{olive}[Kirin Commands]{default} Warp mode tidak sah: {red}%s", warpType);
+}
+
+void KirinCommands_RunCnC(int client, const char[] target)
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client))
+        return;
+
+    char bootstrapStatus[64];
+
+    if (!KirinCnC_BootstrapRuntime(bootstrapStatus, sizeof(bootstrapStatus)))
+    {
+        if (StrEqual(bootstrapStatus, "kirin_cnc_bootstrap_mode_not_ready", false))
+        {
+            CPrintToChat(
+                client,
+                "{olive}[Kirin Commands]{default} {red}Mode VScript belum siap. Tunggu sebentar lalu cuba semula."
+            );
+        }
+        else if (StrEqual(bootstrapStatus, "kirin_cnc_bootstrap_core_missing", false))
+        {
+            CPrintToChat(
+                client,
+                "{olive}[Kirin Commands]{default} {red}Fail utama CnC tidak dapat dimuatkan daripada VPK."
+            );
+        }
+        else if (StrEqual(bootstrapStatus, "kirin_cnc_bootstrap_bridge_missing", false))
+        {
+            CPrintToChat(
+                client,
+                "{olive}[Kirin Commands]{default} {red}Fail launch bridge tiada dalam VPK CnC."
+            );
+        }
+        else
+        {
+            CPrintToChat(
+                client,
+                "{olive}[Kirin Commands]{default} {red}Bootstrap CnC gagal. Pastikan hanya VPK v1.4 yang aktif."
+            );
+        }
+
+        LogError("[Kirin CnC] Bootstrap gagal dengan status: %s", bootstrapStatus);
+        return;
+    }
+
+    if (StrEqual(target, "status", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} CnC runtime {lightgreen}READY{default} | VPK bootstrap v1 | bridge v2."
+        );
+        return;
+    }
+
+    char weapon[32];
+    char displayName[32];
+
+    if (StrEqual(target, "Vacuum_imploder", false))
+    {
+        strcopy(weapon, sizeof(weapon), "Vacuum_imploder");
+        strcopy(displayName, sizeof(displayName), "Vacuum Imploder");
+    }
+    else if (StrEqual(target, "Ion_cannon", false))
+    {
+        strcopy(weapon, sizeof(weapon), "Ion_cannon");
+        strcopy(displayName, sizeof(displayName), "Ion Cannon");
+    }
+    else if (StrEqual(target, "Scud_storm", false))
+    {
+        strcopy(weapon, sizeof(weapon), "Scud_storm");
+        strcopy(displayName, sizeof(displayName), "Scud Storm");
+    }
+    else if (StrEqual(target, "Cryoshot", false))
+    {
+        strcopy(weapon, sizeof(weapon), "Cryoshot");
+        strcopy(displayName, sizeof(displayName), "Cryoshot");
+    }
+    else if (StrEqual(target, "Lightning_storm", false))
+    {
+        strcopy(weapon, sizeof(weapon), "Lightning_storm");
+        strcopy(displayName, sizeof(displayName), "Lightning Storm");
+    }
+    else
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} Target CnC tidak sah: {red}%s",
+            target
+        );
+        return;
+    }
+
+    // Only a whitelisted canonical name is inserted into VScript code. The
+    // value from the external config is never executed as raw script text.
+    char code[1024];
+    Format(
+        code,
+        sizeof(code),
+        "if(!(\"KirinCnCLaunch\" in getroottable()))IncludeScript(\"kirin_cnc_bridge\");if((\"KirinCnCLaunch\" in getroottable())){try{local p=PlayerInstanceFromIndex(%d);local r=::KirinCnCLaunch(p,\"%s\");self.__KeyValueFromString(\"targetname\",\"kirin_cnc_\"+r);}catch(e){self.__KeyValueFromString(\"targetname\",\"kirin_cnc_exception\");}}else{self.__KeyValueFromString(\"targetname\",\"kirin_cnc_no_bridge\");}",
+        client,
+        weapon
+    );
+
+    char result[64];
+    if (!RSCP_QueryScript(client, code, result, sizeof(result)))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}Gagal menghantar trigger CnC ke VScript."
+        );
+        return;
+    }
+
+    if (StrEqual(result, "kirin_cnc_ok", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} Melancarkan {lightgreen}%s{default} pada crosshair.",
+            displayName
+        );
+        return;
+    }
+
+    if (StrContains(result, "kirin_cnc_cooldown_", false) == 0)
+    {
+        char secondsText[16];
+        strcopy(secondsText, sizeof(secondsText), result);
+        ReplaceString(secondsText, sizeof(secondsText), "kirin_cnc_cooldown_", "", false);
+
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} Pelancar masih cooldown: {lightgreen}%d saat{default}.",
+            StringToInt(secondsText)
+        );
+        return;
+    }
+
+    if (StrEqual(result, "kirin_cnc_disabled", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}%s sedang dimatikan dalam config CnC.",
+            displayName
+        );
+    }
+    else if (StrEqual(result, "kirin_cnc_host_only", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}CnC ditetapkan kepada Host Only."
+        );
+    }
+    else if (StrEqual(result, "kirin_cnc_no_target", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}Tiada permukaan pada arah crosshair."
+        );
+    }
+    else if (StrEqual(result, "kirin_cnc_no_bridge", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}Kirin CnC launch bridge belum tersedia dalam VPK."
+        );
+    }
+    else if (
+        StrEqual(result, "kirin_cnc_not_ready", false) ||
+        StrEqual(result, "kirin_cnc_not_ready_settings", false)
+    )
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}Tetapan CnC belum dimuatkan. Guna VPK v1.4 dan tukar map sekali."
+        );
+    }
+    else if (StrEqual(result, "kirin_cnc_not_ready_target", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}Fungsi sasaran crosshair CnC belum dimuatkan."
+        );
+    }
+    else if (StrEqual(result, "kirin_cnc_not_ready_launch", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}Fungsi %s belum dimuatkan oleh addon CnC.",
+            displayName
+        );
+    }
+    else if (StrEqual(result, "kirin_cnc_invalid_player", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}Pelancar hanya boleh digunakan oleh human player yang masih hidup."
+        );
+    }
+    else if (StrEqual(result, "kirin_cnc_invalid_weapon", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}ID senjata CnC tidak dikenali oleh bridge."
+        );
+    }
+    else if (StrEqual(result, "kirin_cnc_exception", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}Fungsi asal CnC menghasilkan ralat VScript. Semak console game."
+        );
+    }
+    else
+    {
+        LogError("[Kirin CnC] Status VScript tidak dikenali: %s", result);
+        CPrintToChat(
+            client,
+            "{olive}[Kirin Commands]{default} {red}Trigger CnC gagal. Status: %s",
+            result
+        );
+    }
+}
+
+bool KirinCnC_BootstrapRuntime(char[] output, int maxlen)
+{
+    static const char code[] =
+        "try{IncludeScript(\"kirin_cnc_bootstrap\");if((\"KirinCnCBootstrapStatus\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_cnc_bootstrap_\"+::KirinCnCBootstrapStatus);else self.__KeyValueFromString(\"targetname\",\"kirin_cnc_bootstrap_no_status\");}catch(e){self.__KeyValueFromString(\"targetname\",\"kirin_cnc_bootstrap_exception\");}";
+
+    if (!RSCP_QueryScript(0, code, output, maxlen))
+    {
+        strcopy(output, maxlen, "kirin_cnc_bootstrap_query_failed");
+        return false;
+    }
+
+    return StrEqual(output, "kirin_cnc_bootstrap_ready", false);
+}
+
+public Action Timer_KirinCnCBootstrap(Handle timer)
+{
+    char result[64];
+    KirinCnC_BootstrapRuntime(result, sizeof(result));
+    return Plugin_Stop;
 }
 
 public void LoadAllInfectedConfigs()
@@ -5412,31 +5585,409 @@ bool RunConfiguredInfectedAction(int client, ActionType action, const char[] tar
 // 07. SAFEZONE LOGIC
 // -----------------------------------------------------------------------------
 
+
+// SAFEZONE 2.0 IMPLEMENTATION
+
+bool SafezoneEffectEnabled(int effect)
+{
+    if ((g_iSafezoneExtraEffects & effect) != 0)
+        return true;
+
+    if ((g_iSafezoneExtraEffects & SZFX_ROTATING) == 0)
+        return false;
+
+    if (g_iSafezoneRotationIndex == 0 && effect == SZFX_ELECTRIC)
+        return true;
+    if (g_iSafezoneRotationIndex == 1 && effect == SZFX_SLOW)
+        return true;
+    if (g_iSafezoneRotationIndex == 2 && effect == SZFX_GRAVITY_REPULSE)
+        return true;
+    if (g_iSafezoneRotationIndex == 3 && effect == SZFX_WEAKNESS)
+        return true;
+
+    return false;
+}
+
+int SafezoneCountEffects()
+{
+    int count = 0;
+    for (int bit = 0; bit <= 22; bit++)
+    {
+        if ((g_iSafezoneExtraEffects & (1 << bit)) != 0)
+            count++;
+    }
+    return count;
+}
+
+void SafezoneGetCoreModeName(int mode, char[] output, int maxlen)
+{
+    switch (mode)
+    {
+        case 1: strcopy(output, maxlen, "Fire");
+        case 2: strcopy(output, maxlen, "Push");
+        case 3: strcopy(output, maxlen, "Eliminate");
+        case 4: strcopy(output, maxlen, "Holy");
+        case 5: strcopy(output, maxlen, "Regen");
+        case 6: strcopy(output, maxlen, "Unlimited Ammo");
+        case 7: strcopy(output, maxlen, "Barrier");
+        case 8: strcopy(output, maxlen, "Freeze");
+        case 9: strcopy(output, maxlen, "Stagger");
+        case 10: strcopy(output, maxlen, "Vomit");
+        default: strcopy(output, maxlen, "None");
+    }
+}
+
+void SafezoneGetPresetName(int preset, char[] output, int maxlen)
+{
+    switch (preset)
+    {
+        case 1: strcopy(output, maxlen, "Viy Holy Circle");
+        case 2: strcopy(output, maxlen, "Moria Protection Ring");
+        case 3: strcopy(output, maxlen, "Kirin Hybrid Sanctuary");
+        case 4: strcopy(output, maxlen, "Emergency Dome");
+        case 5: strcopy(output, maxlen, "Mobile Escort Ring");
+        case 6: strcopy(output, maxlen, "Last Stand Circle");
+        default: strcopy(output, maxlen, "Custom");
+    }
+}
+
+void SafezoneMarkCustom()
+{
+    g_iSafezonePreset = 0;
+}
+
+void SafezoneRestoreSlowClient(int client)
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client) || !g_bSafezoneSlowed[client])
+        return;
+
+    float speed = g_fSafezonePreviousSpeed[client];
+    if (speed <= 0.0)
+        speed = 1.0;
+    SetEntPropFloat(client, Prop_Send, "m_flLaggedMovementValue", speed);
+    g_bSafezoneSlowed[client] = false;
+}
+
+void SafezoneRestoreClient(int client)
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client))
+        return;
+
+    SafezoneRestoreSlowClient(client);
+
+    if (g_bSafezoneFrozen[client])
+    {
+        SetEntityMoveType(client, view_as<MoveType>(g_iSafezonePreviousMoveType[client]));
+        g_bSafezoneFrozen[client] = false;
+    }
+}
+
+void SafezoneResetForMap()
+{
+    g_bSafeZoneActive = false;
+    g_bSafezoneCollapsed = false;
+    g_fSafezoneExpiresAt = 0.0;
+    g_iSafezoneFollowUserId = 0;
+    g_fSafezoneNextNpcScan = 0.0;
+    g_fSafezoneNextProjectileScan = 0.0;
+    g_fSafezoneNextScannerChat = 0.0;
+    g_fSafezoneNextRotation = 0.0;
+    g_fSafezoneNextRescueScan = 0.0;
+    g_fSafezoneNextAdaptiveCheck = 0.0;
+    g_iSafezoneAdaptiveStage = 0;
+
+    for (int i = 0; i < SAFEZONE_ENTITY_LIMIT; i++)
+    {
+        g_fSafezoneEntityNextTick[i] = 0.0;
+        g_bSafezoneNpcDamageHooked[i] = false;
+    }
+
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        g_fSafezoneEffectCooldown[client] = 0.0;
+        g_fSafezoneNextSupply[client] = 0.0;
+        g_fSafezoneCharge[client] = 0.0;
+        g_bSafezoneHasLastSafePos[client] = false;
+        g_bSafezoneFrozen[client] = false;
+        g_bSafezoneSlowed[client] = false;
+    }
+}
+
+void SafezoneResetCustomSettings()
+{
+    g_iSafezonePreset = 0;
+    g_iSafezoneMode = 0;
+    g_iSafezoneExtraEffects = 0;
+    g_fSafezoneRadius = SAFEZONE_DEFAULT_RADIUS;
+    g_fSafezoneHeight = SAFEZONE_DEFAULT_HEIGHT;
+    g_fSafezoneDuration = 0.0;
+    g_fSafezoneIntegrityMax = 100.0;
+    g_fSafezoneIntegrity = g_fSafezoneIntegrityMax;
+    g_bSafezoneAutoRegen = true;
+    g_bSafezoneCollapsed = false;
+    g_bSafezoneTargetCommon = true;
+    g_bSafezoneTargetSpecial = true;
+    g_bSafezoneTargetBoss = true;
+    g_bSafezoneTargetProjectile = true;
+    g_iSafezoneVisualStyle = 1;
+    g_bSafezoneSound = true;
+    g_bSafezoneChat = true;
+    g_iSafezoneFollowUserId = 0;
+}
+
+void SafezoneRefreshExpiry()
+{
+    if (!g_bSafeZoneActive || g_fSafezoneDuration <= 0.0)
+        g_fSafezoneExpiresAt = 0.0;
+    else
+        g_fSafezoneExpiresAt = GetGameTime() + g_fSafezoneDuration;
+}
+
+void SafezoneApplyPreset(int client, int preset)
+{
+    SafezoneResetCustomSettings();
+    g_iSafezonePreset = preset;
+
+    switch (preset)
+    {
+        case 1:
+        {
+            // Compact Holy Circle inspired by the supplied Viy campaign zone.
+            g_iSafezoneMode = 4;
+            g_iSafezoneExtraEffects = SZFX_ANTI_PIN | SZFX_PROJECTILE_SHIELD |
+                SZFX_CLEANSE | SZFX_COMMON_REFUGE;
+            g_fSafezoneRadius = 92.0;
+            g_fSafezoneHeight = 357.0;
+            g_fSafezoneIntegrityMax = 150.0;
+            g_iSafezoneVisualStyle = 2;
+        }
+        case 2:
+        {
+            // 512-wide, tall timed ring inspired by Moria's octagonal barrier.
+            g_iSafezoneMode = 2;
+            g_iSafezoneExtraEffects = SZFX_GRAVITY_REPULSE | SZFX_PROJECTILE_SHIELD |
+                SZFX_ONE_WAY | SZFX_BOSS_REFUGE | SZFX_COMMON_REFUGE |
+                SZFX_RESCUE_BEACON;
+            g_fSafezoneRadius = 256.0;
+            g_fSafezoneHeight = 719.0;
+            g_fSafezoneDuration = 37.0;
+            g_fSafezoneIntegrityMax = 200.0;
+            g_iSafezoneVisualStyle = 2;
+        }
+        case 3:
+        {
+            g_iSafezoneMode = 7;
+            g_iSafezoneExtraEffects = SZFX_ELECTRIC | SZFX_ANTI_PIN |
+                SZFX_PROJECTILE_SHIELD | SZFX_CLEANSE | SZFX_RECOVERY |
+                SZFX_THREAT_SCANNER | SZFX_ADAPTIVE | SZFX_DUAL_RING |
+                SZFX_FALL_RESCUE;
+            g_fSafezoneRadius = 750.0;
+            g_fSafezoneHeight = 600.0;
+            g_fSafezoneIntegrityMax = 300.0;
+            g_iSafezoneVisualStyle = 3;
+        }
+        case 4:
+        {
+            g_iSafezoneMode = 7;
+            g_iSafezoneExtraEffects = SZFX_DAMAGE_SHIELD | SZFX_ANTI_PIN |
+                SZFX_PROJECTILE_SHIELD | SZFX_CLEANSE | SZFX_RECOVERY |
+                SZFX_RESCUE_BEACON | SZFX_FALL_RESCUE;
+            g_fSafezoneRadius = 500.0;
+            g_fSafezoneHeight = 500.0;
+            g_fSafezoneDuration = 45.0;
+            g_fSafezoneIntegrityMax = 250.0;
+            g_iSafezoneVisualStyle = 2;
+        }
+        case 5:
+        {
+            g_iSafezoneMode = 2;
+            g_iSafezoneExtraEffects = SZFX_ELECTRIC | SZFX_SLOW |
+                SZFX_ANTI_PIN | SZFX_PROJECTILE_SHIELD | SZFX_RECOVERY |
+                SZFX_ONE_WAY;
+            g_fSafezoneRadius = 350.0;
+            g_fSafezoneHeight = 350.0;
+            g_fSafezoneIntegrityMax = 175.0;
+            g_iSafezoneVisualStyle = 1;
+            g_iSafezoneFollowUserId = GetClientUserId(client);
+        }
+        case 6:
+        {
+            g_iSafezoneMode = 1;
+            g_iSafezoneExtraEffects = SZFX_ELECTRIC | SZFX_DAMAGE_SHIELD |
+                SZFX_ANTI_PIN | SZFX_PROJECTILE_SHIELD | SZFX_SUPPLY |
+                SZFX_THREAT_SCANNER | SZFX_BOSS_REFUGE | SZFX_COMMON_REFUGE |
+                SZFX_CHARGE;
+            g_fSafezoneRadius = 450.0;
+            g_fSafezoneHeight = 450.0;
+            g_fSafezoneDuration = 60.0;
+            g_fSafezoneIntegrityMax = 300.0;
+            g_iSafezoneVisualStyle = 3;
+        }
+    }
+
+    g_fSafezoneIntegrity = g_fSafezoneIntegrityMax;
+    SetZoneHere(client);
+}
+
+void SafezoneToggleExtraEffect(int effect)
+{
+    if ((g_iSafezoneExtraEffects & effect) != 0)
+    {
+        g_iSafezoneExtraEffects &= ~effect;
+    }
+    else
+    {
+        if (effect == SZFX_PROJECTILE_SHIELD)
+            g_iSafezoneExtraEffects &= ~SZFX_REFLECT_SHIELD;
+        else if (effect == SZFX_REFLECT_SHIELD)
+            g_iSafezoneExtraEffects &= ~SZFX_PROJECTILE_SHIELD;
+        else if (effect == SZFX_REVERSE && g_iSafezoneMode == 3)
+            g_iSafezoneMode = 0;
+
+        g_iSafezoneExtraEffects |= effect;
+    }
+    SafezoneMarkCustom();
+}
+
+bool SafezoneGetEntityOrigin(int entity, float pos[3])
+{
+    if (entity >= 1 && entity <= MaxClients)
+    {
+        if (!IsClientInGame(entity))
+            return false;
+        GetClientAbsOrigin(entity, pos);
+        return true;
+    }
+
+    if (entity <= MaxClients || !IsValidEntity(entity))
+        return false;
+
+    GetEntPropVector(entity, Prop_Send, "m_vecOrigin", pos);
+    return true;
+}
+
+float SafezoneHorizontalDistance(const float pos[3])
+{
+    float x = pos[0] - g_vSafeZoneCenter[0];
+    float y = pos[1] - g_vSafeZoneCenter[1];
+    return SquareRoot((x * x) + (y * y));
+}
+
+bool SafezoneIsPointInside(const float pos[3], float radiusScale = 1.0)
+{
+    if (FloatAbs(pos[2] - g_vSafeZoneCenter[2]) > g_fSafezoneHeight)
+        return false;
+    return SafezoneHorizontalDistance(pos) <= (g_fSafezoneRadius * radiusScale);
+}
+
+bool SafezoneIsEntityInside(int entity, float radiusScale = 1.0)
+{
+    float pos[3];
+    return SafezoneGetEntityOrigin(entity, pos) && SafezoneIsPointInside(pos, radiusScale);
+}
+
+void SetZoneHere(int client)
+{
+    if (client <= 0 || !IsClientInGame(client) || !IsPlayerAlive(client))
+        return;
+
+    GetClientAbsOrigin(client, g_vSafeZoneCenter);
+    g_vSafeZoneCenter[2] += 5.0;
+    g_bSafeZoneActive = true;
+    g_bSafezoneCollapsed = false;
+    g_fSafezoneIntegrity = g_fSafezoneIntegrityMax;
+    g_fSafezoneLastIntegrityHit = GetGameTime();
+    SafezoneRefreshExpiry();
+
+    if (g_iSafezonePreset != 5)
+        g_iSafezoneFollowUserId = 0;
+
+    if (g_bSafezoneSound)
+        EmitSoundToClient(client, SOUND_CLIMB);
+
+    if (g_bSafezoneChat)
+    {
+        CPrintToChat(
+            client,
+            "{green}[SafeZone]{default} Zone aktif di {blue}X %.1f Y %.1f Z %.1f{default} | Radius %.0f.",
+            g_vSafeZoneCenter[0],
+            g_vSafeZoneCenter[1],
+            g_vSafeZoneCenter[2],
+            g_fSafezoneRadius
+        );
+    }
+}
+
+void SafezoneDeactivate(int client, bool expired)
+{
+    if (!g_bSafeZoneActive)
+        return;
+
+    g_bSafeZoneActive = false;
+    g_bSafezoneCollapsed = false;
+    g_fSafezoneExpiresAt = 0.0;
+    g_iSafezoneFollowUserId = 0;
+
+    for (int i = 1; i <= MaxClients; i++)
+        SafezoneRestoreClient(i);
+
+    if (g_bSafezoneChat)
+    {
+        if (expired)
+            CPrintToChatAll("{green}[SafeZone]{default} Tempoh zone tamat.");
+        else if (client > 0 && IsClientInGame(client))
+            CPrintToChat(client, "{green}[SafeZone]{default} Safezone dibuang.");
+    }
+}
+
+void RemoveSafezone(int client)
+{
+    if (!g_bSafeZoneActive)
+    {
+        CPrintToChat(client, "{green}[SafeZone]{default} Tiada safezone untuk dibuang.");
+        return;
+    }
+    SafezoneDeactivate(client, false);
+}
+
 void WarpToSafezone(int client)
 {
     if (!g_bSafeZoneActive)
     {
-        CPrintToChat(client, "{green}[SafeZone]{default} Belum ada safezone. Create Safezone dulu.");
+        CPrintToChat(client, "{green}[SafeZone]{default} Create Safezone dulu.");
         return;
     }
-
     if (!IsClientInGame(client) || !IsPlayerAlive(client))
         return;
 
     float pos[3];
     pos[0] = g_vSafeZoneCenter[0];
     pos[1] = g_vSafeZoneCenter[1];
-    pos[2] = g_vSafeZoneCenter[2] + 10.0;
-
+    pos[2] = g_vSafeZoneCenter[2] + 12.0;
     TeleportEntity(client, pos, NULL_VECTOR, NULL_VECTOR);
+}
 
-    CPrintToChat(
-        client,
-        "{green}[SafeZone]{default} Warp ke safezone: {blue}X %.2f  Y %.2f  Z %.2f",
-        g_vSafeZoneCenter[0],
-        g_vSafeZoneCenter[1],
-        g_vSafeZoneCenter[2]
-    );
+void WarpAllSurvivorsToSafezone(int client)
+{
+    if (!g_bSafeZoneActive)
+    {
+        CPrintToChat(client, "{green}[SafeZone]{default} Create Safezone dulu.");
+        return;
+    }
+
+    int warped = 0;
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsClientInGame(i) || GetClientTeam(i) != 2 || !IsPlayerAlive(i))
+            continue;
+        float pos[3];
+        pos[0] = g_vSafeZoneCenter[0] + float((warped % 3) * 32 - 32);
+        pos[1] = g_vSafeZoneCenter[1] + float((warped / 3) * 32);
+        pos[2] = g_vSafeZoneCenter[2] + 12.0;
+        TeleportEntity(i, pos, NULL_VECTOR, NULL_VECTOR);
+        warped++;
+    }
+    CPrintToChat(client, "{green}[SafeZone]{default} Survivor diwarp: {lightgreen}%d", warped);
 }
 
 void ShowSafezoneInfo(int client)
@@ -5447,20 +5998,23 @@ void ShowSafezoneInfo(int client)
         return;
     }
 
-    CPrintToChat(
-        client,
-        "{green}[SafeZone]{default} Koordinat: {blue}X %.2f  Y %.2f  Z %.2f",
-        g_vSafeZoneCenter[0],
-        g_vSafeZoneCenter[1],
-        g_vSafeZoneCenter[2]
-    );
+    char preset[48], mode[32], duration[32];
+    SafezoneGetPresetName(g_iSafezonePreset, preset, sizeof(preset));
+    SafezoneGetCoreModeName(g_iSafezoneMode, mode, sizeof(mode));
 
-    CPrintToChat(
-        client,
-        "{green}[SafeZone]{default} Radius: {blue}%.1f{default} | Mode: {blue}%s",
-        SAFEZONE_RADIUS,
-        GetModeName()
-    );
+    if (g_fSafezoneExpiresAt > 0.0)
+    {
+        float remaining = g_fSafezoneExpiresAt - GetGameTime();
+        if (remaining < 0.0)
+            remaining = 0.0;
+        Format(duration, sizeof(duration), "%.0fs", remaining);
+    }
+    else
+        strcopy(duration, sizeof(duration), "Unlimited");
+
+    CPrintToChat(client, "{green}[SafeZone]{default} %s | Core: {blue}%s{default} | Extra: %d", preset, mode, SafezoneCountEffects());
+    CPrintToChat(client, "{green}[SafeZone]{default} Radius %.0f | Height %.0f | Duration %s", g_fSafezoneRadius, g_fSafezoneHeight, duration);
+    CPrintToChat(client, "{green}[SafeZone]{default} Integrity %.0f/%.0f | Auto Regen: %s | State: %s", g_fSafezoneIntegrity, g_fSafezoneIntegrityMax, g_bSafezoneAutoRegen ? "ON" : "OFF", g_bSafezoneCollapsed ? "COLLAPSED" : "ACTIVE");
 }
 
 void ClearInfectedInsideSafezone(int client)
@@ -5472,58 +6026,29 @@ void ClearInfectedInsideSafezone(int client)
     }
 
     int removed = 0;
-
-    // Infected players / Special Infected.
     for (int i = 1; i <= MaxClients; i++)
     {
-        if (!IsClientInGame(i) || GetClientTeam(i) != 3 || !IsPlayerAlive(i))
-            continue;
-
-        float pos[3];
-        GetClientAbsOrigin(i, pos);
-
-        if (GetVectorDistance(g_vSafeZoneCenter, pos) <= SAFEZONE_RADIUS)
+        if (IsClientInGame(i) && IsPlayerAlive(i) && GetClientTeam(i) == 3 && SafezoneIsEntityInside(i))
         {
             ForcePlayerSuicide(i);
             removed++;
         }
     }
 
-    // Common infected.
-    int ent = -1;
-    while ((ent = FindEntityByClassname(ent, "infected")) != -1)
+    char classes[][] = {"infected", "witch"};
+    for (int c = 0; c < sizeof(classes); c++)
     {
-        if (!IsValidEntity(ent))
-            continue;
-
-        float pos[3];
-        GetEntPropVector(ent, Prop_Send, "m_vecOrigin", pos);
-
-        if (GetVectorDistance(g_vSafeZoneCenter, pos) <= SAFEZONE_RADIUS)
+        int ent = -1;
+        while ((ent = FindEntityByClassname(ent, classes[c])) != -1)
         {
-            AcceptEntityInput(ent, "Kill");
-            removed++;
+            if (SafezoneIsEntityInside(ent))
+            {
+                AcceptEntityInput(ent, "Kill");
+                removed++;
+            }
         }
     }
-
-    // Witch.
-    ent = -1;
-    while ((ent = FindEntityByClassname(ent, "witch")) != -1)
-    {
-        if (!IsValidEntity(ent))
-            continue;
-
-        float pos[3];
-        GetEntPropVector(ent, Prop_Send, "m_vecOrigin", pos);
-
-        if (GetVectorDistance(g_vSafeZoneCenter, pos) <= SAFEZONE_RADIUS)
-        {
-            AcceptEntityInput(ent, "Kill");
-            removed++;
-        }
-    }
-
-    CPrintToChat(client, "{green}[SafeZone]{default} Clear selesai. Infected dibuang: {lightgreen}%d", removed);
+    CPrintToChat(client, "{green}[SafeZone]{default} Infected dibuang: {lightgreen}%d", removed);
 }
 
 void HealSurvivorsInsideSafezone(int client)
@@ -5533,26 +6058,16 @@ void HealSurvivorsInsideSafezone(int client)
         CPrintToChat(client, "{green}[SafeZone]{default} Create Safezone dulu.");
         return;
     }
-
     int healed = 0;
-
     for (int i = 1; i <= MaxClients; i++)
     {
-        if (!IsClientInGame(i) || GetClientTeam(i) != 2 || !IsPlayerAlive(i))
+        if (!IsClientInGame(i) || !IsPlayerAlive(i) || GetClientTeam(i) != 2 || !SafezoneIsEntityInside(i))
             continue;
-
-        float pos[3];
-        GetClientAbsOrigin(i, pos);
-
-        if (GetVectorDistance(g_vSafeZoneCenter, pos) > SAFEZONE_RADIUS)
-            continue;
-
         int maxHealth = GetEntProp(i, Prop_Send, "m_iMaxHealth");
         SetEntityHealth(i, maxHealth);
         healed++;
     }
-
-    CPrintToChat(client, "{green}[SafeZone]{default} Survivor di dalam zone dipulihkan: {lightgreen}%d", healed);
+    CPrintToChat(client, "{green}[SafeZone]{default} Survivor dipulihkan: {lightgreen}%d", healed);
 }
 
 void ReviveSurvivorsInsideSafezone(int client)
@@ -5562,286 +6077,280 @@ void ReviveSurvivorsInsideSafezone(int client)
         CPrintToChat(client, "{green}[SafeZone]{default} Create Safezone dulu.");
         return;
     }
-
     int revived = 0;
-
     for (int i = 1; i <= MaxClients; i++)
     {
-        if (!IsClientInGame(i) || GetClientTeam(i) != 2 || !IsPlayerAlive(i))
+        if (!IsClientInGame(i) || !IsPlayerAlive(i) || GetClientTeam(i) != 2 || !SafezoneIsEntityInside(i))
             continue;
-
-        float pos[3];
-        GetClientAbsOrigin(i, pos);
-
-        if (GetVectorDistance(g_vSafeZoneCenter, pos) > SAFEZONE_RADIUS)
-            continue;
-
-        if (GetEntProp(i, Prop_Send, "m_isIncapacitated") != 0)
+        if (HasEntProp(i, Prop_Send, "m_isIncapacitated") && GetEntProp(i, Prop_Send, "m_isIncapacitated") != 0)
         {
             SetEntProp(i, Prop_Send, "m_isIncapacitated", 0);
             SetEntityHealth(i, 30);
             revived++;
         }
     }
-
-    CPrintToChat(client, "{green}[SafeZone]{default} Survivor direvive dalam zone: {lightgreen}%d", revived);
+    CPrintToChat(client, "{green}[SafeZone]{default} Survivor direvive: {lightgreen}%d", revived);
 }
 
-void RemoveSafezone(int client)
+bool SafezoneTargetAllowed(int entity)
 {
-    if (!g_bSafeZoneActive)
+    if (entity >= 1 && entity <= MaxClients)
     {
-        CPrintToChat(client, "{green}[SafeZone]{default} Tiada safezone untuk dibuang.");
+        if (!IsClientInGame(entity) || GetClientTeam(entity) != 3)
+            return false;
+        int zombieClass = GetEntProp(entity, Prop_Send, "m_zombieClass");
+        return zombieClass == 8 ? g_bSafezoneTargetBoss : g_bSafezoneTargetSpecial;
+    }
+
+    if (entity <= MaxClients || !IsValidEntity(entity))
+        return false;
+
+    char classname[32];
+    GetEntityClassname(entity, classname, sizeof(classname));
+    if (StrEqual(classname, "infected"))
+        return g_bSafezoneTargetCommon;
+    if (StrEqual(classname, "witch"))
+        return g_bSafezoneTargetBoss;
+    return false;
+}
+
+bool SafezoneIsBoss(int entity)
+{
+    if (entity >= 1 && entity <= MaxClients)
+        return IsClientInGame(entity) && GetClientTeam(entity) == 3 && GetEntProp(entity, Prop_Send, "m_zombieClass") == 8;
+
+    if (entity > MaxClients && IsValidEntity(entity))
+    {
+        char classname[32];
+        GetEntityClassname(entity, classname, sizeof(classname));
+        return StrEqual(classname, "witch");
+    }
+    return false;
+}
+
+bool SafezoneIsCommon(int entity)
+{
+    if (entity <= MaxClients || !IsValidEntity(entity))
+        return false;
+    char classname[32];
+    GetEntityClassname(entity, classname, sizeof(classname));
+    return StrEqual(classname, "infected");
+}
+
+public void OnEntityCreated(int entity, const char[] classname)
+{
+    if (entity <= MaxClients || entity >= SAFEZONE_ENTITY_LIMIT)
         return;
-    }
 
-    g_bSafeZoneActive = false;
-    g_iSafezoneMode = 0;
-
-    g_vSafeZoneCenter[0] = 0.0;
-    g_vSafeZoneCenter[1] = 0.0;
-    g_vSafeZoneCenter[2] = 0.0;
-
-    for (int i = 1; i <= MaxClients; i++)
-    {
-        if (IsClientInGame(i) && GetClientTeam(i) == 2)
-        {
-            SetEntProp(i, Prop_Data, "m_takedamage", 2);
-        }
-    }
-
-    CPrintToChat(client, "{green}[SafeZone]{default} Safezone telah dibuang.");
+    if (StrEqual(classname, "infected") || StrEqual(classname, "witch"))
+        SDKHook(entity, SDKHook_SpawnPost, Safezone_OnNpcSpawnPost);
 }
 
-// -- Semua Logik Menu --
-
-// Logik Safezone A
-public Action Timer_VisualEffects(Handle timer) {
-    if (!g_bSafeZoneActive || g_iSafezoneMode == 0) return Plugin_Continue;
-
-    int color[4] = {0, 0, 0, 0};
-    if (g_iSafezoneMode == 1) color = {255, 50, 0, 255};   // MERAH API (Mode 1)
-    else if (g_iSafezoneMode == 2) color = {255, 255, 0, 200}; // KUNING AMARAN (Mode 2)
-    else if (g_iSafezoneMode == 3) color = {200, 0, 255, 200}; // UNGU MATI (Mode 3)
-    else if (g_iSafezoneMode == 4) color = {0, 255, 255, 200}; // BIRU HOLY (Mode 4)
-    else if (g_iSafezoneMode == 5) color = {0, 255, 100, 200}; // HIJAU HEAL (Mode 5)
-    else if (g_iSafezoneMode == 6)  color = {255, 255, 255, 200}; // PUTIH (Mode 6)
-    else color = {255, 100, 0, 100}; // OREN (OFF/DEFAULT)
-
-    TE_SetupBeamRingPoint(g_vSafeZoneCenter, SAFEZONE_RADIUS - 1.0, SAFEZONE_RADIUS, g_iBeamSprite, 0, 0, 0, 1.1, 2.0, 0.0, color, 0, 0);
-    TE_SendToAll();
-
-    if (g_iSafezoneMode == 1) {
-        for (int i = 0; i < 360; i += 45) {
-            float fAngle = i * (PI / 180.0);
-            float vFirePos[3];
-            vFirePos[0] = g_vSafeZoneCenter[0] + (SAFEZONE_RADIUS * Cosine(fAngle));
-            vFirePos[1] = g_vSafeZoneCenter[1] + (SAFEZONE_RADIUS * Sine(fAngle));
-            vFirePos[2] = g_vSafeZoneCenter[2];
-            TE_SetupExplosion(vFirePos, g_iFireSprite, 2.0, 1, 0, 10, 10);
-            TE_SendToAll();
-        }
-    }
-    return Plugin_Continue;
-}
-
-// Logik Safezone B
-public Action Timer_SafeZoneCheck(Handle timer) {
-    if (!g_bSafeZoneActive || g_iSafezoneMode == 0) return Plugin_Continue;
-
-    // Mode 7: dinding khas untuk ancaman tertentu.
-    if (g_iSafezoneMode == 7) CheckSafezoneBarrierThreats();
-
-    for (int i = 1; i <= MaxClients; i++) {
-        if (!IsClientInGame(i) || !IsPlayerAlive(i)) continue;
-
-        float vPos[3]; GetClientAbsOrigin(i, vPos);
-        float dist = GetVectorDistance(g_vSafeZoneCenter, vPos);
-
-        // --- LOGIK SURVIVOR (PROTECTION) ---
-        if (GetClientTeam(i) == 2) {
-            if (dist <= SAFEZONE_RADIUS) {
-                // Mode 4 tetap kat sini sebab dia simple
-                if (g_iSafezoneMode == 4) SetEntProp(i, Prop_Data, "m_takedamage", 0);
-
-                // Mode 6: Unlimited Ammo (Tukar dari >= 6 jadi == 6)
-                if (g_iSafezoneMode == 6) ApplySafezoneBuffs(i);
-                
-            } else {
-                SetEntProp(i, Prop_Data, "m_takedamage", 2); // NORMAL
-            }
-        }
-
-        // --- LOGIK INFECTED PLAYER (TERMASUK TANK) ---
-        if (GetClientTeam(i) == 3 && dist <= SAFEZONE_RADIUS)
-        {
-            if (g_iSafezoneMode == 8)
-            {
-                ApplySafezoneFreeze(i);
-            }
-            else if (g_iSafezoneMode == 9)
-            {
-                ApplySafezoneStagger(i);
-            }
-            else if (g_iSafezoneMode == 10)
-            {
-                ApplySafezoneVomit(i);
-            }
-            else if (g_iSafezoneMode != 5 && g_iSafezoneMode != 7)
-            {
-                HandleIntruder(i);
-            }
-        }
-    }
-
-    // --- LOGIK UNTUK WITCH & COMMON INFECTED ---
-   if (g_iSafezoneMode != 5 && g_iSafezoneMode != 7 &&
-       g_iSafezoneMode != 8 && g_iSafezoneMode != 9 &&
-       g_iSafezoneMode != 10) {
-        CheckEntityZone("infected");
-        CheckEntityZone("witch");
-    }
-
-    if (g_iSafezoneMode == 8 || g_iSafezoneMode == 9 || g_iSafezoneMode == 10)
-    {
-        CheckExtraModeEntityZone("infected");
-        CheckExtraModeEntityZone("witch");
-    }
-    return Plugin_Continue;
-}
-
-// Mode 7: SAFEZONE BARRIER
-// Block/repel: Smoker, Boomer, Spitter, Charger, Witch.
-// Tank sendiri masih boleh berada di luar/dalam seperti biasa;
-// batu Tank (tank_rock) dipadam sebelum masuk zone.
-// Acid Spitter (insect_swarm) juga dipadam sebelum masuk zone.
-void CheckSafezoneBarrierThreats()
+public void OnEntityDestroyed(int entity)
 {
-    // Special Infected players.
-    for (int i = 1; i <= MaxClients; i++)
+    if (entity > MaxClients && entity < SAFEZONE_ENTITY_LIMIT)
     {
-        if (!IsClientInGame(i) || !IsPlayerAlive(i) || GetClientTeam(i) != 3)
-            continue;
-
-        int zombieClass = GetEntProp(i, Prop_Send, "m_zombieClass");
-
-        // 1 Smoker, 2 Boomer, 4 Spitter, 6 Charger.
-        if (zombieClass != 1 && zombieClass != 2 &&
-            zombieClass != 4 && zombieClass != 6)
-            continue;
-
-        float pos[3];
-        GetClientAbsOrigin(i, pos);
-
-        if (GetVectorDistance(g_vSafeZoneCenter, pos) <= SAFEZONE_RADIUS)
-            PushEntityOutsideSafezone(i);
-    }
-
-    // Witch.
-    int ent = -1;
-    while ((ent = FindEntityByClassname(ent, "witch")) != -1)
-    {
-        if (!IsValidEntity(ent))
-            continue;
-
-        float pos[3];
-        GetEntPropVector(ent, Prop_Send, "m_vecOrigin", pos);
-
-        if (GetVectorDistance(g_vSafeZoneCenter, pos) <= SAFEZONE_RADIUS)
-            PushEntityOutsideSafezone(ent);
-    }
-
-    // Tank rock.
-    ent = -1;
-    while ((ent = FindEntityByClassname(ent, "tank_rock")) != -1)
-    {
-        if (!IsValidEntity(ent))
-            continue;
-
-        float pos[3];
-        GetEntPropVector(ent, Prop_Send, "m_vecOrigin", pos);
-
-        if (GetVectorDistance(g_vSafeZoneCenter, pos) <= SAFEZONE_RADIUS)
-            AcceptEntityInput(ent, "Kill");
-    }
-
-    // Spitter acid pool.
-    ent = -1;
-    while ((ent = FindEntityByClassname(ent, "insect_swarm")) != -1)
-    {
-        if (!IsValidEntity(ent))
-            continue;
-
-        float pos[3];
-        GetEntPropVector(ent, Prop_Send, "m_vecOrigin", pos);
-
-        if (GetVectorDistance(g_vSafeZoneCenter, pos) <= SAFEZONE_RADIUS)
-            AcceptEntityInput(ent, "Kill");
+        g_bSafezoneNpcDamageHooked[entity] = false;
+        g_fSafezoneEntityNextTick[entity] = 0.0;
     }
 }
 
-void PushEntityOutsideSafezone(int entity)
+public void Safezone_OnNpcSpawnPost(int entity)
+{
+    if (entity <= MaxClients || entity >= SAFEZONE_ENTITY_LIMIT || !IsValidEntity(entity))
+        return;
+    if (!g_bSafezoneNpcDamageHooked[entity])
+    {
+        SDKHook(entity, SDKHook_OnTakeDamage, Safezone_OnTakeDamage);
+        g_bSafezoneNpcDamageHooked[entity] = true;
+    }
+}
+
+public Action Safezone_OnTakeDamage(
+    int victim,
+    int &attacker,
+    int &inflictor,
+    float &damage,
+    int &damagetype
+)
+{
+    if (!g_bSafeZoneActive || g_bSafezoneCollapsed || damage <= 0.0 || g_bSafezoneReflecting)
+        return Plugin_Continue;
+
+    bool victimInside = SafezoneIsEntityInside(victim);
+    if (!victimInside)
+        return Plugin_Continue;
+
+    bool changed = false;
+    bool attackerInside = attacker > 0 && attacker != victim && SafezoneIsEntityInside(attacker);
+
+    // Reverse Quarantine protects the infected side of the boundary.
+    if (SafezoneEffectEnabled(SZFX_REVERSE))
+    {
+        if (SafezoneTargetAllowed(victim))
+            return Plugin_Handled;
+        return Plugin_Continue;
+    }
+
+    // Peace Zone stops combat only when both sides are inside. Environmental
+    // damage still works, and the hook applies symmetrically to both teams.
+    if (SafezoneEffectEnabled(SZFX_PEACE) && attackerInside)
+    {
+        if (victim >= 1 && victim <= MaxClients && IsClientInGame(victim) && GetClientTeam(victim) == 2)
+        {
+            g_fSafezoneIntegrity -= damage * 0.08;
+            g_fSafezoneLastIntegrityHit = GetGameTime();
+            if (g_fSafezoneIntegrity <= 0.0)
+            {
+                g_fSafezoneIntegrity = 0.0;
+                g_bSafezoneCollapsed = true;
+                if (g_bSafezoneChat)
+                    CPrintToChatAll("{green}[SafeZone]{default} Integrity habis; pertahanan runtuh sementara.");
+            }
+        }
+        return Plugin_Handled;
+    }
+
+    if (victim >= 1 && victim <= MaxClients && IsClientInGame(victim) && GetClientTeam(victim) == 2)
+    {
+        if (g_iSafezoneMode == 4)
+        {
+            g_fSafezoneIntegrity -= damage * 0.08;
+            g_fSafezoneLastIntegrityHit = GetGameTime();
+            if (g_fSafezoneIntegrity <= 0.0)
+            {
+                g_fSafezoneIntegrity = 0.0;
+                g_bSafezoneCollapsed = true;
+                if (g_bSafezoneChat)
+                    CPrintToChatAll("{green}[SafeZone]{default} Integrity habis; pertahanan runtuh sementara.");
+            }
+            return Plugin_Handled;
+        }
+
+        float originalDamage = damage;
+        if (SafezoneEffectEnabled(SZFX_DAMAGE_SHIELD))
+        {
+            damage *= 0.50;
+            changed = true;
+        }
+
+        if (SafezoneEffectEnabled(SZFX_CHARGE) && g_fSafezoneCharge[victim] > 0.0)
+        {
+            float reduction = g_fSafezoneCharge[victim] * 0.0035;
+            if (reduction > 0.35)
+                reduction = 0.35;
+            damage *= (1.0 - reduction);
+            g_fSafezoneCharge[victim] -= 20.0;
+            if (g_fSafezoneCharge[victim] < 0.0)
+                g_fSafezoneCharge[victim] = 0.0;
+            changed = true;
+        }
+
+        g_fSafezoneIntegrity -= originalDamage * 0.08;
+        g_fSafezoneLastIntegrityHit = GetGameTime();
+        if (g_fSafezoneIntegrity <= 0.0)
+        {
+            g_fSafezoneIntegrity = 0.0;
+            g_bSafezoneCollapsed = true;
+            if (g_bSafezoneChat)
+                CPrintToChatAll("{green}[SafeZone]{default} Integrity habis; pertahanan runtuh sementara.");
+        }
+
+        if (
+            SafezoneEffectEnabled(SZFX_REFLECT_SHIELD) &&
+            attacker > 0 &&
+            attacker != victim &&
+            SafezoneTargetAllowed(attacker)
+        )
+        {
+            g_bSafezoneReflecting = true;
+            SDKHooks_TakeDamage(attacker, victim, victim, originalDamage * 0.35, DMG_GENERIC);
+            g_bSafezoneReflecting = false;
+        }
+    }
+    else if (SafezoneTargetAllowed(victim) && SafezoneEffectEnabled(SZFX_WEAKNESS))
+    {
+        damage *= 1.50;
+        changed = true;
+    }
+
+    return changed ? Plugin_Changed : Plugin_Continue;
+}
+
+void SafezonePushEntity(int entity, float power, float lift = 100.0)
 {
     float pos[3];
-
-    if (entity <= MaxClients)
-        GetClientAbsOrigin(entity, pos);
-    else
-        GetEntPropVector(entity, Prop_Send, "m_vecOrigin", pos);
-
-    float dir[3];
-    MakeVectorFromPoints(g_vSafeZoneCenter, pos, dir);
-
-    // Kalau tepat di tengah, beri arah fallback.
-    if (GetVectorLength(dir) < 1.0)
-    {
-        dir[0] = 1.0;
-        dir[1] = 0.0;
-        dir[2] = 0.0;
-    }
-
-    NormalizeVector(dir, dir);
-
-    float safePos[3];
-    safePos[0] = g_vSafeZoneCenter[0] + dir[0] * (SAFEZONE_RADIUS + 40.0);
-    safePos[1] = g_vSafeZoneCenter[1] + dir[1] * (SAFEZONE_RADIUS + 40.0);
-    safePos[2] = pos[2];
-
-    float velocity[3];
-    velocity[0] = dir[0] * 450.0;
-    velocity[1] = dir[1] * 450.0;
-    velocity[2] = 120.0;
-
-    TeleportEntity(entity, safePos, NULL_VECTOR, velocity);
-}
-
-// Extra Safezone Modes: Freeze / Stagger / Vomit
-void ApplySafezoneFreeze(int target)
-{
-    if (target <= 0 || !IsValidEntity(target))
+    if (!SafezoneGetEntityOrigin(entity, pos))
         return;
 
-    if (target <= MaxClients)
+    float velocity[3];
+    MakeVectorFromPoints(g_vSafeZoneCenter, pos, velocity);
+    if (GetVectorLength(velocity) < 1.0)
+    {
+        velocity[0] = 1.0;
+        velocity[1] = 0.0;
+        velocity[2] = 0.0;
+    }
+    NormalizeVector(velocity, velocity);
+    ScaleVector(velocity, power);
+    velocity[2] = lift;
+    TeleportEntity(entity, NULL_VECTOR, NULL_VECTOR, velocity);
+}
+
+void SafezonePullEntity(int entity, float power)
+{
+    float pos[3];
+    if (!SafezoneGetEntityOrigin(entity, pos))
+        return;
+    float velocity[3];
+    MakeVectorFromPoints(pos, g_vSafeZoneCenter, velocity);
+    if (GetVectorLength(velocity) < 1.0)
+        return;
+    NormalizeVector(velocity, velocity);
+    ScaleVector(velocity, power);
+    velocity[2] = 40.0;
+    TeleportEntity(entity, NULL_VECTOR, NULL_VECTOR, velocity);
+}
+
+void ApplySafezoneSlow(int target)
+{
+    if (target >= 1 && target <= MaxClients)
     {
         if (!IsClientInGame(target) || !IsPlayerAlive(target))
             return;
-
-        if (!g_bSafezoneFrozen[target])
+        if (!g_bSafezoneSlowed[target])
         {
-            SetEntityMoveType(target, MOVETYPE_NONE);
-            g_bSafezoneFrozen[target] = true;
-
-            CreateTimer(
-                1.0,
-                Timer_UnfreezeSafezoneTarget,
-                GetClientUserId(target),
-                TIMER_FLAG_NO_MAPCHANGE
-            );
+            g_fSafezonePreviousSpeed[target] = GetEntPropFloat(target, Prop_Send, "m_flLaggedMovementValue");
+            SetEntPropFloat(target, Prop_Send, "m_flLaggedMovementValue", 0.45);
+            g_bSafezoneSlowed[target] = true;
         }
+        return;
     }
-    else
+
+    if (target > MaxClients && IsValidEntity(target))
     {
-        // Non-player infected/witch: stop movement briefly by zero velocity.
+        float velocity[3];
+        GetEntPropVector(target, Prop_Data, "m_vecVelocity", velocity);
+        ScaleVector(velocity, 0.55);
+        TeleportEntity(target, NULL_VECTOR, NULL_VECTOR, velocity);
+    }
+}
+
+void ApplySafezoneFreeze(int target)
+{
+    if (target >= 1 && target <= MaxClients)
+    {
+        if (!IsClientInGame(target) || !IsPlayerAlive(target) || g_bSafezoneFrozen[target])
+            return;
+        g_iSafezonePreviousMoveType[target] = view_as<int>(GetEntityMoveType(target));
+        SetEntityMoveType(target, MOVETYPE_NONE);
+        g_bSafezoneFrozen[target] = true;
+        CreateTimer(1.0, Timer_UnfreezeSafezoneTarget, GetClientUserId(target), TIMER_FLAG_NO_MAPCHANGE);
+        return;
+    }
+
+    if (target > MaxClients && IsValidEntity(target))
+    {
         float velocity[3] = {0.0, 0.0, 0.0};
         TeleportEntity(target, NULL_VECTOR, NULL_VECTOR, velocity);
     }
@@ -5850,222 +6359,654 @@ void ApplySafezoneFreeze(int target)
 public Action Timer_UnfreezeSafezoneTarget(Handle timer, any userid)
 {
     int client = GetClientOfUserId(userid);
-
-    if (client > 0 && IsClientInGame(client))
+    if (client > 0 && IsClientInGame(client) && g_bSafezoneFrozen[client])
     {
-        if (g_bSafezoneFrozen[client])
-        {
-            SetEntityMoveType(client, MOVETYPE_WALK);
-            g_bSafezoneFrozen[client] = false;
-        }
+        SetEntityMoveType(client, view_as<MoveType>(g_iSafezonePreviousMoveType[client]));
+        g_bSafezoneFrozen[client] = false;
     }
-
     return Plugin_Stop;
 }
 
 void ApplySafezoneStagger(int target)
 {
-    if (target <= 0 || !IsValidEntity(target))
-        return;
-
-    float pos[3];
-    if (target <= MaxClients)
-        GetClientAbsOrigin(target, pos);
-    else
-        GetEntPropVector(target, Prop_Send, "m_vecOrigin", pos);
-
-    float push[3];
-    MakeVectorFromPoints(g_vSafeZoneCenter, pos, push);
-
-    if (GetVectorLength(push) < 1.0)
-    {
-        push[0] = 1.0;
-        push[1] = 0.0;
-        push[2] = 0.0;
-    }
-
-    NormalizeVector(push, push);
-    ScaleVector(push, 550.0);
-    push[2] = 220.0;
-
-    TeleportEntity(target, NULL_VECTOR, NULL_VECTOR, push);
+    SafezonePushEntity(target, 550.0, 220.0);
 }
 
 void ApplySafezoneVomit(int target)
 {
-    // For infected players, use the native L4D2 vomit effect if available
-    // through the same sm_vomit command already used elsewhere in this plugin.
-    if (target <= MaxClients)
+    if (target < 1 || target > MaxClients || !IsClientInGame(target) || !IsPlayerAlive(target))
+        return;
+    float now = GetGameTime();
+    if (now < g_fSafezoneEffectCooldown[target])
+        return;
+    g_fSafezoneEffectCooldown[target] = now + 3.0;
+    ServerCommand("sm_vomit #%d", GetClientUserId(target));
+}
+
+void ApplySafezoneBuffs(int client)
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client))
+        return;
+    int weapon = GetEntPropEnt(client, Prop_Send, "m_hActiveWeapon");
+    if (weapon > MaxClients && IsValidEntity(weapon) && HasEntProp(weapon, Prop_Send, "m_iClip1"))
     {
-        if (!IsClientInGame(target) || !IsPlayerAlive(target))
-            return;
-
-        float now = GetGameTime();
-        if (now < g_fSafezoneEffectCooldown[target])
-            return;
-
-        g_fSafezoneEffectCooldown[target] = now + 3.0;
-        ServerCommand("sm_vomit #%d", GetClientUserId(target));
+        int clip = GetEntProp(weapon, Prop_Send, "m_iClip1");
+        if (clip >= 0 && clip < 100)
+            SetEntProp(weapon, Prop_Send, "m_iClip1", 100);
     }
 }
 
-void CheckExtraModeEntityZone(const char[] classname)
+void SafezoneReleasePinnedSurvivor(int victim)
+{
+    if (victim < 1 || victim > MaxClients || !IsClientInGame(victim))
+        return;
+
+    static const char props[][] =
+    {
+        "m_tongueOwner",
+        "m_pounceAttacker",
+        "m_jockeyAttacker",
+        "m_pummelAttacker",
+        "m_carryAttacker"
+    };
+
+    for (int p = 0; p < sizeof(props); p++)
+    {
+        if (!HasEntProp(victim, Prop_Send, props[p]))
+            continue;
+        int attacker = GetEntPropEnt(victim, Prop_Send, props[p]);
+        if (attacker < 1 || attacker > MaxClients || !IsClientInGame(attacker))
+            continue;
+        int zclass = GetEntProp(attacker, Prop_Send, "m_zombieClass");
+        if (zclass == 1)
+            L4D_Smoker_ReleaseVictim(victim, attacker);
+        else if (zclass == 3)
+            L4D_Hunter_ReleaseVictim(victim, attacker);
+        else if (zclass == 5)
+            L4D2_Jockey_EndRide(victim, attacker);
+        else if (zclass == 6)
+        {
+            if (StrEqual(props[p], "m_pummelAttacker"))
+                L4D2_Charger_EndPummel(victim, attacker);
+            else
+                L4D2_Charger_EndCarry(victim, attacker);
+        }
+    }
+}
+
+bool SafezoneLegacyBarrierTarget(int entity)
+{
+    if (entity >= 1 && entity <= MaxClients)
+    {
+        int zclass = GetEntProp(entity, Prop_Send, "m_zombieClass");
+        return zclass == 1 || zclass == 2 || zclass == 4 || zclass == 6;
+    }
+    return SafezoneIsBoss(entity);
+}
+
+void SafezoneProcessThreat(int entity)
+{
+    if (entity <= MaxClients && (!IsClientInGame(entity) || !IsPlayerAlive(entity)))
+    {
+        if (entity >= 1 && IsClientInGame(entity) && g_bSafezoneSlowed[entity])
+            SafezoneRestoreSlowClient(entity);
+        return;
+    }
+    if (!SafezoneTargetAllowed(entity))
+    {
+        if (entity >= 1 && entity <= MaxClients && g_bSafezoneSlowed[entity])
+            SafezoneRestoreSlowClient(entity);
+        return;
+    }
+
+    float pos[3];
+    if (!SafezoneGetEntityOrigin(entity, pos))
+        return;
+
+    bool inside = SafezoneIsPointInside(pos);
+    if (SafezoneEffectEnabled(SZFX_REVERSE))
+    {
+        if (!inside && SafezoneIsPointInside(pos, 1.65))
+            SafezonePullEntity(entity, 420.0);
+        if (entity <= MaxClients && g_bSafezoneSlowed[entity])
+            SafezoneRestoreClient(entity);
+        return;
+    }
+
+    if (!inside || g_bSafezoneCollapsed)
+    {
+        if (entity <= MaxClients && g_bSafezoneSlowed[entity])
+            SafezoneRestoreClient(entity);
+        return;
+    }
+
+    bool boss = SafezoneIsBoss(entity);
+    bool common = SafezoneIsCommon(entity);
+    bool doPush = g_iSafezoneMode == 2 || g_iSafezoneMode == 4;
+    bool doSlow = SafezoneEffectEnabled(SZFX_SLOW);
+    bool doElectric = SafezoneEffectEnabled(SZFX_ELECTRIC);
+
+    if (g_iSafezoneMode == 7 && SafezoneLegacyBarrierTarget(entity))
+        doPush = true;
+    bool gravityRepulse = SafezoneEffectEnabled(SZFX_GRAVITY_REPULSE);
+    bool oneWayBoundary = SafezoneEffectEnabled(SZFX_ONE_WAY) &&
+        SafezoneHorizontalDistance(pos) >= g_fSafezoneRadius * 0.78;
+    if (gravityRepulse || oneWayBoundary)
+        doPush = true;
+    if ((boss && SafezoneEffectEnabled(SZFX_BOSS_REFUGE)) || (common && SafezoneEffectEnabled(SZFX_COMMON_REFUGE)))
+        doPush = true;
+
+    if (SafezoneEffectEnabled(SZFX_ADAPTIVE))
+    {
+        if (g_iSafezoneAdaptiveStage == 1)
+            doSlow = true;
+        else if (g_iSafezoneAdaptiveStage == 2)
+            doElectric = true;
+        else if (g_iSafezoneAdaptiveStage >= 3)
+            doPush = true;
+    }
+
+    if (SafezoneEffectEnabled(SZFX_DUAL_RING))
+    {
+        if (SafezoneHorizontalDistance(pos) <= g_fSafezoneRadius * 0.55)
+            doPush = true;
+        else
+            doSlow = true;
+    }
+
+    if (g_iSafezoneMode == 3)
+    {
+        if (entity <= MaxClients)
+            ForcePlayerSuicide(entity);
+        else
+            AcceptEntityInput(entity, "Kill");
+        return;
+    }
+
+    float now = GetGameTime();
+    bool effectReady = entity >= SAFEZONE_ENTITY_LIMIT || now >= g_fSafezoneEntityNextTick[entity];
+    if (effectReady && entity < SAFEZONE_ENTITY_LIMIT)
+        g_fSafezoneEntityNextTick[entity] = now + 0.50;
+
+    if (g_iSafezoneMode == 1 && effectReady)
+    {
+        IgniteEntity(entity, 2.0);
+        SDKHooks_TakeDamage(entity, 0, 0, 12.0, DMG_BURN);
+    }
+    if (doElectric && effectReady)
+        SDKHooks_TakeDamage(entity, 0, 0, 8.0, DMG_SHOCK);
+    if (doSlow)
+        ApplySafezoneSlow(entity);
+    else if (entity <= MaxClients && g_bSafezoneSlowed[entity])
+        SafezoneRestoreSlowClient(entity);
+    if (g_iSafezoneMode == 8)
+        ApplySafezoneFreeze(entity);
+    if (g_iSafezoneMode == 9 && effectReady)
+        ApplySafezoneStagger(entity);
+    if (g_iSafezoneMode == 10)
+        ApplySafezoneVomit(entity);
+    if (doPush && effectReady)
+    {
+        float pushPower = 650.0;
+        float liftPower = 160.0;
+        if (gravityRepulse)
+        {
+            pushPower = 750.0;
+            liftPower = 320.0;
+        }
+        else if (oneWayBoundary)
+        {
+            pushPower = 720.0;
+            liftPower = 100.0;
+        }
+        if (g_iSafezonePreset == 2 && g_fSafezoneExpiresAt > 0.0 && g_fSafezoneExpiresAt - now <= 8.0)
+            pushPower = 950.0;
+        SafezonePushEntity(entity, pushPower, liftPower);
+    }
+}
+
+void SafezoneScanNpcClass(const char[] classname)
 {
     int ent = -1;
-
     while ((ent = FindEntityByClassname(ent, classname)) != -1)
     {
         if (!IsValidEntity(ent))
             continue;
+        if (ent < SAFEZONE_ENTITY_LIMIT && !g_bSafezoneNpcDamageHooked[ent])
+        {
+            SDKHook(ent, SDKHook_OnTakeDamage, Safezone_OnTakeDamage);
+            g_bSafezoneNpcDamageHooked[ent] = true;
+        }
+        SafezoneProcessThreat(ent);
+    }
+}
 
-        float pos[3];
-        GetEntPropVector(ent, Prop_Send, "m_vecOrigin", pos);
-
-        if (GetVectorDistance(g_vSafeZoneCenter, pos) > SAFEZONE_RADIUS)
+void SafezoneProcessProjectileClass(const char[] classname, bool acid)
+{
+    int ent = -1;
+    while ((ent = FindEntityByClassname(ent, classname)) != -1)
+    {
+        if (!IsValidEntity(ent) || !SafezoneIsEntityInside(ent))
             continue;
 
-        if (g_iSafezoneMode == 8)
-            ApplySafezoneFreeze(ent);
-        else if (g_iSafezoneMode == 9)
-            ApplySafezoneStagger(ent);
-        // Vomit is a player status effect; common/witch are left untouched.
+        if (SafezoneEffectEnabled(SZFX_REFLECT_SHIELD) && !acid)
+            SafezonePushEntity(ent, 900.0, 180.0);
+        else
+            AcceptEntityInput(ent, "Kill");
     }
 }
 
-// Logik Safezone C
-void CheckEntityZone(const char[] classname) {
-    int ent = -1;
-    while ((ent = FindEntityByClassname(ent, classname)) != -1) {
-        float vPos[3]; GetEntPropVector(ent, Prop_Send, "m_vecOrigin", vPos);
-        if (GetVectorDistance(g_vSafeZoneCenter, vPos) <= SAFEZONE_RADIUS) HandleIntruder(ent);
-    }
-}
-
-// Logik Safezone D
-void HandleIntruder(int target) {
-    switch (g_iSafezoneMode) {
-        case 1: { // API
-            IgniteEntity(target, 20.0);
-            if (target <= MaxClients) {
-                ForcePlayerSuicide(target);
-            } else {
-                SetEntityHealth(target, 1); // Set nyawa tinggal 1 dulu
-                AcceptEntityInput(target, "Ignite"); 
-                char sTargetName[32];
-                Format(sTargetName, sizeof(sTargetName), "target%d", target);
-                DispatchKeyValue(target, "targetname", sTargetName);
-                SetEntityRenderColor(target, 0, 0, 0, 255);
-                SDKHooks_TakeDamage(target, 0, 0, 500.0, DMG_BURN);
-            }
-        }
-        case 2, 4: { // TOLAK (Termasuk Tank & Witch)
-            float vTPos[3], vPush[3];
-            if (target <= MaxClients) GetClientAbsOrigin(target, vTPos); 
-            else GetEntPropVector(target, Prop_Send, "m_vecOrigin", vTPos);
-
-            if (g_iSafezoneMode == 2) {
-                char sClass[64];
-                GetEntityClassname(target, sClass, sizeof(sClass));
-                if (StrEqual(sClass, "witch")) {
-                    SDKHooks_TakeDamage(target, 0, 0, 1000.0, DMG_CRUSH);
-                }
-            }
-
-            MakeVectorFromPoints(g_vSafeZoneCenter, vTPos, vPush);
-            NormalizeVector(vPush, vPush); 
-            
-            // Power push ditingkatkan (1000.0) supaya Tank melambung
-            ScaleVector(vPush, 1000.0); 
-            vPush[2] = 500.0; 
-            
-            TeleportEntity(target, NULL_VECTOR, NULL_VECTOR, vPush);
-        }
-        case 3: { // MODE KILL
-            if (target <= MaxClients) {
-                ForcePlayerSuicide(target);
-            } else {
-                char sClass[64];
-                GetEntityClassname(target, sClass, sizeof(sClass));
-               if (StrEqual(sClass, "witch")) {
-                    SetEntProp(target, Prop_Data, "m_iHealth", 0); // Paksa HP jadi 0
-                    SDKHooks_TakeDamage(target, 0, 0, 100.0, DMG_GENERIC); // Sentuh sikit terus mati
-                } else {
-                    SDKHooks_TakeDamage(target, 0, 0, 500.0, DMG_BLAST);
-                }
-            }
-        }
-    }
-}
-
-// Logik Safezone E
-void ApplySafezoneBuffs(int client) {
-    // MODE 6: Hanya Unlimited Ammo
-    if (g_iSafezoneMode == 6) {
-        int weapon = GetEntPropEnt(client, Prop_Send, "m_hActiveWeapon");
-        if (weapon > 0 && IsValidEdict(weapon)) {
-            if (GetEntProp(weapon, Prop_Send, "m_iClip1") < 100) {
-                SetEntProp(weapon, Prop_Send, "m_iClip1", 100);
-            }
-        }
-    }
-}
-
-// Logik Safezone F
-void SetZoneHere(int client)
+void SafezoneProcessProjectiles()
 {
-    if (client <= 0 || !IsClientInGame(client))
+    if (!g_bSafezoneTargetProjectile || g_bSafezoneCollapsed)
+        return;
+    bool block = g_iSafezoneMode == 7 || SafezoneEffectEnabled(SZFX_PROJECTILE_SHIELD) || SafezoneEffectEnabled(SZFX_REFLECT_SHIELD);
+    if (!block)
+        return;
+    SafezoneProcessProjectileClass("tank_rock", false);
+    SafezoneProcessProjectileClass("insect_swarm", true);
+}
+
+void SafezoneUpdateAdaptiveStage()
+{
+    int threats = 0;
+    bool boss = false;
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsClientInGame(i) || !IsPlayerAlive(i) || GetClientTeam(i) != 3 || !SafezoneIsEntityInside(i, 1.25))
+            continue;
+        threats++;
+        if (SafezoneIsBoss(i))
+            boss = true;
+    }
+
+    char classes[][] = {"infected", "witch"};
+    for (int c = 0; c < sizeof(classes); c++)
+    {
+        int ent = -1;
+        while ((ent = FindEntityByClassname(ent, classes[c])) != -1)
+        {
+            if (SafezoneIsEntityInside(ent, 1.25))
+            {
+                threats++;
+                if (c == 1)
+                    boss = true;
+            }
+        }
+    }
+
+    if (boss || threats >= 12)
+        g_iSafezoneAdaptiveStage = 3;
+    else if (threats >= 6)
+        g_iSafezoneAdaptiveStage = 2;
+    else
+        g_iSafezoneAdaptiveStage = 1;
+}
+
+void SafezonePrintThreatScan()
+{
+    if (!g_bSafezoneChat || !SafezoneEffectEnabled(SZFX_THREAT_SCANNER))
+        return;
+    int common = 0, special = 0, boss = 0;
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsClientInGame(i) || !IsPlayerAlive(i) || GetClientTeam(i) != 3 || !SafezoneIsEntityInside(i, 1.5))
+            continue;
+        if (SafezoneIsBoss(i)) boss++;
+        else special++;
+    }
+    int ent = -1;
+    while ((ent = FindEntityByClassname(ent, "infected")) != -1)
+        if (SafezoneIsEntityInside(ent, 1.5)) common++;
+    ent = -1;
+    while ((ent = FindEntityByClassname(ent, "witch")) != -1)
+        if (SafezoneIsEntityInside(ent, 1.5)) boss++;
+
+    CPrintToChatAll("{green}[SafeZone Scan]{default} Common %d | SI %d | Boss %d", common, special, boss);
+}
+
+void SafezoneUpdateMobileCenter()
+{
+    if (g_iSafezoneFollowUserId == 0)
         return;
 
-    GetClientAbsOrigin(client, g_vSafeZoneCenter);
-    g_vSafeZoneCenter[2] += 5.0;
-
-    g_bSafeZoneActive = true;
-
-    CPrintToChat(client, "{green}[SafeZone]{default} Safezone dicipta di:");
-    CPrintToChat(
-        client,
-        "{green}[SafeZone]{default} {blue}X %.2f  Y %.2f  Z %.2f",
-        g_vSafeZoneCenter[0],
-        g_vSafeZoneCenter[1],
-        g_vSafeZoneCenter[2]
-    );
-}
-
-char[] GetModeName() {
-    char n[32];
-    if (g_iSafezoneMode == 1) n = "API"; 
-    else if (g_iSafezoneMode == 2) n = "TOLAK"; 
-    else if (g_iSafezoneMode == 3) n = "BUNUH"; 
-    else if (g_iSafezoneMode == 4) n = "HOLY";
-    else if (g_iSafezoneMode == 5) n = "HEAL";
-    else if (g_iSafezoneMode == 6) n = "UNL. AMMO";
-    else if (g_iSafezoneMode == 7) n = "BARRIER";
-    else if (g_iSafezoneMode == 8) n = "FREEZE";
-    else if (g_iSafezoneMode == 9) n = "STAGGER";
-    else if (g_iSafezoneMode == 10) n = "VOMIT";
-    else n = "OFF";
-    return n;
-}
-
-// Logik Safezone G
-public Action Timer_HealPlayers(Handle timer) {
-    if (!g_bSafeZoneActive || g_iSafezoneMode != 5) return Plugin_Continue;
-
-    for (int i = 1; i <= MaxClients; i++) {
-        if (IsClientInGame(i) && GetClientTeam(i) == 2 && IsPlayerAlive(i)) {
-            float vPos[3]; GetClientAbsOrigin(i, vPos);
-            if (GetVectorDistance(g_vSafeZoneCenter, vPos) <= SAFEZONE_RADIUS) {
-                int iHealth = GetClientHealth(i);
-                int iMaxHealth = GetEntProp(i, Prop_Send, "m_iMaxHealth");
-                
-                if (iHealth < iMaxHealth) {
-                    // Tambah 5 HP setiap saat
-                    int iNewHealth = iHealth + 5;
-                    if (iNewHealth > iMaxHealth) iNewHealth = iMaxHealth;
-                    SetEntityHealth(i, iNewHealth);
-                    PrintHintText(i, "SafeZone Healing: +5 HP");
-                }
+    int carrier = GetClientOfUserId(g_iSafezoneFollowUserId);
+    if (carrier <= 0 || !IsClientInGame(carrier) || !IsPlayerAlive(carrier) || GetClientTeam(carrier) != 2)
+    {
+        carrier = 0;
+        for (int i = 1; i <= MaxClients; i++)
+        {
+            if (IsClientInGame(i) && IsPlayerAlive(i) && GetClientTeam(i) == 2)
+            {
+                carrier = i;
+                g_iSafezoneFollowUserId = GetClientUserId(i);
+                break;
             }
+        }
+    }
+
+    if (carrier > 0)
+    {
+        GetClientAbsOrigin(carrier, g_vSafeZoneCenter);
+        g_vSafeZoneCenter[2] += 5.0;
+    }
+}
+
+void SafezoneRescueSurvivors()
+{
+    if (!SafezoneEffectEnabled(SZFX_RESCUE_BEACON) || g_bSafezoneCollapsed)
+        return;
+
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsClientInGame(i) || !IsPlayerAlive(i) || GetClientTeam(i) != 2 || !SafezoneIsEntityInside(i, 2.0))
+            continue;
+
+        bool incapacitated = HasEntProp(i, Prop_Send, "m_isIncapacitated") && GetEntProp(i, Prop_Send, "m_isIncapacitated") != 0;
+        bool hanging = HasEntProp(i, Prop_Send, "m_isHangingFromLedge") && GetEntProp(i, Prop_Send, "m_isHangingFromLedge") != 0;
+        if (!incapacitated && !hanging)
+            continue;
+
+        if (hanging)
+            SetEntProp(i, Prop_Send, "m_isHangingFromLedge", 0);
+        if (incapacitated)
+            SetEntProp(i, Prop_Send, "m_isIncapacitated", 0);
+
+        float rescue[3];
+        rescue[0] = g_vSafeZoneCenter[0];
+        rescue[1] = g_vSafeZoneCenter[1];
+        rescue[2] = g_vSafeZoneCenter[2] + 12.0;
+        TeleportEntity(i, rescue, NULL_VECTOR, NULL_VECTOR);
+        SetEntityHealth(i, 30);
+    }
+}
+
+void SafezoneUpdateFallRescue(int client)
+{
+    if (!SafezoneEffectEnabled(SZFX_FALL_RESCUE) || g_bSafezoneCollapsed)
+        return;
+    if (!IsClientInGame(client) || !IsPlayerAlive(client) || GetClientTeam(client) != 2)
+        return;
+
+    float pos[3];
+    GetClientAbsOrigin(client, pos);
+    if (SafezoneIsPointInside(pos) && (GetEntityFlags(client) & FL_ONGROUND) != 0)
+    {
+        g_vSafezoneLastSafePos[client][0] = pos[0];
+        g_vSafezoneLastSafePos[client][1] = pos[1];
+        g_vSafezoneLastSafePos[client][2] = pos[2];
+        g_bSafezoneHasLastSafePos[client] = true;
+        return;
+    }
+
+    if (
+        pos[2] >= g_vSafeZoneCenter[2] - g_fSafezoneHeight - 300.0 ||
+        SafezoneHorizontalDistance(pos) > g_fSafezoneRadius * 1.5
+    )
+        return;
+
+    float rescue[3];
+    if (g_bSafezoneHasLastSafePos[client])
+    {
+        rescue[0] = g_vSafezoneLastSafePos[client][0];
+        rescue[1] = g_vSafezoneLastSafePos[client][1];
+        rescue[2] = g_vSafezoneLastSafePos[client][2] + 8.0;
+    }
+    else
+    {
+        rescue[0] = g_vSafeZoneCenter[0];
+        rescue[1] = g_vSafeZoneCenter[1];
+        rescue[2] = g_vSafeZoneCenter[2] + 12.0;
+    }
+    float zero[3] = {0.0, 0.0, 0.0};
+    TeleportEntity(client, rescue, NULL_VECTOR, zero);
+}
+
+void SafezoneProcessSurvivor(int client)
+{
+    float pos[3];
+    GetClientAbsOrigin(client, pos);
+    bool inside = SafezoneIsPointInside(pos);
+
+    // Fall Rescue must continue tracking/rescuing after the survivor has left
+    // the zone's vertical bounds, so process it before the inside-only checks.
+    SafezoneUpdateFallRescue(client);
+
+    if (SafezoneEffectEnabled(SZFX_REVERSE))
+    {
+        if (inside)
+            SafezonePushEntity(client, 420.0, 80.0);
+        return;
+    }
+
+    if (!inside || g_bSafezoneCollapsed)
+        return;
+
+    if (SafezoneEffectEnabled(SZFX_ANTI_PIN))
+        SafezoneReleasePinnedSurvivor(client);
+    if (g_iSafezoneMode == 6)
+        ApplySafezoneBuffs(client);
+}
+
+public Action Timer_SafeZoneCheck(Handle timer)
+{
+    if (!g_bSafeZoneActive)
+        return Plugin_Continue;
+
+    float now = GetGameTime();
+    if (g_fSafezoneExpiresAt > 0.0 && now >= g_fSafezoneExpiresAt)
+    {
+        SafezoneDeactivate(0, true);
+        return Plugin_Continue;
+    }
+
+    SafezoneUpdateMobileCenter();
+
+    if (SafezoneEffectEnabled(SZFX_ROTATING) && now >= g_fSafezoneNextRotation)
+    {
+        g_iSafezoneRotationIndex = (g_iSafezoneRotationIndex + 1) % 4;
+        g_fSafezoneNextRotation = now + 8.0;
+    }
+
+    if (SafezoneEffectEnabled(SZFX_ADAPTIVE) && now >= g_fSafezoneNextAdaptiveCheck)
+    {
+        SafezoneUpdateAdaptiveStage();
+        g_fSafezoneNextAdaptiveCheck = now + 1.0;
+    }
+
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsClientInGame(i) || !IsPlayerAlive(i))
+            continue;
+
+        if (GetClientTeam(i) == 2)
+            SafezoneProcessSurvivor(i);
+        else if (GetClientTeam(i) == 3)
+            SafezoneProcessThreat(i);
+    }
+
+    if (now >= g_fSafezoneNextNpcScan)
+    {
+        SafezoneScanNpcClass("infected");
+        SafezoneScanNpcClass("witch");
+        g_fSafezoneNextNpcScan = now + 0.25;
+    }
+
+    if (now >= g_fSafezoneNextProjectileScan)
+    {
+        SafezoneProcessProjectiles();
+        g_fSafezoneNextProjectileScan = now + 0.10;
+    }
+
+    if (now >= g_fSafezoneNextRescueScan)
+    {
+        SafezoneRescueSurvivors();
+        g_fSafezoneNextRescueScan = now + 1.0;
+    }
+
+    if (now >= g_fSafezoneNextScannerChat)
+    {
+        SafezonePrintThreatScan();
+        g_fSafezoneNextScannerChat = now + 12.0;
+    }
+
+    return Plugin_Continue;
+}
+
+public Action Timer_HealPlayers(Handle timer)
+{
+    if (!g_bSafeZoneActive)
+        return Plugin_Continue;
+
+    float now = GetGameTime();
+    if (g_bSafezoneAutoRegen && now - g_fSafezoneLastIntegrityHit >= 3.0 && g_fSafezoneIntegrity < g_fSafezoneIntegrityMax)
+    {
+        g_fSafezoneIntegrity += g_bSafezoneCollapsed ? 8.0 : 3.0;
+        if (g_fSafezoneIntegrity > g_fSafezoneIntegrityMax)
+            g_fSafezoneIntegrity = g_fSafezoneIntegrityMax;
+
+        if (g_bSafezoneCollapsed && g_fSafezoneIntegrity >= g_fSafezoneIntegrityMax * 0.25)
+        {
+            g_bSafezoneCollapsed = false;
+            if (g_bSafezoneChat)
+                CPrintToChatAll("{green}[SafeZone]{default} Auto Regen memulihkan pertahanan.");
+        }
+    }
+
+    if (g_bSafezoneCollapsed || SafezoneEffectEnabled(SZFX_REVERSE))
+        return Plugin_Continue;
+
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsClientInGame(i) || !IsPlayerAlive(i) || GetClientTeam(i) != 2 || !SafezoneIsEntityInside(i))
+            continue;
+
+        int heal = 0;
+        if (g_iSafezoneMode == 5)
+            heal += 5;
+        if (SafezoneEffectEnabled(SZFX_RECOVERY))
+            heal += 3;
+
+        if (heal > 0)
+        {
+            int health = GetClientHealth(i);
+            int maxHealth = GetEntProp(i, Prop_Send, "m_iMaxHealth");
+            if (health < maxHealth)
+            {
+                health += heal;
+                if (health > maxHealth)
+                    health = maxHealth;
+                SetEntityHealth(i, health);
+            }
+        }
+
+        if (SafezoneEffectEnabled(SZFX_CLEANSE))
+        {
+            ExtinguishEntity(i);
+            if (HasEntProp(i, Prop_Send, "m_itTimer"))
+                SetEntPropFloat(i, Prop_Send, "m_itTimer", -1.0);
+        }
+
+        if (SafezoneEffectEnabled(SZFX_SUPPLY) && now >= g_fSafezoneNextSupply[i])
+        {
+            ExecuteCheatCommand(i, "give", "ammo");
+            g_fSafezoneNextSupply[i] = now + 10.0;
+        }
+
+        if (SafezoneEffectEnabled(SZFX_CHARGE))
+        {
+            g_fSafezoneCharge[i] += 10.0;
+            if (g_fSafezoneCharge[i] > 100.0)
+                g_fSafezoneCharge[i] = 100.0;
+        }
+    }
+    return Plugin_Continue;
+}
+
+void SafezoneGetVisualColor(int color[4])
+{
+    color[0] = 80;
+    color[1] = 210;
+    color[2] = 255;
+    color[3] = 220;
+
+    if (g_bSafezoneCollapsed)
+    {
+        color[0] = 255; color[1] = 40; color[2] = 40; color[3] = 180;
+    }
+    else if (g_iSafezonePreset == 1)
+    {
+        color[0] = 80; color[1] = 255; color[2] = 255;
+    }
+    else if (g_iSafezonePreset == 2)
+    {
+        color[0] = 255; color[1] = 210; color[2] = 70;
+    }
+    else if (g_iSafezonePreset == 3)
+    {
+        color[0] = 190; color[1] = 80; color[2] = 255;
+    }
+    else if (g_iSafezonePreset == 4)
+    {
+        color[0] = 70; color[1] = 150; color[2] = 255;
+    }
+    else if (g_iSafezonePreset == 5)
+    {
+        color[0] = 80; color[1] = 255; color[2] = 120;
+    }
+    else if (g_iSafezonePreset == 6 || g_iSafezoneMode == 1)
+    {
+        color[0] = 255; color[1] = 70; color[2] = 20;
+    }
+    else if (SafezoneEffectEnabled(SZFX_ELECTRIC))
+    {
+        color[0] = 90; color[1] = 140; color[2] = 255;
+    }
+}
+
+void SafezoneDrawRingAt(const float center[3], float radius, const int color[4], float life, float width)
+{
+    if (radius < 32.0)
+        radius = 32.0;
+    TE_SetupBeamRingPoint(center, radius - 1.0, radius, g_iBeamSprite, 0, 0, 0, life, width, 0.0, color, 0, 0);
+    TE_SendToAll();
+}
+
+public Action Timer_VisualEffects(Handle timer)
+{
+    if (!g_bSafeZoneActive || g_iSafezoneVisualStyle == 0)
+        return Plugin_Continue;
+
+    int color[4];
+    SafezoneGetVisualColor(color);
+    float width = g_iSafezoneVisualStyle == 3 ? 5.0 : 3.0;
+    SafezoneDrawRingAt(g_vSafeZoneCenter, g_fSafezoneRadius, color, 1.1, width);
+
+    if (SafezoneEffectEnabled(SZFX_DUAL_RING))
+        SafezoneDrawRingAt(g_vSafeZoneCenter, g_fSafezoneRadius * 0.55, color, 1.1, 2.0);
+
+    if (g_iSafezoneVisualStyle == 2)
+    {
+        float upper[3];
+        upper[0] = g_vSafeZoneCenter[0];
+        upper[1] = g_vSafeZoneCenter[1];
+        upper[2] = g_vSafeZoneCenter[2] + g_fSafezoneHeight * 0.50;
+        SafezoneDrawRingAt(upper, g_fSafezoneRadius * 0.86, color, 1.1, 2.0);
+        upper[2] = g_vSafeZoneCenter[2] + g_fSafezoneHeight;
+        SafezoneDrawRingAt(upper, g_fSafezoneRadius * 0.35, color, 1.1, 2.0);
+    }
+
+    if (g_iSafezoneMode == 1 && !g_bSafezoneCollapsed)
+    {
+        for (int angle = 0; angle < 360; angle += 90)
+        {
+            float firePos[3];
+            float radians = float(angle) * (PI / 180.0);
+            firePos[0] = g_vSafeZoneCenter[0] + g_fSafezoneRadius * Cosine(radians);
+            firePos[1] = g_vSafeZoneCenter[1] + g_fSafezoneRadius * Sine(radians);
+            firePos[2] = g_vSafeZoneCenter[2];
+            TE_SetupExplosion(firePos, g_iFireSprite, 1.0, 1, 0, 4, 4);
+            TE_SendToAll();
         }
     }
     return Plugin_Continue;

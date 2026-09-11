@@ -11,3 +11,4 @@
 #include <kirin_menu/kirin_menu_menus>
 #include <kirin_menu/kirin_menu_logic>
 #include <kirin_menu/kirin_menu_helpers>
+#include <kirin_menu/kirin_menu_crashaddons>
