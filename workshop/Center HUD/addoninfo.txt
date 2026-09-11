@@ -1,0 +1,22 @@
+"AddonInfo"
+{
+    "addonSteamAppID"              "550"
+    "addonTitle"                   "Kirin Centered Reduced HUD + Rainbow Velometer"
+    "addonVersion"                 "2.1"
+    "addonAuthor"                  "Qude, Gary, Rainbow Velometer authors / Kirin merge"
+    "addonDescription"             "Centered Reduced Default HUD merged with Rainbow Velometer. Kill notifier relaid out to match the sample right-side sizing and arrangement."
+
+    "addonContent_Script"          "1"
+    "addonContent_Skin"            "1"
+    "addonContent_Sound"           "0"
+    "addonContent_Music"           "0"
+    "addonContent_Map"             "0"
+    "addonContent_Campaign"        "0"
+    "addonContent_Survival"        "0"
+    "addonContent_Versus"          "0"
+    "addonContent_Weapon"          "0"
+    "addonContent_CommonInfected"  "0"
+    "addonContent_BossInfected"    "0"
+    "addonContent_Survivor"        "0"
+    "addonContent_Prop"            "0"
+}

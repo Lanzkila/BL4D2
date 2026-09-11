@@ -1,0 +1,70 @@
+"Resource/UI/ScavengeRoundPanel.res"
+{
+	"RoundFirstTeamImage"
+	{
+		"ControlName"	"ScalableImagePanel"
+		"fieldName"	"RoundFirstTeamImage"
+		"xpos"	"0"
+		"ypos"	"0"
+		"wide"	"18"
+		"tall"	"18"	
+		"visible"	"1"
+		"enabled"	"1"
+		"scaleImage"	"1"	
+		"image"	"../vgui/hud/ScalablePanel_bgBlack50_outlineGrey"
+		"drawcolor"	"255 64 64 255"
+		"src_corner_height"	"16"
+		"src_corner_width"	"16"
+		"draw_corner_width"	"3"
+		"draw_corner_height" 	"3"	
+	}
+
+	"RoundFirstTeamScore"
+	{
+		"ControlName"	"Label"
+		"fieldName"	"RoundFirstTeamScore"
+		"xpos"	"0"
+		"ypos"	"0"
+		"wide"	"19"
+		"tall"	"18"
+		"visible"	"1"
+		"labelText"	""
+		"textAlignment"	"center"
+		"font"	"MenuTitleSmall"
+		"fgcolor_override"	"White"
+	}
+	
+	"RoundSecondTeamImage"
+	{
+		"ControlName"	"ScalableImagePanel"
+		"fieldName"	"RoundSecondTeamImage"
+		"xpos"	"0"
+		"ypos"	"17"
+		"wide"	"18"
+		"tall"	"18"
+		"visible"	"1"
+		"enabled"	"1"
+		"scaleImage"	"1"	
+		"image"	"../vgui/hud/ScalablePanel_bgBlack50_outlineGrey"
+		"drawcolor"	"255 64 64 255"
+		"src_corner_height"	"16"
+		"src_corner_width"	"16"
+		"draw_corner_width"	"3"
+		"draw_corner_height" 	"3"	
+	}
+
+	"RoundSecondTeamScore"
+	{
+		"ControlName"	"Label"
+		"fieldName"	"RoundSecondTeamScore"
+		"xpos"	"0"
+		"ypos"	"17"
+		"wide"	"19"
+		"tall"	"18"
+		"visible"	"1"
+		"labelText"	""
+		"textAlignment"	"center"
+		"font"	"MenuTitleSmall"
+		"fgcolor_override"	"White"
+	}	
+}

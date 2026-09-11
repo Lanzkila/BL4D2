@@ -3072,3 +3072,343 @@ function QuaternionSlerp(q1, q2, t, bShortWay)
 
 	return Quaternion(q1.x * ratioA + q2.x * ratioB, q1.y * ratioA + q2.y * ratioB, q1.z * ratioA + q2.z * ratioB, q1.w * ratioA + q2.w * ratioB);
 }
+
+// ============================================================================
+// KIRIN CRASH BUNDLE COMPATIBILITY: World Items API additions
+// Base library is Turret Mod's lib_utils to preserve Turret 2.0 behavior.
+// Only APIs required by World Items 1.0.1 are added below.
+// ============================================================================
+/** Class Player
+ * Signature: class CPlayer(CBasePlayer player)
+*/
+
+class CPlayer extends CEntity
+{
+	constructor(ent)
+	{
+		base.constructor(ent);
+		this.hPlayer = hEntity;
+		this.idx = entidx;
+	}
+	function IsPlayerValid()
+	{
+		if (this.hPlayer == null)
+		{
+			printl("[Class Player] Player not found");
+			return false;
+		}
+		else if (!this.hPlayer.IsPlayer()) 
+		{
+			printl("[Class Player] Entity is not a player");
+			return false;
+		}
+		return true;
+	}
+	function GetClassType()
+	{
+		return this.sClassType;
+	}
+	static sClassType = "CPlayer";
+	hPlayer = null;
+	idx = null;
+}
+
+
+/** Hurt an entity
+ * Signature: void CEntity(CBaseEntity entity).Hurt(float damage, int damagetype, handle attacker)
+*/
+
+function CEntity::Hurt(flDamage = 0.0, iDamageType = DMG_GENERIC, hAttacker = null)
+{
+	if (!IsEntityValid()) return;
+	hEntity.TakeDamage(flDamage, iDamageType, hAttacker == null ? hEntity : hAttacker);
+}
+
+
+/*===============================*\
+ *     Player Class Functions    *
+\*===============================*/
+
+/** Send a client command
+ * Signature: void CPlayer(CBasePlayer player).ClientCommand(string command, float delay)
+*/
+
+function CPlayer::ClientCommand(sCommand = "", flDelay = 0.0)
+{
+	if (!IsPlayerValid()) return;
+	local hClientCommand = SpawnEntityFromTable("point_clientcommand", {});
+	AcceptEntityInput(hClientCommand, "Command", sCommand.tostring(), flDelay.tofloat(), hPlayer);
+	AcceptEntityInput(hClientCommand, "Kill", "", flDelay.tofloat(), null);
+}
+
+/** Press a button
+ * Signature: void CPlayer(CBasePlayer player).PressButton(int button, float releasedelay)
+*/
+
+function CPlayer::PressButton(iButton, flReleaseDelay = 0.01)
+{
+	if (!IsPlayerValid()) return;
+
+	if (CEntity(hPlayer).KeyInScriptScope(format("is_bitmask_%d_forced", iButton)))
+		if (CEntity(hPlayer).GetScriptScopeVar(format("is_bitmask_%d_forced", iButton)))
+			return;
+
+	NetProps.SetPropInt(hPlayer, "m_afButtonForced", NetProps.GetPropInt(hPlayer, "m_afButtonForced") | iButton);
+	CEntity(hPlayer).SetScriptScopeVar(format("is_bitmask_%d_forced", iButton), true);
+
+	CreateTimer(flReleaseDelay, function(hPlayer, iButton){
+		NetProps.SetPropInt(hPlayer, "m_afButtonForced", NetProps.GetPropInt(hPlayer, "m_afButtonForced") & ~iButton)
+		CEntity(hPlayer).SetScriptScopeVar(format("is_bitmask_%d_forced", iButton), false);
+	}, hPlayer, iButton);
+}
+
+/** Is a player the host
+ * Signature: bool CPlayer(CBasePlayer player).IsHost()
+*/
+
+function CPlayer::IsHost()
+{
+	if (!IsPlayerValid()) return;
+	local hGameRules = Entities.FindByClassname(null, "terror_gamerules");
+	if (hGameRules == null) return false;
+	if (hPlayer == Ent("!player") && NetProps.GetPropInt(hGameRules, "m_bIsDedicatedServer") == 0) return true;
+	return false;
+}
+
+/** Is a player alive
+ * Signature: bool CPlayer(CBasePlayer player).IsAlive()
+*/
+
+function CPlayer::IsAlive()
+{
+	if (!IsPlayerValid()) return;
+	if (hPlayer.IsDead() || hPlayer.IsDying()) return false;
+	return true;
+}
+
+/** Kill a player
+ * Signature: void CPlayer(CBasePlayer player).Kill(handle attacker, int damageType)
+*/
+
+function CPlayer::Kill(hAttacker = null, iDamageType = DMG_GENERIC)
+{
+	if (!IsPlayerValid()) return;
+	if (hPlayer.IsSurvivor()) hPlayer.SetReviveCount(2);
+	CEntity(hPlayer).Hurt((1 << 30), DMG_GENERIC, hAttacker == null ? hPlayer : hAttacker);
+}
+
+/** Returns a vector between player's eye position and foot position
+ * Signature: vector CPlayer(CBasePlayer player).GetBodyPosition(float distanceFactor)
+*/
+
+function CPlayer::GetBodyPosition(flFactor = 0.5)
+{
+	if (!IsPlayerValid()) return;
+	return hPlayer.GetOrigin() + (hPlayer.EyePosition() - hPlayer.GetOrigin()) * flFactor;
+}
+
+/** Is a player attacked by a special infected
+ * Signature: bool CPlayer(CBasePlayer player).IsAttackedBySI()
+*/
+
+function CPlayer::IsAttackedBySI()
+{
+	if (!IsPlayerValid()) return;
+	if (hPlayer.IsSurvivor())
+		if (NetProps.GetPropEntity(hPlayer, "m_pounceAttacker") != null ||
+			NetProps.GetPropEntity(hPlayer, "m_jockeyAttacker") != null ||
+			NetProps.GetPropEntity(hPlayer, "m_pummelAttacker") != null ||
+			NetProps.GetPropEntity(hPlayer, "m_carryAttacker") != null ||
+			NetProps.GetPropEntity(hPlayer, "m_tongueOwner") != null)
+			return true;
+		return false;
+	printl("[IsAttackedBySI] Player is not a survivor");
+}
+
+/** Get a special infected attacked a player
+ * Signature: handle CPlayer(CBasePlayer player).GetSIAttacker()
+*/
+
+function CPlayer::GetSIAttacker()
+{
+	if (!IsPlayerValid()) return;
+	if (hPlayer.IsSurvivor())
+	{
+		if (NetProps.GetPropEntity(hPlayer, "m_pounceAttacker") != null) return NetProps.GetPropEntity(hPlayer, "m_pounceAttacker");
+		else if (NetProps.GetPropEntity(hPlayer, "m_jockeyAttacker") != null) return NetProps.GetPropEntity(hPlayer, "m_jockeyAttacker");
+		else if (NetProps.GetPropEntity(hPlayer, "m_pummelAttacker") != null) return NetProps.GetPropEntity(hPlayer, "m_pummelAttacker");
+		else if (NetProps.GetPropEntity(hPlayer, "m_carryAttacker") != null) return NetProps.GetPropEntity(hPlayer, "m_carryAttacker");
+		else if (NetProps.GetPropEntity(hPlayer, "m_tongueOwner") != null) return NetProps.GetPropEntity(hPlayer, "m_tongueOwner");
+		return null;
+	}
+	printl("[IsAttackedBySI] Player is not a survivor");
+}
+
+/** Is a player a special infected
+ * Signature: bool CPlayer(CBasePlayer player).IsSpecialInfected()
+*/
+
+function CPlayer::IsSpecialInfected()
+{
+	if (!IsPlayerValid()) return;
+	if (NetProps.GetPropInt(hPlayer, "m_iTeamNum") == 3)
+	{
+		switch (hPlayer.GetZombieType())
+		{
+			case ZOMBIE_SMOKER:
+			case ZOMBIE_BOOMER:
+			case ZOMBIE_HUNTER:
+			case ZOMBIE_SPITTER:
+			case ZOMBIE_JOCKEY:
+			case ZOMBIE_CHARGER:
+				return true;
+			default:
+				return false;
+		}
+	}
+	printl("[IsSpecialInfected] Player is not an infected");
+}
+
+/** Set a player's ammo
+ * Signature: void CPlayer(CBasePlayer player).SetAmmo(int slot, int clips, int ammo, int upgradeammo)
+*/
+
+function CPlayer::SetAmmo(iSlot, iClip = null, iAmmo = null, iUpgrade = null)
+{
+	if (!IsPlayerValid()) return;
+	local tInv = {};
+	GetInvTable(hPlayer, tInv);
+	if (iSlot == eInventoryWeapon.Primary)
+	{
+		if ("slot0" in tInv)
+		{
+			local hWeapon = tInv["slot0"];
+			if (iClip != null)
+			{
+				NetProps.SetPropInt(hWeapon, "m_iClip1", iClip);
+			}
+			if (iAmmo != null)
+			{
+				NetProps.SetPropIntArray(hPlayer, "m_iAmmo", iAmmo, NetProps.GetPropInt(hWeapon, "m_iPrimaryAmmoType"));
+				if (iUpgrade != null)
+				{
+					local iUpgradeType = NetProps.GetPropInt(hWeapon, "m_upgradeBitVec");
+					if (iUpgradeType & eUpgrade.Incendiary || iUpgradeType & eUpgrade.Explosive)
+						NetProps.SetPropInt(hWeapon, "m_nUpgradedPrimaryAmmoLoaded", iUpgrade);
+					else printl("[SetAmmo] No upgrade ammo found");
+				}
+			}
+		}
+		else printl("[SetAmmo] Invalid weapon");
+	}
+	else if (iSlot == eInventoryWeapon.Secondary && iClip != null)
+	{
+		if ("slot1" in tInv || tInv["slot1"].GetClassname() != "weapon_melee")
+			NetProps.SetPropInt(tInv["slot1"], "m_iClip1", iClip);
+		else printl("[SetAmmo] Invalid weapon");
+	}
+	else printl("[SetAmmo] Wrong inventory slot");
+}
+
+/** Do trace Line
+ * Signature: handle/Vector CPlayer(CBasePlayer player).DoTraceLine(int hittype, float distance, int masktype)
+*/
+
+function CPlayer::DoTraceLine(tr_type = eTrace.Type_Hit, tr_dist = eTrace.Distance, tr_mask = eTrace.Mask_All)
+{
+	if (!IsPlayerValid()) return;
+	local ent;
+	local vecStart = hPlayer.EyePosition();
+	local vecEnd = vecStart + VMath.Scale(VMath.Forward(hPlayer.EyeAngles()), tr_dist);
+	local hTrace =
+	{
+		start = vecStart
+		end = vecEnd
+		ignore = hPlayer
+		mask = tr_mask
+	}
+	TraceLine(hTrace);
+	if (tr_type == eTrace.Type_Hit)
+		if (hTrace.hit)
+			if ((ent = hTrace.enthit).GetEntityIndex() != 0)
+				return ent;
+	if (tr_type == eTrace.Type_Pos) return hTrace.pos;
+	return null;
+}
+
+
+/** Convert degrees to radians
+ * Signature: float Math.DegToRad(float degrees)
+*/
+
+function Math::DegToRad(flDegrees)
+{
+    return flDegrees * PI / 180;
+}
+
+/** Convert radians to degrees
+ * Signature: float Math.DegToRad(float radians)
+*/
+
+function Math::RadToDeg(flRadians)
+{
+    return flRadians * 180 / PI;
+}
+
+
+/** Returns normalized vector/coordinate with the 2nd method
+ * Signature: vector VMath.Normalize2(Vector vector, string axis, bool bMethod2D)
+*/
+
+function VMath::Normalize2(vector = null, sAxis = "", bMethod2D = false)
+{
+	if (vector == null || type(vector) != "instance") return printl("[Normalize2] Invalid vector");
+	if (bMethod2D) vector.z = 0.0;
+	local vecLength = VMath.Magnitude(vector, bMethod2D);
+	local vecNorm = vector.Scale(1 / vecLength);
+	if (sAxis != "")
+	{
+		local aAxis = ["x", "y", "z"];
+		if (aAxis.find(sAxis) != null)
+		{
+			if (bMethod2D && sAxis == "z") return printl("[Normalize2] Invalid axis");
+			switch (sAxis)
+			{
+				case aAxis[0]:
+					return vecNorm.x;
+				case aAxis[1]:
+					return vecNorm.y;
+				case aAxis[2]:
+					return vecNorm.z;
+			}
+		}
+		else return printl("[Normalize2] Invalid axis");
+	}
+	return vecNorm;
+}
+
+
+
+
+/** Scales the vector magnitude (World Items compatibility) */
+function VMath::Scale(vecNorm = null, flScale = 1000.0)
+{
+    if (type(vecNorm) != "instance") return printl("[Scale] Invalid vector");
+    return vecNorm * flScale;
+}
+
+/** Magnitude of the vector (World Items compatibility) */
+function VMath::Magnitude(vector = null, bMethod2D = false)
+{
+    if (type(vector) != "instance") return printl("[Magnitude] Invalid vector");
+    return sqrt(pow(vector.x, 2) + pow(vector.y, 2) + (bMethod2D ? 0.0 : pow(vector.z, 2)));
+}
+
+/** Squared magnitude of the vector (World Items compatibility) */
+function VMath::MagnitudeSqr(vector = null, bMethod2D = false)
+{
+    if (type(vector) != "instance") return printl("[MagnitudeSqr] Invalid vector");
+    return pow(vector.x, 2) + pow(vector.y, 2) + (bMethod2D ? 0.0 : pow(vector.z, 2));
+}
+
+::__kirin_crash_bundle_lib_utils_loaded <- true;

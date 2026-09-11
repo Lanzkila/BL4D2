@@ -1,3 +1,8 @@
+// Kirin All compatibility loader.
+// Hosted here so only one director_base_addon.nut exists across both VPKs.
+IncludeScript("shared", getroottable());
+IncludeScript("light_muzzle", getroottable());
+IncludeScript("light", getroottable());
 
 if ( !("VSLU" in getroottable()) )
 {
@@ -35,6 +40,9 @@ IncludeScript( "bridge_destruction", getroottable() );
 IncludeScript( "plane_crash", getroottable() );
 IncludeScript( "gas_station_explosion", getroottable() );
 IncludeScript( "self_propelled_props", getroottable() );
+
+// Kirin Crash bundle: preserve Selfie Camera script path for Kirin Menu detection/integration.
+IncludeScript( "selfie_camera", getroottable() );
 
 if ( "__vslu_init_scmp_hooks" in getroottable() )
     ::__vslu_init_scmp_hooks();
