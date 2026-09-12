@@ -1,0 +1,46 @@
+AutoReviveMode 3
+AutoReviveUser 3
+AutoReviveInterval 3
+AutoReviveInFullHealth 1
+ItemAutoGrab 0
+AutoReviveNotification 1
+.
+.
+// ====== TOGGLE SETTING INFO ======
+//AutoReviveMode = This controls which auto revive mode is used.
+0-1= Auto reset mode. Like a clock that keeps ticking, the timer will be reset automatically based on the duration of 'AutoReviveInterval'.
+2= Death timer is reset based on survivor's death. (Examples: if a survivor dies, the timer is reset. But if another survivor dies in 30 seconds after the first survivor's death, the death timer will be reset again to follow the 2nd survivor's death instead)
+3= Similar to no.2 but each survivor has their own auto revive timer. For example, if Nick dies, & then 5 seconds later Coach dies, Nick will revive after the timer reaches 0, & then 5 seconds later Coach will revive.
+.
+//AutoReviveUser = This controls which type of survivor can use auto revival.
+0= Off.
+1= On, bots only.
+2= On, players only.
+3= On, all (bots & players).
+.
+//AutoReviveInterval = This controls how many seconds until the dead survivors come back to life at the location of the living survivors. The value affects the duration.
+0-1= 1 second of revive interval.
+2 or higher= The revive interval is (1 * value) seconds.
+.
+//AutoReviveInFullHealth = When enabled, the dead survivors will come back to life in full health.
+0= Off.
+1= On.
+.
+//ItemAutoGrab = When enabled, as the dead survivors come back to life, they will automatically grab items based on the value set.
+0= Off.
+1= On, the revived survivors grab T1 guns if T1 guns are available on the map (if there's no T1 gun, they get nothing).
+2= On, the revived survivors grab T2 guns if T2 guns are available on the map. If there's no T2 guns on the map, they'll grab T1 guns
+3= On, same as no. 2 + survivors automatically grab throwable
+4= On, same as no. 3 + survivors automatically grab pills/ adrenaline shot
+5= On, same as no. 4 + survivors automatically grab first aid kit/ defib
+.
+//AutoReviveNotification = When enabled, a chat notification will show up to indicate how long until a survivor revives again. (NOTE: Because survivor's death animation takes few second before the dead state is confirmed, like probably around 10 seconds, if the notification show the value less than 10 seconds, it means that the survivor will be revived on the next turn of 'AutoReviveInterval' instead, like if 'AutoReviveInterval' is set to 15, then the next turn will be on the next 15th second)
+0= Off.
+1= On, the revived survivors grab T1 guns if T1 guns are available on the map (if there's no T1 gun, they get nothing).
+.
+.
+.
+// =================================
+//Notes: This file is generated automatically when using this mod for the first time. To reset the this toggle back to the default, delete the file & then reload your gun.
+.
+

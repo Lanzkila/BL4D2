@@ -1,0 +1,313 @@
+###################################### Kirin 84 Custom Tanks ######################################
+# Everice Super Tanks custom_tanks format.
+# Keep each file under 12 KB. This pack is split into 5 files.
+# Required general setting: Number_Custom_Tank_File = 5 (or higher if you also use later-numbered custom files).
+# Common/Variant/Overlord entries reproduce their guide lineage through the matching Everice power class.
+# Authority/Arcana are custom approximations because the custom_tanks schema has no hidden class.
+# -------------------------------------------------------------------------------------------------
+
+Kirin84_001_Shield_Tank = {
+    Tank_Name = Shield_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r70,g180,b255
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Shield
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_002_Swift_Tank = {
+    Tank_Name = Swift_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r255,g225,b55
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Swift
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_003_Illusion_Tank = {
+    Tank_Name = Illusion_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r220,g90,b255
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Illusion
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_004_Black_Hole_Tank = {
+    Tank_Name = Black_Hole_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r105,g55,b190
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Black_Hole
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_005_Boomer_Tank = {
+    Tank_Name = Boomer_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r155,g255,b45
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Boomer
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_006_Lightning_Tank = {
+    Tank_Name = Lightning_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r70,g165,b255
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Lightning
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_007_Death_Tank = {
+    Tank_Name = Death_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r190,g25,b55
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Death
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_008_Fire_Tank = {
+    Tank_Name = Fire_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r255,g85,b20
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Fire
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_009_Spawner_Tank = {
+    Tank_Name = Spawner_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r45,g215,b105
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Spawner
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_010_Injury_Tank = {
+    Tank_Name = Injury_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r255,g60,b65
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Injury
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_011_Explosive_Tank = {
+    Tank_Name = Explosive_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r255,g140,b20
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Explosive
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_012_Earthquake_Tank = {
+    Tank_Name = Earthquake_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r190,g120,b45
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Earthquake
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_013_Bloodlust_Tank = {
+    Tank_Name = Bloodlust_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r205,g20,b80
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Bloodlust
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_014_Alchemist_Tank = {
+    Tank_Name = Alchemist_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r35,g220,b145
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Alchemist
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_015_Meteor_Tank = {
+    Tank_Name = Meteor_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r255,g175,b45
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Meteor
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_016_Reflector_Tank = {
+    Tank_Name = Reflector_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r175,g230,b255
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Reflector
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_017_Immortal_Tank = {
+    Tank_Name = Immortal_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r255,g220,b95
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Immortal
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
