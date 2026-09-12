@@ -12,6 +12,18 @@
         "target"    "menu"
     }
 
+    "cncstatus"
+    {
+        "mode"      "cnc"
+        "target"    "status"
+    }
+
+    "cnccheck"
+    {
+        "mode"      "cnc"
+        "target"    "status"
+    }
+
     "vacuum"
     {
         "mode"      "cnc"
