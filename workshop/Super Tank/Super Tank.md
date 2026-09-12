@@ -26,7 +26,7 @@
 </details>
 
 <details>
-<summary><strong>general_setting.txt</strong></summary>
+<summary><strong>General Settings</strong></summary>
 
   - This file contains **general settings**.
 
@@ -110,7 +110,7 @@
 </details>
 
 <details>
-<summary><strong>tank_setting.txt</strong></summary>
+<summary><strong>Tank Settings</strong></summary>
 
   - This file contains **base (common) settings**.
 
@@ -174,7 +174,7 @@
 ## Configuration Files and Mod Settings (Part 2)
 
 <details>
-<summary><strong>tank_power_setting.txt</strong></summary>
+<summary><strong>Tank Power Settings</strong></summary>
 
   - This file contains **power settings** of super tanks.
 
@@ -185,7 +185,7 @@
 </details>
 
 <details>
-<summary><strong>custom_tanks (Folder)</strong></summary>
+<summary><strong>Custom Tank</strong></summary>
 
   - This folder contains **custom tank files.**
 
