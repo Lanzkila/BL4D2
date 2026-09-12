@@ -1,0 +1,49 @@
+KIRIN UNCOMMON POPULATION RARESAFE v2.1 CRASHSAFE
+=======================================
+
+SEBELUM PASANG
+- Buang/nyahaktifkan VPK v1.6 dan RareSafe v2.0 yang lama.
+- Buang SMX RareSafe lama sebelum menyalin SMX v2.1.
+- Jangan jalankan dua versi Kirin Uncommon Population serentak.
+
+PASANG
+1. addons/Kirin_Uncommon_Population_RARESAFE_v2.1_CRASHSAFE.vpk
+   -> left4dead2/addons/
+2. addons/sourcemod/plugins/kirin_uncommon_raresafe.smx
+   -> left4dead2/addons/sourcemod/plugins/
+3. ems/kirin_uncommon_population/settings.cfg
+   -> left4dead2/ems/kirin_uncommon_population/settings.cfg
+4. Restart server penuh supaya tiada VScript/timer v2.0 tertinggal.
+
+UJIAN CHATBOX (ADMIN)
+!ku_status
+!ku_random
+!ku_arsonist  !ku_cultist  !ku_corpseeater  !ku_kamikaze
+!ku_paramedic !ku_ranger   !ku_prisoner     !ku_scientist
+!ku_sewer     !ku_soldier
+
+LOGIK AUTO
+- Semua 10 jenis berkongsi satu undian global, default 1/120.
+- Satu kemenangan memilih satu jenis sahaja.
+- Kitaran rawak memastikan semua 10 mendapat giliran sebelum berulang.
+- Kitaran disimpan dalam raresafe_state.txt dan bersambung selepas tukar map.
+- Hanya model common biasa dalam whitelist tepat boleh ditukar.
+- Semua uncommon asal kekal tanpa perubahan.
+- Jika campaign tiada model whitelist, fallback 300 saat menjana common type-0
+  baru dan hanya menukar entiti baru itu.
+
+SETTING UTAMA
+- rare_roll_denominator: nombor besar = lebih jarang.
+- guarantee_after_eligible: jaminan selepas sekian common gagal undian.
+- fallback_guarantee_seconds: jaminan untuk campaign tanpa model sesuai.
+- global_cooldown: masa minimum antara auto spawn.
+- max_active: had RareSafe hidup sebelum auto berhenti sementara.
+
+SourcePawn turut disertakan dalam addons/sourcemod/scripting/.
+
+PERUBAHAN CRASHSAFE
+- Timer tunggal kini idempotent dan tidak lagi membunuh iterator entiti aktif.
+- Scanner tidak menyentuh script scope infected yang sudah mati/dipadam.
+- Conversion hanya melakukan satu SetModel; tiada model perantaraan.
+- Damage nudge/gesture paksa selepas conversion dibuang.
+- Kamikaze ditangguhkan satu tick sebelum entitinya dibuang.

@@ -1,0 +1,28 @@
+Kirin Uncommon Population RareSafe v2.1 CrashSafe
+=================================================
+
+Archive: addons/Kirin_Uncommon_Population_RARESAFE_v2.1_CRASHSAFE.vpk
+Format: VPK version 1, embedded single-file archive
+Archive bytes: 227955321
+Directory entries: 197
+Unique paths: 197
+CRC errors: 0
+
+Model companion audit
+---------------------
+arsonist: MDL/VVD/VTX checksum match
+cultist: MDL/VVD/VTX checksum match
+corpse_eater: MDL/VVD/VTX checksum match
+kamikaze: MDL/VVD/VTX checksum match
+paramedic: MDL/VVD/VTX checksum match
+park_ranger: MDL/VVD/VTX checksum match
+prisoner: MDL/VVD/VTX checksum match
+scientist: MDL/VVD/VTX checksum match
+sewer_worker: MDL/VVD/VTX checksum match
+soldier: MDL/VVD/VTX checksum match
+
+Asset closure
+-------------
+All custom VMT files selected by the ten MDL texture tables are present.
+All custom texture/include references reachable from those VMT files are present.
+34 unreachable legacy material files were excluded from the release archive.

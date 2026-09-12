@@ -1,0 +1,28 @@
+Kirin Uncommon Population RareSafe v2.1 CrashSafe
+=======================================
+
+- Fixed the high-risk runtime paths reported after v2.0 testing.
+- Timer start is idempotent; restart uses a protected delayed replacement.
+- Removed kill-while-iterating logic_timer handling.
+- Removed dead infected scope polling from the global scan.
+- Count active rares by their private model namespace without allocating scopes.
+- Conversion performs one custom SetModel instead of two model swaps in one tick.
+- Removed the post-conversion damage nudge and forced gesture writes.
+- Kamikaze removal is deferred until the player_hurt event has finished.
+- Scientist event and temporary sound handles now have validity guards.
+- Default scan/settle intervals increased to 1.00 second.
+
+Retained from v2.0
+------------------
+
+- Satu controller dan satu timer menggantikan 10 undian/timer berasingan.
+- Lock universal dipasang sebelum model atau ability berubah.
+- Setiap modul menolak conversion tanpa lock dan jenis yang sepadan.
+- Auto replacement hanya menerima model common biasa dalam whitelist tepat.
+- Uncommon asal tidak disentuh.
+- Kitaran rawak 10 jenis disimpan merentas map.
+- Peluang jarang, count guarantee, fallback masa, cooldown, dan had aktif.
+- Fallback hanya menukar common type-0 yang baru dijana.
+- Command chatbox !ku_* melalui bridge SourceMod.
+- Tiada lagi override global director_base_addon.nut atau mapspawn_addon.nut.
+- Semua aset kekal dalam namespace models/materials/kirin_uncommon.
