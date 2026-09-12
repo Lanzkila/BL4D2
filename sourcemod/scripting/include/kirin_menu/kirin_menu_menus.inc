@@ -139,6 +139,8 @@ void KirinMenu_RunScan(int client)
     file.WriteLine("[BUILT-IN] Infected Menu");
     file.WriteLine("[BUILT-IN] Warp Settings");
     file.WriteLine("[BUILT-IN] Survivor Menu");
+    file.WriteLine("[BUILT-IN] Survivor Menu -> Gameplay / Fun Player Controls");
+    file.WriteLine("[BRIDGE]   Survivor Actions -> Incap / Chase [Admin System]");
     file.WriteLine("[BUILT-IN] Weapons Menu");
     file.WriteLine("[BUILT-IN] Maps Menu");
     file.WriteLine("[BUILT-IN] Safezone Menu");
@@ -149,6 +151,7 @@ void KirinMenu_RunScan(int client)
     file.WriteLine("[BRIDGE]   Builder Menu -> sm_kirinbuilder");
     file.WriteLine("[BUILT-IN] Map Control");
     file.WriteLine("[BUILT-IN] Admin Menu -> Diagnostics / Scan");
+    file.WriteLine("[BUILT-IN] Admin Menu -> Manage Admins / Ban [SourceMod Native]");
     file.WriteLine("");
 
     file.WriteLine("[CRITICAL ROUTE CHECKLIST]");
@@ -302,6 +305,7 @@ void Menu_VoteSystem(int client) {
     menu.AddItem("admin_player_status", "Player Status");
     menu.AddItem("admin_server", "Server Admin");
     menu.AddItem("admin_cleanup", "Cleanup / Emergency");
+    menu.AddItem("admin_manage_users", "Manage Admins / Ban");
     menu.AddItem("admin_diagnostics", "Diagnostics / Scan");
 
     menu.ExitBackButton = true;
@@ -338,6 +342,10 @@ public int Handler_VoteSystem(Menu menu, MenuAction action, int client, int item
         }
         else if (StrEqual(info, "admin_cleanup")) {
             Menu_AdminCleanup(client);
+            return 0;
+        }
+        else if (StrEqual(info, "admin_manage_users")) {
+            Menu_KirinManageAdmins(client);
             return 0;
         }
         else if (StrEqual(info, "admin_diagnostics")) {
@@ -3283,7 +3291,7 @@ void Menu_EvericeSuperTanks(int client)
     Menu menu = new Menu(Handler_EvericeSuperTanks);
 
     menu.SetTitle(
-        "== Everice Super Tanks [Script] ==\nVPK 2945298750 | v7.1"
+        "== Everice Super Tanks [Script] ==\nKirin_SuperTank.vpk | v7.1"
     );
 
     menu.AddItem("eve_common", "Common Tanks (31)");
@@ -5573,9 +5581,6 @@ void Menu_KirinCrash(int client)
     bool kctFile = KirinCrashAddon_FilePresent(KIRIN_CRASH_TURRET_SCRIPT);
     bool kctRuntime = KirinCrashTurret_RuntimeReady();
     bool kctEnabled = kctRuntime && KirinCrashTurret_GetEnabled();
-    bool wciFile = KirinCrashAddon_FilePresent(KIRIN_CRASH_WCI_SCRIPT);
-    bool wciRuntime = KirinWCI_RuntimeReady();
-    bool wciEnabled = wciRuntime && KirinWCI_GetEnabled();
     bool selfieReady = KirinCrashAddon_FilePresent(KIRIN_CRASH_SELFIE_SCRIPT);
 
     char addonLabel[96];
@@ -5584,9 +5589,6 @@ void Menu_KirinCrash(int client)
 
     Format(addonLabel, sizeof(addonLabel), "Kirin Crash Turret [%s]", kctRuntime ? (kctEnabled ? "ON" : "OFF") : "WAIT");
     menu.AddItem("kc_crash_turret", addonLabel, kctFile ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-
-    Format(addonLabel, sizeof(addonLabel), "World Items / WCI [%s]", wciRuntime ? (wciEnabled ? "ON" : "OFF") : "WAIT");
-    menu.AddItem("kc_wci", addonLabel, wciFile ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
     menu.AddItem("kc_selfie", "Selfie Camera", selfieReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
@@ -5632,11 +5634,6 @@ public int Handler_KirinCrash(
         if (StrEqual(info, "kc_crash_turret"))
         {
             Menu_KirinCrashTurret(client);
-            return 0;
-        }
-        else if (StrEqual(info, "kc_wci"))
-        {
-            Menu_KirinCrashWCI(client);
             return 0;
         }
         else if (StrEqual(info, "kc_selfie"))
@@ -9357,6 +9354,8 @@ public void Menu_SurvivorActions(int client)
 
     menu.AddItem("survivor_action_menu", "Survivor Actions");
     menu.AddItem("survivor_settings", "Survivor Status");
+    menu.AddItem("survivor_gameplay", "Survivor Gameplay");
+    menu.AddItem("survivor_fun", "Fun Player Controls");
     menu.AddItem("bot_management", "Bot Management");
     menu.AddItem("speak_player", "Speak Player");
 
@@ -9377,6 +9376,10 @@ public int Handler_SurvivorActions(Menu menu, MenuAction action, int client, int
             Menu_SurvivorActionCommands(client);
         else if (StrEqual(info, "survivor_settings"))
             Menu_SurvivorSettings(client);
+        else if (StrEqual(info, "survivor_gameplay"))
+            Menu_SurvivorGameplaySettings(client);
+        else if (StrEqual(info, "survivor_fun"))
+            Menu_SurvivorFunControls(client);
         else if (StrEqual(info, "bot_management"))
             Menu_SurvivorBotManagement(client);
         else if (StrEqual(info, "speak_player"))
@@ -9404,6 +9407,8 @@ void Menu_SurvivorActionCommands(int client)
     menu.AddItem("surv_action_extinguish", "Extinguish");
     menu.AddItem("surv_action_vomit", "Vomit");
     menu.AddItem("surv_action_stagger", "Stagger");
+    menu.AddItem("surv_action_incap", "Incap Player");
+    menu.AddItem("surv_action_chase", "Chase Player");
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -9428,12 +9433,212 @@ public int Handler_SurvivorActionCommands(Menu menu, MenuAction action, int clie
             selected = Action_Stagger;
         else if (StrEqual(info, "surv_action_vomit"))
             selected = Action_Vomit;
+        else if (StrEqual(info, "surv_action_incap"))
+        {
+            Menu_SurvivorPunishTargets(client, "incap", "Incap Player");
+            return 0;
+        }
+        else if (StrEqual(info, "surv_action_chase"))
+        {
+            Menu_SurvivorPunishTargets(client, "chase", "Chase Player");
+            return 0;
+        }
 
         Menu_SurvivorActionTargets(client, selected);
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
         Menu_SurvivorActions(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+
+    return 0;
+}
+
+// --------------------------------------------------------------------------
+// ClientMenu Torture/Punish parity: Incap Player + Chase Player.
+// Pure SourceMod/SDK implementation; admin_system.nut is reference only.
+// --------------------------------------------------------------------------
+void Kirin_IncapSurvivorNative(int admin, int target)
+{
+    if (target <= 0 || target > MaxClients || !IsClientInGame(target) || !IsPlayerAlive(target) || GetClientTeam(target) != 2)
+        return;
+
+    if (HasEntProp(target, Prop_Send, "m_isIncapacitated") && GetEntProp(target, Prop_Send, "m_isIncapacitated") != 0)
+        return;
+
+    ConVar god = FindConVar("god");
+    if (god != null && god.BoolValue)
+        return;
+
+    if (HasEntProp(target, Prop_Send, "m_healthBuffer"))
+        SetEntPropFloat(target, Prop_Send, "m_healthBuffer", 0.0);
+    if (HasEntProp(target, Prop_Send, "m_healthBufferTime"))
+        SetEntPropFloat(target, Prop_Send, "m_healthBufferTime", GetGameTime());
+
+    int attacker = admin;
+    if (attacker < 1 || attacker > MaxClients || !IsClientInGame(attacker))
+        attacker = target;
+
+    // Let the L4D2 engine enter its normal incapacitated state instead of
+    // manually forcing animation/netprops.
+    SetEntityHealth(target, 1);
+    SDKHooks_TakeDamage(target, attacker, attacker, 100.0, DMG_GENERIC);
+}
+
+void Kirin_RemoveChaseGoals()
+{
+    int entity = -1;
+    char name[64];
+    while ((entity = FindEntityByClassname(entity, "info_goal_infected_chase")) != -1)
+    {
+        if (!IsValidEntity(entity) || !HasEntProp(entity, Prop_Data, "m_iName"))
+            continue;
+        GetEntPropString(entity, Prop_Data, "m_iName", name, sizeof(name));
+        if (StrEqual(name, "kirin_admin_chase", false))
+            AcceptEntityInput(entity, "Kill");
+    }
+}
+
+int Kirin_CreateChaseGoalForTarget(int target)
+{
+    if (target <= 0 || target > MaxClients || !IsClientInGame(target) || !IsPlayerAlive(target) || GetClientTeam(target) != 2)
+        return -1;
+
+    int chase = CreateEntityByName("info_goal_infected_chase");
+    if (chase == -1)
+        return -1;
+
+    DispatchKeyValue(chase, "targetname", "kirin_admin_chase");
+    DispatchSpawn(chase);
+    ActivateEntity(chase);
+
+    float origin[3];
+    GetClientAbsOrigin(target, origin);
+    TeleportEntity(chase, origin, NULL_VECTOR, NULL_VECTOR);
+
+    SetVariantString("!activator");
+    AcceptEntityInput(chase, "SetParent", target, chase);
+    AcceptEntityInput(chase, "Enable");
+    return chase;
+}
+
+void Kirin_ChaseTargetNative(int target)
+{
+    Kirin_RemoveChaseGoals();
+    Kirin_CreateChaseGoalForTarget(target);
+}
+
+void Kirin_ChaseAllNative()
+{
+    Kirin_RemoveChaseGoals();
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (IsClientInGame(i) && IsPlayerAlive(i) && GetClientTeam(i) == 2)
+            Kirin_CreateChaseGoalForTarget(i);
+    }
+}
+
+void Menu_SurvivorPunishTargets(int client, const char[] actionName, const char[] titleText)
+{
+    Menu menu = new Menu(Handler_SurvivorPunishTargets);
+    menu.SetTitle("== %s ==", titleText);
+
+    char info[64], label[96];
+
+    Format(info, sizeof(info), "%s|all", actionName);
+    menu.AddItem(info, "All Survivors");
+
+    if (StrEqual(actionName, "incap"))
+    {
+        Format(info, sizeof(info), "%s|bots", actionName);
+        menu.AddItem(info, "Bots");
+    }
+    else if (StrEqual(actionName, "chase"))
+    {
+        Format(info, sizeof(info), "%s|stop", actionName);
+        menu.AddItem(info, "Stop Chase");
+    }
+
+    Format(info, sizeof(info), "%s|me", actionName);
+    menu.AddItem(info, "Only Me");
+
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsClientInGame(i) || GetClientTeam(i) != 2)
+            continue;
+
+        Format(info, sizeof(info), "%s|%d", actionName, GetClientUserId(i));
+        Format(label, sizeof(label), "%N%s", i, IsFakeClient(i) ? " [BOT]" : "");
+        menu.AddItem(info, label);
+    }
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SurvivorPunishTargets(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+
+        char info[64], parts[2][32];
+        menu.GetItem(item, info, sizeof(info));
+        if (ExplodeString(info, "|", parts, 2, 32) < 2)
+        {
+            Menu_SurvivorActionCommands(client);
+            return 0;
+        }
+
+        char actionName[32], targetCode[32];
+        strcopy(actionName, sizeof(actionName), parts[0]);
+        strcopy(targetCode, sizeof(targetCode), parts[1]);
+
+        if (StrEqual(actionName, "incap"))
+        {
+            if (StrEqual(targetCode, "all"))
+            {
+                for (int i = 1; i <= MaxClients; i++)
+                    if (IsClientInGame(i) && IsPlayerAlive(i) && GetClientTeam(i) == 2)
+                        Kirin_IncapSurvivorNative(client, i);
+            }
+            else if (StrEqual(targetCode, "bots"))
+            {
+                for (int i = 1; i <= MaxClients; i++)
+                    if (IsClientInGame(i) && IsFakeClient(i) && IsPlayerAlive(i) && GetClientTeam(i) == 2)
+                        Kirin_IncapSurvivorNative(client, i);
+            }
+            else
+            {
+                int target = StrEqual(targetCode, "me") ? client : GetClientOfUserId(StringToInt(targetCode));
+                Kirin_IncapSurvivorNative(client, target);
+            }
+        }
+        else if (StrEqual(actionName, "chase"))
+        {
+            if (StrEqual(targetCode, "all"))
+                Kirin_ChaseAllNative();
+            else if (StrEqual(targetCode, "stop"))
+                Kirin_RemoveChaseGoals();
+            else
+            {
+                int target = StrEqual(targetCode, "me") ? client : GetClientOfUserId(StringToInt(targetCode));
+                Kirin_ChaseTargetNative(target);
+            }
+        }
+
+        if (StrEqual(actionName, "incap"))
+            Menu_SurvivorPunishTargets(client, "incap", "Incap Player");
+        else
+            Menu_SurvivorPunishTargets(client, "chase", "Chase Player");
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_SurvivorActionCommands(client);
     }
     else if (action == MenuAction_End)
     {
@@ -10423,6 +10628,8 @@ public void Menu_EventSettings(int client)
     menu.AddItem("event_dropfire", "Drop Fire");
     menu.AddItem("event_spit", "Drop Spit");
     menu.AddItem("event_rescue", "Rescue");
+    menu.AddItem("event_timescale", "Timescale / Motion");
+    menu.AddItem("event_fog", "Fog Presets");
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -10453,6 +10660,16 @@ public int Handler_EventSettings(Menu menu, MenuAction action, int client, int i
         {
             EventAction_Rescue(client);
         }
+        else if (StrEqual(info, "event_timescale"))
+        {
+            Menu_EventTimescale(client);
+            return 0;
+        }
+        else if (StrEqual(info, "event_fog"))
+        {
+            Menu_EventFogPresets(client);
+            return 0;
+        }
 
         Menu_EventSettings(client);
     }
@@ -10467,6 +10684,749 @@ public int Handler_EventSettings(Menu menu, MenuAction action, int client, int i
 
     return 0;
 }
+
+
+// =============================================================================
+// CLIENTMENU SELECTED PORTS (1,2,3,7,8) - PURE SOURCEMOD
+// clientmenu.txt/admin_system.nut are reference material only. No VScript or
+// scripted_user_func dependency is used by these ports.
+// =============================================================================
+
+bool Kirin_SetCvarPresetValue(int client, const char[] cvarName, const char[] value)
+{
+    if (client < 1 || client > MaxClients)
+        return false;
+
+    ConVar cvar = FindConVar(cvarName);
+    if (cvar == null)
+        return false;
+
+    cvar.SetString(value);
+    return true;
+}
+
+int Kirin_GetCvarIntValue(const char[] cvarName, int fallback = 0)
+{
+    ConVar cvar = FindConVar(cvarName);
+    return cvar != null ? cvar.IntValue : fallback;
+}
+
+float Kirin_GetCvarFloatValue(const char[] cvarName, float fallback = 0.0)
+{
+    ConVar cvar = FindConVar(cvarName);
+    return cvar != null ? cvar.FloatValue : fallback;
+}
+
+void Kirin_GetNativeAdminPath(char[] path, int maxlen)
+{
+    BuildPath(Path_SM, path, maxlen, KIRIN_NATIVE_ADMIN_FILE);
+}
+
+bool Kirin_GetSteam2Id(int client, char[] auth, int maxlen)
+{
+    auth[0] = '\0';
+    return client > 0 && client <= MaxClients && IsClientInGame(client) && !IsFakeClient(client) &&
+           GetClientAuthId(client, AuthId_Steam2, auth, maxlen, true);
+}
+
+bool Kirin_NativeAdminFileContains(const char[] auth)
+{
+    char path[PLATFORM_MAX_PATH];
+    Kirin_GetNativeAdminPath(path, sizeof(path));
+    if (!FileExists(path))
+        return false;
+
+    File file = OpenFile(path, "r");
+    if (file == null)
+        return false;
+
+    char line[128];
+    bool found = false;
+    while (file.ReadLine(line, sizeof(line)))
+    {
+        TrimString(line);
+        if (line[0] == '\0' || line[0] == ';' || (line[0] == '/' && line[1] == '/'))
+            continue;
+        if (StrEqual(line, auth, false))
+        {
+            found = true;
+            break;
+        }
+    }
+    delete file;
+    return found;
+}
+
+bool Kirin_NativeAdminFileAdd(const char[] auth)
+{
+    if (Kirin_NativeAdminFileContains(auth))
+        return true;
+
+    char path[PLATFORM_MAX_PATH];
+    Kirin_GetNativeAdminPath(path, sizeof(path));
+    File file = OpenFile(path, "a");
+    if (file == null)
+        return false;
+    file.WriteLine("%s", auth);
+    delete file;
+    return true;
+}
+
+bool Kirin_NativeAdminFileRemove(const char[] auth)
+{
+    char path[PLATFORM_MAX_PATH];
+    Kirin_GetNativeAdminPath(path, sizeof(path));
+    if (!FileExists(path))
+        return false;
+
+    File file = OpenFile(path, "r");
+    if (file == null)
+        return false;
+
+    ArrayList keep = new ArrayList(ByteCountToCells(128));
+    char line[128];
+    bool removed = false;
+    while (file.ReadLine(line, sizeof(line)))
+    {
+        TrimString(line);
+        if (line[0] == '\0')
+            continue;
+        if (StrEqual(line, auth, false))
+        {
+            removed = true;
+            continue;
+        }
+        keep.PushString(line);
+    }
+    delete file;
+
+    if (!removed)
+    {
+        delete keep;
+        return false;
+    }
+
+    file = OpenFile(path, "w");
+    if (file == null)
+    {
+        delete keep;
+        return false;
+    }
+
+    for (int i = 0; i < keep.Length; i++)
+    {
+        keep.GetString(i, line, sizeof(line));
+        file.WriteLine("%s", line);
+    }
+    delete file;
+    delete keep;
+    return true;
+}
+
+void Kirin_ApplyPersistedNativeAdmin(int client)
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client) || IsFakeClient(client))
+        return;
+
+    char auth[64];
+    if (!Kirin_GetSteam2Id(client, auth, sizeof(auth)) || !Kirin_NativeAdminFileContains(auth))
+        return;
+
+    if ((GetUserFlagBits(client) & ADMFLAG_ROOT) == 0)
+    {
+        AddUserFlags(client, Admin_Root);
+        g_bKirinNativeAdminApplied[client] = true;
+    }
+}
+
+void Kirin_NativeAdminAdd(int admin, int target)
+{
+    char auth[64];
+    if (!Kirin_GetSteam2Id(target, auth, sizeof(auth)))
+    {
+        CPrintToChat(admin, "{olive}[Kirin]{default} SteamID target belum tersedia.");
+        return;
+    }
+
+    if (!Kirin_NativeAdminFileAdd(auth))
+    {
+        CPrintToChat(admin, "{olive}[Kirin]{default} Gagal menyimpan admin ke config SourceMod Kirin.");
+        return;
+    }
+
+    if ((GetUserFlagBits(target) & ADMFLAG_ROOT) == 0)
+    {
+        AddUserFlags(target, Admin_Root);
+        g_bKirinNativeAdminApplied[target] = true;
+    }
+    CPrintToChat(admin, "{olive}[Kirin]{default} Admin ditambah: {lightgreen}%N{default}.", target);
+}
+
+void Kirin_NativeAdminRemove(int admin, int target)
+{
+    char auth[64];
+    if (!Kirin_GetSteam2Id(target, auth, sizeof(auth)))
+    {
+        CPrintToChat(admin, "{olive}[Kirin]{default} SteamID target belum tersedia.");
+        return;
+    }
+
+    bool removed = Kirin_NativeAdminFileRemove(auth);
+    if (g_bKirinNativeAdminApplied[target])
+    {
+        RemoveUserFlags(target, Admin_Root);
+        g_bKirinNativeAdminApplied[target] = false;
+    }
+
+    CPrintToChat(admin, "{olive}[Kirin]{default} %s: {lightgreen}%N{default}.", removed ? "Admin dibuang" : "Target tidak ada dalam Kirin admin list", target);
+}
+
+void Kirin_NativeBanClient(int admin, int target)
+{
+    if (target <= 0 || target > MaxClients || !IsClientInGame(target) || IsFakeClient(target))
+        return;
+    if (target == admin)
+    {
+        CPrintToChat(admin, "{olive}[Kirin]{default} Kau tidak boleh ban diri sendiri dari menu ini.");
+        return;
+    }
+
+    char name[MAX_NAME_LENGTH];
+    GetClientName(target, name, sizeof(name));
+    BanClient(target, 0, BANFLAG_AUTO, "Banned by Kirin Menu", "Banned by Kirin Menu", "kirin_menu", admin);
+    CPrintToChat(admin, "{olive}[Kirin]{default} Ban permanent dihantar untuk {lightgreen}%s{default}.", name);
+}
+
+// -----------------------------------------------------------------------------
+// 1. ADMIN MENU -> MANAGE ADMINS / BAN (SourceMod-native)
+// -----------------------------------------------------------------------------
+void Menu_KirinManageAdmins(int client)
+{
+    Menu menu = new Menu(Handler_KirinManageAdmins);
+    menu.SetTitle("== Admin: Manage Admins ==");
+
+    menu.AddItem("add", "Add Admin");
+    menu.AddItem("remove", "Remove Admin");
+    menu.AddItem("ban", "Ban Player");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_KirinManageAdmins(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[24];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrEqual(info, "add"))
+            Menu_KirinNativeAdminTargets(client, "add", "Add Admin");
+        else if (StrEqual(info, "remove"))
+            Menu_KirinNativeAdminTargets(client, "remove", "Remove Admin");
+        else if (StrEqual(info, "ban"))
+            Menu_KirinNativeAdminTargets(client, "ban", "Ban Player");
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_VoteSystem(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_KirinNativeAdminTargets(int client, const char[] command, const char[] titleText)
+{
+    Menu menu = new Menu(Handler_KirinNativeAdminTargets);
+    menu.SetTitle("== %s ==", titleText);
+
+    char info[64], label[96];
+    bool any = false;
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsClientInGame(i) || IsFakeClient(i))
+            continue;
+        if (StrEqual(command, "ban") && i == client)
+            continue;
+
+        Format(info, sizeof(info), "%s|%d", command, GetClientUserId(i));
+        Format(label, sizeof(label), "%N", i);
+        menu.AddItem(info, label);
+        any = true;
+    }
+
+    if (!any)
+        menu.AddItem("none", "No human targets available", ITEMDRAW_DISABLED);
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_KirinNativeAdminTargets(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[64], parts[2][32];
+        menu.GetItem(item, info, sizeof(info));
+        if (ExplodeString(info, "|", parts, 2, 32) < 2)
+        {
+            Menu_KirinManageAdmins(client);
+            return 0;
+        }
+
+        int target = GetClientOfUserId(StringToInt(parts[1]));
+        if (target <= 0 || !IsClientInGame(target) || IsFakeClient(target))
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Target sudah tidak tersedia.");
+            Menu_KirinManageAdmins(client);
+            return 0;
+        }
+
+        if (StrEqual(parts[0], "add"))
+            Kirin_NativeAdminAdd(client, target);
+        else if (StrEqual(parts[0], "remove"))
+            Kirin_NativeAdminRemove(client, target);
+        else if (StrEqual(parts[0], "ban"))
+            Kirin_NativeBanClient(client, target);
+
+        Menu_KirinManageAdmins(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_KirinManageAdmins(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
+// 2. SURVIVOR MENU -> GAMEPLAY SETTINGS (only missing ClientMenu presets)
+// -----------------------------------------------------------------------------
+void Menu_SurvivorGameplaySettings(int client)
+{
+    Menu menu = new Menu(Handler_SurvivorGameplaySettings);
+    menu.SetTitle("== Survivor Gameplay ==");
+
+    char label[96];
+    bool crawling = Kirin_GetCvarIntValue("survivor_allow_crawling", 0) != 0;
+    Format(label, sizeof(label), "Crawling: [%s]", crawling ? "ON" : "OFF");
+    menu.AddItem("crawling", label);
+
+    bool fastCrawl = Kirin_GetCvarFloatValue("survivor_crouch_speed", 75.0) > 100.0 ||
+                     Kirin_GetCvarFloatValue("survivor_crawl_speed", 15.0) > 30.0;
+    Format(label, sizeof(label), "Fast Crouch/Crawl: [%s]", fastCrawl ? "ON" : "OFF");
+    menu.AddItem("fast_crawl", label);
+
+    bool bleed = Kirin_GetCvarFloatValue("pain_pills_decay_rate", 0.0) > 0.01 ||
+                 Kirin_GetCvarFloatValue("survivor_incap_decay_rate", 0.0) > 0.01;
+    Format(label, sizeof(label), "Bleed Out: [%s]", bleed ? "ON" : "OFF");
+    menu.AddItem("bleed", label);
+
+    bool fastHeal = Kirin_GetCvarFloatValue("first_aid_kit_use_duration", 5.0) <= 3.0 &&
+                    Kirin_GetCvarFloatValue("survivor_revive_duration", 5.0) <= 3.0;
+    Format(label, sizeof(label), "Fast Heal/Revive: [%s]", fastHeal ? "ON" : "OFF");
+    menu.AddItem("fast_heal", label);
+
+    bool hpUpgrade = Kirin_GetCvarFloatValue("first_aid_heal_percent", 0.8) >= 0.99 &&
+                     Kirin_GetCvarIntValue("pain_pills_health_value", 50) >= 100;
+    Format(label, sizeof(label), "Upgrade HP Preset: [%s]", hpUpgrade ? "ON" : "OFF");
+    menu.AddItem("upgrade_hp", label);
+
+    bool glow = Kirin_GetCvarIntValue("sv_disable_glow_survivors", 0) == 0;
+    Format(label, sizeof(label), "Survivor Glow: [%s]", glow ? "ON" : "OFF");
+    menu.AddItem("survivor_glow", label);
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SurvivorGameplaySettings(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrEqual(info, "crawling"))
+        {
+            bool on = Kirin_GetCvarIntValue("survivor_allow_crawling", 0) != 0;
+            Kirin_SetCvarPresetValue(client, "survivor_allow_crawling", on ? "0" : "1");
+        }
+        else if (StrEqual(info, "fast_crawl"))
+        {
+            bool on = Kirin_GetCvarFloatValue("survivor_crouch_speed", 75.0) > 100.0 ||
+                      Kirin_GetCvarFloatValue("survivor_crawl_speed", 15.0) > 30.0;
+            Kirin_SetCvarPresetValue(client, "survivor_crouch_speed", on ? "75" : "150");
+            Kirin_SetCvarPresetValue(client, "survivor_crawl_speed", on ? "15" : "75");
+        }
+        else if (StrEqual(info, "bleed"))
+        {
+            bool on = Kirin_GetCvarFloatValue("pain_pills_decay_rate", 0.0) > 0.01 ||
+                      Kirin_GetCvarFloatValue("survivor_incap_decay_rate", 0.0) > 0.01;
+            Kirin_SetCvarPresetValue(client, "pain_pills_decay_rate", on ? "0" : "0.27");
+            Kirin_SetCvarPresetValue(client, "survivor_incap_decay_rate", on ? "0" : "3");
+        }
+        else if (StrEqual(info, "fast_heal"))
+        {
+            bool on = Kirin_GetCvarFloatValue("first_aid_kit_use_duration", 5.0) <= 3.0 &&
+                      Kirin_GetCvarFloatValue("survivor_revive_duration", 5.0) <= 3.0;
+            Kirin_SetCvarPresetValue(client, "first_aid_kit_use_duration", on ? "5" : "2.5");
+            Kirin_SetCvarPresetValue(client, "survivor_revive_duration", on ? "5" : "2.5");
+        }
+        else if (StrEqual(info, "upgrade_hp"))
+        {
+            bool on = Kirin_GetCvarFloatValue("first_aid_heal_percent", 0.8) >= 0.99 &&
+                      Kirin_GetCvarIntValue("pain_pills_health_value", 50) >= 100;
+            Kirin_SetCvarPresetValue(client, "first_aid_heal_percent", on ? "0.8" : "1");
+            Kirin_SetCvarPresetValue(client, "pain_pills_health_value", on ? "50" : "100");
+            Kirin_SetCvarPresetValue(client, "adrenaline_health_buffer", on ? "25" : "50");
+            Kirin_SetCvarPresetValue(client, "z_survivor_respawn_health", on ? "50" : "100");
+            Kirin_SetCvarPresetValue(client, "survivor_limp_health", on ? "40" : "20");
+            Kirin_SetCvarPresetValue(client, "survivor_revive_health", on ? "30" : "60");
+            Kirin_SetCvarPresetValue(client, "survivor_incap_health", on ? "300" : "600");
+            Kirin_SetCvarPresetValue(client, "survivor_ledge_grab_health", on ? "300" : "600");
+        }
+        else if (StrEqual(info, "survivor_glow"))
+        {
+            bool on = Kirin_GetCvarIntValue("sv_disable_glow_survivors", 0) == 0;
+            Kirin_SetCvarPresetValue(client, "sv_disable_glow_survivors", on ? "1" : "0");
+            Kirin_SetCvarPresetValue(client, "sv_rescue_disabled", on ? "1" : "0");
+        }
+
+        Menu_SurvivorGameplaySettings(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_SurvivorActions(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
+// 3. SURVIVOR MENU -> FUN PLAYER (missing only: Fly, Eject, Bash)
+// Max Health already exists in Survivor Status; Speed/Gravity stay in Movement.
+// -----------------------------------------------------------------------------
+void Menu_SurvivorFunControls(int client)
+{
+    Menu menu = new Menu(Handler_SurvivorFunControls);
+    menu.SetTitle("== Survivor Fun Controls ==");
+
+    menu.AddItem("fly", "Fly Player");
+    menu.AddItem("eject", "Eject Player");
+    menu.AddItem("bash", "Bash Control");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SurvivorFunControls(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[24];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrEqual(info, "fly"))
+            Menu_SurvivorFunTargets(client, "fly", "Fly Player");
+        else if (StrEqual(info, "eject"))
+            Menu_SurvivorFunTargets(client, "eject", "Eject Player");
+        else if (StrEqual(info, "bash"))
+            Menu_SurvivorBashMode(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_SurvivorActions(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_SurvivorBashMode(int client)
+{
+    Menu menu = new Menu(Handler_SurvivorBashMode);
+    menu.SetTitle("== Bash Control ==");
+
+    menu.AddItem("bash_enable", "Enable Bash");
+    menu.AddItem("bash_disable", "Disable Bash");
+    menu.AddItem("bash_limit", "Push Only / Limit");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SurvivorBashMode(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+        Menu_SurvivorFunTargets(client, info, "Bash Target");
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_SurvivorFunControls(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_SurvivorFunTargets(int client, const char[] actionName, const char[] titleText)
+{
+    Menu menu = new Menu(Handler_SurvivorFunTargets);
+    menu.SetTitle("== %s ==", titleText);
+
+    char info[64], label[96];
+    Format(info, sizeof(info), "%s|all", actionName);
+    menu.AddItem(info, "All Survivors");
+    Format(info, sizeof(info), "%s|me", actionName);
+    menu.AddItem(info, "Only Me");
+
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsClientInGame(i) || GetClientTeam(i) != 2)
+            continue;
+
+        Format(info, sizeof(info), "%s|%d", actionName, GetClientUserId(i));
+        Format(label, sizeof(label), "%N%s", i, IsFakeClient(i) ? " [BOT]" : "");
+        menu.AddItem(info, label);
+    }
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SurvivorFunTargets(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[64], parts[2][32];
+        menu.GetItem(item, info, sizeof(info));
+        if (ExplodeString(info, "|", parts, 2, 32) < 2)
+        {
+            Menu_SurvivorFunControls(client);
+            return 0;
+        }
+
+        char actionName[32], targetCode[32];
+        strcopy(actionName, sizeof(actionName), parts[0]);
+        strcopy(targetCode, sizeof(targetCode), parts[1]);
+
+        if (StrEqual(targetCode, "all"))
+        {
+            for (int i = 1; i <= MaxClients; i++)
+            {
+                if (!IsClientInGame(i) || !IsPlayerAlive(i) || GetClientTeam(i) != 2)
+                    continue;
+                if (StrEqual(actionName, "fly"))
+                    Kirin_ToggleFlyNative(client, i);
+                else if (StrEqual(actionName, "eject"))
+                    Kirin_EjectSurvivorNative(i);
+                else if (StrEqual(actionName, "bash_enable"))
+                    Kirin_SetBashModeNative(i, 0);
+                else if (StrEqual(actionName, "bash_disable"))
+                    Kirin_SetBashModeNative(i, 1);
+                else if (StrEqual(actionName, "bash_limit"))
+                    Kirin_SetBashModeNative(i, 2);
+            }
+        }
+        else
+        {
+            int target = StrEqual(targetCode, "me") ? client : GetClientOfUserId(StringToInt(targetCode));
+            if (target > 0 && IsClientInGame(target) && IsPlayerAlive(target) && GetClientTeam(target) == 2)
+            {
+                if (StrEqual(actionName, "fly"))
+                    Kirin_ToggleFlyNative(client, target);
+                else if (StrEqual(actionName, "eject"))
+                    Kirin_EjectSurvivorNative(target);
+                else if (StrEqual(actionName, "bash_enable"))
+                    Kirin_SetBashModeNative(target, 0);
+                else if (StrEqual(actionName, "bash_disable"))
+                    Kirin_SetBashModeNative(target, 1);
+                else if (StrEqual(actionName, "bash_limit"))
+                    Kirin_SetBashModeNative(target, 2);
+            }
+        }
+
+        Menu_SurvivorFunControls(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_SurvivorFunControls(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Kirin_ToggleFlyNative(int admin, int target)
+{
+    if (target <= 0 || target > MaxClients || !IsClientInGame(target) || !IsPlayerAlive(target) || GetClientTeam(target) != 2)
+        return;
+
+    g_bKirinFlyEnabled[target] = !g_bKirinFlyEnabled[target];
+    CPrintToChat(admin, "{olive}[Kirin]{default} Fly {lightgreen}%s{default} -> %N", g_bKirinFlyEnabled[target] ? "ON" : "OFF", target);
+}
+
+void Kirin_SetBashModeNative(int target, int mode)
+{
+    if (target <= 0 || target > MaxClients || !IsClientInGame(target) || GetClientTeam(target) != 2)
+        return;
+    g_iKirinBashMode[target] = mode;
+}
+
+void Kirin_EjectSurvivorNative(int target)
+{
+    if (target <= 0 || !IsClientInGame(target) || !IsPlayerAlive(target) || GetClientTeam(target) != 2)
+        return;
+
+    float velocity[3] = {0.0, 0.0, 500.0};
+    TeleportEntity(target, NULL_VECTOR, NULL_VECTOR, velocity);
+}
+
+// -----------------------------------------------------------------------------
+// 7. EVENT SETTINGS -> TIMESCALE
+// -----------------------------------------------------------------------------
+void Menu_EventTimescale(int client)
+{
+    Menu menu = new Menu(Handler_EventTimescale);
+    menu.SetTitle("== Event: Timescale ==");
+
+    menu.AddItem("1.0", "Normal Motion [1.0x]");
+    menu.AddItem("0.5", "Slow Motion [0.5x]");
+    menu.AddItem("2.5", "Fast Motion [2.5x]");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_EventTimescale(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char value[16];
+        menu.GetItem(item, value, sizeof(value));
+
+        Kirin_SetCvarPresetValue(client, "cl_phys_timescale", value);
+        ConVar hostTimescale = FindConVar("host_timescale");
+        if (hostTimescale != null)
+            hostTimescale.SetFloat(StringToFloat(value));
+
+        CPrintToChat(client, "{olive}[Kirin]{default} Timescale -> {lightgreen}%sx", value);
+        Menu_EventTimescale(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_EventSettings(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
+// 8. EVENT SETTINGS -> FOG PRESETS
+// -----------------------------------------------------------------------------
+void Kirin_ApplyFogPreset(int client, int preset)
+{
+    if (preset == 0) // Default fog
+    {
+        Kirin_SetCvarPresetValue(client, "fog_override", "0");
+        Kirin_SetCvarPresetValue(client, "fog_enable", "1");
+        Kirin_SetCvarPresetValue(client, "fog_start", "-1");
+        Kirin_SetCvarPresetValue(client, "fog_end", "-1");
+        Kirin_SetCvarPresetValue(client, "fog_startskybox", "-1");
+        Kirin_SetCvarPresetValue(client, "fog_endskybox", "-1");
+        Kirin_SetCvarPresetValue(client, "fog_enableskybox", "1");
+    }
+    else if (preset == 1) // More fog
+    {
+        Kirin_SetCvarPresetValue(client, "fog_override", "1");
+        Kirin_SetCvarPresetValue(client, "fog_enable", "1");
+        Kirin_SetCvarPresetValue(client, "fog_start", "242");
+        Kirin_SetCvarPresetValue(client, "fog_end", "730");
+        Kirin_SetCvarPresetValue(client, "fog_startskybox", "-10000");
+        Kirin_SetCvarPresetValue(client, "fog_endskybox", "-10000");
+        Kirin_SetCvarPresetValue(client, "fog_enableskybox", "1");
+    }
+    else // No fog
+    {
+        Kirin_SetCvarPresetValue(client, "fog_override", "1");
+        Kirin_SetCvarPresetValue(client, "fog_enable", "0");
+        Kirin_SetCvarPresetValue(client, "fog_start", "-1");
+        Kirin_SetCvarPresetValue(client, "fog_end", "-1");
+        Kirin_SetCvarPresetValue(client, "fog_startskybox", "-1");
+        Kirin_SetCvarPresetValue(client, "fog_endskybox", "-1");
+        Kirin_SetCvarPresetValue(client, "fog_enableskybox", "0");
+    }
+}
+
+void Menu_EventFogPresets(int client)
+{
+    Menu menu = new Menu(Handler_EventFogPresets);
+    menu.SetTitle("== Event: Fog Presets ==");
+
+    menu.AddItem("0", "Default Fog");
+    menu.AddItem("1", "More Fog");
+    menu.AddItem("2", "No Fog");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_EventFogPresets(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[8];
+        menu.GetItem(item, info, sizeof(info));
+        int preset = StringToInt(info);
+        Kirin_ApplyFogPreset(client, preset);
+
+        if (preset == 0) CPrintToChat(client, "{olive}[Kirin]{default} Fog preset -> {lightgreen}Default");
+        else if (preset == 1) CPrintToChat(client, "{olive}[Kirin]{default} Fog preset -> {lightgreen}More Fog");
+        else CPrintToChat(client, "{olive}[Kirin]{default} Fog preset -> {lightgreen}No Fog");
+
+        Menu_EventFogPresets(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_EventSettings(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
 
 // -----------------------------------------------------------------------------
 // 07. SAFEZONE

@@ -77,6 +77,10 @@ public void OnClientDisconnect(int client)
         g_fSafezoneEffectCooldown[client] = 0.0;
         g_fSafezoneNextSupply[client] = 0.0;
         g_fSafezoneCharge[client] = 0.0;
+        g_bKirinNativeAdminApplied[client] = false;
+        g_bKirinFlyEnabled[client] = false;
+        g_iKirinBashMode[client] = 0;
+        g_fKirinBashDamageWindow[client] = 0.0;
 
         if (g_mMenuPages[client] != null)
         {
@@ -630,6 +634,11 @@ public void OnClientPutInServer(int client)
     g_sMovementCfgKey[client][0] = '\0';
     g_iLastButtons[client] = 0;
 
+    g_bKirinNativeAdminApplied[client] = false;
+    g_bKirinFlyEnabled[client] = false;
+    g_iKirinBashMode[client] = 0;
+    g_fKirinBashDamageWindow[client] = 0.0;
+
     g_bSafezoneSlowed[client] = false;
     g_bSafezoneFrozen[client] = false;
     g_bSafezoneHasLastSafePos[client] = false;
@@ -638,6 +647,7 @@ public void OnClientPutInServer(int client)
     g_fSafezoneCharge[client] = 0.0;
 
     SDKHook(client, SDKHook_OnTakeDamage, Safezone_OnTakeDamage);
+    SDKHook(client, SDKHook_OnTakeDamage, KirinNative_OnTakeDamage);
 }
 
 public Action OnClientSayCommand(int client, const char[] command, const char[] sArgs) {
@@ -1055,11 +1065,67 @@ public Action OnPlayerRunCmd(int client, int &buttons, int &impulse, float vel[3
         }
     }
 
+    // --- LOGIK 5: NATIVE FLY (port dari ClientMenu, tanpa VScript) ---
+    if (g_bKirinFlyEnabled[client] && GetClientTeam(client) == 2 && (buttons & IN_JUMP))
+    {
+        float flyVel[3];
+        GetEntPropVector(client, Prop_Data, "m_vecVelocity", flyVel);
+        flyVel[2] += 200.0;
+        if (flyVel[2] > 400.0)
+            flyVel[2] = 400.0;
+        TeleportEntity(client, NULL_VECTOR, NULL_VECTOR, flyVel);
+    }
+
     g_iLastButtons[client] = buttons;
     return Plugin_Continue;
 }
 
 // ---Tutup Logik Menu
+
+// Native Fly/Bash protection. Left4DHooks forwards are used directly by the
+// SourceMod plugin; no VScript bridge is involved.
+public Action KirinNative_OnTakeDamage(int victim, int &attacker, int &inflictor, float &damage, int &damagetype)
+{
+    if (victim >= 1 && victim <= MaxClients && g_bKirinFlyEnabled[victim] && (damagetype & DMG_FALL) != 0)
+        return Plugin_Handled;
+
+    if (attacker >= 1 && attacker <= MaxClients && g_iKirinBashMode[attacker] == 2 &&
+        GetGameTime() <= g_fKirinBashDamageWindow[attacker])
+    {
+        damage = 0.0;
+        return Plugin_Changed;
+    }
+
+    return Plugin_Continue;
+}
+
+public Action L4D_OnShovedBySurvivor(int client, int victim, const float vecDir[3])
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client) || GetClientTeam(client) != 2)
+        return Plugin_Continue;
+
+    if (g_iKirinBashMode[client] == 1)
+        return Plugin_Handled;
+
+    if (g_iKirinBashMode[client] == 2)
+        g_fKirinBashDamageWindow[client] = GetGameTime() + 0.12;
+
+    return Plugin_Continue;
+}
+
+public Action L4D2_OnEntityShoved(int client, int entity, int weapon, float vecDir[3], bool bIsHighPounce)
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client) || GetClientTeam(client) != 2)
+        return Plugin_Continue;
+
+    if (g_iKirinBashMode[client] == 1)
+        return Plugin_Handled;
+
+    if (g_iKirinBashMode[client] == 2)
+        g_fKirinBashDamageWindow[client] = GetGameTime() + 0.12;
+
+    return Plugin_Continue;
+}
 
 // -----------------------------------------------------------------------------
 // 01. MAIN MENU LOGIC

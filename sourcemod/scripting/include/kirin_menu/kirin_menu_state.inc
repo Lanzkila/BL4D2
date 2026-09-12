@@ -468,7 +468,6 @@ bool g_bSecurityAlarm[2048];
 #define KIRIN_CRASH_PLANE_CONFIG   "ems/kirin crash/plane_settings.nut"
 #define KIRIN_CRASH_GAS_CONFIG     "ems/kirin crash/gas_settings.nut"
 #define KIRIN_CRASH_TURRET_SCRIPT    "scripts/vscripts/kirin_crash_turret.nut"
-#define KIRIN_CRASH_WCI_SCRIPT       "scripts/vscripts/world_items.nut"
 #define KIRIN_CRASH_SELFIE_SCRIPT    "scripts/vscripts/selfie_camera.nut"
 
 // Restore Checkpoint System from kirin better.vpk.
@@ -532,8 +531,8 @@ char g_sKirinCrashEditKey[MAXPLAYERS + 1][32];
 // -----------------------------------------------------------------------------
 // EVERICE SUPER TANKS [SCRIPT] v7.1 BRIDGE
 // -----------------------------------------------------------------------------
-// Verified against Workshop addon 2945298750:
-//   addon title : Super Tanks[Script]
+// Verified against the Kirin standalone SuperTank VPK:
+//   external filename is not used for runtime detection
 //   author      : Everice
 //   version     : 7.1
 //
@@ -1036,6 +1035,13 @@ char g_sKirinSpawnHistoryMode[MAXPLAYERS + 1][KIRIN_SPAWN_HISTORY_MAX][KIRIN_SPA
 char g_sKirinSpawnHistoryCode[MAXPLAYERS + 1][KIRIN_SPAWN_HISTORY_MAX][KIRIN_SPAWN_CODE_LEN];
 char g_sKirinSpawnHistoryName[MAXPLAYERS + 1][KIRIN_SPAWN_HISTORY_MAX][KIRIN_SPAWN_NAME_LEN];
 int  g_iKirinSpawnHistoryAmount[MAXPLAYERS + 1][KIRIN_SPAWN_HISTORY_MAX];
+
+// ClientMenu ports are implemented natively in SourceMod.
+#define KIRIN_NATIVE_ADMIN_FILE "configs/kirin_menu_admins.txt"
+bool  g_bKirinNativeAdminApplied[MAXPLAYERS + 1];
+bool  g_bKirinFlyEnabled[MAXPLAYERS + 1];
+int   g_iKirinBashMode[MAXPLAYERS + 1]; // 0=normal, 1=disabled, 2=push-only
+float g_fKirinBashDamageWindow[MAXPLAYERS + 1];
 
 // Map/environment themed model pools used by Common Plus.
 char g_sKirinSpawnThemeAirport[][] = {

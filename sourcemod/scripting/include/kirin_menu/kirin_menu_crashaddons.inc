@@ -8,7 +8,7 @@
 
 // -----------------------------------------------------------------------------
 // KIRIN CRASH BUNDLE ADD-ONS
-// Kurochama Turret bridge (menu disabled), isolated Kirin Crash Turret, World Items and Selfie Camera controls.
+// Kurochama Turret bridge (menu disabled), isolated Kirin Crash Turret and Selfie Camera controls.
 // Gameplay remains inside each VScript. Kirin Menu is only the frontend.
 // -----------------------------------------------------------------------------
 
@@ -125,50 +125,6 @@ bool KirinCrashTurret_SetEnabled(bool enabled)
     return StrEqual(result, enabled ? "kirin_kct_on" : "kirin_kct_off", false);
 }
 
-bool KirinWCI_RuntimeReady()
-{
-    char result[64];
-    if (!RSCP_QueryScript(
-            0,
-            "if((\"KirinWCI_SetEnabled\" in getroottable())&&(\"KirinWCI_GetEnabled\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_wci_ready\");",
-            result,
-            sizeof(result)
-        ))
-    {
-        return false;
-    }
-    return StrEqual(result, "kirin_wci_ready", false);
-}
-
-bool KirinWCI_GetEnabled()
-{
-    char result[64];
-    if (!RSCP_QueryScript(
-            0,
-            "if((\"KirinWCI_GetEnabled\" in getroottable()))self.__KeyValueFromString(\"targetname\",::KirinWCI_GetEnabled()?\"kirin_wci_on\":\"kirin_wci_off\");",
-            result,
-            sizeof(result)
-        ))
-    {
-        return false;
-    }
-    return StrEqual(result, "kirin_wci_on", false);
-}
-
-bool KirinWCI_SetEnabled(bool enabled)
-{
-    char code[480];
-    char result[64];
-    Format(
-        code,
-        sizeof(code),
-        "if((\"KirinWCI_SetEnabled\" in getroottable())){local v=::KirinWCI_SetEnabled(%s);self.__KeyValueFromString(\"targetname\",v?\"kirin_wci_on\":\"kirin_wci_off\");}",
-        enabled ? "true" : "false"
-    );
-    if (!RSCP_QueryScript(0, code, result, sizeof(result)))
-        return false;
-    return StrEqual(result, enabled ? "kirin_wci_on" : "kirin_wci_off", false);
-}
 
 void KirinCrash_PrintAddonStatus(int client)
 {
@@ -176,8 +132,6 @@ void KirinCrash_PrintAddonStatus(int client)
     bool kuroBridge = KirinKuroTurret_RuntimeReady();
     bool kctFile = KirinCrashAddon_FilePresent(KIRIN_CRASH_TURRET_SCRIPT);
     bool kctBridge = KirinCrashTurret_RuntimeReady();
-    bool wciFile = KirinCrashAddon_FilePresent(KIRIN_CRASH_WCI_SCRIPT);
-    bool wciBridge = KirinWCI_RuntimeReady();
     bool selfie = KirinCrashAddon_FilePresent(KIRIN_CRASH_SELFIE_SCRIPT);
 
     CPrintToChat(client, "{olive}[Kirin Crash]{default} Kuro Turret: %s | Bridge:%s",
@@ -186,9 +140,7 @@ void KirinCrash_PrintAddonStatus(int client)
     CPrintToChat(client, "{olive}[Kirin Crash]{default} Crash Turret: %s | Bridge:%s",
         kctFile ? "{lightgreen}FOUND" : "{red}MISSING",
         kctBridge ? "{lightgreen}READY" : "{yellow}WAIT");
-    CPrintToChat(client, "{olive}[Kirin Crash]{default} WCI: %s | Bridge:%s | Selfie:%s",
-        wciFile ? "{lightgreen}FOUND" : "{red}MISSING",
-        wciBridge ? "{lightgreen}READY" : "{yellow}WAIT",
+    CPrintToChat(client, "{olive}[Kirin Crash]{default} Selfie: %s",
         selfie ? "{lightgreen}FOUND" : "{red}MISSING");
 }
 
@@ -758,51 +710,6 @@ public int Handler_KirinCrashTurretAmmoType(Menu menu, MenuAction action, int cl
     return 0;
 }
 
-void Menu_KirinCrashWCI(int client)
-{
-    bool ready = KirinWCI_RuntimeReady();
-    bool enabled = ready && KirinWCI_GetEnabled();
-
-    Menu menu = new Menu(Handler_KirinCrashWCI);
-    menu.SetTitle("== World Items / WCI ==\nMaster:%s | Bridge:%s", enabled ? "ON" : "OFF", ready ? "READY" : "WAIT");
-
-    char label[80];
-    Format(label, sizeof(label), "Master: [%s]", enabled ? "ON" : "OFF");
-    menu.AddItem("master", label, ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("drop", "Drop Current World Item", enabled ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("status", "Check Integration");
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_KirinCrashWCI(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char info[24];
-        menu.GetItem(item, info, sizeof(info));
-
-        if (StrEqual(info, "master"))
-        {
-            bool next = !KirinWCI_GetEnabled();
-            bool ok = KirinWCI_SetEnabled(next);
-            CPrintToChat(client, "{olive}[WCI]{default} Master: %s",
-                ok && next ? "{lightgreen}ON" : (!next && ok ? "{red}OFF" : "{yellow}FAILED"));
-        }
-        else if (StrEqual(info, "drop"))
-            FakeClientCommand(client, "say !drop");
-        else if (StrEqual(info, "status"))
-            KirinCrash_PrintAddonStatus(client);
-
-        Menu_KirinCrashWCI(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-        Menu_KirinCrash(client);
-    else if (action == MenuAction_End)
-        delete menu;
-    return 0;
-}
 
 // Cinematic Camera integration removed.
 
