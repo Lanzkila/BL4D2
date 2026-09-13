@@ -6,7 +6,6 @@
 #pragma semicolon 1
 #pragma newdecls required
 
-// ============================================================================
 // BLOCK 2 - MAIN MENU / SUBMENUS / MENU HANDLERS
 // ============================================================================
 // -----------------------------------------------------------------------------
@@ -27,7 +26,7 @@ public Action Command_SPMMain(int client, int args) {
     menu.AddItem("woeve", "World Events");
     menu.AddItem("display_settings", "Display Menu");
     menu.AddItem("movement", "Movement Menu");
-    bool builderReady = GetCommandFlags("sm_kirinbuilder") != INVALID_FCVAR_FLAGS;
+    bool builderReady = KirinExternal_CommandReady("sm_kirinbuilder");
     menu.AddItem(
         "builder_menu",
         builderReady ? "Builder Menu" : "Builder Menu [MISSING]",
@@ -56,7 +55,7 @@ public int Handler_SPMMain(Menu menu, MenuAction action, int client, int item) {
         else if (StrEqual(info, "woeve")) Menu_WorldEvents(client);
         else if (StrEqual(info, "builder_menu"))
         {
-            if (GetCommandFlags("sm_kirinbuilder") != INVALID_FCVAR_FLAGS)
+            if (KirinExternal_CommandReady("sm_kirinbuilder"))
                 FakeClientCommand(client, "sm_kirinbuilder");
             else
                 CPrintToChat(client, "{olive}[Kirin]{default} Kirin Builder plugin belum loaded.");
@@ -83,13 +82,13 @@ public int Handler_SPMMain(Menu menu, MenuAction action, int client, int item) {
 
 void KirinScan_WriteCommand(File file, const char[] command)
 {
-    bool ready = GetCommandFlags(command) != INVALID_FCVAR_FLAGS;
+    bool ready = KirinExternal_CommandReady(command);
     file.WriteLine("[%s] Command: %s", ready ? "OK" : "MISSING", command);
 }
 
 void KirinScan_WriteNative(File file, const char[] nativeName)
 {
-    bool ready = GetFeatureStatus(FeatureType_Native, nativeName) == FeatureStatus_Available;
+    bool ready = KirinExternal_NativeReady(nativeName);
     file.WriteLine("[%s] Native : %s", ready ? "OK" : "MISSING", nativeName);
 }
 
@@ -170,6 +169,11 @@ void KirinMenu_RunScan(int client)
     KirinScan_WriteCommand(file, "sm_kirinbuilder");
     KirinScan_WriteCommand(file, "sm_kirinbuilder_scan");
     KirinScan_WriteCommand(file, "sm_greaterwitch");
+    KirinScan_WriteCommand(file, "sm_ammo_spawn");
+    KirinScan_WriteCommand(file, "sm_mg");
+    KirinScan_WriteCommand(file, "sm_mgfire");
+    KirinScan_WriteCommand(file, "sm_barricade_add");
+    KirinScan_WriteCommand(file, "sm_closet");
     KirinScan_WriteCommand(file, "sm_light");
     KirinScan_WriteCommand(file, "sm_lightbow");
     KirinScan_WriteCommand(file, "sm_lightclient");
@@ -226,7 +230,7 @@ void Menu_KirinDiagnostics(int client)
     Menu menu = new Menu(Handler_KirinDiagnostics);
     menu.SetTitle("== Diagnostics / Scan ==");
 
-    bool builderScanReady = GetCommandFlags("sm_kirinbuilder_scan") != INVALID_FCVAR_FLAGS;
+    bool builderScanReady = KirinExternal_CommandReady("sm_kirinbuilder_scan");
 
     menu.AddItem("scan_menu", "Scan Kirin Menu");
     menu.AddItem(
@@ -256,7 +260,7 @@ public int Handler_KirinDiagnostics(Menu menu, MenuAction action, int client, in
         }
         else if (StrEqual(info, "scan_builder"))
         {
-            if (GetCommandFlags("sm_kirinbuilder_scan") != INVALID_FCVAR_FLAGS)
+            if (KirinExternal_CommandReady("sm_kirinbuilder_scan"))
                 FakeClientCommand(client, "sm_kirinbuilder_scan");
             else
                 CPrintToChat(client, "{olive}[Kirin Scan]{default} Command {red}sm_kirinbuilder_scan{default} tidak dijumpai.");
@@ -265,7 +269,7 @@ public int Handler_KirinDiagnostics(Menu menu, MenuAction action, int client, in
         {
             KirinMenu_RunScan(client);
 
-            if (GetCommandFlags("sm_kirinbuilder_scan") != INVALID_FCVAR_FLAGS)
+            if (KirinExternal_CommandReady("sm_kirinbuilder_scan"))
                 FakeClientCommand(client, "sm_kirinbuilder_scan");
             else
                 CPrintToChat(client, "{olive}[Kirin Scan]{default} Builder scan skipped: {red}sm_kirinbuilder_scan MISSING");
@@ -952,7 +956,12 @@ void Menu_Spawn(int client) {
 
     menu.AddItem("release_victim", "Release Victim");
     menu.AddItem("witch_aggro", "Witch Aggro Manager");
-    menu.AddItem("greater_witch", "Spawn Greater Witch");
+    bool greaterWitchReady = KirinExternal_CommandReady("sm_greaterwitch");
+    menu.AddItem(
+        "greater_witch",
+        greaterWitchReady ? "Spawn Greater Witch" : "Spawn Greater Witch [MISSING]",
+        greaterWitchReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    );
     menu.AddItem("human_tank", "Human Tank Control");
 
     menu.AddItem(
@@ -1026,8 +1035,15 @@ public int Handler_Cat(Menu menu, MenuAction action, int client, int item) {
             return 0;
         }
         if (StrEqual(info, "greater_witch")) {
-            FakeClientCommand(client, "sm_greaterwitch");
-            CPrintToChat(client, "{green}[SPM] {default}Greater Witch dipanggil!");
+            if (KirinExternal_CommandReady("sm_greaterwitch"))
+            {
+                FakeClientCommand(client, "sm_greaterwitch");
+                CPrintToChat(client, "{green}[SPM] {default}Greater Witch dipanggil!");
+            }
+            else
+            {
+                CPrintToChat(client, "{olive}[Kirin]{default} Greater Witch plugin/command {red}MISSING{default}.");
+            }
             Menu_Spawn(client);
             return 0;
         }
@@ -5997,8 +6013,19 @@ void Menu_Guns(int client) {
     menu.AddItem("give_hub", "Give Weapons & Items");
     menu.AddItem("drop_spawn", "Drop / Spawn Items");
     menu.AddItem("upgrades", "Ammo & Upgrades");
-    menu.AddItem("ammo_spawn", "Ammo Spawn Tools");
-    menu.AddItem("mounted_hub", "Mounted Weapons");
+
+    bool ammoSpawnReady = KirinExternal_CommandReady("sm_ammo_spawn");
+    bool mountedReady = KirinExternal_CommandReady("sm_mg") || KirinExternal_CommandReady("sm_mgfire");
+    menu.AddItem(
+        "ammo_spawn",
+        ammoSpawnReady ? "Ammo Spawn Tools" : "Ammo Spawn Tools [MISSING]",
+        ammoSpawnReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    );
+    menu.AddItem(
+        "mounted_hub",
+        mountedReady ? "Mounted Weapons" : "Mounted Weapons [MISSING]",
+        mountedReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    );
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -6013,8 +6040,16 @@ public int Handler_GunsMain(Menu menu, MenuAction action, int client, int item) 
         if (StrEqual(info, "give_hub")) Menu_WeaponGiveHub(client);
         else if (StrEqual(info, "drop_spawn")) Menu_Unlimited(client);
         else if (StrEqual(info, "upgrades")) Menu_SubUpgrades(client);
-        else if (StrEqual(info, "ammo_spawn")) Menu_AmmoSpawn(client);
-        else if (StrEqual(info, "mounted_hub")) Menu_MountedWeaponsHub(client);
+        else if (StrEqual(info, "ammo_spawn"))
+        {
+            if (KirinExternal_CommandReady("sm_ammo_spawn")) Menu_AmmoSpawn(client);
+            else CPrintToChat(client, "{olive}[Kirin]{default} Ammo Pile Spawner: {red}MISSING");
+        }
+        else if (StrEqual(info, "mounted_hub"))
+        {
+            if (KirinExternal_CommandReady("sm_mg") || KirinExternal_CommandReady("sm_mgfire")) Menu_MountedWeaponsHub(client);
+            else CPrintToChat(client, "{olive}[Kirin]{default} Mounted Gun backend: {red}MISSING");
+        }
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
         Command_SPMMain(client, 0);
@@ -6060,8 +6095,10 @@ void Menu_MountedWeaponsHub(int client) {
     Menu menu = new Menu(Handler_MountedWeaponsHub);
     menu.SetTitle("== Mounted Weapons ==");
 
-    menu.AddItem("standard", "Standard Mounted Guns");
-    menu.AddItem("fire", "Flamethrower Mounted Guns");
+    bool standardReady = KirinExternal_CommandReady("sm_mg");
+    bool fireReady = KirinExternal_CommandReady("sm_mgfire");
+    menu.AddItem("standard", standardReady ? "Standard Mounted Guns" : "Standard Mounted Guns [MISSING]", standardReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("fire", fireReady ? "Flamethrower Mounted Guns" : "Flamethrower Mounted Guns [MISSING]", fireReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -6073,8 +6110,16 @@ public int Handler_MountedWeaponsHub(Menu menu, MenuAction action, int client, i
         char info[32];
         menu.GetItem(item, info, sizeof(info));
 
-        if (StrEqual(info, "standard")) Menu_SubMinigun(client);
-        else if (StrEqual(info, "fire")) Menu_SubMinigunFire(client);
+        if (StrEqual(info, "standard"))
+        {
+            if (KirinExternal_CommandReady("sm_mg")) Menu_SubMinigun(client);
+            else CPrintToChat(client, "{olive}[Kirin]{default} sm_mg backend {red}MISSING");
+        }
+        else if (StrEqual(info, "fire"))
+        {
+            if (KirinExternal_CommandReady("sm_mgfire")) Menu_SubMinigunFire(client);
+            else CPrintToChat(client, "{olive}[Kirin]{default} sm_mgfire backend {red}MISSING");
+        }
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
         Menu_Guns(client);
@@ -8145,7 +8190,6 @@ public int Handler_MapCheckpointDetail(Menu menu, MenuAction action, int client,
 
     return 0;
 }
-
 
 
 void Menu_MapResumeAutoStep(int client)
@@ -11476,6 +11520,13 @@ int SafezoneEffectFromInfo(const char[] info)
     if (StrEqual(info, "reverse")) return SZFX_REVERSE;
     if (StrEqual(info, "rescue")) return SZFX_RESCUE_BEACON;
     if (StrEqual(info, "fall_rescue")) return SZFX_FALL_RESCUE;
+    if (StrEqual(info, "quick_reload")) return SZFX_QUICK_RELOAD;
+    if (StrEqual(info, "fast_revive")) return SZFX_FAST_REVIVE;
+    if (StrEqual(info, "entry_armor")) return SZFX_ENTRY_ARMOR;
+    if (StrEqual(info, "exit_sprint")) return SZFX_EXIT_SPRINT;
+    if (StrEqual(info, "ff_guard")) return SZFX_FF_GUARD;
+    if (StrEqual(info, "boundary_alarm")) return SZFX_BOUNDARY_ALARM;
+    if (StrEqual(info, "healing_link")) return SZFX_HEALING_LINK;
     return 0;
 }
 
@@ -11560,13 +11611,35 @@ public int Handler_SafezoneMain(Menu menu, MenuAction action, int client, int it
 void Menu_SafezonePresets(int client)
 {
     Menu menu = new Menu(Handler_SafezonePresets);
-    menu.SetTitle("== Special Safezone Modes ==\nSelecting a preset creates/moves it here");
+    menu.SetTitle("== Special Safezone Modes ==\nON resumes the last preset and position");
+
+    if (g_iSafezonePreset > 0)
+        SafezoneAddToggleItem(menu, "toggle", "Special Safezone Power", g_bSafeZoneActive);
+    else
+        menu.AddItem("toggle", "[OFF] Power (Select a mode first)", ITEMDRAW_DISABLED);
+
+    menu.AddItem(
+        "controls",
+        "Selected Preset Controls",
+        g_iSafezonePreset >= 7 ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    );
+
     menu.AddItem("1", g_iSafezonePreset == 1 ? "[X] Viy Holy Circle" : "Viy Holy Circle");
-    menu.AddItem("2", g_iSafezonePreset == 2 ? "[X] Moria Protection Ring" : "Moria Protection Ring");
+    menu.AddItem("2", g_iSafezonePreset == 2 ? "[X] Moria Invisible Sanctuary (37s)" : "Moria Invisible Sanctuary (37s)");
     menu.AddItem("3", g_iSafezonePreset == 3 ? "[X] Kirin Hybrid Sanctuary" : "Kirin Hybrid Sanctuary");
     menu.AddItem("4", g_iSafezonePreset == 4 ? "[X] Emergency Dome" : "Emergency Dome");
     menu.AddItem("5", g_iSafezonePreset == 5 ? "[X] Mobile Escort Ring" : "Mobile Escort Ring");
     menu.AddItem("6", g_iSafezonePreset == 6 ? "[X] Last Stand Circle" : "Last Stand Circle");
+    menu.AddItem("7", g_iSafezonePreset == 7 ? "[X] Guardian Totem" : "Guardian Totem");
+    menu.AddItem("8", g_iSafezonePreset == 8 ? "[X] Shrinking Sanctuary" : "Shrinking Sanctuary");
+    menu.AddItem("9", g_iSafezonePreset == 9 ? "[X] Pulse Fortress" : "Pulse Fortress");
+    menu.AddItem("10", g_iSafezonePreset == 10 ? "[X] Twin Safezone" : "Twin Safezone");
+    menu.AddItem("11", g_iSafezonePreset == 11 ? "[X] Medic Camp" : "Medic Camp");
+    menu.AddItem("12", g_iSafezonePreset == 12 ? "[X] Kill-Charge Sanctuary" : "Kill-Charge Sanctuary");
+    menu.AddItem("13", g_iSafezonePreset == 13 ? "[X] Anti-Boss Bunker" : "Anti-Boss Bunker");
+    menu.AddItem("14", g_iSafezonePreset == 14 ? "[X] Silent Shelter" : "Silent Shelter");
+    menu.AddItem("15", g_iSafezonePreset == 15 ? "[X] Rescue Relay" : "Rescue Relay");
+    menu.AddItem("16", g_iSafezonePreset == 16 ? "[X] Overload Dome" : "Overload Dome");
     menu.AddItem("custom", "Custom Safezone Builder");
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -11579,7 +11652,14 @@ public int Handler_SafezonePresets(Menu menu, MenuAction action, int client, int
         RememberMenuPage(client, menu, item);
         char info[16];
         menu.GetItem(item, info, sizeof(info));
-        if (StrEqual(info, "custom"))
+        if (StrEqual(info, "toggle"))
+        {
+            SafezoneToggleSpecialPreset(client);
+            Menu_SafezonePresets(client);
+        }
+        else if (StrEqual(info, "controls"))
+            Menu_SafezonePresetControls(client);
+        else if (StrEqual(info, "custom"))
             Menu_SafezoneBuilder(client);
         else
         {
@@ -11589,6 +11669,115 @@ public int Handler_SafezonePresets(Menu menu, MenuAction action, int client, int
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) SafezoneMenu(client);
     else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_SafezonePresetControls(int client)
+{
+    Menu menu = new Menu(Handler_SafezonePresetControls);
+    char preset[48], label[96];
+    SafezoneGetPresetName(g_iSafezonePreset, preset, sizeof(preset));
+    menu.SetTitle("== Preset Controls ==\n%s", preset);
+
+    menu.AddItem("move", g_bSafeZoneActive ? "Move / Rebuild Here" : "Activate Here");
+
+    switch (g_iSafezonePreset)
+    {
+        case 7:
+        {
+            Format(label, sizeof(label), "Guardian Health: %d/%d", SafezoneGetGuardianHealth(), SAFEZONE_GUARDIAN_HEALTH);
+            menu.AddItem("status", label, ITEMDRAW_DISABLED);
+            menu.AddItem("guardian_rebuild", "Rebuild Guardian Here");
+        }
+        case 8:
+        {
+            Format(label, sizeof(label), "Current Radius: %.0f / %.0f", g_fSafezoneRadius, g_fSafezonePresetBaseRadius);
+            menu.AddItem("status", label, ITEMDRAW_DISABLED);
+            menu.AddItem("shrink_restart", "Restart At Full Radius Here");
+        }
+        case 9:
+        {
+            Format(label, sizeof(label), "Pulse Protection: %s", g_bSafezonePulseProtection ? "ON" : "OFF");
+            menu.AddItem("status", label, ITEMDRAW_DISABLED);
+            menu.AddItem("pulse_flip", "Switch Pulse Phase Now");
+        }
+        case 10:
+        {
+            Format(label, sizeof(label), "Active Point: %s", g_iSafezoneTwinActive == 0 ? "A" : "B");
+            menu.AddItem("status", label, ITEMDRAW_DISABLED);
+            menu.AddItem("twin_a", "Set Point A Here");
+            menu.AddItem("twin_b", "Set Point B Here");
+            menu.AddItem("twin_switch", "Switch A / B", g_bSafezoneTwinSet[1] ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+        }
+        case 11:
+            menu.AddItem("status", "Medic support runs automatically", ITEMDRAW_DISABLED);
+        case 12:
+        {
+            Format(label, sizeof(label), "Kill Charge: %.0f%%", g_fSafezoneKillCharge);
+            menu.AddItem("status", label, ITEMDRAW_DISABLED);
+            menu.AddItem("charge_reset", "Reset Kill Charge");
+        }
+        case 13:
+            menu.AddItem("status", "Only Tank / Witch are blocked", ITEMDRAW_DISABLED);
+        case 14:
+            menu.AddItem("status", "No visual, sound or chat", ITEMDRAW_DISABLED);
+        case 15:
+        {
+            menu.AddItem("relay_home", "Set Relay Home Here");
+            menu.AddItem("relay_return", "Return To Home Now", g_bSafezoneRelayHomeSet ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+        }
+        case 16:
+        {
+            Format(label, sizeof(label), "Dome Phase: %s", g_bSafezoneOverloadProtection ? "OVERLOAD" : "COOLDOWN");
+            menu.AddItem("status", label, ITEMDRAW_DISABLED);
+            menu.AddItem("overload_restart", "Restart 15s Overload Now");
+        }
+        default:
+            menu.AddItem("status", "Select a new preset first", ITEMDRAW_DISABLED);
+    }
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezonePresetControls(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrEqual(info, "move"))
+            SetZoneHere(client);
+        else if (StrEqual(info, "guardian_rebuild") || StrEqual(info, "shrink_restart"))
+            SetZoneHere(client);
+        else if (StrEqual(info, "pulse_flip"))
+            SafezoneForcePulseSwitch();
+        else if (StrEqual(info, "twin_a"))
+            SafezoneSetTwinPointHere(client, 0);
+        else if (StrEqual(info, "twin_b"))
+            SafezoneSetTwinPointHere(client, 1);
+        else if (StrEqual(info, "twin_switch"))
+            SafezoneSwitchTwinPoint(client);
+        else if (StrEqual(info, "charge_reset"))
+        {
+            g_fSafezoneKillCharge = 0.0;
+            g_fSafezoneKillChargeBoostUntil = 0.0;
+        }
+        else if (StrEqual(info, "relay_home"))
+            SafezoneSetRelayHomeHere(client);
+        else if (StrEqual(info, "relay_return"))
+            SafezoneReturnRelayHome(true);
+        else if (StrEqual(info, "overload_restart"))
+            SafezoneRestartOverload();
+
+        Menu_SafezonePresetControls(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Menu_SafezonePresets(client);
+    else if (action == MenuAction_End)
+        delete menu;
     return 0;
 }
 
@@ -11666,6 +11855,8 @@ void Menu_SafezoneDefensive(int client)
     SafezoneAddEffectItem(menu, "peace", "Peace Zone", SZFX_PEACE);
     SafezoneAddEffectItem(menu, "adaptive", "Adaptive Defense", SZFX_ADAPTIVE);
     SafezoneAddEffectItem(menu, "dual_ring", "Dual Ring", SZFX_DUAL_RING);
+    SafezoneAddEffectItem(menu, "entry_armor", "Entry Armor (8s)", SZFX_ENTRY_ARMOR);
+    SafezoneAddEffectItem(menu, "ff_guard", "Friendly Fire Guard", SZFX_FF_GUARD);
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
 }
@@ -11694,6 +11885,10 @@ void Menu_SafezoneSupport(int client)
     SafezoneAddEffectItem(menu, "charge", "Charge Zone", SZFX_CHARGE);
     SafezoneAddEffectItem(menu, "rescue", "Rescue Beacon", SZFX_RESCUE_BEACON);
     SafezoneAddEffectItem(menu, "fall_rescue", "Fall Rescue", SZFX_FALL_RESCUE);
+    SafezoneAddEffectItem(menu, "quick_reload", "Quick Reload", SZFX_QUICK_RELOAD);
+    SafezoneAddEffectItem(menu, "fast_revive", "Fast Revive / Heal", SZFX_FAST_REVIVE);
+    SafezoneAddEffectItem(menu, "exit_sprint", "Exit Sprint (4s)", SZFX_EXIT_SPRINT);
+    SafezoneAddEffectItem(menu, "healing_link", "Healing Link", SZFX_HEALING_LINK);
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
 }
@@ -11719,6 +11914,7 @@ void Menu_SafezoneBehavior(int client)
     SafezoneAddEffectItem(menu, "scanner", "Threat Scanner", SZFX_THREAT_SCANNER);
     SafezoneAddEffectItem(menu, "rotating", "Rotating Effects", SZFX_ROTATING);
     SafezoneAddEffectItem(menu, "reverse", "Reverse Quarantine", SZFX_REVERSE);
+    SafezoneAddEffectItem(menu, "boundary_alarm", "Boundary Alarm", SZFX_BOUNDARY_ALARM);
     SafezoneAddToggleItem(menu, "mobile", "Follow Menu User", g_iSafezoneFollowUserId != 0);
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -11808,7 +12004,7 @@ void Menu_SafezoneRadius(int client)
     menu.SetTitle("== Safezone Radius ==\nCurrent: %.0f", g_fSafezoneRadius);
     menu.AddItem("92", "92 (Viy compact)");
     menu.AddItem("150", "150");
-    menu.AddItem("256", "256 (Moria width)");
+    menu.AddItem("250", "250 (Moria inner radius)");
     menu.AddItem("350", "350");
     menu.AddItem("500", "500");
     menu.AddItem("750", "750");
@@ -12047,10 +12243,12 @@ void Menu_WorldEvents(int client) {
 
     bool crashReady = KirinCrash_IsLoaded();
     bool cncReady = EvericeCnC_IsLoaded();
-    bool lampReady = GetFeatureStatus(FeatureType_Native, "Lamp_ShowMenu") == FeatureStatus_Available;
-    bool cabinetReady = GetFeatureStatus(FeatureType_Native, "GunCabinet_ShowMenu") == FeatureStatus_Available;
-    bool flareReady = GetFeatureStatus(FeatureType_Native, "FlareGun_ShowMenu") == FeatureStatus_Available;
-    bool fireFlareReady = GetCommandFlags("sm_flare") != INVALID_FCVAR_FLAGS;
+    bool lampReady = KirinExternal_NativeReady("Lamp_ShowMenu");
+    bool cabinetReady = KirinExternal_NativeReady("GunCabinet_ShowMenu");
+    bool flareReady = KirinExternal_NativeReady("FlareGun_ShowMenu");
+    bool fireFlareReady = KirinExternal_CommandReady("sm_flare");
+    bool barricadeReady = KirinExternal_CommandReady("sm_barricade_add");
+    bool closetReady = KirinExternal_CommandReady("sm_closet");
 
     menu.AddItem("everice_cnc", "CnC Superweapons", cncReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("bridge", "Bridge Destruction", crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
@@ -12059,7 +12257,7 @@ void Menu_WorldEvents(int client) {
     menu.AddItem("cabinet", "Gun Cabinet Menu", cabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("flaregun", "Flare Gun Menu", flareReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("flare", "Flare Manager", fireFlareReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("barricade", "Barricade Manager");
+    menu.AddItem("barricade", barricadeReady ? "Barricade Manager" : "Barricade Manager [MISSING]", barricadeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("lamp", "Lamp Manager", lampReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("locker", "Footlocker Manager");
     menu.AddItem("bots", "Left4Bots Manager");
@@ -12070,7 +12268,7 @@ void Menu_WorldEvents(int client) {
     // menu.AddItem("mutants", "Mutant Manager");
     // menu.AddItem("strongman", "Strongman Manager");
     // menu.AddItem("mustachio", "Mustachio Manager");
-    menu.AddItem("closet", "Rescue Closet Manager");
+    menu.AddItem("closet", closetReady ? "Rescue Closet Manager" : "Rescue Closet Manager [MISSING]", closetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -12107,7 +12305,7 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
         }
         else if (StrEqual(info, "cabinet"))
         {
-            if (GetFeatureStatus(FeatureType_Native, "GunCabinet_ShowMenu") == FeatureStatus_Available)
+            if (KirinExternal_NativeReady("GunCabinet_ShowMenu"))
             {
                 Menu_GunCabinetManager(client);
             }
@@ -12119,7 +12317,7 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
         }
         else if (StrEqual(info, "flaregun"))
         {
-            if (GetFeatureStatus(FeatureType_Native, "FlareGun_ShowMenu") == FeatureStatus_Available)
+            if (KirinExternal_NativeReady("FlareGun_ShowMenu"))
             {
                 Menu_FlareGunManager(client);
             }
@@ -12131,7 +12329,7 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
         }
         else if (StrEqual(info, "flare"))
         {
-            if (GetCommandFlags("sm_flare") != INVALID_FCVAR_FLAGS)
+            if (KirinExternal_CommandReady("sm_flare"))
             {
                 Menu_FlareManager(client);
             }
@@ -12141,10 +12339,18 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
                 Menu_WorldEvents(client);
             }
         }
-        else if (StrEqual(info, "barricade")) Menu_BarricadeControl(client);
+        else if (StrEqual(info, "barricade"))
+        {
+            if (KirinExternal_CommandReady("sm_barricade_add")) Menu_BarricadeControl(client);
+            else
+            {
+                CPrintToChat(client, "{olive}[Kirin]{default} Barricades plugin: {red}MISSING");
+                Menu_WorldEvents(client);
+            }
+        }
         else if (StrEqual(info, "lamp"))
         {
-            if (GetFeatureStatus(FeatureType_Native, "Lamp_ShowMenu") == FeatureStatus_Available)
+            if (KirinExternal_NativeReady("Lamp_ShowMenu"))
             {
                 Lamp_ShowMenu(client);
             }
@@ -12163,7 +12369,15 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
         // else if (StrEqual(info, "strongman")) Menu_StrongmanManager(client);
         // else if (StrEqual(info, "mustachio")) Menu_MustachioManager(client);
         else if (StrEqual(info, "barrel")) Menu_BarrelManager(client);
-        else if (StrEqual(info, "closet"))    Menu_ClosetControl(client);
+        else if (StrEqual(info, "closet"))
+        {
+            if (KirinExternal_CommandReady("sm_closet")) Menu_ClosetControl(client);
+            else
+            {
+                CPrintToChat(client, "{olive}[Kirin]{default} Rescue Closet plugin: {red}MISSING");
+                Menu_WorldEvents(client);
+            }
+        }
         
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
@@ -12296,7 +12510,7 @@ void Menu_GunCabinetManager(int client)
     Menu menu = new Menu(Handler_GunCabinetManager);
     menu.SetTitle("== Gun Cabinet Manager ==");
 
-    bool cabinetReady = GetFeatureStatus(FeatureType_Native, "GunCabinet_ShowMenu") == FeatureStatus_Available;
+    bool cabinetReady = KirinExternal_NativeReady("GunCabinet_ShowMenu");
     int draw = cabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED;
 
     // Spawn membuka menu preset ORIGINAL daripada Gun Cabinet.sp melalui native.
@@ -12325,7 +12539,7 @@ public int Handler_GunCabinetManager(Menu menu, MenuAction action, int client, i
 
         if (StrEqual(info, "spawn_original"))
         {
-            if (GetFeatureStatus(FeatureType_Native, "GunCabinet_ShowMenu") == FeatureStatus_Available)
+            if (KirinExternal_NativeReady("GunCabinet_ShowMenu"))
             {
                 GunCabinet_ShowMenu(client);
             }
@@ -12374,7 +12588,7 @@ void Menu_FlareGunManager(int client)
     Menu menu = new Menu(Handler_FlareGunManager);
     menu.SetTitle("== Flare Gun Manager ==");
 
-    bool flareReady = GetFeatureStatus(FeatureType_Native, "FlareGun_ShowMenu") == FeatureStatus_Available;
+    bool flareReady = KirinExternal_NativeReady("FlareGun_ShowMenu");
     int draw = flareReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED;
 
     // Membuka menu ORIGINAL sm_flaregun melalui native Flare Gun.sp.
@@ -12396,7 +12610,7 @@ public int Handler_FlareGunManager(Menu menu, MenuAction action, int client, int
 
         if (StrEqual(info, "open_original"))
         {
-            if (GetFeatureStatus(FeatureType_Native, "FlareGun_ShowMenu") == FeatureStatus_Available)
+            if (KirinExternal_NativeReady("FlareGun_ShowMenu"))
             {
                 if (!FlareGun_ShowMenu(client))
                 {
@@ -12447,12 +12661,12 @@ void Menu_FlareManager(int client)
     Menu menu = new Menu(Handler_FlareManager);
     menu.SetTitle("== Flare Manager ==");
 
-    bool flareReady = GetCommandFlags("sm_flare") != INVALID_FCVAR_FLAGS;
-    bool flareMeReady = GetCommandFlags("sm_flareme") != INVALID_FCVAR_FLAGS;
-    bool flareClientReady = GetCommandFlags("sm_flareclient") != INVALID_FCVAR_FLAGS;
-    bool flareGroundReady = GetCommandFlags("sm_flareground") != INVALID_FCVAR_FLAGS;
-    bool flareSaveReady = GetCommandFlags("sm_flaresave") != INVALID_FCVAR_FLAGS;
-    bool flareSetReady = GetCommandFlags("sm_flareset") != INVALID_FCVAR_FLAGS;
+    bool flareReady = KirinExternal_CommandReady("sm_flare");
+    bool flareMeReady = KirinExternal_CommandReady("sm_flareme");
+    bool flareClientReady = KirinExternal_CommandReady("sm_flareclient");
+    bool flareGroundReady = KirinExternal_CommandReady("sm_flareground");
+    bool flareSaveReady = KirinExternal_CommandReady("sm_flaresave");
+    bool flareSetReady = KirinExternal_CommandReady("sm_flareset");
 
     menu.AddItem("spawn",  "Spawn Flare (Ground)", flareReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("self",   "Attach Flare To Me", flareMeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
@@ -12461,11 +12675,11 @@ void Menu_FlareManager(int client)
     menu.AddItem("save",   "Save Flare At Crosshair", flareSaveReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("set",    "Set Nearest Flare Color", flareSetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
-    menu.AddItem("glow",  "Toggle Placed Flare Glow", GetCommandFlags("sm_flareglow") != INVALID_FCVAR_FLAGS ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("list",  "List Flare Positions", GetCommandFlags("sm_flarelist") != INVALID_FCVAR_FLAGS ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("del",   "Delete Nearest Flare", GetCommandFlags("sm_flaredel") != INVALID_FCVAR_FLAGS ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("clear", "Clear Flares (Current Map)", GetCommandFlags("sm_flareclear") != INVALID_FCVAR_FLAGS ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("wipe",  "Wipe Flares + Config (Current Map)", GetCommandFlags("sm_flarewipe") != INVALID_FCVAR_FLAGS ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("glow",  "Toggle Placed Flare Glow", KirinExternal_CommandReady("sm_flareglow") ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("list",  "List Flare Positions", KirinExternal_CommandReady("sm_flarelist") ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("del",   "Delete Nearest Flare", KirinExternal_CommandReady("sm_flaredel") ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("clear", "Clear Flares (Current Map)", KirinExternal_CommandReady("sm_flareclear") ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("wipe",  "Wipe Flares + Config (Current Map)", KirinExternal_CommandReady("sm_flarewipe") ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -14013,7 +14227,7 @@ void Menu_DisplaySettings(int client) {
     );
 
     // Flashlight controls live inside the dedicated Flashlight menu.
-    bool flashlightReady = GetCommandFlags("sm_light") != INVALID_FCVAR_FLAGS;
+    bool flashlightReady = KirinExternal_CommandReady("sm_light");
     menu.AddItem(
         "flashlight",
         "Flashlight",
@@ -14278,9 +14492,9 @@ void Menu_FlashlightSettings(int client)
     Menu menu = new Menu(Handler_FlashlightSettings);
     menu.SetTitle("== Flashlight ==");
 
-    bool lightReady = GetCommandFlags("sm_light") != INVALID_FCVAR_FLAGS;
-    bool bowReady = GetCommandFlags("sm_lightbow") != INVALID_FCVAR_FLAGS;
-    bool clientReady = GetCommandFlags("sm_lightclient") != INVALID_FCVAR_FLAGS;
+    bool lightReady = KirinExternal_CommandReady("sm_light");
+    bool bowReady = KirinExternal_CommandReady("sm_lightbow");
+    bool clientReady = KirinExternal_CommandReady("sm_lightclient");
     bool canTarget = clientReady && CheckCommandAccess(client, "sm_lightclient", ADMFLAG_ROOT, true);
 
     char botsOnlyLabel[64];
@@ -14318,7 +14532,7 @@ public int Handler_FlashlightSettings(Menu menu, MenuAction action, int client, 
         }
         else if (StrEqual(info, "bots_only"))
         {
-            if (GetCommandFlags("sm_lightclient") == INVALID_FCVAR_FLAGS ||
+            if (!KirinExternal_CommandReady("sm_lightclient") ||
                 !CheckCommandAccess(client, "sm_lightclient", ADMFLAG_ROOT, true))
             {
                 CPrintToChat(client, "{olive}[SPM]{default} Bot Flashlight: {red}sm_lightclient tidak tersedia / tiada akses.");
@@ -14411,7 +14625,7 @@ int KirinFlashlight_FindController()
 // "white" is used for ON so we never depend on toggle state.
 int KirinFlashlight_ApplyBotsOnly(int client, bool enable)
 {
-    if (GetCommandFlags("sm_lightclient") == INVALID_FCVAR_FLAGS)
+    if (!KirinExternal_CommandReady("sm_lightclient"))
         return 0;
 
     if (client <= 0 || client > MaxClients || !IsClientInGame(client) || IsFakeClient(client) ||

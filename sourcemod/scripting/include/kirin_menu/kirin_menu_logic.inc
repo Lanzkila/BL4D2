@@ -77,6 +77,11 @@ public void OnClientDisconnect(int client)
         g_fSafezoneEffectCooldown[client] = 0.0;
         g_fSafezoneNextSupply[client] = 0.0;
         g_fSafezoneCharge[client] = 0.0;
+        g_bSafezoneMoriaHasLastOutside[client] = false;
+        SafezoneRestoreExitSprintClient(client);
+        g_bSafezoneWasInside[client] = false;
+        g_fSafezoneEntryArmorUntil[client] = 0.0;
+        g_iSafezoneReviveSerial[client]++;
         g_bKirinNativeAdminApplied[client] = false;
         g_bKirinFlyEnabled[client] = false;
         g_iKirinBashMode[client] = 0;
@@ -92,6 +97,9 @@ public void OnClientDisconnect(int client)
 
 public void OnPluginEnd()
 {
+    SafezoneRemoveGuardianTotem();
+    SafezoneRestoreAllTransientEffects();
+    SafezoneRestoreFirstAidDuration();
     for (int client = 1; client <= MaxClients; client++)
         SafezoneRestoreClient(client);
 }
@@ -103,7 +111,7 @@ public void OnPluginEnd()
 
 bool PlayableWitch_IsLoaded()
 {
-    return FindConVar("l4d_witch_enable") != null;
+    return KirinExternal_CVarReady("l4d_witch_enable");
 }
 
 int PlayableWitch_GetInt(const char[] cvarName, int fallback)
@@ -441,6 +449,7 @@ public void OnPluginStart() {
     RegAdminCmd("sm_spm", Command_SPMMain, ADMFLAG_SLAY);
     RegAdminCmd("sm_menu", Command_SPMMain, 0);
     RegAdminCmd("sm_kirinmenu_scan", Command_KirinMenuScan, 0);
+    RegAdminCmd("sm_moriastatus", Command_MoriaStatus, ADMFLAG_SLAY);
     
     CreateTimer(0.1, Timer_SafeZoneCheck, _, TIMER_REPEAT);
     CreateTimer(1.0, Timer_VisualEffects, _, TIMER_REPEAT);
@@ -458,7 +467,15 @@ public void OnPluginStart() {
     HookEvent("round_start", Event_Reset);
     HookEvent("weapon_fire", Event_InfiniteUpgradeWeaponFire, EventHookMode_Post);
     HookEvent("weapon_reload", Event_InfiniteUpgradeReload, EventHookMode_Post);
+    HookEvent("weapon_reload", Event_SafezoneQuickReload, EventHookMode_Post);
     HookEvent("item_pickup", Event_InfiniteUpgradePickup, EventHookMode_Post);
+    HookEvent("player_death", Event_SafezoneKillChargePlayer, EventHookMode_Post);
+    HookEvent("infected_death", Event_SafezoneKillChargeCommon, EventHookMode_Post);
+    HookEvent("witch_killed", Event_SafezoneKillChargeWitch, EventHookMode_Post);
+    HookEvent("heal_success", Event_SafezoneHealingLink, EventHookMode_Post);
+    HookEvent("revive_success", Event_SafezoneHealingLink, EventHookMode_Post);
+    HookEvent("revive_begin", Event_SafezoneFastReviveBegin, EventHookMode_Post);
+    HookEvent("revive_end", Event_SafezoneFastReviveEnd, EventHookMode_Post);
     HookEvent("tank_spawn", Event_KirinTankSpawn, EventHookMode_Post);
 
     // Keep Bots Only authoritative for both L4D1 and L4D2 Survivor bots.
@@ -494,6 +511,9 @@ public void OnPluginStart() {
 }
 
 public void OnMapStart() {
+    // A new map has a new VScript VM. Never inherit an old integration verdict.
+    KirinIntegration_ResetRegistry();
+
     // Flashlight entities reset with the map, but the Bots Only switch is manual.
     // Preserve the admin's last ON/OFF choice across map transitions; only reset
     // the command controller and re-apply that same choice after Silvers creates
@@ -533,7 +553,9 @@ public void OnMapStart() {
     g_iBeamSprite = PrecacheModel("materials/sprites/laserbeam.vmt");
     g_iFireSprite = PrecacheModel("materials/sprites/fire.vmt");
     PrecacheModel("models/w_models/weapons/w_laser_sights.mdl", true);
+    PrecacheModel(SAFEZONE_GUARDIAN_MODEL, true);
     PrecacheSound(SOUND_CLIMB, true);
+    PrecacheSound(SOUND_SAFEZONE_ALARM, true);
     SafezoneResetForMap();
     MapResume_OnMapStart();
 
@@ -560,6 +582,12 @@ public void OnMapStart() {
     // Kirin's current runtime selection shortly afterwards without reloading VPK.
     CreateTimer(1.5, Timer_GuardCatApplyDamage, 0, TIMER_FLAG_NO_MAPCHANGE);
 
+    // Integration Stability Guard: prime both early and late-loading external
+    // bridges. These probes never change addon gameplay/config; they only latch
+    // a positive runtime signature for the current map.
+    CreateTimer(0.85, Timer_KirinIntegrationWarmup, 0, TIMER_FLAG_NO_MAPCHANGE);
+    CreateTimer(2.75, Timer_KirinIntegrationWarmup, 0, TIMER_FLAG_NO_MAPCHANGE);
+
     // v73.68.24: CnC config is never forced/reset on map start.
     // Kirin only reads/writes the original known modsetting.txt keys.
 }
@@ -580,6 +608,7 @@ public Action Timer_KirinFlashlightBotStateSync(Handle timer, any data)
 
     return Plugin_Stop;
 }
+
 
 public void OnClientPutInServer(int client) 
 {
@@ -608,6 +637,7 @@ public void OnClientPutInServer(int client)
     g_eKirinCrashEditEvent[client] = KirinCrash_Bridge;
     g_sKirinCrashEditKey[client][0] = '\0';
     g_iKirinWitchAggroMode[client] = 0;
+    g_bSafezoneMoriaHasLastOutside[client] = false;
 
     // Spawn Infected+ defaults. Normal ±80 + Crosshair preserves the old model
     // spawn behavior until the player explicitly changes Spawn Settings.
@@ -1462,25 +1492,6 @@ void Admin_ClearTemporaryEffects(int client)
 // External addon/VPK names are NEVER used for detection.
 // -----------------------------------------------------------------------------
 
-bool GnomeTurretIntegration_IsLoaded()
-{
-    return FileExists(KIRIN_GNOME_TURRET_TRIGGER_SCRIPT, true);
-}
-
-bool TurretCoreIntegration_IsLoaded()
-{
-    return FileExists(KIRIN_TURRET_SCRIPT, true);
-}
-
-bool SuperShoveIntegration_IsLoaded()
-{
-    return FileExists(KIRIN_SUPER_SHOVE_SCRIPT, true);
-}
-
-bool UndeadSurvivorsIntegration_IsLoaded()
-{
-    return FileExists(KIRIN_UNDEAD_SURVIVORS_SCRIPT, true);
-}
 
 void KuroDisplay_EnsureBaseDirectory()
 {
@@ -2097,8 +2108,8 @@ void KuroDisplay_ReturnToSystemMenu(int client, const char[] system)
 
 void GnomeTurretIntegration_PrintStatus(int client)
 {
-    bool trigger = FileExists(KIRIN_GNOME_TURRET_TRIGGER_SCRIPT, true);
-    bool core = FileExists(KIRIN_TURRET_SCRIPT, true);
+    bool trigger = GnomeTurretIntegration_IsLoaded();
+    bool core = TurretCoreIntegration_IsLoaded();
     bool config = FileExists(KIRIN_GNOME_TURRET_CONFIG);
 
     CPrintToChat(
@@ -2137,6 +2148,9 @@ void SuperShoveIntegration_PrintStatus(int client)
         config ? "{lightgreen}READY" : "{yellow}NOT CREATED"
     );
     CPrintToChat(client, "{olive}[Super Shove]{default} Detector: {blue}%s", KIRIN_SUPER_SHOVE_SCRIPT);
+    char integrationState[24];
+    KirinIntegration_GetStatusText(KirinIntegration_SuperShove, integrationState, sizeof(integrationState));
+    CPrintToChat(client, "{olive}[Super Shove]{default} Registry: {lightgreen}%s", integrationState);
 
     int fx = KuroDisplay_GetSetting("shove", "SuperShoveExtraEffect", 1);
     CPrintToChat(
@@ -2159,6 +2173,9 @@ void UndeadSurvivorsIntegration_PrintStatus(int client)
         config ? "{lightgreen}READY" : "{yellow}NOT CREATED"
     );
     CPrintToChat(client, "{olive}[Undead Survivors]{default} Detector: {blue}%s", KIRIN_UNDEAD_SURVIVORS_SCRIPT);
+    char integrationState[24];
+    KirinIntegration_GetStatusText(KirinIntegration_UndeadSurvivors, integrationState, sizeof(integrationState));
+    CPrintToChat(client, "{olive}[Undead Survivors]{default} Registry: {lightgreen}%s", integrationState);
 }
 
 // -----------------------------------------------------------------------------
@@ -2168,29 +2185,29 @@ void UndeadSurvivorsIntegration_PrintStatus(int client)
 // only. No external VPK/addon filename is used.
 // -----------------------------------------------------------------------------
 
-bool StrongUncommon_IsLoaded()
+bool StrongUncommon_FilePresent()
 {
     return FileExists(KIRIN_STRONG_UNCOMMON_SCRIPT, true);
 }
 
 bool StrongUncommon_RuntimeReady()
 {
-    if (!StrongUncommon_IsLoaded())
-        return false;
-
     char result[64];
 
-    if (!RSCP_QueryScript(
+    bool currentReady = RSCP_QueryScript(
             0,
             "if((\"DirectorScript\" in getroottable())&&(\"SuperUncommons\" in DirectorScript)&&(\"Settings\" in DirectorScript.SuperUncommons)&&(\"ParseSettings\" in DirectorScript.SuperUncommons))self.__KeyValueFromString(\"targetname\",\"kirin_stronguncommon_ready\");",
             result,
             sizeof(result)
-        ))
-    {
-        return false;
-    }
+        ) && StrEqual(result, "kirin_stronguncommon_ready", false);
 
-    return StrEqual(result, "kirin_stronguncommon_ready", false);
+    return KirinVpkGuard_Runtime(KirinVpkGuard_StrongUncommon, currentReady);
+}
+
+bool StrongUncommon_IsLoaded()
+{
+    // Runtime is strongest; file visibility remains a compatibility fallback.
+    return StrongUncommon_RuntimeReady() || StrongUncommon_FilePresent();
 }
 
 bool StrongUncommon_EnsureConfig()
@@ -2559,7 +2576,7 @@ void StrongUncommon_ResetDefaults(int client)
 
 void StrongUncommon_PrintStatus(int client)
 {
-    bool internalFound = StrongUncommon_IsLoaded();
+    bool internalFound = StrongUncommon_FilePresent();
     bool runtimeReady = StrongUncommon_RuntimeReady();
     bool configReady = FileExists(KIRIN_STRONG_UNCOMMON_CONFIG);
 
@@ -3277,7 +3294,7 @@ bool Everice_RunScriptCode(int activator, const char[] code)
     int script = CreateEntityByName("logic_script");
 
     if (script == -1)
-        return false;
+        return KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, false);
 
     DispatchSpawn(script);
     ActivateEntity(script);
@@ -3311,7 +3328,7 @@ bool Everice_IsLoaded()
     int script = CreateEntityByName("logic_script");
 
     if (script == -1)
-        return false;
+        return KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, false);
 
     DispatchKeyValue(script, "targetname", "kirin_everice_probe");
     DispatchSpawn(script);
@@ -3340,8 +3357,9 @@ bool Everice_IsLoaded()
     bool ready = StrEqual(name, "kirin_everice_ready", false);
     AcceptEntityInput(script, "Kill");
 
-    // Runtime signature only. Nama luar VPK bebas diubah.
-    return ready;
+    // Runtime signature only. Nama luar VPK bebas diubah. Once detected on
+    // this map, keep READY even if one later probe is transiently empty.
+    return KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, ready);
 }
 
 void Everice_PrintIntegrationStatus(int client)
@@ -4222,7 +4240,7 @@ bool KirinCrash_IsLoaded()
     int script = CreateEntityByName("logic_script");
 
     if (script == -1)
-        return false;
+        return KirinVpkGuard_Runtime(KirinVpkGuard_KirinCrashCore, false);
 
     DispatchKeyValue(script, "targetname", "kirin_crash_probe");
     DispatchSpawn(script);
@@ -4241,6 +4259,7 @@ bool KirinCrash_IsLoaded()
 
     bool ready = StrEqual(name, "kirin_crash_ready", false);
     AcceptEntityInput(script, "Kill");
+    ready = KirinVpkGuard_Runtime(KirinVpkGuard_KirinCrashCore, ready);
     return Integration_CheckKirinCrash(ready);
 }
 
@@ -4288,8 +4307,11 @@ bool EvericeCnC_IsLoaded()
         )
         && StrEqual(result, "kirin_cnc_ready", false))
     {
-        return true;
+        return KirinVpkGuard_Runtime(KirinVpkGuard_CnCSuperweapons, true);
     }
+
+    if (KirinVpkGuard_Runtime(KirinVpkGuard_CnCSuperweapons, false))
+        return true;
 
     char value[64];
 
@@ -4346,10 +4368,13 @@ bool GuardCat_IsLoaded()
             sizeof(result)
         ))
     {
-        return false;
+        return KirinVpkGuard_Runtime(KirinVpkGuard_GuardCat, false);
     }
 
-    return StrEqual(result, "kirin_guardcat_ready", false);
+    return KirinVpkGuard_Runtime(
+        KirinVpkGuard_GuardCat,
+        StrEqual(result, "kirin_guardcat_ready", false)
+    );
 }
 
 void GuardCat_PrintIntegrationStatus(int client)
@@ -5656,6 +5681,24 @@ bool RunConfiguredInfectedAction(int client, ActionType action, const char[] tar
 
 bool SafezoneEffectEnabled(int effect)
 {
+    if (!SafezoneProtectionPhaseActive())
+        return false;
+
+    // Kill-Charge gains these layers only during its 15-second powered phase.
+    if (
+        g_iSafezonePreset == 12 &&
+        g_fSafezoneKillChargeBoostUntil > GetGameTime() &&
+        (
+            effect == SZFX_ELECTRIC ||
+            effect == SZFX_DAMAGE_SHIELD ||
+            effect == SZFX_ANTI_PIN ||
+            effect == SZFX_PROJECTILE_SHIELD ||
+            effect == SZFX_ONE_WAY ||
+            effect == SZFX_ENTRY_ARMOR
+        )
+    )
+        return true;
+
     if ((g_iSafezoneExtraEffects & effect) != 0)
         return true;
 
@@ -5677,7 +5720,7 @@ bool SafezoneEffectEnabled(int effect)
 int SafezoneCountEffects()
 {
     int count = 0;
-    for (int bit = 0; bit <= 22; bit++)
+    for (int bit = 0; bit <= 29; bit++)
     {
         if ((g_iSafezoneExtraEffects & (1 << bit)) != 0)
             count++;
@@ -5708,17 +5751,551 @@ void SafezoneGetPresetName(int preset, char[] output, int maxlen)
     switch (preset)
     {
         case 1: strcopy(output, maxlen, "Viy Holy Circle");
-        case 2: strcopy(output, maxlen, "Moria Protection Ring");
+        case 2: strcopy(output, maxlen, "Moria Invisible Sanctuary");
         case 3: strcopy(output, maxlen, "Kirin Hybrid Sanctuary");
         case 4: strcopy(output, maxlen, "Emergency Dome");
         case 5: strcopy(output, maxlen, "Mobile Escort Ring");
         case 6: strcopy(output, maxlen, "Last Stand Circle");
+        case 7: strcopy(output, maxlen, "Guardian Totem");
+        case 8: strcopy(output, maxlen, "Shrinking Sanctuary");
+        case 9: strcopy(output, maxlen, "Pulse Fortress");
+        case 10: strcopy(output, maxlen, "Twin Safezone");
+        case 11: strcopy(output, maxlen, "Medic Camp");
+        case 12: strcopy(output, maxlen, "Kill-Charge Sanctuary");
+        case 13: strcopy(output, maxlen, "Anti-Boss Bunker");
+        case 14: strcopy(output, maxlen, "Silent Shelter");
+        case 15: strcopy(output, maxlen, "Rescue Relay");
+        case 16: strcopy(output, maxlen, "Overload Dome");
         default: strcopy(output, maxlen, "Custom");
+    }
+}
+
+bool SafezoneIsMoriaActive()
+{
+    return g_bSafeZoneActive && g_iSafezonePreset == 2;
+}
+
+void SafezoneResetMoriaTracking()
+{
+    g_fSafezoneMoriaNextFrame = 0.0;
+    g_iSafezoneMoriaHardReturns = 0;
+    g_iSafezoneMoriaSoftStops = 0;
+
+    for (int entity = 0; entity < SAFEZONE_ENTITY_LIMIT; entity++)
+        g_bSafezoneMoriaHasLastOutside[entity] = false;
+}
+
+void SafezoneCopyPosition(const float source[3], float destination[3])
+{
+    destination[0] = source[0];
+    destination[1] = source[1];
+    destination[2] = source[2];
+}
+
+void SafezoneRestoreExitSprintClient(int client)
+{
+    if (client < 1 || client > MaxClients)
+        return;
+
+    if (
+        g_bSafezoneExitSprintActive[client] &&
+        IsClientInGame(client) &&
+        HasEntProp(client, Prop_Send, "m_flLaggedMovementValue")
+    )
+    {
+        float current = GetEntPropFloat(client, Prop_Send, "m_flLaggedMovementValue");
+
+        // Do not overwrite a newer speed change made by another Kirin feature
+        // or plugin while the short sprint was active.
+        if (FloatAbs(current - g_fSafezoneExitSprintAppliedSpeed[client]) <= 0.06)
+        {
+            float restore = g_fSafezoneExitSprintPreviousSpeed[client];
+            if (restore <= 0.0)
+                restore = 1.0;
+            SetEntPropFloat(client, Prop_Send, "m_flLaggedMovementValue", restore);
+        }
+    }
+
+    g_bSafezoneExitSprintActive[client] = false;
+    g_fSafezoneExitSprintUntil[client] = 0.0;
+    g_fSafezoneExitSprintPreviousSpeed[client] = 1.0;
+    g_fSafezoneExitSprintAppliedSpeed[client] = 1.0;
+}
+
+void SafezoneRestoreAllTransientEffects()
+{
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        SafezoneRestoreExitSprintClient(client);
+        g_bSafezoneWasInside[client] = false;
+        g_fSafezoneEntryArmorUntil[client] = 0.0;
+        g_iSafezoneReviveSerial[client]++;
+    }
+}
+
+void SafezoneRemoveGuardianTotem()
+{
+    int entity = EntRefToEntIndex(g_iSafezoneGuardianRef);
+
+    // Invalidate first so OnEntityDestroyed cannot mistake intentional cleanup
+    // for the guardian being destroyed by gameplay.
+    g_iSafezoneGuardianRef = INVALID_ENT_REFERENCE;
+    g_iSafezoneGuardianEntity = -1;
+    g_iSafezoneGuardianHealth = 0;
+
+    if (entity > MaxClients && entity != INVALID_ENT_REFERENCE && IsValidEntity(entity))
+    {
+        SDKUnhook(entity, SDKHook_OnTakeDamage, SafezoneGuardian_OnTakeDamage);
+        AcceptEntityInput(entity, "Kill");
+    }
+}
+
+int SafezoneGetGuardianEntity()
+{
+    int entity = EntRefToEntIndex(g_iSafezoneGuardianRef);
+    if (entity <= MaxClients || entity == INVALID_ENT_REFERENCE || !IsValidEntity(entity))
+        return -1;
+    return entity;
+}
+
+int SafezoneGetGuardianHealth()
+{
+    return SafezoneGetGuardianEntity() == -1 ? 0 : g_iSafezoneGuardianHealth;
+}
+
+bool SafezoneSpawnGuardianTotem(int client)
+{
+    SafezoneRemoveGuardianTotem();
+
+    int entity = CreateEntityByName("prop_dynamic_override");
+    if (entity == -1)
+    {
+        if (client > 0 && IsClientInGame(client))
+            CPrintToChat(client, "{green}[SafeZone]{default} Guardian Totem gagal dicipta.");
+        return false;
+    }
+
+    DispatchKeyValue(entity, "model", SAFEZONE_GUARDIAN_MODEL);
+    DispatchKeyValue(entity, "solid", "6");
+    DispatchKeyValue(entity, "disableshadows", "1");
+    DispatchKeyValue(entity, "health", "500");
+    DispatchSpawn(entity);
+    TeleportEntity(entity, g_vSafeZoneCenter, NULL_VECTOR, NULL_VECTOR);
+
+    if (HasEntProp(entity, Prop_Data, "m_takedamage"))
+        SetEntProp(entity, Prop_Data, "m_takedamage", 2);
+    if (HasEntProp(entity, Prop_Data, "m_iHealth"))
+        SetEntProp(entity, Prop_Data, "m_iHealth", SAFEZONE_GUARDIAN_HEALTH);
+    if (HasEntProp(entity, Prop_Data, "m_iMaxHealth"))
+        SetEntProp(entity, Prop_Data, "m_iMaxHealth", SAFEZONE_GUARDIAN_HEALTH);
+    if (HasEntProp(entity, Prop_Send, "m_iGlowType"))
+        SetEntProp(entity, Prop_Send, "m_iGlowType", 3);
+    if (HasEntProp(entity, Prop_Send, "m_glowColorOverride"))
+        SetEntProp(entity, Prop_Send, "m_glowColorOverride", 255 | (210 << 8) | (70 << 16));
+    if (HasEntProp(entity, Prop_Send, "m_nGlowRange"))
+        SetEntProp(entity, Prop_Send, "m_nGlowRange", 0);
+
+    g_iSafezoneGuardianEntity = entity;
+    g_iSafezoneGuardianRef = EntIndexToEntRef(entity);
+    g_iSafezoneGuardianHealth = SAFEZONE_GUARDIAN_HEALTH;
+    SDKHook(entity, SDKHook_OnTakeDamage, SafezoneGuardian_OnTakeDamage);
+    return true;
+}
+
+public Action SafezoneGuardian_OnTakeDamage(
+    int victim,
+    int &attacker,
+    int &inflictor,
+    float &damage,
+    int &damagetype
+)
+{
+    if (
+        victim != g_iSafezoneGuardianEntity ||
+        g_iSafezonePreset != 7 ||
+        !g_bSafeZoneActive ||
+        damage <= 0.0
+    )
+        return Plugin_Continue;
+
+    g_iSafezoneGuardianHealth -= RoundToCeil(damage);
+
+    if (g_iSafezoneGuardianHealth > 0)
+    {
+        if (HasEntProp(victim, Prop_Data, "m_iHealth"))
+            SetEntProp(victim, Prop_Data, "m_iHealth", g_iSafezoneGuardianHealth);
+        return Plugin_Handled;
+    }
+
+    g_iSafezoneGuardianRef = INVALID_ENT_REFERENCE;
+    g_iSafezoneGuardianEntity = -1;
+    g_iSafezoneGuardianHealth = 0;
+    SDKUnhook(victim, SDKHook_OnTakeDamage, SafezoneGuardian_OnTakeDamage);
+    AcceptEntityInput(victim, "Kill");
+
+    if (g_bSafezoneChat)
+        CPrintToChatAll("{green}[Guardian]{default} Totem rosak; safezone dimatikan.");
+    SafezoneDeactivate(0, false, false);
+    return Plugin_Handled;
+}
+
+bool SafezoneProtectionPhaseActive()
+{
+    if (!g_bSafeZoneActive)
+        return false;
+    if (g_iSafezonePreset == 9)
+        return g_bSafezonePulseProtection;
+    if (g_iSafezonePreset == 16)
+        return g_bSafezoneOverloadProtection;
+    return true;
+}
+
+void SafezoneHandleProtectionPhaseChange(bool enabled, const char[] modeName)
+{
+    if (enabled)
+    {
+        for (int client = 1; client <= MaxClients; client++)
+            g_bSafezoneWasInside[client] = false;
+    }
+    else
+    {
+        for (int client = 1; client <= MaxClients; client++)
+        {
+            SafezoneRestoreClient(client);
+            g_fSafezoneEntryArmorUntil[client] = 0.0;
+        }
+    }
+
+    if (g_bSafezoneChat && g_bSafeZoneActive)
+        CPrintToChatAll("{green}[%s]{default} Protection: %s", modeName, enabled ? "{lightgreen}ON" : "{olive}OFF");
+}
+
+void SafezoneForcePulseSwitch()
+{
+    if (g_iSafezonePreset != 9)
+        return;
+
+    g_bSafezonePulseProtection = !g_bSafezonePulseProtection;
+    g_fSafezoneNextPulseSwitch = GetGameTime() + (g_bSafezonePulseProtection ? SAFEZONE_PULSE_ON_TIME : SAFEZONE_PULSE_OFF_TIME);
+    SafezoneHandleProtectionPhaseChange(g_bSafezonePulseProtection, "Pulse Fortress");
+}
+
+void SafezoneRestartOverload()
+{
+    if (g_iSafezonePreset != 16)
+        return;
+
+    g_bSafezoneOverloadProtection = true;
+    g_fSafezoneNextOverloadSwitch = GetGameTime() + SAFEZONE_OVERLOAD_ON_TIME;
+    SafezoneHandleProtectionPhaseChange(true, "Overload Dome");
+}
+
+void SafezoneReturnRelayHome(bool announce)
+{
+    if (!g_bSafezoneRelayHomeSet)
+        return;
+
+    SafezoneCopyPosition(g_vSafezoneRelayHome, g_vSafeZoneCenter);
+    g_iSafezoneRelayTargetUserId = 0;
+    g_fSafezoneRelayReturnAt = 0.0;
+    g_fSafezoneRelayNextScan = GetGameTime() + SAFEZONE_RELAY_COOLDOWN;
+
+    if (announce && g_bSafezoneChat && g_bSafeZoneActive)
+        CPrintToChatAll("{green}[Rescue Relay]{default} Safezone kembali ke lokasi asal.");
+}
+
+void SafezoneSetRelayHomeHere(int client)
+{
+    if (g_iSafezonePreset != 15 || client <= 0 || !IsClientInGame(client) || !IsPlayerAlive(client))
+        return;
+
+    GetClientAbsOrigin(client, g_vSafezoneRelayHome);
+    g_vSafezoneRelayHome[2] += 5.0;
+    SafezoneCopyPosition(g_vSafezoneRelayHome, g_vSafeZoneCenter);
+    g_bSafezoneRelayHomeSet = true;
+    g_bSafezoneHasStoredCenter = true;
+    g_iSafezoneRelayTargetUserId = 0;
+    g_fSafezoneRelayReturnAt = 0.0;
+    g_fSafezoneRelayNextScan = GetGameTime() + 1.0;
+
+    if (g_bSafezoneChat)
+        CPrintToChat(client, "{green}[Rescue Relay]{default} Lokasi asal baharu sudah disimpan.");
+}
+
+void SafezoneSetTwinPointHere(int client, int point)
+{
+    if (
+        g_iSafezonePreset != 10 ||
+        point < 0 || point > 1 ||
+        client <= 0 || !IsClientInGame(client) || !IsPlayerAlive(client)
+    )
+        return;
+
+    GetClientAbsOrigin(client, g_vSafezoneTwinCenter[point]);
+    g_vSafezoneTwinCenter[point][2] += 5.0;
+    g_bSafezoneTwinSet[point] = true;
+    g_iSafezoneTwinActive = point;
+    SafezoneCopyPosition(g_vSafezoneTwinCenter[point], g_vSafeZoneCenter);
+    g_bSafezoneHasStoredCenter = true;
+
+    if (g_bSafeZoneActive)
+        SafezoneActivateStoredCenter(client, false);
+
+    if (g_bSafezoneChat)
+        CPrintToChat(client, "{green}[Twin Safezone]{default} Point %s disimpan dan dipilih.", point == 0 ? "A" : "B");
+}
+
+void SafezoneSwitchTwinPoint(int client)
+{
+    if (g_iSafezonePreset != 10)
+        return;
+
+    int next = g_iSafezoneTwinActive == 0 ? 1 : 0;
+    if (!g_bSafezoneTwinSet[next])
+    {
+        if (client > 0 && IsClientInGame(client))
+            CPrintToChat(client, "{green}[Twin Safezone]{default} Tetapkan Point %s dahulu.", next == 0 ? "A" : "B");
+        return;
+    }
+
+    g_iSafezoneTwinActive = next;
+    SafezoneCopyPosition(g_vSafezoneTwinCenter[next], g_vSafeZoneCenter);
+    if (g_bSafeZoneActive)
+        SafezoneActivateStoredCenter(client, false);
+
+    if (g_bSafezoneChat && client > 0 && IsClientInGame(client))
+        CPrintToChat(client, "{green}[Twin Safezone]{default} Bertukar ke Point %s.", next == 0 ? "A" : "B");
+}
+
+void SafezoneResetAdvancedPresetState(bool restoreRelayCenter)
+{
+    if (restoreRelayCenter && g_bSafezoneRelayHomeSet)
+        SafezoneCopyPosition(g_vSafezoneRelayHome, g_vSafeZoneCenter);
+
+    SafezoneRemoveGuardianTotem();
+    SafezoneRestoreAllTransientEffects();
+
+    g_fSafezonePresetBaseRadius = SAFEZONE_DEFAULT_RADIUS;
+    g_fSafezoneActivatedAt = 0.0;
+    g_bSafezonePulseProtection = true;
+    g_fSafezoneNextPulseSwitch = 0.0;
+    g_bSafezoneTwinSet[0] = false;
+    g_bSafezoneTwinSet[1] = false;
+    g_iSafezoneTwinActive = 0;
+    g_fSafezoneKillCharge = 0.0;
+    g_fSafezoneKillChargeBoostUntil = 0.0;
+    g_bSafezoneRelayHomeSet = false;
+    g_iSafezoneRelayTargetUserId = 0;
+    g_fSafezoneRelayReturnAt = 0.0;
+    g_fSafezoneRelayNextScan = 0.0;
+    g_bSafezoneOverloadProtection = true;
+    g_fSafezoneNextOverloadSwitch = 0.0;
+    g_fSafezoneNextBoundaryAlarm = 0.0;
+
+    if (g_bSafezoneRestoreFirstAidDuration && g_hSafezoneFirstAidDuration != null)
+        g_hSafezoneFirstAidDuration.FloatValue = g_fSafezoneSavedFirstAidDuration;
+    g_bSafezoneRestoreFirstAidDuration = false;
+    g_iSafezoneFirstAidOwnerUserId = 0;
+}
+
+void SafezoneSuspendAdvancedPresetState()
+{
+    if (g_iSafezonePreset == 7)
+        SafezoneRemoveGuardianTotem();
+    else if (g_iSafezonePreset == 8)
+        g_fSafezoneRadius = g_fSafezonePresetBaseRadius;
+    else if (g_iSafezonePreset == 15)
+        SafezoneReturnRelayHome(false);
+
+    g_bSafezonePulseProtection = false;
+    g_fSafezoneNextPulseSwitch = 0.0;
+    g_bSafezoneOverloadProtection = false;
+    g_fSafezoneNextOverloadSwitch = 0.0;
+    g_iSafezoneRelayTargetUserId = 0;
+    g_fSafezoneRelayReturnAt = 0.0;
+    SafezoneRestoreAllTransientEffects();
+}
+
+bool SafezonePrepareAdvancedPresetActivation(int client, bool resumed)
+{
+    float now = GetGameTime();
+    g_fSafezoneActivatedAt = now;
+    g_fSafezoneNextBoundaryAlarm = now + 1.0;
+    SafezoneRestoreAllTransientEffects();
+
+    switch (g_iSafezonePreset)
+    {
+        case 7:
+        {
+            if (!SafezoneSpawnGuardianTotem(client))
+                return false;
+        }
+        case 8:
+            g_fSafezoneRadius = g_fSafezonePresetBaseRadius;
+        case 9:
+        {
+            g_bSafezonePulseProtection = true;
+            g_fSafezoneNextPulseSwitch = now + SAFEZONE_PULSE_ON_TIME;
+        }
+        case 10:
+        {
+            if (!g_bSafezoneTwinSet[g_iSafezoneTwinActive])
+            {
+                SafezoneCopyPosition(g_vSafeZoneCenter, g_vSafezoneTwinCenter[g_iSafezoneTwinActive]);
+                g_bSafezoneTwinSet[g_iSafezoneTwinActive] = true;
+            }
+            else if (resumed)
+            {
+                SafezoneCopyPosition(g_vSafezoneTwinCenter[g_iSafezoneTwinActive], g_vSafeZoneCenter);
+            }
+        }
+        case 12:
+        {
+            if (g_fSafezoneKillChargeBoostUntil <= now)
+                g_fSafezoneKillChargeBoostUntil = 0.0;
+        }
+        case 15:
+        {
+            if (!g_bSafezoneRelayHomeSet)
+            {
+                SafezoneCopyPosition(g_vSafeZoneCenter, g_vSafezoneRelayHome);
+                g_bSafezoneRelayHomeSet = true;
+            }
+            else if (resumed)
+            {
+                SafezoneCopyPosition(g_vSafezoneRelayHome, g_vSafeZoneCenter);
+            }
+            g_iSafezoneRelayTargetUserId = 0;
+            g_fSafezoneRelayReturnAt = 0.0;
+            g_fSafezoneRelayNextScan = now + 1.0;
+        }
+        case 16:
+        {
+            g_bSafezoneOverloadProtection = true;
+            g_fSafezoneNextOverloadSwitch = now + SAFEZONE_OVERLOAD_ON_TIME;
+        }
+    }
+
+    return true;
+}
+
+bool SafezoneSurvivorIsDown(int client)
+{
+    if (!IsClientInGame(client) || !IsPlayerAlive(client) || GetClientTeam(client) != 2)
+        return false;
+
+    bool incapacitated = HasEntProp(client, Prop_Send, "m_isIncapacitated") && GetEntProp(client, Prop_Send, "m_isIncapacitated") != 0;
+    bool hanging = HasEntProp(client, Prop_Send, "m_isHangingFromLedge") && GetEntProp(client, Prop_Send, "m_isHangingFromLedge") != 0;
+    return incapacitated || hanging;
+}
+
+void SafezoneUpdateRescueRelay(float now)
+{
+    if (g_iSafezonePreset != 15 || !g_bSafezoneRelayHomeSet)
+        return;
+
+    if (g_iSafezoneRelayTargetUserId != 0)
+    {
+        int target = GetClientOfUserId(g_iSafezoneRelayTargetUserId);
+        if (target <= 0 || !SafezoneSurvivorIsDown(target) || now >= g_fSafezoneRelayReturnAt)
+        {
+            SafezoneReturnRelayHome(true);
+            return;
+        }
+
+        GetClientAbsOrigin(target, g_vSafeZoneCenter);
+        g_vSafeZoneCenter[2] += 5.0;
+        return;
+    }
+
+    if (now < g_fSafezoneRelayNextScan)
+        return;
+    g_fSafezoneRelayNextScan = now + 0.50;
+
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        if (!SafezoneSurvivorIsDown(client))
+            continue;
+
+        float position[3];
+        GetClientAbsOrigin(client, position);
+        if (SafezoneIsPointInside(position))
+            continue;
+
+        g_iSafezoneRelayTargetUserId = GetClientUserId(client);
+        g_fSafezoneRelayReturnAt = now + SAFEZONE_RELAY_ACTIVE_TIME;
+        SafezoneCopyPosition(position, g_vSafeZoneCenter);
+        g_vSafeZoneCenter[2] += 5.0;
+
+        if (g_bSafezoneChat)
+            CPrintToChatAll("{green}[Rescue Relay]{default} Bergerak sementara ke %N.", client);
+        SafezoneActivationPulse();
+        return;
+    }
+}
+
+void SafezoneUpdateAdvancedPreset(float now)
+{
+    switch (g_iSafezonePreset)
+    {
+        case 7:
+        {
+            int guardian = SafezoneGetGuardianEntity();
+            if (guardian == -1)
+            {
+                if (g_bSafezoneChat)
+                    CPrintToChatAll("{green}[Guardian]{default} Totem hilang; safezone dimatikan.");
+                SafezoneDeactivate(0, false, false);
+                return;
+            }
+
+            float position[3];
+            if (SafezoneGetEntityOrigin(guardian, position))
+                SafezoneCopyPosition(position, g_vSafeZoneCenter);
+        }
+        case 8:
+        {
+            if (g_fSafezoneDuration > 0.0 && g_fSafezonePresetBaseRadius > SAFEZONE_SHRINK_MIN_RADIUS)
+            {
+                float progress = (now - g_fSafezoneActivatedAt) / g_fSafezoneDuration;
+                if (progress < 0.0)
+                    progress = 0.0;
+                else if (progress > 1.0)
+                    progress = 1.0;
+                g_fSafezoneRadius = g_fSafezonePresetBaseRadius - ((g_fSafezonePresetBaseRadius - SAFEZONE_SHRINK_MIN_RADIUS) * progress);
+            }
+        }
+        case 9:
+        {
+            if (now >= g_fSafezoneNextPulseSwitch)
+                SafezoneForcePulseSwitch();
+        }
+        case 12:
+        {
+            if (g_fSafezoneKillChargeBoostUntil > 0.0 && now >= g_fSafezoneKillChargeBoostUntil)
+            {
+                g_fSafezoneKillChargeBoostUntil = 0.0;
+                if (g_bSafezoneChat)
+                    CPrintToChatAll("{green}[Kill-Charge]{default} Powered defense sudah tamat.");
+            }
+        }
+        case 15:
+            SafezoneUpdateRescueRelay(now);
+        case 16:
+        {
+            if (now >= g_fSafezoneNextOverloadSwitch)
+            {
+                g_bSafezoneOverloadProtection = !g_bSafezoneOverloadProtection;
+                g_fSafezoneNextOverloadSwitch = now + (g_bSafezoneOverloadProtection ? SAFEZONE_OVERLOAD_ON_TIME : SAFEZONE_OVERLOAD_COOLDOWN);
+                SafezoneHandleProtectionPhaseChange(g_bSafezoneOverloadProtection, "Overload Dome");
+            }
+        }
     }
 }
 
 void SafezoneMarkCustom()
 {
+    SafezoneResetAdvancedPresetState(true);
     g_iSafezonePreset = 0;
 }
 
@@ -5750,7 +6327,9 @@ void SafezoneRestoreClient(int client)
 
 void SafezoneResetForMap()
 {
+    SafezoneResetAdvancedPresetState(true);
     g_bSafeZoneActive = false;
+    g_bSafezoneHasStoredCenter = false;
     g_bSafezoneCollapsed = false;
     g_fSafezoneExpiresAt = 0.0;
     g_iSafezoneFollowUserId = 0;
@@ -5761,6 +6340,8 @@ void SafezoneResetForMap()
     g_fSafezoneNextRescueScan = 0.0;
     g_fSafezoneNextAdaptiveCheck = 0.0;
     g_iSafezoneAdaptiveStage = 0;
+    g_iSafezoneMoriaLastCountdown = -1;
+    SafezoneResetMoriaTracking();
 
     for (int i = 0; i < SAFEZONE_ENTITY_LIMIT; i++)
     {
@@ -5776,11 +6357,19 @@ void SafezoneResetForMap()
         g_bSafezoneHasLastSafePos[client] = false;
         g_bSafezoneFrozen[client] = false;
         g_bSafezoneSlowed[client] = false;
+        g_bSafezoneWasInside[client] = false;
+        g_fSafezoneEntryArmorUntil[client] = 0.0;
+        g_bSafezoneExitSprintActive[client] = false;
+        g_fSafezoneExitSprintUntil[client] = 0.0;
+        g_fSafezoneExitSprintPreviousSpeed[client] = 1.0;
+        g_fSafezoneExitSprintAppliedSpeed[client] = 1.0;
+        g_iSafezoneReviveSerial[client] = 0;
     }
 }
 
 void SafezoneResetCustomSettings()
 {
+    SafezoneResetAdvancedPresetState(true);
     g_iSafezonePreset = 0;
     g_iSafezoneMode = 0;
     g_iSafezoneExtraEffects = 0;
@@ -5799,6 +6388,7 @@ void SafezoneResetCustomSettings()
     g_bSafezoneSound = true;
     g_bSafezoneChat = true;
     g_iSafezoneFollowUserId = 0;
+    g_iSafezoneMoriaLastCountdown = -1;
 }
 
 void SafezoneRefreshExpiry()
@@ -5811,6 +6401,12 @@ void SafezoneRefreshExpiry()
 
 void SafezoneApplyPreset(int client, int preset)
 {
+    // A preset change is a full rebuild. Stop the previous runtime first so a
+    // dead/spectating admin cannot accidentally leave the old zone running
+    // with the new preset's values when SetZoneHere rejects the placement.
+    if (g_bSafeZoneActive)
+        SafezoneDeactivate(0, false, false);
+
     SafezoneResetCustomSettings();
     g_iSafezonePreset = preset;
 
@@ -5829,16 +6425,18 @@ void SafezoneApplyPreset(int client, int preset)
         }
         case 2:
         {
-            // 512-wide, tall timed ring inspired by Moria's octagonal barrier.
+            // The LOTR campaign uses an invisible circular sanctuary wall.
+            // Infected are held just outside it and naturally gather around
+            // the perimeter; survivors are not blocked by the boundary.
             g_iSafezoneMode = 2;
             g_iSafezoneExtraEffects = SZFX_GRAVITY_REPULSE | SZFX_PROJECTILE_SHIELD |
                 SZFX_ONE_WAY | SZFX_BOSS_REFUGE | SZFX_COMMON_REFUGE |
                 SZFX_RESCUE_BEACON;
-            g_fSafezoneRadius = 256.0;
-            g_fSafezoneHeight = 719.0;
-            g_fSafezoneDuration = 37.0;
-            g_fSafezoneIntegrityMax = 200.0;
-            g_iSafezoneVisualStyle = 2;
+            g_fSafezoneRadius = SAFEZONE_MORIA_RADIUS;
+            g_fSafezoneHeight = SAFEZONE_MORIA_HEIGHT;
+            g_fSafezoneDuration = SAFEZONE_MORIA_DURATION;
+            g_fSafezoneIntegrityMax = SAFEZONE_MORIA_INTEGRITY;
+            g_iSafezoneVisualStyle = 0;
         }
         case 3:
         {
@@ -5889,8 +6487,136 @@ void SafezoneApplyPreset(int client, int preset)
             g_fSafezoneIntegrityMax = 300.0;
             g_iSafezoneVisualStyle = 3;
         }
+        case 7:
+        {
+            // A destructible glowing prop owns the zone. The center follows
+            // the prop, and destroying it powers the safezone down.
+            g_iSafezoneMode = 7;
+            g_iSafezoneExtraEffects = SZFX_DAMAGE_SHIELD | SZFX_PROJECTILE_SHIELD |
+                SZFX_RECOVERY | SZFX_ONE_WAY | SZFX_BOUNDARY_ALARM;
+            g_fSafezoneRadius = 425.0;
+            g_fSafezoneHeight = 450.0;
+            g_fSafezoneIntegrityMax = 250.0;
+            g_iSafezoneVisualStyle = 1;
+        }
+        case 8:
+        {
+            // Starts wide and continuously contracts to 150 units.
+            g_iSafezoneMode = 7;
+            g_iSafezoneExtraEffects = SZFX_PROJECTILE_SHIELD | SZFX_ONE_WAY |
+                SZFX_ENTRY_ARMOR | SZFX_EXIT_SPRINT | SZFX_BOUNDARY_ALARM;
+            g_fSafezoneRadius = 700.0;
+            g_fSafezoneHeight = 600.0;
+            g_fSafezoneDuration = 60.0;
+            g_fSafezoneIntegrityMax = 250.0;
+            g_iSafezoneVisualStyle = 3;
+        }
+        case 9:
+        {
+            // Six seconds protected, four seconds exposed, repeating.
+            g_iSafezoneMode = 7;
+            g_iSafezoneExtraEffects = SZFX_ELECTRIC | SZFX_DAMAGE_SHIELD |
+                SZFX_PROJECTILE_SHIELD | SZFX_ONE_WAY | SZFX_ENTRY_ARMOR |
+                SZFX_BOUNDARY_ALARM;
+            g_fSafezoneRadius = 550.0;
+            g_fSafezoneHeight = 500.0;
+            g_fSafezoneIntegrityMax = 300.0;
+            g_iSafezoneVisualStyle = 3;
+        }
+        case 10:
+        {
+            // One active zone with two saved positions selected from controls.
+            g_iSafezoneMode = 7;
+            g_iSafezoneExtraEffects = SZFX_PROJECTILE_SHIELD | SZFX_ANTI_PIN |
+                SZFX_RECOVERY | SZFX_ONE_WAY | SZFX_ENTRY_ARMOR |
+                SZFX_BOUNDARY_ALARM;
+            g_fSafezoneRadius = 400.0;
+            g_fSafezoneHeight = 450.0;
+            g_fSafezoneIntegrityMax = 250.0;
+            g_iSafezoneVisualStyle = 2;
+        }
+        case 11:
+        {
+            // Pure support preset: no offensive damage or forced infected kill.
+            g_iSafezoneMode = 0;
+            g_iSafezoneExtraEffects = SZFX_DAMAGE_SHIELD | SZFX_ANTI_PIN |
+                SZFX_CLEANSE | SZFX_RECOVERY | SZFX_RESCUE_BEACON |
+                SZFX_FALL_RESCUE | SZFX_QUICK_RELOAD | SZFX_FAST_REVIVE |
+                SZFX_ENTRY_ARMOR | SZFX_FF_GUARD | SZFX_HEALING_LINK;
+            g_fSafezoneRadius = 450.0;
+            g_fSafezoneHeight = 450.0;
+            g_fSafezoneIntegrityMax = 300.0;
+            g_iSafezoneVisualStyle = 2;
+        }
+        case 12:
+        {
+            // Kills outside charge a temporary powered defense phase.
+            g_iSafezoneMode = 0;
+            g_iSafezoneExtraEffects = SZFX_RECOVERY | SZFX_THREAT_SCANNER |
+                SZFX_BOUNDARY_ALARM | SZFX_HEALING_LINK;
+            g_fSafezoneRadius = 500.0;
+            g_fSafezoneHeight = 500.0;
+            g_fSafezoneIntegrityMax = 225.0;
+            g_iSafezoneVisualStyle = 3;
+        }
+        case 13:
+        {
+            // Common and normal SI are deliberately ignored; only bosses and
+            // their projectiles are refused entry.
+            g_iSafezoneMode = 0;
+            g_iSafezoneExtraEffects = SZFX_DAMAGE_SHIELD | SZFX_PROJECTILE_SHIELD |
+                SZFX_BOSS_REFUGE | SZFX_BOUNDARY_ALARM;
+            g_fSafezoneRadius = 500.0;
+            g_fSafezoneHeight = 500.0;
+            g_fSafezoneIntegrityMax = 300.0;
+            g_bSafezoneTargetCommon = false;
+            g_bSafezoneTargetSpecial = false;
+            g_bSafezoneTargetBoss = true;
+            g_bSafezoneTargetProjectile = true;
+            g_iSafezoneVisualStyle = 2;
+        }
+        case 14:
+        {
+            // Lightweight invisible shelter with all presentation disabled.
+            g_iSafezoneMode = 2;
+            g_iSafezoneExtraEffects = SZFX_DAMAGE_SHIELD | SZFX_ONE_WAY;
+            g_fSafezoneRadius = 350.0;
+            g_fSafezoneHeight = 400.0;
+            g_fSafezoneIntegrityMax = 200.0;
+            g_iSafezoneVisualStyle = 0;
+            g_bSafezoneSound = false;
+            g_bSafezoneChat = false;
+        }
+        case 15:
+        {
+            // Leaves home briefly to recover an incapacitated survivor, then
+            // returns automatically after rescue or timeout.
+            g_iSafezoneMode = 0;
+            g_iSafezoneExtraEffects = SZFX_ANTI_PIN | SZFX_CLEANSE |
+                SZFX_RECOVERY | SZFX_RESCUE_BEACON | SZFX_FAST_REVIVE |
+                SZFX_ENTRY_ARMOR | SZFX_HEALING_LINK;
+            g_fSafezoneRadius = 300.0;
+            g_fSafezoneHeight = 400.0;
+            g_fSafezoneIntegrityMax = 250.0;
+            g_iSafezoneVisualStyle = 3;
+        }
+        case 16:
+        {
+            // Fifteen seconds of maximum defense followed by a 45-second
+            // cooldown. The armed preset repeats this cycle automatically.
+            g_iSafezoneMode = 7;
+            g_iSafezoneExtraEffects = SZFX_ELECTRIC | SZFX_GRAVITY_REPULSE |
+                SZFX_DAMAGE_SHIELD | SZFX_ANTI_PIN | SZFX_PROJECTILE_SHIELD |
+                SZFX_ONE_WAY | SZFX_ENTRY_ARMOR | SZFX_FF_GUARD |
+                SZFX_BOUNDARY_ALARM;
+            g_fSafezoneRadius = 600.0;
+            g_fSafezoneHeight = 600.0;
+            g_fSafezoneIntegrityMax = 500.0;
+            g_iSafezoneVisualStyle = 3;
+        }
     }
 
+    g_fSafezonePresetBaseRadius = g_fSafezoneRadius;
     g_fSafezoneIntegrity = g_fSafezoneIntegrityMax;
     SetZoneHere(client);
 }
@@ -5941,8 +6667,18 @@ float SafezoneHorizontalDistance(const float pos[3])
 
 bool SafezoneIsPointInside(const float pos[3], float radiusScale = 1.0)
 {
-    if (FloatAbs(pos[2] - g_vSafeZoneCenter[2]) > g_fSafezoneHeight)
+    if (g_iSafezonePreset == 2)
+    {
+        // The original Moria brush begins close to the floor and extends
+        // upward roughly 719 units; 719 is its full height, not half-height.
+        float relativeHeight = pos[2] - g_vSafeZoneCenter[2];
+        if (relativeHeight < -SAFEZONE_MORIA_BOTTOM_MARGIN || relativeHeight > g_fSafezoneHeight)
+            return false;
+    }
+    else if (FloatAbs(pos[2] - g_vSafeZoneCenter[2]) > g_fSafezoneHeight)
+    {
         return false;
+    }
     return SafezoneHorizontalDistance(pos) <= (g_fSafezoneRadius * radiusScale);
 }
 
@@ -5952,55 +6688,234 @@ bool SafezoneIsEntityInside(int entity, float radiusScale = 1.0)
     return SafezoneGetEntityOrigin(entity, pos) && SafezoneIsPointInside(pos, radiusScale);
 }
 
-void SetZoneHere(int client)
+void SafezoneActivateStoredCenter(int client, bool resumed)
 {
-    if (client <= 0 || !IsClientInGame(client) || !IsPlayerAlive(client))
-        return;
+    // Remove any lingering slow/freeze state before rebuilding or resuming.
+    for (int target = 1; target <= MaxClients; target++)
+        SafezoneRestoreClient(target);
 
-    GetClientAbsOrigin(client, g_vSafeZoneCenter);
-    g_vSafeZoneCenter[2] += 5.0;
+    if (!SafezonePrepareAdvancedPresetActivation(client, resumed))
+    {
+        g_bSafeZoneActive = false;
+        return;
+    }
+
     g_bSafeZoneActive = true;
     g_bSafezoneCollapsed = false;
     g_fSafezoneIntegrity = g_fSafezoneIntegrityMax;
     g_fSafezoneLastIntegrityHit = GetGameTime();
+    g_iSafezoneMoriaLastCountdown = -1;
+
+    if (g_iSafezonePreset == 2)
+        SafezoneResetMoriaTracking();
+
     SafezoneRefreshExpiry();
 
-    if (g_iSafezonePreset != 5)
+    // Rebuild the damage hooks whenever a zone is activated. This also covers
+    // late plugin loads and NPCs which existed before the power was switched on.
+    SafezoneEnsureDamageHooks();
+
+    if (g_iSafezonePreset == 5)
+        g_iSafezoneFollowUserId = GetClientUserId(client);
+    else
         g_iSafezoneFollowUserId = 0;
 
-    if (g_bSafezoneSound)
+    if (g_bSafezoneSound && client > 0 && client <= MaxClients && IsClientInGame(client))
         EmitSoundToClient(client, SOUND_CLIMB);
 
-    if (g_bSafezoneChat)
+    if (g_bSafezoneChat && client > 0 && client <= MaxClients && IsClientInGame(client))
     {
-        CPrintToChat(
-            client,
-            "{green}[SafeZone]{default} Zone aktif di {blue}X %.1f Y %.1f Z %.1f{default} | Radius %.0f.",
-            g_vSafeZoneCenter[0],
-            g_vSafeZoneCenter[1],
-            g_vSafeZoneCenter[2],
-            g_fSafezoneRadius
-        );
+        if (resumed)
+        {
+            CPrintToChat(
+                client,
+                "{green}[SafeZone]{default} Special Safezone {lightgreen}ON{default} semula di lokasi terakhir | Radius %.0f.",
+                g_fSafezoneRadius
+            );
+        }
+        else
+        {
+            CPrintToChat(
+                client,
+                "{green}[SafeZone]{default} Zone aktif di {blue}X %.1f Y %.1f Z %.1f{default} | Radius %.0f.",
+                g_vSafeZoneCenter[0],
+                g_vSafeZoneCenter[1],
+                g_vSafeZoneCenter[2],
+                g_fSafezoneRadius
+            );
+        }
+
+        if (g_iSafezonePreset == 2)
+        {
+            CPrintToChat(
+                client,
+                "{green}[Moria]{default} 37s | Invisible hard-wall aktif | Infected dikunci di luar | Sekat rock/acid | Rescue Beacon."
+            );
+        }
+    }
+
+    // Show and process the zone immediately instead of waiting for the next
+    // repeating timer tick. Moria stays invisible, matching the original map.
+    if (g_iSafezonePreset != 2)
+        SafezoneActivationPulse();
+    SafezoneProcessThreatsNow();
+}
+
+void SafezoneToggleSpecialPreset(int client)
+{
+    if (g_iSafezonePreset <= 0)
+    {
+        CPrintToChat(client, "{green}[SafeZone]{default} Pilih satu Special Safezone Mode dahulu.");
+        return;
+    }
+
+    if (g_bSafeZoneActive)
+    {
+        SafezoneDeactivate(client, false, true);
+        return;
+    }
+
+    // First use has no stored location, so create it at the admin's feet.
+    if (!g_bSafezoneHasStoredCenter)
+    {
+        SetZoneHere(client);
+        return;
+    }
+
+    SafezoneActivateStoredCenter(client, true);
+}
+
+void SetZoneHere(int client)
+{
+    if (client <= 0 || !IsClientInGame(client) || !IsPlayerAlive(client))
+    {
+        if (client > 0 && client <= MaxClients && IsClientInGame(client))
+            CPrintToChat(client, "{green}[SafeZone]{default} Kau mesti hidup untuk mencipta zone di posisi sendiri.");
+        return;
+    }
+
+    GetClientAbsOrigin(client, g_vSafeZoneCenter);
+    g_vSafeZoneCenter[2] += 5.0;
+
+    if (g_iSafezonePreset == 10)
+    {
+        SafezoneCopyPosition(g_vSafeZoneCenter, g_vSafezoneTwinCenter[g_iSafezoneTwinActive]);
+        g_bSafezoneTwinSet[g_iSafezoneTwinActive] = true;
+    }
+    else if (g_iSafezonePreset == 15)
+    {
+        SafezoneCopyPosition(g_vSafeZoneCenter, g_vSafezoneRelayHome);
+        g_bSafezoneRelayHomeSet = true;
+    }
+
+    g_bSafezoneHasStoredCenter = true;
+    SafezoneActivateStoredCenter(client, false);
+}
+
+void SafezoneEnsureDamageHooks()
+{
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        if (!IsClientInGame(client))
+            continue;
+
+        SDKUnhook(client, SDKHook_OnTakeDamage, Safezone_OnTakeDamage);
+        SDKHook(client, SDKHook_OnTakeDamage, Safezone_OnTakeDamage);
+    }
+
+    static const char npcClasses[][] =
+    {
+        "infected",
+        "witch"
+    };
+
+    for (int classIndex = 0; classIndex < sizeof(npcClasses); classIndex++)
+    {
+        int entity = -1;
+        while ((entity = FindEntityByClassname(entity, npcClasses[classIndex])) != -1)
+        {
+            if (!IsValidEntity(entity))
+                continue;
+
+            SDKUnhook(entity, SDKHook_OnTakeDamage, Safezone_OnTakeDamage);
+            SDKHook(entity, SDKHook_OnTakeDamage, Safezone_OnTakeDamage);
+            if (entity < SAFEZONE_ENTITY_LIMIT)
+                g_bSafezoneNpcDamageHooked[entity] = true;
+        }
     }
 }
 
-void SafezoneDeactivate(int client, bool expired)
+void SafezoneProcessThreatsNow()
+{
+    g_fSafezoneNextNpcScan = 0.0;
+    g_fSafezoneNextProjectileScan = 0.0;
+    g_fSafezoneNextRescueScan = 0.0;
+    g_fSafezoneNextScannerChat = GetGameTime() + 12.0;
+
+    for (int entity = 0; entity < SAFEZONE_ENTITY_LIMIT; entity++)
+        g_fSafezoneEntityNextTick[entity] = 0.0;
+
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        if (IsClientInGame(client) && IsPlayerAlive(client) && GetClientTeam(client) == 3)
+            SafezoneProcessThreat(client);
+    }
+
+    SafezoneScanNpcClass("infected");
+    SafezoneScanNpcClass("witch");
+    SafezoneProcessProjectiles();
+}
+
+void SafezoneActivationPulse()
+{
+    if (g_iBeamSprite <= 0)
+        return;
+
+    int color[4];
+    SafezoneGetVisualColor(color);
+    TE_SetupBeamRingPoint(
+        g_vSafeZoneCenter,
+        24.0,
+        g_fSafezoneRadius,
+        g_iBeamSprite,
+        0,
+        0,
+        16,
+        0.8,
+        g_iSafezonePreset == 2 ? 7.0 : 4.0,
+        0.0,
+        color,
+        18,
+        0
+    );
+    TE_SendToAll();
+}
+
+void SafezoneDeactivate(int client, bool expired, bool toggled)
 {
     if (!g_bSafeZoneActive)
         return;
 
+    bool wasMoria = g_iSafezonePreset == 2;
+
+    SafezoneSuspendAdvancedPresetState();
     g_bSafeZoneActive = false;
     g_bSafezoneCollapsed = false;
     g_fSafezoneExpiresAt = 0.0;
     g_iSafezoneFollowUserId = 0;
+    g_iSafezoneMoriaLastCountdown = -1;
 
     for (int i = 1; i <= MaxClients; i++)
         SafezoneRestoreClient(i);
 
     if (g_bSafezoneChat)
     {
-        if (expired)
+        if (expired && wasMoria)
+            CPrintToChatAll("{green}[Moria]{default} Protection Ring sudah tamat.");
+        else if (expired)
             CPrintToChatAll("{green}[SafeZone]{default} Tempoh zone tamat.");
+        else if (toggled && client > 0 && IsClientInGame(client))
+            CPrintToChat(client, "{green}[SafeZone]{default} Special Safezone {olive}OFF{default}. Preset dan lokasi terakhir masih disimpan.");
         else if (client > 0 && IsClientInGame(client))
             CPrintToChat(client, "{green}[SafeZone]{default} Safezone dibuang.");
     }
@@ -6013,7 +6928,7 @@ void RemoveSafezone(int client)
         CPrintToChat(client, "{green}[SafeZone]{default} Tiada safezone untuk dibuang.");
         return;
     }
-    SafezoneDeactivate(client, false);
+    SafezoneDeactivate(client, false, false);
 }
 
 void WarpToSafezone(int client)
@@ -6081,6 +6996,134 @@ void ShowSafezoneInfo(int client)
     CPrintToChat(client, "{green}[SafeZone]{default} %s | Core: {blue}%s{default} | Extra: %d", preset, mode, SafezoneCountEffects());
     CPrintToChat(client, "{green}[SafeZone]{default} Radius %.0f | Height %.0f | Duration %s", g_fSafezoneRadius, g_fSafezoneHeight, duration);
     CPrintToChat(client, "{green}[SafeZone]{default} Integrity %.0f/%.0f | Auto Regen: %s | State: %s", g_fSafezoneIntegrity, g_fSafezoneIntegrityMax, g_bSafezoneAutoRegen ? "ON" : "OFF", g_bSafezoneCollapsed ? "COLLAPSED" : "ACTIVE");
+    if (g_iSafezonePreset == 2)
+    {
+        CPrintToChat(
+            client,
+            "{green}[Moria]{default} Invisible one-way boundary | Infected stay outside | Rock/Acid Shield | Rescue Beacon."
+        );
+    }
+
+    float now = GetGameTime();
+    switch (g_iSafezonePreset)
+    {
+        case 7:
+        {
+            CPrintToChat(client, "{green}[Guardian]{default} Totem HP: %d/%d", SafezoneGetGuardianHealth(), SAFEZONE_GUARDIAN_HEALTH);
+        }
+        case 8:
+        {
+            CPrintToChat(client, "{green}[Shrinking]{default} Radius semasa: %.0f / %.0f | Minimum: %.0f", g_fSafezoneRadius, g_fSafezonePresetBaseRadius, SAFEZONE_SHRINK_MIN_RADIUS);
+        }
+        case 9:
+        {
+            float phaseLeft = g_fSafezoneNextPulseSwitch - now;
+            if (phaseLeft < 0.0)
+                phaseLeft = 0.0;
+            CPrintToChat(client, "{green}[Pulse]{default} Protection: %s | Tukar fasa dalam %.1fs", g_bSafezonePulseProtection ? "{lightgreen}ON" : "{olive}OFF", phaseLeft);
+        }
+        case 10:
+        {
+            CPrintToChat(client, "{green}[Twin]{default} Point aktif: %s | A: %s | B: %s", g_iSafezoneTwinActive == 0 ? "A" : "B", g_bSafezoneTwinSet[0] ? "SET" : "EMPTY", g_bSafezoneTwinSet[1] ? "SET" : "EMPTY");
+        }
+        case 12:
+        {
+            float boostLeft = g_fSafezoneKillChargeBoostUntil - now;
+            if (boostLeft > 0.0)
+                CPrintToChat(client, "{green}[Kill-Charge]{default} Charge: %.0f%% | Powered defense: %.1fs", g_fSafezoneKillCharge, boostLeft);
+            else
+                CPrintToChat(client, "{green}[Kill-Charge]{default} Charge: %.0f%% | Powered defense: READY AT 100%%", g_fSafezoneKillCharge);
+        }
+        case 15:
+        {
+            int relayTarget = GetClientOfUserId(g_iSafezoneRelayTargetUserId);
+            if (relayTarget > 0 && IsClientInGame(relayTarget))
+                CPrintToChat(client, "{green}[Relay]{default} Sedang melindungi: %N | Home: %s", relayTarget, g_bSafezoneRelayHomeSet ? "SET" : "EMPTY");
+            else
+                CPrintToChat(client, "{green}[Relay]{default} Menunggu survivor jatuh | Home: %s", g_bSafezoneRelayHomeSet ? "SET" : "EMPTY");
+        }
+        case 16:
+        {
+            float phaseLeft = g_fSafezoneNextOverloadSwitch - now;
+            if (phaseLeft < 0.0)
+                phaseLeft = 0.0;
+            CPrintToChat(client, "{green}[Overload]{default} Fasa: %s | Tukar dalam %.1fs", g_bSafezoneOverloadProtection ? "OVERLOAD" : "COOLDOWN", phaseLeft);
+        }
+    }
+}
+
+public Action Command_MoriaStatus(int client, int args)
+{
+    int totalThreats = 0;
+    int currentlyPastWall = 0;
+    int trackedOutside = 0;
+
+    for (int entity = 1; entity <= MaxClients; entity++)
+    {
+        if (!IsClientInGame(entity) || !IsPlayerAlive(entity) || GetClientTeam(entity) != 3)
+            continue;
+
+        totalThreats++;
+        if (entity < SAFEZONE_ENTITY_LIMIT && g_bSafezoneMoriaHasLastOutside[entity])
+            trackedOutside++;
+
+        float pos[3];
+        if (
+            SafezoneGetEntityOrigin(entity, pos) &&
+            SafezoneMoriaWithinHeight(pos) &&
+            SafezoneHorizontalDistance(pos) < g_fSafezoneRadius + SafezoneMoriaGetHullPadding(entity)
+        )
+            currentlyPastWall++;
+    }
+
+    static const char npcClasses[][] = {"infected", "witch"};
+    for (int classIndex = 0; classIndex < sizeof(npcClasses); classIndex++)
+    {
+        int entity = -1;
+        while ((entity = FindEntityByClassname(entity, npcClasses[classIndex])) != -1)
+        {
+            if (!IsValidEntity(entity))
+                continue;
+
+            totalThreats++;
+            if (entity < SAFEZONE_ENTITY_LIMIT && g_bSafezoneMoriaHasLastOutside[entity])
+                trackedOutside++;
+
+            float pos[3];
+            if (
+                SafezoneGetEntityOrigin(entity, pos) &&
+                SafezoneMoriaWithinHeight(pos) &&
+                SafezoneHorizontalDistance(pos) < g_fSafezoneRadius + SafezoneMoriaGetHullPadding(entity)
+            )
+                currentlyPastWall++;
+        }
+    }
+
+    float remaining = 0.0;
+    if (g_fSafezoneExpiresAt > 0.0)
+    {
+        remaining = g_fSafezoneExpiresAt - GetGameTime();
+        if (remaining < 0.0)
+            remaining = 0.0;
+    }
+
+    ReplyToCommand(
+        client,
+        "[Moria] %s | %.1fs | Radius %.0f | Threats %d | Past wall now %d",
+        SafezoneIsMoriaActive() ? "ACTIVE" : "INACTIVE",
+        remaining,
+        g_fSafezoneRadius,
+        totalThreats,
+        currentlyPastWall
+    );
+    ReplyToCommand(
+        client,
+        "[Moria] Tracked outside %d | Hard returns %d | Soft stops %d",
+        trackedOutside,
+        g_iSafezoneMoriaHardReturns,
+        g_iSafezoneMoriaSoftStops
+    );
+    return Plugin_Handled;
 }
 
 void ClearInfectedInsideSafezone(int client)
@@ -6214,10 +7257,25 @@ public void OnEntityCreated(int entity, const char[] classname)
 
 public void OnEntityDestroyed(int entity)
 {
+    if (entity == g_iSafezoneGuardianEntity)
+    {
+        g_iSafezoneGuardianEntity = -1;
+        g_iSafezoneGuardianRef = INVALID_ENT_REFERENCE;
+        g_iSafezoneGuardianHealth = 0;
+
+        if (g_bSafeZoneActive && g_iSafezonePreset == 7)
+        {
+            if (g_bSafezoneChat)
+                CPrintToChatAll("{green}[Guardian]{default} Totem hilang; safezone dimatikan.");
+            SafezoneDeactivate(0, false, false);
+        }
+    }
+
     if (entity > MaxClients && entity < SAFEZONE_ENTITY_LIMIT)
     {
         g_bSafezoneNpcDamageHooked[entity] = false;
         g_fSafezoneEntityNextTick[entity] = 0.0;
+        g_bSafezoneMoriaHasLastOutside[entity] = false;
     }
 }
 
@@ -6240,7 +7298,13 @@ public Action Safezone_OnTakeDamage(
     int &damagetype
 )
 {
-    if (!g_bSafeZoneActive || g_bSafezoneCollapsed || damage <= 0.0 || g_bSafezoneReflecting)
+    if (
+        !g_bSafeZoneActive ||
+        !SafezoneProtectionPhaseActive() ||
+        g_bSafezoneCollapsed ||
+        damage <= 0.0 ||
+        g_bSafezoneReflecting
+    )
         return Plugin_Continue;
 
     bool victimInside = SafezoneIsEntityInside(victim);
@@ -6249,6 +7313,18 @@ public Action Safezone_OnTakeDamage(
 
     bool changed = false;
     bool attackerInside = attacker > 0 && attacker != victim && SafezoneIsEntityInside(attacker);
+
+    // Friendly Fire Guard is deliberately narrower than Peace Zone: only
+    // survivor-to-survivor damage is cancelled, and only while both are inside.
+    if (
+        SafezoneEffectEnabled(SZFX_FF_GUARD) &&
+        attackerInside &&
+        victim >= 1 && victim <= MaxClients &&
+        attacker >= 1 && attacker <= MaxClients &&
+        IsClientInGame(victim) && IsClientInGame(attacker) &&
+        GetClientTeam(victim) == 2 && GetClientTeam(attacker) == 2
+    )
+        return Plugin_Handled;
 
     // Reverse Quarantine protects the infected side of the boundary.
     if (SafezoneEffectEnabled(SZFX_REVERSE))
@@ -6294,6 +7370,16 @@ public Action Safezone_OnTakeDamage(
         }
 
         float originalDamage = damage;
+
+        if (
+            SafezoneEffectEnabled(SZFX_ENTRY_ARMOR) &&
+            g_fSafezoneEntryArmorUntil[victim] > GetGameTime()
+        )
+        {
+            damage *= 0.65;
+            changed = true;
+        }
+
         if (SafezoneEffectEnabled(SZFX_DAMAGE_SHIELD))
         {
             damage *= 0.50;
@@ -6312,14 +7398,19 @@ public Action Safezone_OnTakeDamage(
             changed = true;
         }
 
-        g_fSafezoneIntegrity -= originalDamage * 0.08;
-        g_fSafezoneLastIntegrityHit = GetGameTime();
-        if (g_fSafezoneIntegrity <= 0.0)
+        // The native Moria protection is a fixed BSP collision wall. It does
+        // not lose integrity when a survivor takes unrelated damage inside.
+        if (g_iSafezonePreset != 2)
         {
-            g_fSafezoneIntegrity = 0.0;
-            g_bSafezoneCollapsed = true;
-            if (g_bSafezoneChat)
-                CPrintToChatAll("{green}[SafeZone]{default} Integrity habis; pertahanan runtuh sementara.");
+            g_fSafezoneIntegrity -= originalDamage * 0.08;
+            g_fSafezoneLastIntegrityHit = GetGameTime();
+            if (g_fSafezoneIntegrity <= 0.0)
+            {
+                g_fSafezoneIntegrity = 0.0;
+                g_bSafezoneCollapsed = true;
+                if (g_bSafezoneChat)
+                    CPrintToChatAll("{green}[SafeZone]{default} Integrity habis; pertahanan runtuh sementara.");
+            }
         }
 
         if (
@@ -6349,18 +7440,275 @@ void SafezonePushEntity(int entity, float power, float lift = 100.0)
     if (!SafezoneGetEntityOrigin(entity, pos))
         return;
 
+    // Use a horizontal vector. The old 3D vector could point almost entirely
+    // upward/downward inside Moria's tall cylinder; after velocity[2] was
+    // overwritten, almost no horizontal push remained.
     float velocity[3];
-    MakeVectorFromPoints(g_vSafeZoneCenter, pos, velocity);
+    velocity[0] = pos[0] - g_vSafeZoneCenter[0];
+    velocity[1] = pos[1] - g_vSafeZoneCenter[1];
+    velocity[2] = 0.0;
     if (GetVectorLength(velocity) < 1.0)
     {
-        velocity[0] = 1.0;
-        velocity[1] = 0.0;
+        float angle = float((entity * 47) % 360) * (PI / 180.0);
+        velocity[0] = Cosine(angle);
+        velocity[1] = Sine(angle);
         velocity[2] = 0.0;
     }
     NormalizeVector(velocity, velocity);
     ScaleVector(velocity, power);
     velocity[2] = lift;
     TeleportEntity(entity, NULL_VECTOR, NULL_VECTOR, velocity);
+}
+
+bool SafezoneMoriaWithinHeight(const float pos[3])
+{
+    float relativeHeight = pos[2] - g_vSafeZoneCenter[2];
+    return relativeHeight >= -SAFEZONE_MORIA_BOTTOM_MARGIN && relativeHeight <= g_fSafezoneHeight;
+}
+
+float SafezoneMoriaGetHullPadding(int entity)
+{
+    if (SafezoneIsBoss(entity))
+        return SAFEZONE_MORIA_BOSS_PADDING;
+    if (entity >= 1 && entity <= MaxClients)
+        return SAFEZONE_MORIA_SPECIAL_PADDING;
+    return SAFEZONE_MORIA_COMMON_PADDING;
+}
+
+bool SafezoneMoriaIsGhost(int entity)
+{
+    return entity >= 1 && entity <= MaxClients &&
+        IsClientInGame(entity) &&
+        GetClientTeam(entity) == 3 &&
+        HasEntProp(entity, Prop_Send, "m_isGhost") &&
+        GetEntProp(entity, Prop_Send, "m_isGhost") != 0;
+}
+
+void SafezoneMoriaRememberOutside(int entity, const float pos[3])
+{
+    if (entity <= 0 || entity >= SAFEZONE_ENTITY_LIMIT)
+        return;
+
+    g_vSafezoneMoriaLastOutside[entity][0] = pos[0];
+    g_vSafezoneMoriaLastOutside[entity][1] = pos[1];
+    g_vSafezoneMoriaLastOutside[entity][2] = pos[2];
+    g_bSafezoneMoriaHasLastOutside[entity] = true;
+}
+
+bool SafezoneMoriaGetLastOutside(int entity, float minimumDistance, float maximumDistance, float output[3])
+{
+    if (
+        entity <= 0 ||
+        entity >= SAFEZONE_ENTITY_LIMIT ||
+        !g_bSafezoneMoriaHasLastOutside[entity]
+    )
+        return false;
+
+    float saved[3];
+    saved[0] = g_vSafezoneMoriaLastOutside[entity][0];
+    saved[1] = g_vSafezoneMoriaLastOutside[entity][1];
+    saved[2] = g_vSafezoneMoriaLastOutside[entity][2];
+
+    float distance = SafezoneHorizontalDistance(saved);
+    if (!SafezoneMoriaWithinHeight(saved) || distance < minimumDistance || distance > maximumDistance)
+        return false;
+
+    output[0] = saved[0];
+    output[1] = saved[1];
+    output[2] = saved[2];
+    return true;
+}
+
+public bool TraceFilter_SafezoneMoriaPosition(int entity, int contentsMask, any ignoredEntity)
+{
+    return entity != ignoredEntity;
+}
+
+bool SafezoneMoriaCandidateIsClear(int entity, const float candidate[3])
+{
+    float mins[3] = {-16.0, -16.0, 0.0};
+    float maxs[3] = {16.0, 16.0, 72.0};
+    int mask = MASK_NPCSOLID;
+
+    if (entity >= 1 && entity <= MaxClients)
+    {
+        mask = MASK_PLAYERSOLID;
+        if (SafezoneIsBoss(entity))
+        {
+            mins[0] = -32.0;
+            mins[1] = -32.0;
+            maxs[0] = 32.0;
+            maxs[1] = 32.0;
+            maxs[2] = 96.0;
+        }
+    }
+
+    Handle trace = TR_TraceHullFilterEx(
+        candidate,
+        candidate,
+        mins,
+        maxs,
+        mask,
+        TraceFilter_SafezoneMoriaPosition,
+        entity
+    );
+    if (trace == null)
+        return false;
+
+    bool clear = !TR_StartSolid(trace) && !TR_AllSolid(trace);
+    delete trace;
+    return clear;
+}
+
+bool SafezoneMoriaFindOutsidePoint(
+    int entity,
+    const float source[3],
+    float normalX,
+    float normalY,
+    float holdDistance,
+    float output[3]
+)
+{
+    static const float angleOffsets[] =
+    {
+        0.0, 15.0, -15.0, 30.0, -30.0,
+        45.0, -45.0, 60.0, -60.0, 90.0, -90.0
+    };
+
+    float baseAngle = ArcTangent2(normalY, normalX);
+    float candidateRadius = holdDistance + 4.0;
+
+    for (int index = 0; index < sizeof(angleOffsets); index++)
+    {
+        float angle = baseAngle + angleOffsets[index] * (PI / 180.0);
+        float candidate[3];
+        candidate[0] = g_vSafeZoneCenter[0] + Cosine(angle) * candidateRadius;
+        candidate[1] = g_vSafeZoneCenter[1] + Sine(angle) * candidateRadius;
+        candidate[2] = source[2];
+
+        if (!SafezoneMoriaCandidateIsClear(entity, candidate))
+            continue;
+
+        output[0] = candidate[0];
+        output[1] = candidate[1];
+        output[2] = candidate[2];
+        return true;
+    }
+
+    return false;
+}
+
+void SafezoneHoldMoriaThreatAtBoundary(int entity, const float pos[3])
+{
+    if (g_bSafezoneCollapsed || SafezoneMoriaIsGhost(entity) || !SafezoneMoriaWithinHeight(pos))
+        return;
+
+    float deltaX = pos[0] - g_vSafeZoneCenter[0];
+    float deltaY = pos[1] - g_vSafeZoneCenter[1];
+    float distance = SquareRoot((deltaX * deltaX) + (deltaY * deltaY));
+    float normalX;
+    float normalY;
+
+    if (distance < 0.1)
+    {
+        float radians = float((entity * 47) % 360) * (PI / 180.0);
+        normalX = Cosine(radians);
+        normalY = Sine(radians);
+    }
+    else
+    {
+        normalX = deltaX / distance;
+        normalY = deltaY / distance;
+    }
+
+    // Keep each entity's collision hull outside the 250-unit wall, not merely
+    // its origin. This prevents a Tank or Special Infected from appearing to
+    // stand halfway through the invisible boundary.
+    float padding = SafezoneMoriaGetHullPadding(entity);
+    float holdDistance = g_fSafezoneRadius + padding;
+    float maximumSavedDistance = holdDistance + SAFEZONE_MORIA_GUARD_MARGIN + 96.0;
+
+    if (distance >= holdDistance)
+    {
+        if (distance <= maximumSavedDistance)
+            SafezoneMoriaRememberOutside(entity, pos);
+
+        if (distance > holdDistance + SAFEZONE_MORIA_GUARD_MARGIN)
+            return;
+
+        float now = GetGameTime();
+        if (entity < SAFEZONE_ENTITY_LIMIT && now < g_fSafezoneEntityNextTick[entity])
+            return;
+
+        float velocity[3] = {0.0, 0.0, 0.0};
+        if (HasEntProp(entity, Prop_Data, "m_vecVelocity"))
+            GetEntPropVector(entity, Prop_Data, "m_vecVelocity", velocity);
+
+        // Remove only the inward component. Tangential motion is retained, so
+        // the horde naturally spreads around the circumference instead of
+        // being frozen in a single pile.
+        float inwardSpeed = (velocity[0] * normalX) + (velocity[1] * normalY);
+        if (inwardSpeed >= -1.0)
+            return;
+
+        velocity[0] -= inwardSpeed * normalX;
+        velocity[1] -= inwardSpeed * normalY;
+        velocity[0] += normalX * 24.0;
+        velocity[1] += normalY * 24.0;
+        TeleportEntity(entity, NULL_VECTOR, NULL_VECTOR, velocity);
+
+        if (entity < SAFEZONE_ENTITY_LIMIT)
+            g_fSafezoneEntityNextTick[entity] = now + SAFEZONE_MORIA_TICK;
+        g_iSafezoneMoriaSoftStops++;
+        return;
+    }
+
+    float now = GetGameTime();
+    if (entity < SAFEZONE_ENTITY_LIMIT && now < g_fSafezoneEntityNextTick[entity])
+        return;
+    if (entity < SAFEZONE_ENTITY_LIMIT)
+        g_fSafezoneEntityNextTick[entity] = now + SAFEZONE_MORIA_TICK;
+
+    // A velocity push is overwritten almost immediately by L4D2 locomotion.
+    // Restore the last known outside position instead, which behaves like the
+    // real eight solid BSP brush segments. Entities spawned inside receive a
+    // deterministic fallback point just beyond the ring.
+    float corrected[3];
+    bool hasSafeReturn = SafezoneMoriaGetLastOutside(
+        entity,
+        holdDistance,
+        maximumSavedDistance,
+        corrected
+    );
+    if (hasSafeReturn && !SafezoneMoriaCandidateIsClear(entity, corrected))
+        hasSafeReturn = false;
+
+    if (!hasSafeReturn)
+    {
+        if (!SafezoneMoriaFindOutsidePoint(entity, pos, normalX, normalY, holdDistance, corrected))
+        {
+            // Do not force an entity into map geometry when every candidate is
+            // obstructed. A strong outward fallback lets the next frame retry.
+            SafezonePushEntity(entity, 900.0, 0.0);
+            return;
+        }
+    }
+
+    float velocity[3] = {0.0, 0.0, 0.0};
+    if (HasEntProp(entity, Prop_Data, "m_vecVelocity"))
+        GetEntPropVector(entity, Prop_Data, "m_vecVelocity", velocity);
+
+    float tangentSpeed = (-normalY * velocity[0]) + (normalX * velocity[1]);
+    if (tangentSpeed > 180.0)
+        tangentSpeed = 180.0;
+    else if (tangentSpeed < -180.0)
+        tangentSpeed = -180.0;
+
+    velocity[0] = (-normalY * tangentSpeed) + (normalX * 42.0);
+    velocity[1] = (normalX * tangentSpeed) + (normalY * 42.0);
+    TeleportEntity(entity, corrected, NULL_VECTOR, velocity);
+    SafezoneMoriaRememberOutside(entity, corrected);
+    g_iSafezoneMoriaHardReturns++;
 }
 
 void SafezonePullEntity(int entity, float power)
@@ -6510,6 +7858,94 @@ bool SafezoneLegacyBarrierTarget(int entity)
     return SafezoneIsBoss(entity);
 }
 
+void SafezoneGetThreatLabel(int entity, char[] output, int maxlen)
+{
+    if (entity > MaxClients && IsValidEntity(entity))
+    {
+        char classname[32];
+        GetEntityClassname(entity, classname, sizeof(classname));
+        if (StrEqual(classname, "witch"))
+            strcopy(output, maxlen, "Witch");
+        else
+            strcopy(output, maxlen, "Common");
+        return;
+    }
+
+    if (entity < 1 || entity > MaxClients || !IsClientInGame(entity))
+    {
+        strcopy(output, maxlen, "Threat");
+        return;
+    }
+
+    switch (GetEntProp(entity, Prop_Send, "m_zombieClass"))
+    {
+        case 1: strcopy(output, maxlen, "Smoker");
+        case 2: strcopy(output, maxlen, "Boomer");
+        case 3: strcopy(output, maxlen, "Hunter");
+        case 4: strcopy(output, maxlen, "Spitter");
+        case 5: strcopy(output, maxlen, "Jockey");
+        case 6: strcopy(output, maxlen, "Charger");
+        case 8: strcopy(output, maxlen, "Tank");
+        default: strcopy(output, maxlen, "Special Infected");
+    }
+}
+
+void SafezoneGetBoundaryDirection(const float position[3], char[] output, int maxlen)
+{
+    float x = position[0] - g_vSafeZoneCenter[0];
+    float y = position[1] - g_vSafeZoneCenter[1];
+    float absX = FloatAbs(x);
+    float absY = FloatAbs(y);
+
+    if (absX > absY * 2.0)
+        strcopy(output, maxlen, x >= 0.0 ? "Timur" : "Barat");
+    else if (absY > absX * 2.0)
+        strcopy(output, maxlen, y >= 0.0 ? "Utara" : "Selatan");
+    else if (x >= 0.0 && y >= 0.0)
+        strcopy(output, maxlen, "Timur Laut");
+    else if (x < 0.0 && y >= 0.0)
+        strcopy(output, maxlen, "Barat Laut");
+    else if (x >= 0.0 && y < 0.0)
+        strcopy(output, maxlen, "Tenggara");
+    else
+        strcopy(output, maxlen, "Barat Daya");
+}
+
+void SafezoneTryBoundaryAlarm(int entity, const float position[3], bool inside)
+{
+    if (
+        inside ||
+        !SafezoneEffectEnabled(SZFX_BOUNDARY_ALARM) ||
+        GetGameTime() < g_fSafezoneNextBoundaryAlarm ||
+        !SafezoneIsPointInside(position, 1.35)
+    )
+        return;
+
+    g_fSafezoneNextBoundaryAlarm = GetGameTime() + SAFEZONE_ALARM_COOLDOWN;
+
+    char threat[32], direction[24];
+    SafezoneGetThreatLabel(entity, threat, sizeof(threat));
+    SafezoneGetBoundaryDirection(position, direction, sizeof(direction));
+    int distance = RoundToNearest(SafezoneHorizontalDistance(position) - g_fSafezoneRadius);
+    if (distance < 0)
+        distance = 0;
+
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        if (
+            !IsClientInGame(client) || IsFakeClient(client) ||
+            GetClientTeam(client) != 2 || !IsPlayerAlive(client) ||
+            !SafezoneIsEntityInside(client)
+        )
+            continue;
+
+        if (g_bSafezoneChat)
+            CPrintToChat(client, "{green}[Boundary]{default} %s menghampiri dari {blue}%s{default} (%d unit).", threat, direction, distance);
+        if (g_bSafezoneSound)
+            EmitSoundToClient(client, SOUND_SAFEZONE_ALARM);
+    }
+}
+
 void SafezoneProcessThreat(int entity)
 {
     if (entity <= MaxClients && (!IsClientInGame(entity) || !IsPlayerAlive(entity)))
@@ -6525,17 +7961,33 @@ void SafezoneProcessThreat(int entity)
         return;
     }
 
+    if (!SafezoneProtectionPhaseActive())
+    {
+        if (entity >= 1 && entity <= MaxClients)
+            SafezoneRestoreClient(entity);
+        return;
+    }
+
     float pos[3];
     if (!SafezoneGetEntityOrigin(entity, pos))
         return;
 
     bool inside = SafezoneIsPointInside(pos);
+    SafezoneTryBoundaryAlarm(entity, pos, inside);
     if (SafezoneEffectEnabled(SZFX_REVERSE))
     {
         if (!inside && SafezoneIsPointInside(pos, 1.65))
             SafezonePullEntity(entity, 420.0);
         if (entity <= MaxClients && g_bSafezoneSlowed[entity])
             SafezoneRestoreClient(entity);
+        return;
+    }
+
+    if (SafezoneIsMoriaActive())
+    {
+        SafezoneHoldMoriaThreatAtBoundary(entity, pos);
+        if (entity <= MaxClients && g_bSafezoneSlowed[entity])
+            SafezoneRestoreSlowClient(entity);
         return;
     }
 
@@ -6625,8 +8077,6 @@ void SafezoneProcessThreat(int entity)
             pushPower = 720.0;
             liftPower = 100.0;
         }
-        if (g_iSafezonePreset == 2 && g_fSafezoneExpiresAt > 0.0 && g_fSafezoneExpiresAt - now <= 8.0)
-            pushPower = 950.0;
         SafezonePushEntity(entity, pushPower, liftPower);
     }
 }
@@ -6664,7 +8114,7 @@ void SafezoneProcessProjectileClass(const char[] classname, bool acid)
 
 void SafezoneProcessProjectiles()
 {
-    if (!g_bSafezoneTargetProjectile || g_bSafezoneCollapsed)
+    if (!g_bSafezoneTargetProjectile || g_bSafezoneCollapsed || !SafezoneProtectionPhaseActive())
         return;
     bool block = g_iSafezoneMode == 7 || SafezoneEffectEnabled(SZFX_PROJECTILE_SHIELD) || SafezoneEffectEnabled(SZFX_REFLECT_SHIELD);
     if (!block)
@@ -6828,15 +8278,82 @@ void SafezoneUpdateFallRescue(int client)
     TeleportEntity(client, rescue, NULL_VECTOR, zero);
 }
 
+void SafezoneStartExitSprint(int client)
+{
+    if (
+        client < 1 || client > MaxClients ||
+        !IsClientInGame(client) || !IsPlayerAlive(client) ||
+        GetClientTeam(client) != 2 ||
+        (HasEntProp(client, Prop_Send, "m_isIncapacitated") && GetEntProp(client, Prop_Send, "m_isIncapacitated") != 0) ||
+        !HasEntProp(client, Prop_Send, "m_flLaggedMovementValue")
+    )
+        return;
+
+    float now = GetGameTime();
+    if (g_bSafezoneExitSprintActive[client])
+    {
+        g_fSafezoneExitSprintUntil[client] = now + SAFEZONE_EXIT_SPRINT_TIME;
+        return;
+    }
+
+    float current = GetEntPropFloat(client, Prop_Send, "m_flLaggedMovementValue");
+    if (current <= 0.0)
+        current = 1.0;
+
+    float boosted = current * 1.25;
+    if (boosted > 1.60)
+        boosted = 1.60;
+
+    g_fSafezoneExitSprintPreviousSpeed[client] = current;
+    g_fSafezoneExitSprintAppliedSpeed[client] = boosted;
+    g_fSafezoneExitSprintUntil[client] = now + SAFEZONE_EXIT_SPRINT_TIME;
+    g_bSafezoneExitSprintActive[client] = true;
+    SetEntPropFloat(client, Prop_Send, "m_flLaggedMovementValue", boosted);
+}
+
+void SafezoneUpdateExitSprintTimers(float now)
+{
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        if (!g_bSafezoneExitSprintActive[client])
+            continue;
+        if (!IsClientInGame(client) || !IsPlayerAlive(client) || now >= g_fSafezoneExitSprintUntil[client])
+            SafezoneRestoreExitSprintClient(client);
+    }
+}
+
+void SafezoneUpdateSurvivorTransitions(int client, bool inside)
+{
+    bool wasInside = g_bSafezoneWasInside[client];
+
+    if (inside && !wasInside)
+    {
+        if (!g_bSafezoneCollapsed && SafezoneEffectEnabled(SZFX_ENTRY_ARMOR))
+            g_fSafezoneEntryArmorUntil[client] = GetGameTime() + SAFEZONE_ENTRY_ARMOR_TIME;
+    }
+    else if (!inside && wasInside)
+    {
+        if (!g_bSafezoneCollapsed && SafezoneEffectEnabled(SZFX_EXIT_SPRINT))
+            SafezoneStartExitSprint(client);
+        g_fSafezoneEntryArmorUntil[client] = 0.0;
+    }
+
+    g_bSafezoneWasInside[client] = inside;
+}
+
 void SafezoneProcessSurvivor(int client)
 {
     float pos[3];
     GetClientAbsOrigin(client, pos);
     bool inside = SafezoneIsPointInside(pos);
+    SafezoneUpdateSurvivorTransitions(client, inside);
 
     // Fall Rescue must continue tracking/rescuing after the survivor has left
     // the zone's vertical bounds, so process it before the inside-only checks.
     SafezoneUpdateFallRescue(client);
+
+    if (!SafezoneProtectionPhaseActive())
+        return;
 
     if (SafezoneEffectEnabled(SZFX_REVERSE))
     {
@@ -6854,17 +8371,401 @@ void SafezoneProcessSurvivor(int client)
         ApplySafezoneBuffs(client);
 }
 
+int SafezoneResolveEventClient(int value)
+{
+    int client = GetClientOfUserId(value);
+    if (client <= 0 && value >= 1 && value <= MaxClients && IsClientInGame(value))
+        client = value;
+    return client;
+}
+
+bool SafezoneSurvivorCanUseEffect(int client)
+{
+    return client >= 1 && client <= MaxClients &&
+        IsClientInGame(client) && IsPlayerAlive(client) &&
+        GetClientTeam(client) == 2 &&
+        g_bSafeZoneActive && !g_bSafezoneCollapsed &&
+        SafezoneProtectionPhaseActive() && SafezoneIsEntityInside(client);
+}
+
+public void Event_SafezoneQuickReload(Event event, const char[] name, bool dontBroadcast)
+{
+    int client = SafezoneResolveEventClient(event.GetInt("userid"));
+    if (!SafezoneSurvivorCanUseEffect(client) || !SafezoneEffectEnabled(SZFX_QUICK_RELOAD))
+        return;
+
+    CreateTimer(0.05, Timer_SafezoneQuickReload, GetClientUserId(client), TIMER_FLAG_NO_MAPCHANGE);
+}
+
+void SafezoneScaleFutureTime(int entity, PropType type, const char[] property, float now, float factor)
+{
+    if (entity <= 0 || !IsValidEntity(entity) || !HasEntProp(entity, type, property))
+        return;
+
+    float future = GetEntPropFloat(entity, type, property);
+    if (future > now)
+        SetEntPropFloat(entity, type, property, now + ((future - now) * factor));
+}
+
+public Action Timer_SafezoneQuickReload(Handle timer, any userid)
+{
+    int client = GetClientOfUserId(userid);
+    if (!SafezoneSurvivorCanUseEffect(client) || !SafezoneEffectEnabled(SZFX_QUICK_RELOAD))
+        return Plugin_Stop;
+
+    float now = GetGameTime();
+    SafezoneScaleFutureTime(client, Prop_Send, "m_flNextAttack", now, SAFEZONE_RELOAD_FACTOR);
+
+    int weapon = GetEntPropEnt(client, Prop_Send, "m_hActiveWeapon");
+    if (weapon > MaxClients && IsValidEntity(weapon))
+    {
+        SafezoneScaleFutureTime(weapon, Prop_Send, "m_flNextPrimaryAttack", now, SAFEZONE_RELOAD_FACTOR);
+        SafezoneScaleFutureTime(weapon, Prop_Send, "m_flTimeWeaponIdle", now, SAFEZONE_RELOAD_FACTOR);
+    }
+    return Plugin_Stop;
+}
+
+public void Event_SafezoneFastReviveBegin(Event event, const char[] name, bool dontBroadcast)
+{
+    int reviver = SafezoneResolveEventClient(event.GetInt("userid"));
+    int target = SafezoneResolveEventClient(event.GetInt("subject"));
+    if (
+        !SafezoneSurvivorCanUseEffect(reviver) ||
+        target <= 0 || !SafezoneSurvivorCanUseEffect(target) ||
+        !SafezoneEffectEnabled(SZFX_FAST_REVIVE)
+    )
+        return;
+
+    float duration = 5.0;
+    ConVar reviveDuration = FindConVar("survivor_revive_duration");
+    if (reviveDuration != null && reviveDuration.FloatValue > 0.0)
+        duration = reviveDuration.FloatValue;
+    duration *= SAFEZONE_FAST_ACTION_FACTOR;
+    if (duration < 1.0)
+        duration = 1.0;
+
+    if (HasEntProp(reviver, Prop_Send, "m_flProgressBarDuration"))
+        SetEntPropFloat(reviver, Prop_Send, "m_flProgressBarDuration", duration);
+    if (HasEntProp(reviver, Prop_Send, "m_flProgressBarStartTime"))
+        SetEntPropFloat(reviver, Prop_Send, "m_flProgressBarStartTime", GetGameTime());
+
+    int serial = ++g_iSafezoneReviveSerial[reviver];
+    DataPack pack;
+    CreateDataTimer(duration, Timer_SafezoneCompleteFastRevive, pack, TIMER_FLAG_NO_MAPCHANGE);
+    pack.WriteCell(GetClientUserId(reviver));
+    pack.WriteCell(GetClientUserId(target));
+    pack.WriteCell(serial);
+}
+
+public void Event_SafezoneFastReviveEnd(Event event, const char[] name, bool dontBroadcast)
+{
+    int reviver = SafezoneResolveEventClient(event.GetInt("userid"));
+    if (reviver >= 1 && reviver <= MaxClients)
+        g_iSafezoneReviveSerial[reviver]++;
+}
+
+public Action Timer_SafezoneCompleteFastRevive(Handle timer, DataPack pack)
+{
+    pack.Reset();
+    int reviver = GetClientOfUserId(pack.ReadCell());
+    int target = GetClientOfUserId(pack.ReadCell());
+    int serial = pack.ReadCell();
+
+    if (
+        !SafezoneSurvivorCanUseEffect(reviver) ||
+        target <= 0 || !SafezoneSurvivorCanUseEffect(target) ||
+        serial != g_iSafezoneReviveSerial[reviver] ||
+        !SafezoneEffectEnabled(SZFX_FAST_REVIVE) ||
+        !SafezoneSurvivorIsDown(target)
+    )
+        return Plugin_Stop;
+
+    bool stillReviving = false;
+    if (HasEntProp(reviver, Prop_Send, "m_reviveTarget"))
+        stillReviving = GetEntPropEnt(reviver, Prop_Send, "m_reviveTarget") == target;
+    if (!stillReviving && HasEntProp(target, Prop_Send, "m_reviveOwner"))
+        stillReviving = GetEntPropEnt(target, Prop_Send, "m_reviveOwner") == reviver;
+    if (!stillReviving)
+        return Plugin_Stop;
+
+    if (GetFeatureStatus(FeatureType_Native, "L4D_ReviveSurvivor") == FeatureStatus_Available)
+        L4D_ReviveSurvivor(target);
+    else
+    {
+        if (HasEntProp(target, Prop_Send, "m_isHangingFromLedge"))
+            SetEntProp(target, Prop_Send, "m_isHangingFromLedge", 0);
+        if (HasEntProp(target, Prop_Send, "m_isIncapacitated"))
+            SetEntProp(target, Prop_Send, "m_isIncapacitated", 0);
+        SetEntityHealth(target, 30);
+    }
+
+    g_iSafezoneReviveSerial[reviver]++;
+    return Plugin_Stop;
+}
+
+void SafezoneRestoreFirstAidDuration()
+{
+    if (g_bSafezoneRestoreFirstAidDuration && g_hSafezoneFirstAidDuration != null)
+        g_hSafezoneFirstAidDuration.FloatValue = g_fSafezoneSavedFirstAidDuration;
+    g_bSafezoneRestoreFirstAidDuration = false;
+    g_iSafezoneFirstAidOwnerUserId = 0;
+}
+
+public Action L4D2_BackpackItem_StartAction(int client, int entity, any type)
+{
+    SafezoneRestoreFirstAidDuration();
+
+    if (!SafezoneSurvivorCanUseEffect(client) || !SafezoneEffectEnabled(SZFX_FAST_REVIVE))
+        return Plugin_Continue;
+    if (entity <= MaxClients || !IsValidEntity(entity))
+        return Plugin_Continue;
+
+    char classname[48];
+    GetEntityClassname(entity, classname, sizeof(classname));
+    if (StrContains(classname, "first_aid_kit", false) == -1)
+        return Plugin_Continue;
+
+    if (g_hSafezoneFirstAidDuration == null)
+        g_hSafezoneFirstAidDuration = FindConVar("first_aid_kit_use_duration");
+    if (g_hSafezoneFirstAidDuration == null)
+        return Plugin_Continue;
+
+    g_fSafezoneSavedFirstAidDuration = g_hSafezoneFirstAidDuration.FloatValue;
+    float shortened = g_fSafezoneSavedFirstAidDuration * SAFEZONE_FAST_ACTION_FACTOR;
+    if (shortened < 1.0)
+        shortened = 1.0;
+
+    g_hSafezoneFirstAidDuration.FloatValue = shortened;
+    g_bSafezoneRestoreFirstAidDuration = true;
+    g_iSafezoneFirstAidOwnerUserId = GetClientUserId(client);
+    return Plugin_Continue;
+}
+
+public void L4D2_BackpackItem_StartAction_Post(int client, int entity, any type)
+{
+    if (
+        g_bSafezoneRestoreFirstAidDuration &&
+        g_iSafezoneFirstAidOwnerUserId == GetClientUserId(client)
+    )
+        SafezoneRestoreFirstAidDuration();
+}
+
+void SafezoneHealLinkedSurvivors(int actor, int subject, int amount)
+{
+    if (amount < 1)
+        amount = 1;
+    if (amount > 20)
+        amount = 20;
+
+    int helped = 0;
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        if (
+            client == subject || !IsClientInGame(client) || !IsPlayerAlive(client) ||
+            GetClientTeam(client) != 2 || !SafezoneIsEntityInside(client) ||
+            (HasEntProp(client, Prop_Send, "m_isIncapacitated") && GetEntProp(client, Prop_Send, "m_isIncapacitated") != 0)
+        )
+            continue;
+
+        int health = GetClientHealth(client);
+        int maximum = GetEntProp(client, Prop_Send, "m_iMaxHealth");
+        if (health >= maximum)
+            continue;
+
+        health += amount;
+        if (health > maximum)
+            health = maximum;
+        SetEntityHealth(client, health);
+        helped++;
+    }
+
+    if (helped > 0 && actor > 0 && IsClientInGame(actor) && !IsFakeClient(actor) && g_bSafezoneChat)
+        CPrintToChat(actor, "{green}[Healing Link]{default} %d teammate menerima %d HP.", helped, amount);
+}
+
+public void Event_SafezoneHealingLink(Event event, const char[] name, bool dontBroadcast)
+{
+    if (
+        !g_bSafeZoneActive || g_bSafezoneCollapsed ||
+        !SafezoneProtectionPhaseActive() || !SafezoneEffectEnabled(SZFX_HEALING_LINK)
+    )
+        return;
+
+    int actor = SafezoneResolveEventClient(event.GetInt("userid"));
+    int subject = SafezoneResolveEventClient(event.GetInt("subject"));
+    if (subject <= 0)
+        subject = actor;
+    if (subject <= 0 || (!SafezoneIsEntityInside(subject) && (actor <= 0 || !SafezoneIsEntityInside(actor))))
+        return;
+
+    int amount = 10;
+    if (StrEqual(name, "heal_success"))
+    {
+        int restored = event.GetInt("health_restored");
+        amount = restored > 0 ? RoundToNearest(float(restored) * 0.25) : 12;
+    }
+    else if (actor >= 1 && actor <= MaxClients)
+    {
+        g_iSafezoneReviveSerial[actor]++;
+    }
+
+    SafezoneHealLinkedSurvivors(actor, subject, amount);
+}
+
+void SafezoneAddKillCharge(float amount)
+{
+    if (g_iSafezonePreset != 12 || !g_bSafeZoneActive || amount <= 0.0)
+        return;
+
+    g_fSafezoneKillCharge += amount;
+    if (g_fSafezoneKillCharge < 100.0)
+        return;
+
+    g_fSafezoneKillCharge -= 100.0;
+    g_fSafezoneKillChargeBoostUntil = GetGameTime() + SAFEZONE_KILL_CHARGE_BOOST_TIME;
+    g_fSafezoneIntegrity = g_fSafezoneIntegrityMax;
+    for (int client = 1; client <= MaxClients; client++)
+        g_bSafezoneWasInside[client] = false;
+
+    if (g_bSafezoneChat)
+        CPrintToChatAll("{green}[Kill-Charge]{default} 100%% penuh: powered defense aktif selama 15 saat.");
+    SafezoneActivationPulse();
+}
+
+bool SafezoneKillChargeValidAttacker(int attacker)
+{
+    return attacker >= 1 && attacker <= MaxClients && IsClientInGame(attacker) && GetClientTeam(attacker) == 2;
+}
+
+public void Event_SafezoneKillChargePlayer(Event event, const char[] name, bool dontBroadcast)
+{
+    if (g_iSafezonePreset != 12 || !g_bSafeZoneActive)
+        return;
+
+    int victim = SafezoneResolveEventClient(event.GetInt("userid"));
+    int attacker = SafezoneResolveEventClient(event.GetInt("attacker"));
+    if (
+        victim <= 0 || attacker <= 0 ||
+        !IsClientInGame(victim) || GetClientTeam(victim) != 3 ||
+        !SafezoneKillChargeValidAttacker(attacker)
+    )
+        return;
+
+    float position[3];
+    GetClientAbsOrigin(victim, position);
+    if (SafezoneIsPointInside(position))
+        return;
+
+    int zombieClass = GetEntProp(victim, Prop_Send, "m_zombieClass");
+    SafezoneAddKillCharge(zombieClass == 8 ? 35.0 : 15.0);
+}
+
+public void Event_SafezoneKillChargeCommon(Event event, const char[] name, bool dontBroadcast)
+{
+    if (g_iSafezonePreset != 12 || !g_bSafeZoneActive)
+        return;
+
+    int attacker = SafezoneResolveEventClient(event.GetInt("attacker"));
+    int infected = event.GetInt("infected_id");
+    if (!SafezoneKillChargeValidAttacker(attacker))
+        return;
+
+    float position[3];
+    bool hasVictimPosition = infected > MaxClients && IsValidEntity(infected) && SafezoneGetEntityOrigin(infected, position);
+
+    // Some servers remove the common entity before infected_death Post runs.
+    // Use the attacker's position as a conservative fallback instead of losing
+    // every common kill on those builds.
+    if (!hasVictimPosition)
+        GetClientAbsOrigin(attacker, position);
+
+    if (SafezoneIsPointInside(position))
+        return;
+    SafezoneAddKillCharge(2.0);
+}
+
+public void Event_SafezoneKillChargeWitch(Event event, const char[] name, bool dontBroadcast)
+{
+    if (g_iSafezonePreset != 12 || !g_bSafeZoneActive)
+        return;
+
+    int attacker = SafezoneResolveEventClient(event.GetInt("userid"));
+    int witch = event.GetInt("witchid");
+    if (!SafezoneKillChargeValidAttacker(attacker))
+        return;
+
+    if (witch > MaxClients && IsValidEntity(witch))
+    {
+        float position[3];
+        if (SafezoneGetEntityOrigin(witch, position) && SafezoneIsPointInside(position))
+            return;
+    }
+    SafezoneAddKillCharge(25.0);
+}
+
+void SafezoneUpdateMoriaCountdown(float now)
+{
+    if (!SafezoneIsMoriaActive() || g_fSafezoneExpiresAt <= 0.0)
+        return;
+
+    int seconds = RoundToCeil(g_fSafezoneExpiresAt - now);
+    if (seconds > 10 || seconds <= 0 || seconds == g_iSafezoneMoriaLastCountdown)
+        return;
+
+    g_iSafezoneMoriaLastCountdown = seconds;
+    if (seconds != 10 && seconds != 5 && seconds != 3 && seconds != 2 && seconds != 1)
+        return;
+
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        if (IsClientInGame(client) && !IsFakeClient(client) && GetClientTeam(client) == 2)
+            PrintCenterText(client, "MORIA PROTECTION: %d", seconds);
+    }
+
+    if (g_bSafezoneChat && (seconds == 10 || seconds == 5))
+        CPrintToChatAll("{green}[Moria]{default} Protection Ring tamat dalam {blue}%d saat{default}.", seconds);
+}
+
+public void OnGameFrame()
+{
+    if (!SafezoneIsMoriaActive() || g_bSafezoneCollapsed)
+        return;
+
+    float now = GetGameTime();
+    if (now < g_fSafezoneMoriaNextFrame)
+        return;
+    g_fSafezoneMoriaNextFrame = now + SAFEZONE_MORIA_TICK;
+
+    // A normal SourceMod repeating timer is not precise enough to impersonate
+    // a solid BSP wall against charging or pouncing infected. This lightweight
+    // 25 Hz pass only runs while the 37-second Moria preset is active.
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        if (IsClientInGame(client) && IsPlayerAlive(client) && GetClientTeam(client) == 3)
+            SafezoneProcessThreat(client);
+    }
+
+    SafezoneScanNpcClass("infected");
+    SafezoneScanNpcClass("witch");
+}
+
 public Action Timer_SafeZoneCheck(Handle timer)
 {
     if (!g_bSafeZoneActive)
         return Plugin_Continue;
 
     float now = GetGameTime();
+    SafezoneUpdateMoriaCountdown(now);
     if (g_fSafezoneExpiresAt > 0.0 && now >= g_fSafezoneExpiresAt)
     {
-        SafezoneDeactivate(0, true);
+        SafezoneDeactivate(0, true, false);
         return Plugin_Continue;
     }
+
+    SafezoneUpdateExitSprintTimers(now);
+    SafezoneUpdateAdvancedPreset(now);
+    if (!g_bSafeZoneActive)
+        return Plugin_Continue;
 
     SafezoneUpdateMobileCenter();
 
@@ -6895,7 +8796,7 @@ public Action Timer_SafeZoneCheck(Handle timer)
     {
         SafezoneScanNpcClass("infected");
         SafezoneScanNpcClass("witch");
-        g_fSafezoneNextNpcScan = now + 0.25;
+        g_fSafezoneNextNpcScan = now + (SafezoneIsMoriaActive() ? 0.10 : 0.25);
     }
 
     if (now >= g_fSafezoneNextProjectileScan)
@@ -6938,6 +8839,11 @@ public Action Timer_HealPlayers(Handle timer)
                 CPrintToChatAll("{green}[SafeZone]{default} Auto Regen memulihkan pertahanan.");
         }
     }
+
+    // Integrity can recover while Pulse Fortress or Overload Dome rests, but
+    // survivor support and other live protection effects stay disabled.
+    if (!SafezoneProtectionPhaseActive())
+        return Plugin_Continue;
 
     if (g_bSafezoneCollapsed || SafezoneEffectEnabled(SZFX_REVERSE))
         return Plugin_Continue;
@@ -7000,13 +8906,13 @@ void SafezoneGetVisualColor(int color[4])
     {
         color[0] = 255; color[1] = 40; color[2] = 40; color[3] = 180;
     }
+    else if (!SafezoneProtectionPhaseActive())
+    {
+        color[0] = 110; color[1] = 110; color[2] = 110; color[3] = 150;
+    }
     else if (g_iSafezonePreset == 1)
     {
         color[0] = 80; color[1] = 255; color[2] = 255;
-    }
-    else if (g_iSafezonePreset == 2)
-    {
-        color[0] = 255; color[1] = 210; color[2] = 70;
     }
     else if (g_iSafezonePreset == 3)
     {
@@ -7023,6 +8929,10 @@ void SafezoneGetVisualColor(int color[4])
     else if (g_iSafezonePreset == 6 || g_iSafezoneMode == 1)
     {
         color[0] = 255; color[1] = 70; color[2] = 20;
+    }
+    else if (g_iSafezonePreset == 12 && g_fSafezoneKillChargeBoostUntil > GetGameTime())
+    {
+        color[0] = 255; color[1] = 210; color[2] = 40;
     }
     else if (SafezoneEffectEnabled(SZFX_ELECTRIC))
     {

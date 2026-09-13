@@ -8,7 +8,8 @@
 
 #include <kirin_menu/kirin_menu_state>
 #include <kirin_menu/kirin_menu_types>
+// Dedicated protected bridge detector. Keep before menu/logic/helper modules.
+#include <kirin_menu/kirin_menu_integrations>
 #include <kirin_menu/kirin_menu_menus>
 #include <kirin_menu/kirin_menu_logic>
 #include <kirin_menu/kirin_menu_helpers>
-#include <kirin_menu/kirin_menu_crashaddons>

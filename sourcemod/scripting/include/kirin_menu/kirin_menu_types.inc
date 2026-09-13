@@ -6,10 +6,6 @@
 #pragma semicolon 1
 #pragma newdecls required
 
-// ============================================================================
-// TYPE DECLARATIONS MOVED FROM LOWER SECTIONS
-// ============================================================================
-
 enum SurvivorActionType
 {
     Survivor_MaxHealth = 0,

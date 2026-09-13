@@ -21,17 +21,6 @@ native bool GunCabinet_ShowMenu(int client);
 native bool FlareGun_ShowMenu(int client);
 
 // ============================================================================
-// KIRIN MENU SOURCE LAYOUT - FULL REORGANIZATION
-//   BLOCK 1: VARIABLE / CONFIG / STATE
-//   BLOCK 2: MAIN MENU / SUBMENUS / MENU HANDLERS
-//   BLOCK 3: LOGIC / COMMANDS / EVENTS / HOOKS
-//   BLOCK 4: HELPER / UTILITIES / INTEGRATION / LEGACY APPENDIX
-//
-// Structural reorganization only. Gameplay/menu behavior is intentionally
-// preserved; helper code is moved verbatim and no feature is intentionally removed.
-// ============================================================================
-
-// ============================================================================
 // BLOCK 1 - VARIABLE / CONFIG / STATE
 // ============================================================================
 // Includes/defines/natives remain above this block. All global state and static
@@ -74,6 +63,7 @@ int g_iLastButtons[MAXPLAYERS + 1];
 
 float g_vSafeZoneCenter[3];
 bool  g_bSafeZoneActive = false;
+bool  g_bSafezoneHasStoredCenter = false;
 int   g_iSafezoneMode = 0;
 float g_fSafezoneEffectCooldown[MAXPLAYERS + 1];
 bool  g_bSafezoneFrozen[MAXPLAYERS + 1];
@@ -116,6 +106,30 @@ bool g_bDirectorActive = true;
 #define SZFX_REVERSE           (1 << 20)
 #define SZFX_RESCUE_BEACON     (1 << 21)
 #define SZFX_FALL_RESCUE       (1 << 22)
+#define SZFX_QUICK_RELOAD      (1 << 23)
+#define SZFX_FAST_REVIVE       (1 << 24)
+#define SZFX_ENTRY_ARMOR       (1 << 25)
+#define SZFX_EXIT_SPRINT       (1 << 26)
+#define SZFX_FF_GUARD          (1 << 27)
+#define SZFX_BOUNDARY_ALARM    (1 << 28)
+#define SZFX_HEALING_LINK      (1 << 29)
+
+#define SAFEZONE_GUARDIAN_MODEL          "models/props_junk/gnome.mdl"
+#define SAFEZONE_GUARDIAN_HEALTH         500
+#define SAFEZONE_SHRINK_MIN_RADIUS       150.0
+#define SAFEZONE_PULSE_ON_TIME             6.0
+#define SAFEZONE_PULSE_OFF_TIME            4.0
+#define SAFEZONE_RELAY_ACTIVE_TIME         12.0
+#define SAFEZONE_RELAY_COOLDOWN            10.0
+#define SAFEZONE_OVERLOAD_ON_TIME          15.0
+#define SAFEZONE_OVERLOAD_COOLDOWN         45.0
+#define SAFEZONE_KILL_CHARGE_BOOST_TIME    15.0
+#define SAFEZONE_ENTRY_ARMOR_TIME           8.0
+#define SAFEZONE_EXIT_SPRINT_TIME           4.0
+#define SAFEZONE_RELOAD_FACTOR              0.60
+#define SAFEZONE_FAST_ACTION_FACTOR         0.55
+#define SAFEZONE_ALARM_COOLDOWN              4.0
+#define SOUND_SAFEZONE_ALARM "buttons/blip1.wav"
 
 float g_fSafezoneRadius = SAFEZONE_DEFAULT_RADIUS;
 float g_fSafezoneHeight = SAFEZONE_DEFAULT_HEIGHT;
@@ -151,6 +165,47 @@ int   g_iSafezoneVisualStyle = 1;
 int   g_iSafezoneFollowUserId = 0;
 int   g_iSafezoneRotationIndex = 0;
 int   g_iSafezoneAdaptiveStage = 0;
+int   g_iSafezoneMoriaLastCountdown = -1;
+float g_fSafezoneMoriaNextFrame = 0.0;
+float g_vSafezoneMoriaLastOutside[SAFEZONE_ENTITY_LIMIT][3];
+bool  g_bSafezoneMoriaHasLastOutside[SAFEZONE_ENTITY_LIMIT];
+int   g_iSafezoneMoriaHardReturns = 0;
+int   g_iSafezoneMoriaSoftStops = 0;
+
+// Safezone expansion state. Preset IDs 7-16 are the ten optional special
+// modes selected by Kirin; effect bits 23-29 are the seven selected normal
+// effects. Excluded suggestions 16, 18 and 20 are intentionally absent.
+int   g_iSafezoneGuardianRef = INVALID_ENT_REFERENCE;
+int   g_iSafezoneGuardianEntity = -1;
+int   g_iSafezoneGuardianHealth = 0;
+float g_fSafezonePresetBaseRadius = SAFEZONE_DEFAULT_RADIUS;
+float g_fSafezoneActivatedAt = 0.0;
+bool  g_bSafezonePulseProtection = true;
+float g_fSafezoneNextPulseSwitch = 0.0;
+float g_vSafezoneTwinCenter[2][3];
+bool  g_bSafezoneTwinSet[2];
+int   g_iSafezoneTwinActive = 0;
+float g_fSafezoneKillCharge = 0.0;
+float g_fSafezoneKillChargeBoostUntil = 0.0;
+float g_vSafezoneRelayHome[3];
+bool  g_bSafezoneRelayHomeSet = false;
+int   g_iSafezoneRelayTargetUserId = 0;
+float g_fSafezoneRelayReturnAt = 0.0;
+float g_fSafezoneRelayNextScan = 0.0;
+bool  g_bSafezoneOverloadProtection = true;
+float g_fSafezoneNextOverloadSwitch = 0.0;
+float g_fSafezoneNextBoundaryAlarm = 0.0;
+bool  g_bSafezoneWasInside[MAXPLAYERS + 1];
+float g_fSafezoneEntryArmorUntil[MAXPLAYERS + 1];
+bool  g_bSafezoneExitSprintActive[MAXPLAYERS + 1];
+float g_fSafezoneExitSprintUntil[MAXPLAYERS + 1];
+float g_fSafezoneExitSprintPreviousSpeed[MAXPLAYERS + 1];
+float g_fSafezoneExitSprintAppliedSpeed[MAXPLAYERS + 1];
+int   g_iSafezoneReviveSerial[MAXPLAYERS + 1];
+ConVar g_hSafezoneFirstAidDuration = null;
+bool  g_bSafezoneRestoreFirstAidDuration = false;
+float g_fSafezoneSavedFirstAidDuration = 0.0;
+int   g_iSafezoneFirstAidOwnerUserId = 0;
 
 
 enum KirinHordeEventMode
@@ -429,6 +484,22 @@ bool g_bInfiniteLaser[MAXPLAYERS + 1] = {false, ...};
 #define PI 3.14159265
 #define SOUND_CLIMB "player/footsteps/concrete/run1.wav"
 
+// Real l4d2_lotrm1_moria data: eight hidden func_brush segments (*168-*175)
+// form an octagonal protection wall with an inner radius near 250 units and a
+// full vertical span of about 719 units. The portable SourceMod version uses
+// a positional clamp because inline BSP brush models cannot be moved safely
+// between arbitrary maps.
+#define SAFEZONE_MORIA_RADIUS             250.0
+#define SAFEZONE_MORIA_HEIGHT             719.0
+#define SAFEZONE_MORIA_DURATION            37.0
+#define SAFEZONE_MORIA_INTEGRITY          200.0
+#define SAFEZONE_MORIA_GUARD_MARGIN         72.0
+#define SAFEZONE_MORIA_TICK                  0.04
+#define SAFEZONE_MORIA_BOTTOM_MARGIN        48.0
+#define SAFEZONE_MORIA_COMMON_PADDING       20.0
+#define SAFEZONE_MORIA_SPECIAL_PADDING      36.0
+#define SAFEZONE_MORIA_BOSS_PADDING         52.0
+
 ConVar g_hCvarBhopSpeed;
 ConVar g_hCvarBhopMaxSpeed;
 ConVar g_hCvarDJumpHeight;
@@ -525,7 +596,6 @@ enum KirinCrashEventType
 KirinCrashEventType g_eKirinCrashSelectedEvent[MAXPLAYERS + 1];
 KirinCrashEventType g_eKirinCrashEditEvent[MAXPLAYERS + 1];
 char g_sKirinCrashEditKey[MAXPLAYERS + 1][32];
-
 
 
 // -----------------------------------------------------------------------------
@@ -1427,7 +1497,13 @@ char g_sSpeakBotsScenes[][] =
 };
 
 
-
 // ============================================================================
 // GLOBAL DATA TABLES - PROP AUDIT / PRECACHE
+// ============================================================================
+
+// ============================================================================
+// TYPE DECLARATIONS MOVED FROM LOWER SECTIONS
+// ============================================================================
+
+
 // ============================================================================
