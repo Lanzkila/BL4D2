@@ -26,12 +26,10 @@ public Action Command_SPMMain(int client, int args) {
     menu.AddItem("woeve", "World Events");
     menu.AddItem("display_settings", "Display Menu");
     menu.AddItem("movement", "Movement Menu");
-    bool builderReady = KirinExternal_CommandReady("sm_kirinbuilder");
-    menu.AddItem(
-        "builder_menu",
-        builderReady ? "Builder Menu" : "Builder Menu [MISSING]",
-        builderReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
+    // Builder bridge is intentionally fail-open. This menu item stays available
+    // and forwards the command directly; diagnostics may still report whether
+    // the external Builder plugin is loaded.
+    menu.AddItem("builder_menu", "Builder Menu");
     menu.AddItem("map_control", "Map Control");
     menu.ExitButton = true;
     DisplayMenuRemembered(client, menu);
@@ -55,10 +53,10 @@ public int Handler_SPMMain(Menu menu, MenuAction action, int client, int item) {
         else if (StrEqual(info, "woeve")) Menu_WorldEvents(client);
         else if (StrEqual(info, "builder_menu"))
         {
-            if (KirinExternal_CommandReady("sm_kirinbuilder"))
-                FakeClientCommand(client, "sm_kirinbuilder");
-            else
-                CPrintToChat(client, "{olive}[Kirin]{default} Kirin Builder plugin belum loaded.");
+            // Do not hard-gate this bridge on command detection. If Builder is
+            // loaded, SourceMod routes the command normally; if it is absent,
+            // only this command fails and the rest of Kirin Menu stays intact.
+            FakeClientCommand(client, "sm_kirinbuilder");
         }
         else if (StrEqual(info, "map_control")) Menu_MapControl(client);
 
