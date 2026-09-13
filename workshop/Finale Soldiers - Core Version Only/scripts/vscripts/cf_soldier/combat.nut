@@ -63,6 +63,13 @@ cf_soldier_spawner.GetPinnedAttacker <- function( survivor )
 	if ( survivor == null || !survivor.IsValid() || !survivor.IsSurvivor() || survivor.IsDead() )
 		return null;
 
+	return cf_soldier_spawner.GetPinningInfected( survivor );
+}
+
+// Also used directly for team-4 soldiers, without assuming IsSurvivor's
+// treatment of that team. Callers validate the victim before reading handles.
+cf_soldier_spawner.GetPinningInfected <- function( survivor )
+{
 	local attackerProps = [
 		"m_pounceAttacker",
 		"m_tongueOwner",
@@ -79,6 +86,42 @@ cf_soldier_spawner.GetPinnedAttacker <- function( survivor )
 	}
 
 	return null;
+}
+
+// Poll within guard think: no delayed handles, inventory edits, forced release
+// netprops or teleports. Native infected death owns pin cleanup.
+cf_soldier_spawner.UpdateImmortalPinEscape <- function( soldier, scope, now )
+{
+	local attacker = null;
+	if ( cf_soldier_spawner.immortal_pin_escape_enabled
+		&& cf_soldier_spawner.round_active
+		&& soldier != null && soldier.IsValid() && IsPlayerABot( soldier )
+		&& !soldier.IsDead() && !soldier.IsDying()
+		&& ( "cf_soldier_mortal" in scope ) && !scope.cf_soldier_mortal
+		&& NetProps.GetPropInt( soldier, "m_iTeamNum" ) == 4 )
+		attacker = cf_soldier_spawner.GetPinningInfected( soldier );
+
+	if ( attacker == null )
+	{
+		scope.cf_soldier_escape_attacker <- null;
+		scope.cf_soldier_escape_at <- 0.0;
+		return;
+	}
+
+	if ( !( "cf_soldier_escape_attacker" in scope ) || scope.cf_soldier_escape_attacker != attacker )
+	{
+		scope.cf_soldier_escape_attacker <- attacker;
+		scope.cf_soldier_escape_at <- now + cf_soldier_spawner.immortal_pin_escape_delay;
+		return;
+	}
+	if ( now < scope.cf_soldier_escape_at )
+		return;
+
+	// Retry at most once per second if another addon suppresses damage.
+	// Re-read the actual attacker on every tick; never kill a former captor.
+	scope.cf_soldier_escape_at = now + 1.0;
+	attacker.TakeDamage( attacker.GetHealth() + 1000, 0, soldier ); // DMG_GENERIC
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] Immortal pin escape attempted for entIndex=" + soldier.GetEntityIndex() + "." );
 }
 
 cf_soldier_spawner.GetTargetAimPoints <- function( target )

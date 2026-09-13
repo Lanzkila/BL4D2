@@ -512,6 +512,7 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		cf_soldier_spawner.ApplySoldierGlow( self );
 
 		local now = Time();
+		cf_soldier_spawner.UpdateImmortalPinEscape( self, this, now );
 
 		// FinaleSpawn's vehicle-arrival crouch (SetupSoldier's
 		// cf_soldier_forced_duck) is only meant to prevent visual clipping
@@ -692,14 +693,14 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		}
 
 		// If a Hunter/Smoker/Jockey/Charger is actively pinning THIS
-		// soldier (not another survivor), let it happen exactly like it
+		// soldier (not another survivor), let movement happen exactly like it
 		// would for a real survivor - no fighting it. Previous versions
 		// hard-froze the soldier back to its post every 0.05s DURING
 		// the pin itself, which visibly fought the attacker's own carry
 		// animation (a stutter/rubber-band "displacement" effect - the
 		// user specifically reported this for Charger charges). Now the
-		// pin is left completely alone while active (movetype gate
-		// below forces MOVETYPE_WALK for it, same as any other
+		// pin movement is left alone while active (immortal escape above bounds
+		// its duration). The gate below forces MOVETYPE_WALK, same as any other
 		// off-post state, so there's nothing stopping the native
 		// carry/drag from moving the entity); once the pin ends, the
 		// soldier is simply off-post and the existing walk-back-to-post
