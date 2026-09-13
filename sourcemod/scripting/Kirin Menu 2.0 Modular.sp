@@ -8,14 +8,13 @@
 #include <float>
 #include <left4dhooks>
 
-// Semua variable, menu, handler, logic dan helper berada dalam modul .inc.
-// Plugin luar tetap berasingan dan hanya disambungkan melalui bridge optional.
+// Core modules + dedicated Integration Stability module.
 #include <kirin_menu/kirin_menu_all>
 
 public Plugin myinfo =
 {
     name = "[SPM] Spawn Menu Master",
     author = "Kirin & Gemini AI",
-    description = "Script Khas Untuk Menu - Modular Source",
-    version = "73.68.30.22.5.6.0.4"
+    description = "Script Khas Untuk Menu - Modular Source + Integration Stability",
+    version = "73.68.30.22.5.6.0.12-IntegrationStability-WarningFix"
 };
