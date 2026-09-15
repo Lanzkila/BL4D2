@@ -30,7 +30,6 @@ enum KirinIntegrationId
     KirinIntegration_UndeadSurvivors,
     KirinIntegration_CrashTurret,
     KirinIntegration_SelfieCamera,
-    KirinIntegration_UncommonPopulation,
     KirinIntegration_Count
 };
 
@@ -88,11 +87,6 @@ bool UndeadSurvivorsIntegration_IsLoaded()
     return KirinIntegration_IsAvailable(KirinIntegration_UndeadSurvivors);
 }
 
-bool KirinUncommonPopulation_IsLoaded()
-{
-    return KirinIntegration_IsAvailable(KirinIntegration_UncommonPopulation);
-}
-
 // Map-load warmup/recheck for fragile external bridges.
 public Action Timer_KirinIntegrationWarmup(Handle timer, any data)
 {
@@ -102,7 +96,6 @@ public Action Timer_KirinIntegrationWarmup(Handle timer, any data)
     TurretCoreIntegration_IsLoaded();
     SuperShoveIntegration_IsLoaded();
     UndeadSurvivorsIntegration_IsLoaded();
-    KirinUncommonPopulation_IsLoaded();
     KirinCrashAddon_FilePresent(KIRIN_CRASH_TURRET_SCRIPT);
     KirinCrashAddon_FilePresent(KIRIN_CRASH_SELFIE_SCRIPT);
 
@@ -117,6 +110,7 @@ public Action Timer_KirinIntegrationWarmup(Handle timer, any data)
     RSCP_IsLoaded();
     UniversalDownpour_IsLoaded();
     GasPour_IsLoaded();
+    KirinUncommon_RuntimeReady(true);
 
     return Plugin_Stop;
 }
@@ -136,6 +130,8 @@ void KirinIntegration_ResetRegistry()
 
     for (int i = 0; i < view_as<int>(KirinVpkGuard_Count); i++)
         g_bKirinVpkRuntimeSeen[i] = false;
+
+    KirinUncommon_ResetBridge();
 }
 
 // VPK safety rule: a confirmed runtime signature is sticky only for the
@@ -192,8 +188,6 @@ void KirinIntegration_GetInternalPath(KirinIntegrationId id, char[] output, int 
             strcopy(output, maxlen, KIRIN_CRASH_TURRET_SCRIPT);
         case KirinIntegration_SelfieCamera:
             strcopy(output, maxlen, KIRIN_CRASH_SELFIE_SCRIPT);
-        case KirinIntegration_UncommonPopulation:
-            strcopy(output, maxlen, KIRIN_UNCOMMON_POPULATION_SCRIPT);
     }
 }
 
@@ -215,8 +209,6 @@ void KirinIntegration_GetScriptName(KirinIntegrationId id, char[] output, int ma
             strcopy(output, maxlen, "kirin_crash_turret");
         case KirinIntegration_SelfieCamera:
             strcopy(output, maxlen, "selfie_camera");
-        case KirinIntegration_UncommonPopulation:
-            strcopy(output, maxlen, "kirin_uncommon_population/bootstrap.nut");
     }
 }
 
@@ -262,12 +254,6 @@ void KirinIntegration_GetProbe(KirinIntegrationId id, char[] code, int codeLen, 
             strcopy(readyName, readyLen, "kirin_selfie_ready");
             strcopy(code, codeLen,
                 "if((\"g_SelfieCamera\" in getroottable())||(\"g_PluginSelfieCamera\" in getroottable())||((\"DirectorScript\" in getroottable())&&((\"g_SelfieCamera\" in DirectorScript)||(\"g_PluginSelfieCamera\" in DirectorScript))))self.__KeyValueFromString(\"targetname\",\"kirin_selfie_ready\");");
-        }
-        case KirinIntegration_UncommonPopulation:
-        {
-            strcopy(readyName, readyLen, "kirin_uncommon_ready");
-            strcopy(code, codeLen,
-                "if(((\"KirinUncommonController\" in getroottable())&&(\"KirinUncommonRareSafeLoaded\" in getroottable()))||((\"DirectorScript\" in getroottable())&&(\"KirinUncommonController\" in DirectorScript)))self.__KeyValueFromString(\"targetname\",\"kirin_uncommon_ready\");");
         }
     }
 }
@@ -396,6 +382,109 @@ void KirinIntegration_GetStatusText(KirinIntegrationId id, char[] output, int ma
     }
 
     strcopy(output, maxlen, "MISSING");
+}
+
+// Runtime bridge for Kirin_Uncommon_Population.vpk.
+void KirinUncommon_ResetBridge()
+{
+    g_bKirinUncommonRuntimeSeen = false;
+    g_fKirinUncommonNextRecovery = 0.0;
+    g_iKirinUncommonRecoveryAttempts = 0;
+}
+
+void KirinUncommon_PrecacheModels()
+{
+    for (int i = 0; i < sizeof(g_sKirinUncommonModels); i++)
+    {
+        if (FileExists(g_sKirinUncommonModels[i], true))
+            PrecacheModel(g_sKirinUncommonModels[i], true);
+    }
+}
+
+bool KirinUncommon_Probe(bool includeBootstrap)
+{
+    char code[768], result[64];
+    if (includeBootstrap)
+        strcopy(code, sizeof(code), "try{IncludeScript(\"kirin_uncommon_population/bootstrap\",getroottable());}catch(e){}if((\"KirinUncommonController\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_kup_ready\");");
+    else
+        strcopy(code, sizeof(code), "if((\"KirinUncommonController\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_kup_ready\");");
+
+    if (!RSCP_QueryScript(0, code, result, sizeof(result)))
+        return g_bKirinUncommonRuntimeSeen;
+    bool ready = StrEqual(result, "kirin_kup_ready", false);
+    if (ready) g_bKirinUncommonRuntimeSeen = true;
+    return ready || g_bKirinUncommonRuntimeSeen;
+}
+
+bool KirinUncommon_RuntimeReady(bool allowRecovery = true)
+{
+    if (g_bKirinUncommonRuntimeSeen || KirinUncommon_Probe(false)) return true;
+    float now = GetGameTime();
+    if (allowRecovery && g_iKirinUncommonRecoveryAttempts < 3 && now >= g_fKirinUncommonNextRecovery)
+    {
+        g_iKirinUncommonRecoveryAttempts++;
+        g_fKirinUncommonNextRecovery = now + 3.0;
+        if (KirinUncommon_Probe(true)) return true;
+    }
+    return false;
+}
+
+bool KirinUncommon_GetAutoRunning(bool &running)
+{
+    running = false;
+    if (!KirinUncommon_RuntimeReady(false)) return false;
+    char result[64];
+    if (!RSCP_QueryScript(0, "if((\"KirinUncommonController\" in getroottable()))self.__KeyValueFromString(\"targetname\",::KirinUncommonController.timerRunning?\"kirin_kup_on\":\"kirin_kup_off\");", result, sizeof(result)))
+        return false;
+    if (StrEqual(result, "kirin_kup_on", false))
+    {
+        running = true;
+        return true;
+    }
+    return StrEqual(result, "kirin_kup_off", false);
+}
+
+bool KirinUncommon_IsKnownKind(const char[] kind)
+{
+    return StrEqual(kind, "arsonist") || StrEqual(kind, "cultist") ||
+        StrEqual(kind, "corpse_eater") || StrEqual(kind, "kamikaze") ||
+        StrEqual(kind, "paramedic") || StrEqual(kind, "park_ranger") ||
+        StrEqual(kind, "prisoner") || StrEqual(kind, "scientist") ||
+        StrEqual(kind, "sewer_worker") || StrEqual(kind, "soldier");
+}
+
+bool KirinUncommon_RunAction(int client, const char[] action, const char[] kind = "")
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client)) return false;
+    if (!KirinUncommon_RuntimeReady(true))
+    {
+        CPrintToChat(client, "{olive}[Kirin Uncommon]{default} VPK/runtime belum tersedia.");
+        return false;
+    }
+
+    char code[1024];
+    if (StrEqual(action, "status"))
+        FormatEx(code, sizeof(code), "::KirinUncommonController.Status(%d);self.__KeyValueFromString(\"targetname\",\"kirin_kup_ok\");", client);
+    else if (StrEqual(action, "toggle"))
+        strcopy(code, sizeof(code), "if(::KirinUncommonController.timerRunning)::KirinUncommonController.Stop();else ::KirinUncommonController.Start();self.__KeyValueFromString(\"targetname\",\"kirin_kup_ok\");");
+    else if (StrEqual(action, "reload"))
+        FormatEx(code, sizeof(code), "::KirinUncommonController.ReloadSettings(false);::KirinUncommonController.Status(%d);self.__KeyValueFromString(\"targetname\",\"kirin_kup_ok\");", client);
+    else if (StrEqual(action, "reset_cycle"))
+        FormatEx(code, sizeof(code), "::KirinUncommonController.usedMask=0;::KirinUncommonController.bag.clear();::KirinUncommonController.SaveState();::KirinUncommonController.Status(%d);self.__KeyValueFromString(\"targetname\",\"kirin_kup_ok\");", client);
+    else if (StrEqual(action, "random"))
+        FormatEx(code, sizeof(code), "::KirinUncommonController.ManualSpawnRandom(%d);self.__KeyValueFromString(\"targetname\",\"kirin_kup_ok\");", client);
+    else if (StrEqual(action, "spawn") && KirinUncommon_IsKnownKind(kind))
+        FormatEx(code, sizeof(code), "::KirinUncommonController.ManualSpawn(\"%s\",%d);self.__KeyValueFromString(\"targetname\",\"kirin_kup_ok\");", kind, client);
+    else
+        return false;
+
+    char result[64];
+    if (!RSCP_QueryScript(client, code, result, sizeof(result)) || !StrEqual(result, "kirin_kup_ok", false))
+    {
+        CPrintToChat(client, "{olive}[Kirin Uncommon]{default} Aksi gagal dijalankan oleh VScript.");
+        return false;
+    }
+    return true;
 }
 
 bool Integration_InternalFilePresent(const char[] internalPath)

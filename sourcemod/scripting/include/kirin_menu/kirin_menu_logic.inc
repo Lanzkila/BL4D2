@@ -908,9 +908,12 @@ public void OnMapStart() {
     PrecacheModel("models/survivors/survivor_mechanic.mdl", true);  // Ellis
     PrecacheModel("models/survivors/survivor_coach.mdl", true);     // Coach
     PrecacheModel("models/survivors/survivor_producer.mdl", true);  // Rochelle
+    KirinUncommon_PrecacheModels();
 
     for (int i = 1; i <= MaxClients; i++)
+    {
         KirinDisplay_ResetClientSettings(i);
+    }
     LoadAllInfectedConfigs();
 
     // Load the CnC core early enough for its models, particles and event
@@ -1349,10 +1352,13 @@ public Action OnClientSayCommand(int client, const char[] command, const char[] 
 }
 
 public Action OnPlayerRunCmd(int client, int &buttons, int &impulse, float vel[3], float angles[3], int &weapon) {
-    if (!IsClientInGame(client) || !IsPlayerAlive(client)) 
+    if (!IsClientInGame(client))
         return Plugin_Continue;
 
     bool safezoneCommandChanged = false;
+    if (!IsPlayerAlive(client))
+        return safezoneCommandChanged ? Plugin_Changed : Plugin_Continue;
+
     if (
         g_bSafeZoneActive && !g_bSafezoneCollapsed &&
         SafezoneProtectionPhaseActive() &&
@@ -1861,114 +1867,6 @@ void Admin_ClearTemporaryEffects(int client)
 // External addon/VPK names are NEVER used for detection.
 // -----------------------------------------------------------------------------
 
-
-// -----------------------------------------------------------------------------
-// KIRIN UNCOMMON POPULATION RARESAFE v2.1 - VPK CONTROL BRIDGE
-// Only public controller methods from the uploaded VPK are called here.
-// No model conversion/population logic is duplicated in SourceMod.
-// -----------------------------------------------------------------------------
-
-bool KirinUncommonPopulation_RunControllerCode(int client, const char[] controllerCode)
-{
-    if (!KirinUncommonPopulation_IsLoaded())
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Kirin Uncommon]{default} {red}RareSafe v2.1 VPK belum dikesan.{default} Pastikan Kirin_Uncommon_Population_RARESAFE_v2.1_CRASHSAFE.vpk dipasang."
-        );
-        return false;
-    }
-
-    char code[1536];
-    char result[64];
-
-    Format(
-        code,
-        sizeof(code),
-        "try{local c=null;if((\"KirinUncommonController\" in getroottable()))c=::KirinUncommonController;else if((\"DirectorScript\" in getroottable())&&(\"KirinUncommonController\" in DirectorScript))c=DirectorScript.KirinUncommonController;if(c!=null){%s;self.__KeyValueFromString(\"targetname\",\"kirin_uncommon_action_ok\");}else self.__KeyValueFromString(\"targetname\",\"kirin_uncommon_action_missing\");}catch(e){self.__KeyValueFromString(\"targetname\",\"kirin_uncommon_action_error\");}",
-        controllerCode
-    );
-
-    if (!RSCP_QueryScript(client, code, result, sizeof(result)))
-    {
-        CPrintToChat(client, "{olive}[Kirin Uncommon]{default} {red}RunScriptCode gagal.");
-        return false;
-    }
-
-    if (!StrEqual(result, "kirin_uncommon_action_ok", false))
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Kirin Uncommon]{default} {red}Controller tidak memberi respon (%s).",
-            result[0] != '\0' ? result : "unknown"
-        );
-        return false;
-    }
-
-    return true;
-}
-
-bool KirinUncommonPopulation_IsValidKind(const char[] kind)
-{
-    return
-        StrEqual(kind, "arsonist", false) ||
-        StrEqual(kind, "cultist", false) ||
-        StrEqual(kind, "corpse_eater", false) ||
-        StrEqual(kind, "kamikaze", false) ||
-        StrEqual(kind, "paramedic", false) ||
-        StrEqual(kind, "park_ranger", false) ||
-        StrEqual(kind, "prisoner", false) ||
-        StrEqual(kind, "scientist", false) ||
-        StrEqual(kind, "sewer_worker", false) ||
-        StrEqual(kind, "soldier", false);
-}
-
-bool KirinUncommonPopulation_Status(int client)
-{
-    char call[64];
-    Format(call, sizeof(call), "c.Status(%d)", client);
-    return KirinUncommonPopulation_RunControllerCode(client, call);
-}
-
-bool KirinUncommonPopulation_Reload(int client)
-{
-    return KirinUncommonPopulation_RunControllerCode(client, "c.ReloadSettings(true)");
-}
-
-bool KirinUncommonPopulation_Start(int client)
-{
-    return KirinUncommonPopulation_RunControllerCode(client, "c.Start()");
-}
-
-bool KirinUncommonPopulation_Stop(int client)
-{
-    return KirinUncommonPopulation_RunControllerCode(client, "c.Stop()");
-}
-
-bool KirinUncommonPopulation_Restart(int client)
-{
-    return KirinUncommonPopulation_RunControllerCode(client, "c.Restart()");
-}
-
-bool KirinUncommonPopulation_SpawnRandom(int client)
-{
-    char call[96];
-    Format(call, sizeof(call), "c.ManualSpawnRandom(%d)", client);
-    return KirinUncommonPopulation_RunControllerCode(client, call);
-}
-
-bool KirinUncommonPopulation_SpawnKind(int client, const char[] kind)
-{
-    if (!KirinUncommonPopulation_IsValidKind(kind))
-    {
-        CPrintToChat(client, "{olive}[Kirin Uncommon]{default} {red}Jenis uncommon tidak sah.");
-        return false;
-    }
-
-    char call[160];
-    Format(call, sizeof(call), "c.ManualSpawn(\"%s\",%d)", kind, client);
-    return KirinUncommonPopulation_RunControllerCode(client, call);
-}
 
 void KuroDisplay_EnsureBaseDirectory()
 {

@@ -634,7 +634,6 @@ bool g_bSecurityAlarm[2048];
 #define KIRIN_TURRET_SCRIPT               "scripts/vscripts/turret.nut"
 #define KIRIN_SUPER_SHOVE_SCRIPT          "scripts/vscripts/super_shove.nut"
 #define KIRIN_UNDEAD_SURVIVORS_SCRIPT     "scripts/vscripts/undead_survivors.nut"
-#define KIRIN_UNCOMMON_POPULATION_SCRIPT  "scripts/vscripts/kirin_uncommon_population/bootstrap.nut"
 
 #define KIRIN_GNOME_TURRET_CONFIG     "ems/kurochama/gnome turret/gnome turret.txt"
 #define KIRIN_SUPER_SHOVE_CONFIG      "ems/kurochama/super shove cfg/super shove.txt"
@@ -1246,6 +1245,24 @@ public bool IsValidInfected(const char[] name);
 
 int g_iSpeakSceneRef[MAXPLAYERS + 1];
 int g_iSpeakSelectedChar[MAXPLAYERS + 1];
+
+bool g_bKirinUncommonRuntimeSeen;
+float g_fKirinUncommonNextRecovery;
+int g_iKirinUncommonRecoveryAttempts;
+
+char g_sKirinUncommonModels[][] =
+{
+    "models/kirin_uncommon/arsonist/ku_arsonist.mdl",
+    "models/kirin_uncommon/cultist/ku_cultist.mdl",
+    "models/kirin_uncommon/corpse_eater/ku_corpse_eater.mdl",
+    "models/kirin_uncommon/kamikaze/ku_kamikaze.mdl",
+    "models/kirin_uncommon/paramedic/ku_paramedic.mdl",
+    "models/kirin_uncommon/park_ranger/ku_park_ranger.mdl",
+    "models/kirin_uncommon/prisoner/ku_prisoner.mdl",
+    "models/kirin_uncommon/scientist/ku_scientist.mdl",
+    "models/kirin_uncommon/sewer_worker/ku_sewer_worker.mdl",
+    "models/kirin_uncommon/soldier/ku_soldier.mdl"
+};
 
 char g_sSpeakCharNames[][] =
 {

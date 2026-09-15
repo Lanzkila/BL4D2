@@ -2462,18 +2462,8 @@ void Menu_InfectedPopulation(int client)
     menu.AddItem("special_pop", "Special Populations");
     menu.AddItem("extended_pop", "Extended Population");
 
-    // External RareSafe VPK integration. Keep this item clickable even when the
-    // runtime probe is not ready yet so opening it can perform bounded recovery.
-    char rareLabel[96];
-    bool rareReady = KirinUncommonPopulation_IsLoaded();
-    Format(
-        rareLabel,
-        sizeof(rareLabel),
-        "Rare Uncommon Population (v2.1)%s",
-        rareReady ? " [READY]" : ""
-    );
-    menu.AddItem("rare_uncommon_pop", rareLabel);
-
+    bool kirinUncommonReady = KirinUncommon_RuntimeReady(true);
+    menu.AddItem("kirin_uncommon_pop", kirinUncommonReady ? "Kirin Uncommon Population" : "Kirin Uncommon Population [MISSING]");
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
 }
@@ -2502,7 +2492,7 @@ public int Handler_InfectedPopulation(Menu menu, MenuAction action, int client, 
             );
             Menu_ExtendedCommon(client);
         }
-        else if (StrEqual(info, "rare_uncommon_pop"))
+        else if (StrEqual(info, "kirin_uncommon_pop"))
         {
             Menu_KirinUncommonPopulation(client);
         }
@@ -2519,45 +2509,35 @@ public int Handler_InfectedPopulation(Menu menu, MenuAction action, int client, 
     return 0;
 }
 
-// -----------------------------------------------------------------------------
-// KIRIN UNCOMMON POPULATION RARESAFE v2.1 - VPK FRONTEND
-// VPK: Kirin_Uncommon_Population_RARESAFE_v2.1_CRASHSAFE.vpk
-// The VPK owns all population/conversion logic. Kirin Menu only bootstraps its
-// explicit bridge and calls the controller's public methods.
-// -----------------------------------------------------------------------------
 void Menu_KirinUncommonPopulation(int client)
 {
-    bool ready = KirinUncommonPopulation_IsLoaded();
+    bool ready = KirinUncommon_RuntimeReady(true);
+    bool autoRunning = false;
+    bool autoKnown = ready && KirinUncommon_GetAutoRunning(autoRunning);
+    char title[128], autoText[16];
+    if (!ready) strcopy(autoText, sizeof(autoText), "WAIT");
+    else if (!autoKnown) strcopy(autoText, sizeof(autoText), "UNKNOWN");
+    else strcopy(autoText, sizeof(autoText), autoRunning ? "ON" : "OFF");
+    FormatEx(title, sizeof(title), "== Kirin Uncommon Population ==\nVPK: %s | Auto: %s", ready ? "READY" : "MISSING", autoText);
 
     Menu menu = new Menu(Handler_KirinUncommonPopulation);
-
-    char title[160];
-    Format(
-        title,
-        sizeof(title),
-        "== Rare Uncommon Population ==\nRareSafe v2.1 | Integration: %s",
-        ready ? "READY" : "NOT READY"
-    );
     menu.SetTitle(title);
-
-    menu.AddItem("status", "Status / Integration Check");
-    menu.AddItem("reload", "Reload VPK Settings");
-    menu.AddItem("start", "Start Auto Population");
-    menu.AddItem("stop", "Stop Auto Population");
-    menu.AddItem("restart", "Restart Controller");
-    menu.AddItem("random", "Spawn Random Rare Uncommon");
-
-    menu.AddItem("arsonist", "Spawn: Arsonist");
-    menu.AddItem("cultist", "Spawn: Cultist");
-    menu.AddItem("corpse_eater", "Spawn: Corpse Eater");
-    menu.AddItem("kamikaze", "Spawn: Kamikaze");
-    menu.AddItem("paramedic", "Spawn: Paramedic");
-    menu.AddItem("park_ranger", "Spawn: Park Ranger");
-    menu.AddItem("prisoner", "Spawn: Prisoner");
-    menu.AddItem("scientist", "Spawn: Scientist");
-    menu.AddItem("sewer_worker", "Spawn: Sewer Worker");
-    menu.AddItem("soldier", "Spawn: Soldier");
-
+    menu.AddItem("retry", "Load / Retry VPK");
+    menu.AddItem("status", "Runtime Status", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("toggle", autoKnown && autoRunning ? "Auto Population: ON -> OFF" : "Auto Population: OFF -> ON", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("reload", "Reload Settings", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("reset_cycle", "Reset Rare Cycle", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("random", "Spawn Random", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kind_arsonist", "Spawn Arsonist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kind_cultist", "Spawn Cultist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kind_corpse_eater", "Spawn Corpse Eater", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kind_kamikaze", "Spawn Kamikaze", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kind_paramedic", "Spawn Paramedic", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kind_park_ranger", "Spawn Park Ranger", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kind_prisoner", "Spawn Prisoner", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kind_scientist", "Spawn Scientist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kind_sewer_worker", "Spawn Sewer Worker", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kind_soldier", "Spawn Soldier", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
 }
@@ -2567,54 +2547,31 @@ public int Handler_KirinUncommonPopulation(Menu menu, MenuAction action, int cli
     if (action == MenuAction_Select)
     {
         RememberMenuPage(client, menu, item);
-
-        char info[32];
+        char info[40];
         menu.GetItem(item, info, sizeof(info));
-
-        if (StrEqual(info, "status"))
+        if (StrEqual(info, "retry"))
         {
-            KirinUncommonPopulation_Status(client);
+            KirinUncommon_ResetBridge();
+            if (KirinUncommon_RuntimeReady(true))
+                CPrintToChat(client, "{olive}[Kirin Uncommon]{default} VPK/runtime berjaya disambungkan.");
+            else
+                CPrintToChat(client, "{olive}[Kirin Uncommon]{default} VPK belum ditemui. Pastikan VPK aktif, kemudian tukar map atau cuba lagi.");
         }
-        else if (StrEqual(info, "reload"))
+        else if (StrEqual(info, "status")) KirinUncommon_RunAction(client, "status");
+        else if (StrEqual(info, "toggle")) KirinUncommon_RunAction(client, "toggle");
+        else if (StrEqual(info, "reload")) KirinUncommon_RunAction(client, "reload");
+        else if (StrEqual(info, "reset_cycle")) KirinUncommon_RunAction(client, "reset_cycle");
+        else if (StrEqual(info, "random")) KirinUncommon_RunAction(client, "random");
+        else if (StrContains(info, "kind_", false) == 0)
         {
-            if (KirinUncommonPopulation_Reload(client))
-                CPrintToChat(client, "{olive}[Kirin Uncommon]{default} Settings RareSafe dimuat semula.");
+            char kind[32];
+            strcopy(kind, sizeof(kind), info[5]);
+            KirinUncommon_RunAction(client, "spawn", kind);
         }
-        else if (StrEqual(info, "start"))
-        {
-            if (KirinUncommonPopulation_Start(client))
-                CPrintToChat(client, "{olive}[Kirin Uncommon]{default} Auto population {lightgreen}STARTED{default}.");
-        }
-        else if (StrEqual(info, "stop"))
-        {
-            if (KirinUncommonPopulation_Stop(client))
-                CPrintToChat(client, "{olive}[Kirin Uncommon]{default} Auto population {yellow}STOPPED{default}.");
-        }
-        else if (StrEqual(info, "restart"))
-        {
-            if (KirinUncommonPopulation_Restart(client))
-                CPrintToChat(client, "{olive}[Kirin Uncommon]{default} Controller direstart.");
-        }
-        else if (StrEqual(info, "random"))
-        {
-            KirinUncommonPopulation_SpawnRandom(client);
-        }
-        else
-        {
-            KirinUncommonPopulation_SpawnKind(client, info);
-        }
-
         Menu_KirinUncommonPopulation(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_InfectedPopulation(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_InfectedPopulation(client);
+    else if (action == MenuAction_End) delete menu;
     return 0;
 }
 
