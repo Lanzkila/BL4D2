@@ -58,6 +58,8 @@ cf_soldier_spawner.events <-
 		local damage = ( "dmg_health" in params ) ? params["dmg_health"] : 0;
 		local healthAfter = ( "health" in params ) ? params["health"] : 1;
 		local now = Time();
+		if ( damage > 0 )
+			scope.rawset( "cf_soldier_heal_at", now + cf_soldier_spawner.mortal_post_heal_delay );
 		if ( damage > 0 && healthAfter > 0
 			&& ( !( "cf_soldier_voice_pain_ready" in scope )
 				|| now >= scope["cf_soldier_voice_pain_ready"] ) )

@@ -424,6 +424,8 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 	scope["cf_soldier_return_teleport_ready_since"] <- 0.0;
 	scope["cf_soldier_was_returning"] <- false;
 	scope["cf_soldier_last_move_issue_time"] <- 0.0;
+	scope["cf_soldier_heal_health"] <- -1;
+	scope["cf_soldier_heal_at"] <- Time() + cf_soldier_spawner.mortal_post_heal_delay;
 	scope["cf_soldier_ledge_first_seen"] <- 0.0;
 	scope["cf_soldier_ledge_rescue_attempted"] <- false;
 	scope["cf_soldier_fire_until"] <- 0.0;
@@ -513,6 +515,8 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 
 		local now = Time();
 		cf_soldier_spawner.UpdateImmortalPinEscape( self, this, now );
+		cf_soldier_spawner.UpdateMortalPostHeal( self, this, now );
+		cf_soldier_spawner.UpdateMortalPostRevive( self, this, now );
 
 		// FinaleSpawn's vehicle-arrival crouch (SetupSoldier's
 		// cf_soldier_forced_duck) is only meant to prevent visual clipping
@@ -1883,6 +1887,8 @@ cf_soldier_spawner.SendSoldierToPoint <- function( soldier, owner, destination, 
 	// setting it true made the first re-issue a full second late, on top of the
 	// order above having been aimed at a still-frozen soldier.
 	scope["cf_soldier_last_move_issue_time"] <- 0.0;
+	scope["cf_soldier_heal_health"] <- -1;
+	scope["cf_soldier_heal_at"] <- Time() + cf_soldier_spawner.mortal_post_heal_delay;
 
 	if ( announce )
 		cf_soldier_spawner.PlaySoldierVoice( soldier, "hold", true );

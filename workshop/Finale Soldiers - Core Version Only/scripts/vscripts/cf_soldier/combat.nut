@@ -88,6 +88,109 @@ cf_soldier_spawner.GetPinningInfected <- function( survivor )
 	return null;
 }
 
+// Mortal post guards can recover without a reachable teammate. Followers use native help.
+cf_soldier_spawner.IsMortalPostGuard <- function( soldier, scope )
+{
+	return cf_soldier_spawner.mortal_post_self_help_enabled
+		&& ( "cf_soldier_mortal" in scope ) && scope.cf_soldier_mortal
+		&& !( ( "cf_soldier_following" in scope ) && scope.cf_soldier_following )
+		&& NetProps.GetPropInt( soldier, "m_iTeamNum" ) == 2;
+}
+
+cf_soldier_spawner.UpdateMortalPostRevive <- function( soldier, scope, now )
+{
+	if ( !cf_soldier_spawner.round_active || cf_soldier_spawner.mortal_post_revive_delay <= 0
+		|| soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier )
+		|| soldier.IsDead() || soldier.IsDying()
+		|| !cf_soldier_spawner.IsMortalPostGuard( soldier, scope )
+		|| !soldier.IsIncapacitated() || soldier.IsHangingFromLedge()
+		|| cf_soldier_spawner.GetPinningInfected( soldier ) != null )
+	{
+		scope.cf_soldier_self_revive_at <- 0.0;
+		return;
+	}
+	// Check every tick, before the deadline: human and bot revivers both own
+	// m_reviveOwner. Discard elapsed time throughout their attempt. If they
+	// cancel, the first unassisted tick below starts a fresh full delay.
+	local reviver = cf_soldier_spawner.GetSafeEntityProp( soldier, "m_reviveOwner" );
+	if ( reviver != null && reviver.IsValid() )
+	{
+		scope.cf_soldier_self_revive_at <- 0.0;
+		return;
+	}
+
+	if ( !( "cf_soldier_self_revive_at" in scope ) || scope.cf_soldier_self_revive_at == 0.0 )
+	{
+		scope.cf_soldier_self_revive_at <- now + cf_soldier_spawner.mortal_post_revive_delay;
+		return;
+	}
+	if ( now < scope.cf_soldier_self_revive_at )
+		return;
+
+	scope.cf_soldier_self_revive_at = now + cf_soldier_spawner.mortal_post_revive_delay;
+	cf_soldier_spawner.ClearReviveLinks( soldier );
+	soldier.ReviveFromIncap();
+}
+
+// Permanent health regeneration; damage events also reset this deadline.
+// Native SetReviveCount updates third-strike effects (Valve update 10732).
+cf_soldier_spawner.UpdateMortalPostHeal <- function( soldier, scope, now )
+{
+	if ( !cf_soldier_spawner.round_active || cf_soldier_spawner.mortal_post_heal_cap <= 0
+		|| soldier == null || !soldier.IsValid() || !IsPlayerABot( soldier )
+		|| soldier.IsDead() || soldier.IsDying()
+		|| !( "cf_soldier_mortal" in scope ) || !scope.cf_soldier_mortal
+		|| ( ( "cf_soldier_following" in scope ) && scope.cf_soldier_following )
+		|| ( ( "cf_soldier_help_temp" in scope ) && scope.cf_soldier_help_temp )
+		|| NetProps.GetPropInt( soldier, "m_iTeamNum" ) != 2
+		|| soldier.IsIncapacitated() || soldier.IsHangingFromLedge()
+		|| cf_soldier_spawner.GetPinningInfected( soldier ) != null )
+	{
+		scope.cf_soldier_heal_at <- now + cf_soldier_spawner.mortal_post_heal_delay;
+		scope.cf_soldier_heal_health <- -1;
+		return;
+	}
+
+	local health = soldier.GetHealth();
+	if ( !( "cf_soldier_heal_health" in scope ) || scope.cf_soldier_heal_health < 0
+		|| health < scope.cf_soldier_heal_health )
+		scope.cf_soldier_heal_at <- now + cf_soldier_spawner.mortal_post_heal_delay;
+	scope.cf_soldier_heal_health <- health;
+	if ( now < scope.cf_soldier_heal_at
+		|| ( ( "cf_soldier_heal_next_tick" in scope ) && now < scope.cf_soldier_heal_next_tick ) )
+		return;
+
+	// No catch-up burst after a slow frame or pause: at most one HP per second.
+	scope.cf_soldier_heal_next_tick <- now + 1.0;
+	local thirdStrike = NetProps.GetPropInt( soldier, "m_bIsOnThirdStrike" ) != 0;
+	local cap = thirdStrike ? 100 : cf_soldier_spawner.mortal_post_heal_cap;
+	local maxHealth = soldier.GetMaxHealth();
+	if ( cap > maxHealth )
+		cap = maxHealth;
+	if ( health < cap )
+	{
+		health++;
+		soldier.SetHealth( health );
+		// Keep pills/adrenaline plus permanent health within the engine maximum.
+		if ( soldier.GetHealthBuffer() > maxHealth - health )
+			soldier.SetHealthBuffer( ( maxHealth - health ).tofloat() );
+	}
+
+	// A custom max-health below 100 cannot complete the B&W recovery cycle.
+	// Clearing temp HP here makes the requested reset exactly 1 HP.
+	if ( thirdStrike && health >= 100 )
+	{
+		soldier.SetReviveCount( 0 );
+		soldier.SetHealthBuffer( 0.0 );
+		soldier.SetHealth( 1 );
+		health = 1;
+		// Preserve the explicit no-incap death rule after clearing B&W effects.
+		if ( cf_soldier_spawner.no_revive_mode )
+			cf_soldier_spawner.ApplyInstantDeathOnIncap( soldier, true );
+	}
+	scope.cf_soldier_heal_health = health;
+}
+
 // Poll within guard think: no delayed handles, inventory edits, forced release
 // netprops or teleports. Native infected death owns pin cleanup.
 cf_soldier_spawner.UpdateImmortalPinEscape <- function( soldier, scope, now )
