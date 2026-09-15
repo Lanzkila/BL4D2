@@ -12,7 +12,7 @@ Msg("Including left4bots_commands...\n");
 ];
 
 ::Left4Bots.UserCommands <- [
-	"automation"
+	"automation",
 	"cancel",
 	"carry",
 	"come",

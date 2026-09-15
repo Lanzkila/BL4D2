@@ -1,10 +1,10 @@
 "AddonInfo"
 {
     // MAKLUMAT ASAS
-    "addontitle"            "Left 4 Bots 2"
-    "addonversion"          "1.8"
+    "addontitle"            "Kirin L4B2 AI Extension + Left 4 Lib"
+    "addonversion"          "3.0.0"
     "addonauthor"           "Kirin"
-    "addonDescription"      "Improvements for the L4D2 survivor bots. Original by smilzo"
+    "addonDescription"      "Left 4 Bots 2 and Left 4 Lib by smilzo, extended with Kirin AI features 1-100, field commands, safety, coordination and route tools."
     "addonSteamAppID"       "550"
 
     // JENIS KANDUNGAN (Set 1 jika ada folder berkaitan dalam VPK)
@@ -12,12 +12,14 @@
     "addonContent_Skin"           "0"    // Folder: models, materials (untuk karakter/senjata)
     "addonContent_Sound"          "0"    // Folder: sound
     "addonContent_Music"          "0"    // Muzik latar belakang
-    "addonContent_Map"            "1"    // Folder: maps (untuk map baru)
-    "addonContent_Campaign"       "1"    // Jika ini adalah kempen penuh (.vpk misi)
+    "addonContent_Map"            "0"    // Folder: maps (untuk map baru)
+    "addonContent_Campaign"       "0"    // Jika ini adalah kempen penuh (.vpk misi)
+	"addonContent_Survival"       "0"
+	"addonContent_Versus"         "0"
     "addonContent_Weapon"         "0"    // Jika ubah senjata
     "addonContent_CommonInfected" "0"    // Jika ubah zombie biasa
     "addonContent_BossInfected"   "0"    // Jika ubah Tank/Witch/Special Infected
-    "addonContent_Survivor"       "1"    // Jika ubah Survivor
+    "addonContent_Survivor"       "0"    // Jika ubah Survivor
     "addonContent_Prop"           "0"    // Barang hiasan/objek statik
 
     // TAG KATEGORI (Hanya untuk rujukan menu/Steam Workshop)
@@ -25,6 +27,6 @@
     "addonTag_Script"       "1"
     "addonTag_Weapon"       "0"
     "addonTag_Infected"     "0"
-    "addonTag_Survivor"     "1"
-    "addonTag_Map"          "1"
+    "addonTag_Survivor"     "0"
+    "addonTag_Map"          "0"
 }
