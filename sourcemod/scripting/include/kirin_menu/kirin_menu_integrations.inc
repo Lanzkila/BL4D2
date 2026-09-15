@@ -30,6 +30,7 @@ enum KirinIntegrationId
     KirinIntegration_UndeadSurvivors,
     KirinIntegration_CrashTurret,
     KirinIntegration_SelfieCamera,
+    KirinIntegration_UncommonPopulation,
     KirinIntegration_Count
 };
 
@@ -87,6 +88,11 @@ bool UndeadSurvivorsIntegration_IsLoaded()
     return KirinIntegration_IsAvailable(KirinIntegration_UndeadSurvivors);
 }
 
+bool KirinUncommonPopulation_IsLoaded()
+{
+    return KirinIntegration_IsAvailable(KirinIntegration_UncommonPopulation);
+}
+
 // Map-load warmup/recheck for fragile external bridges.
 public Action Timer_KirinIntegrationWarmup(Handle timer, any data)
 {
@@ -96,6 +102,7 @@ public Action Timer_KirinIntegrationWarmup(Handle timer, any data)
     TurretCoreIntegration_IsLoaded();
     SuperShoveIntegration_IsLoaded();
     UndeadSurvivorsIntegration_IsLoaded();
+    KirinUncommonPopulation_IsLoaded();
     KirinCrashAddon_FilePresent(KIRIN_CRASH_TURRET_SCRIPT);
     KirinCrashAddon_FilePresent(KIRIN_CRASH_SELFIE_SCRIPT);
 
@@ -185,6 +192,8 @@ void KirinIntegration_GetInternalPath(KirinIntegrationId id, char[] output, int 
             strcopy(output, maxlen, KIRIN_CRASH_TURRET_SCRIPT);
         case KirinIntegration_SelfieCamera:
             strcopy(output, maxlen, KIRIN_CRASH_SELFIE_SCRIPT);
+        case KirinIntegration_UncommonPopulation:
+            strcopy(output, maxlen, KIRIN_UNCOMMON_POPULATION_SCRIPT);
     }
 }
 
@@ -206,6 +215,8 @@ void KirinIntegration_GetScriptName(KirinIntegrationId id, char[] output, int ma
             strcopy(output, maxlen, "kirin_crash_turret");
         case KirinIntegration_SelfieCamera:
             strcopy(output, maxlen, "selfie_camera");
+        case KirinIntegration_UncommonPopulation:
+            strcopy(output, maxlen, "kirin_uncommon_population/bootstrap.nut");
     }
 }
 
@@ -251,6 +262,12 @@ void KirinIntegration_GetProbe(KirinIntegrationId id, char[] code, int codeLen, 
             strcopy(readyName, readyLen, "kirin_selfie_ready");
             strcopy(code, codeLen,
                 "if((\"g_SelfieCamera\" in getroottable())||(\"g_PluginSelfieCamera\" in getroottable())||((\"DirectorScript\" in getroottable())&&((\"g_SelfieCamera\" in DirectorScript)||(\"g_PluginSelfieCamera\" in DirectorScript))))self.__KeyValueFromString(\"targetname\",\"kirin_selfie_ready\");");
+        }
+        case KirinIntegration_UncommonPopulation:
+        {
+            strcopy(readyName, readyLen, "kirin_uncommon_ready");
+            strcopy(code, codeLen,
+                "if(((\"KirinUncommonController\" in getroottable())&&(\"KirinUncommonRareSafeLoaded\" in getroottable()))||((\"DirectorScript\" in getroottable())&&(\"KirinUncommonController\" in DirectorScript)))self.__KeyValueFromString(\"targetname\",\"kirin_uncommon_ready\");");
         }
     }
 }

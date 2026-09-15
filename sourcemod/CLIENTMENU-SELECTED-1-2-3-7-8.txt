@@ -1,0 +1,35 @@
+Kirin Menu ClientMenu selected ports - PURE SOURCEMOD
+
+The original clientmenu.txt and admin_system.nut are reference material only.
+No selected port below requires scripted_user_func or admin_system.nut at runtime.
+
+1 -> Admin Menu: Manage Admins / Ban
+     - SourceMod-native persistent Kirin admin list: addons/sourcemod/configs/kirin_menu_admins.txt
+     - Add/Remove uses SourceMod admin flags directly.
+     - Ban uses SourceMod BanClient.
+
+2 -> Survivor Menu: Survivor Gameplay presets
+     - SourceMod ConVar API only.
+
+3 -> Survivor Menu: missing Fun Player controls only
+     - Fly: SourceMod OnPlayerRunCmd + SDKHooks fall-damage protection.
+     - Eject: SourceMod TeleportEntity velocity.
+     - Bash: Left4DHooks shove forwards + SDKHooks damage filtering.
+     - Max Health already exists in Survivor Status; Speed/Gravity remain in Movement.
+
+7 -> Event Settings: Timescale / Motion
+     - SourceMod ConVar API only.
+
+8 -> Event Settings: Fog Presets
+     - SourceMod ConVar API only.
+
+Finale manual controls were already present in Event Settings and were not duplicated.
+
+Follow-up Torture/Punish parity:
+- Survivor Actions -> Incap Player
+  - SourceMod/SDKHooks native incapacitation path.
+- Survivor Actions -> Chase Player + Stop Chase
+  - SourceMod creates/removes info_goal_infected_chase directly.
+
+Base preserved:
+CVarMergedDisplay + FlashlightManualBotToggle + AdminDiagnostics.

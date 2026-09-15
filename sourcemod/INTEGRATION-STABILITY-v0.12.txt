@@ -1,0 +1,3 @@
+Integration Stability is intentionally isolated in kirin_menu_integrations.inc.
+When updating menus or gameplay logic, do not replace this module with an older detector block.
+This avoids regressions where working VPK/SP integrations become white/MISSING after unrelated updates.

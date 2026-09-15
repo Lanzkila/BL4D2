@@ -39,7 +39,7 @@ char g_sAdminVoteMapName[96];
 char g_sCategory[32], g_sTargetCode[64], g_sTargetName[64];
 float g_fLastMenuTime[MAXPLAYERS + 1];
 char g_sLastSubMenu[64];
-char g_sSelectedBotCmd[32];
+char g_sSelectedBotCmd[128];
 char g_sCancelSwitch[32];
 char g_sAdminCmd[32];
 char g_sAutoSwitch[32];
@@ -82,6 +82,19 @@ bool g_bDirectorActive = true;
 #define SAFEZONE_MIN_RADIUS      150.0
 #define SAFEZONE_MAX_RADIUS     2000.0
 #define SAFEZONE_ENTITY_LIMIT     2049
+
+// Stable Safezone API. Numeric IDs remain fixed so saved map data and
+// third-party callers survive updates of either the full or modular parent.
+#define KIRIN_SAFEZONE_API_VERSION 2
+#define SAFEZONE_CORE_MAX_MODE    35
+
+#define KIRIN_SZ_FLAG_TARGET_COMMON     (1 << 0)
+#define KIRIN_SZ_FLAG_TARGET_SPECIAL    (1 << 1)
+#define KIRIN_SZ_FLAG_TARGET_BOSS       (1 << 2)
+#define KIRIN_SZ_FLAG_TARGET_PROJECTILE (1 << 3)
+#define KIRIN_SZ_FLAG_AUTO_REGEN        (1 << 4)
+#define KIRIN_SZ_FLAG_SOUND             (1 << 5)
+#define KIRIN_SZ_FLAG_CHAT              (1 << 6)
 
 #define SZFX_ELECTRIC          (1 << 0)
 #define SZFX_SLOW              (1 << 1)
@@ -206,6 +219,71 @@ ConVar g_hSafezoneFirstAidDuration = null;
 bool  g_bSafezoneRestoreFirstAidDuration = false;
 float g_fSafezoneSavedFirstAidDuration = 0.0;
 int   g_iSafezoneFirstAidOwnerUserId = 0;
+
+// Core Effect v1.0 expansion state. C26 is intentionally reserved so the
+// selected C27-C35 IDs remain stable.
+float g_fSafezoneCoreNextPulse = 0.0;
+float g_fSafezoneCoreNextMagnet = 0.0;
+float g_fSafezoneCoreWindYaw = 0.0;
+float g_fSafezoneCoreArmor[MAXPLAYERS + 1];
+bool  g_bSafezoneCoreArmorInitialized[MAXPLAYERS + 1];
+float g_fSafezoneCoreReviveAt[MAXPLAYERS + 1];
+bool  g_bSafezoneCoreNoTargetApplied[MAXPLAYERS + 1];
+bool  g_bSafezoneCoreNoTargetWasSet[MAXPLAYERS + 1];
+bool  g_bSafezoneCoreSpeedApplied[MAXPLAYERS + 1];
+float g_fSafezoneCorePreviousSpeed[MAXPLAYERS + 1];
+float g_fSafezoneCoreAppliedSpeed[MAXPLAYERS + 1];
+bool  g_bSafezoneCoreContained[SAFEZONE_ENTITY_LIMIT];
+float g_vSafezoneCoreLastInside[SAFEZONE_ENTITY_LIMIT][3];
+bool  g_bSafezoneCoreWasInside[SAFEZONE_ENTITY_LIMIT];
+float g_fSafezoneCoreBoundaryReady[SAFEZONE_ENTITY_LIMIT];
+float g_fSafezoneCoreMarkedAt[SAFEZONE_ENTITY_LIMIT];
+
+// Special Safezone 17-52 runtime state. Presets with similar themes use
+// distinct state machines (handoff, triage, routes, outer patrol, corridor).
+#define SAFEZONE_SPECIAL_MAX_PRESET 52
+#define SAFEZONE_SPECIAL_NODE_MAX 8
+#define SAFEZONE_SPECIAL_MARK_MAX 64
+#define SAFEZONE_SPECIAL_RESCUE_CHARGES 3
+#define SAFEZONE_SPECIAL_MINE_CHARGES 8
+
+float g_vSafezoneSpecialNodes[SAFEZONE_SPECIAL_NODE_MAX][3];
+int   g_iSafezoneSpecialNodeCount = 0;
+int   g_iSafezoneSpecialNode = 0;
+bool  g_bSafezoneSpecialVisited[SAFEZONE_SPECIAL_MARK_MAX];
+float g_vSafezoneSpecialSecondary[3];
+bool  g_bSafezoneSpecialSecondarySet = false;
+float g_vSafezoneSpecialRecall[3];
+bool  g_bSafezoneSpecialRecallSet = false;
+float g_vSafezoneSpecialFallback[3];
+bool  g_bSafezoneSpecialFallbackSet = false;
+float g_fSafezoneSpecialNextThink = 0.0;
+float g_fSafezoneSpecialNextAction = 0.0;
+float g_fSafezoneSpecialPhaseEnd = 0.0;
+float g_fSafezoneSpecialProgress = 0.0;
+float g_fSafezoneSpecialPower = 0.0;
+float g_fSafezoneSpecialReserve = 0.0;
+float g_fSafezoneSpecialSharedPool = 0.0;
+float g_fSafezoneSpecialLastShot = 0.0;
+float g_fSafezoneSpecialClientReady[MAXPLAYERS + 1];
+float g_fSafezoneSpecialMineReady[SAFEZONE_ENTITY_LIMIT];
+bool  g_bSafezoneSpecialMineInside[SAFEZONE_ENTITY_LIMIT];
+int   g_iSafezoneSpecialPhase = 0;
+int   g_iSafezoneSpecialCharges = 0;
+int   g_iSafezoneSpecialUpgradeBranch = 0;
+int   g_iSafezoneSpecialUpgradeLevel = 0;
+int   g_iSafezoneSpecialFinaleStage = 0;
+int   g_iSafezoneSpecialCarrierUserId = 0;
+int   g_iSafezoneSpecialLastPopulation = -1;
+int   g_iSafezoneSpecialCounterClass = 0;
+int   g_iSafezoneSpecialThreatPeak = 0;
+int   g_iSafezoneSpecialBaseEffects = 0;
+float g_fSafezoneSpecialBaseRadius = SAFEZONE_DEFAULT_RADIUS;
+float g_fSafezoneSpecialBaseHeight = SAFEZONE_DEFAULT_HEIGHT;
+float g_fSafezoneSpecialBaseIntegrity = 100.0;
+bool  g_bSafezoneSpecialProtection = true;
+bool  g_bSafezoneSpecialFallbackUsed = false;
+bool  g_bSafezoneSpecialHordeSeen = false;
 
 
 enum KirinHordeEventMode
@@ -556,6 +634,7 @@ bool g_bSecurityAlarm[2048];
 #define KIRIN_TURRET_SCRIPT               "scripts/vscripts/turret.nut"
 #define KIRIN_SUPER_SHOVE_SCRIPT          "scripts/vscripts/super_shove.nut"
 #define KIRIN_UNDEAD_SURVIVORS_SCRIPT     "scripts/vscripts/undead_survivors.nut"
+#define KIRIN_UNCOMMON_POPULATION_SCRIPT  "scripts/vscripts/kirin_uncommon_population/bootstrap.nut"
 
 #define KIRIN_GNOME_TURRET_CONFIG     "ems/kurochama/gnome turret/gnome turret.txt"
 #define KIRIN_SUPER_SHOVE_CONFIG      "ems/kurochama/super shove cfg/super shove.txt"

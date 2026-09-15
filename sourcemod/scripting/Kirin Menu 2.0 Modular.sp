@@ -8,13 +8,13 @@
 #include <float>
 #include <left4dhooks>
 
-// Core modules + dedicated Integration Stability module.
+// Core modules + dedicated Integration Stability and Safezone modules.
 #include <kirin_menu/kirin_menu_all>
 
 public Plugin myinfo =
 {
     name = "[SPM] Spawn Menu Master",
     author = "Kirin & Gemini AI",
-    description = "Script Khas Untuk Menu - Modular Source + Integration Stability + Builder Bridge",
-    version = "73.68.30.22.5.6.0.14-IntegrationStability-BuilderLinkRestored"
+    description = "Modular Kirin Menu + Safezone Special52 + Marks + Builder Bridge",
+    version = "73.68.30.22.5.6.0.19-Special52-MarksBuiltIn-L4B2KirinMenu-UncommonPopulation-Modular"
 };

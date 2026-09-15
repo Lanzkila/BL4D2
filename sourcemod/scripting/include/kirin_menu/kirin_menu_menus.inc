@@ -2461,6 +2461,19 @@ void Menu_InfectedPopulation(int client)
     menu.SetTitle("== Population Menu ==");
     menu.AddItem("special_pop", "Special Populations");
     menu.AddItem("extended_pop", "Extended Population");
+
+    // External RareSafe VPK integration. Keep this item clickable even when the
+    // runtime probe is not ready yet so opening it can perform bounded recovery.
+    char rareLabel[96];
+    bool rareReady = KirinUncommonPopulation_IsLoaded();
+    Format(
+        rareLabel,
+        sizeof(rareLabel),
+        "Rare Uncommon Population (v2.1)%s",
+        rareReady ? " [READY]" : ""
+    );
+    menu.AddItem("rare_uncommon_pop", rareLabel);
+
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
 }
@@ -2489,10 +2502,113 @@ public int Handler_InfectedPopulation(Menu menu, MenuAction action, int client, 
             );
             Menu_ExtendedCommon(client);
         }
+        else if (StrEqual(info, "rare_uncommon_pop"))
+        {
+            Menu_KirinUncommonPopulation(client);
+        }
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
         Menu_Spawn(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
+// KIRIN UNCOMMON POPULATION RARESAFE v2.1 - VPK FRONTEND
+// VPK: Kirin_Uncommon_Population_RARESAFE_v2.1_CRASHSAFE.vpk
+// The VPK owns all population/conversion logic. Kirin Menu only bootstraps its
+// explicit bridge and calls the controller's public methods.
+// -----------------------------------------------------------------------------
+void Menu_KirinUncommonPopulation(int client)
+{
+    bool ready = KirinUncommonPopulation_IsLoaded();
+
+    Menu menu = new Menu(Handler_KirinUncommonPopulation);
+
+    char title[160];
+    Format(
+        title,
+        sizeof(title),
+        "== Rare Uncommon Population ==\nRareSafe v2.1 | Integration: %s",
+        ready ? "READY" : "NOT READY"
+    );
+    menu.SetTitle(title);
+
+    menu.AddItem("status", "Status / Integration Check");
+    menu.AddItem("reload", "Reload VPK Settings");
+    menu.AddItem("start", "Start Auto Population");
+    menu.AddItem("stop", "Stop Auto Population");
+    menu.AddItem("restart", "Restart Controller");
+    menu.AddItem("random", "Spawn Random Rare Uncommon");
+
+    menu.AddItem("arsonist", "Spawn: Arsonist");
+    menu.AddItem("cultist", "Spawn: Cultist");
+    menu.AddItem("corpse_eater", "Spawn: Corpse Eater");
+    menu.AddItem("kamikaze", "Spawn: Kamikaze");
+    menu.AddItem("paramedic", "Spawn: Paramedic");
+    menu.AddItem("park_ranger", "Spawn: Park Ranger");
+    menu.AddItem("prisoner", "Spawn: Prisoner");
+    menu.AddItem("scientist", "Spawn: Scientist");
+    menu.AddItem("sewer_worker", "Spawn: Sewer Worker");
+    menu.AddItem("soldier", "Spawn: Soldier");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_KirinUncommonPopulation(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrEqual(info, "status"))
+        {
+            KirinUncommonPopulation_Status(client);
+        }
+        else if (StrEqual(info, "reload"))
+        {
+            if (KirinUncommonPopulation_Reload(client))
+                CPrintToChat(client, "{olive}[Kirin Uncommon]{default} Settings RareSafe dimuat semula.");
+        }
+        else if (StrEqual(info, "start"))
+        {
+            if (KirinUncommonPopulation_Start(client))
+                CPrintToChat(client, "{olive}[Kirin Uncommon]{default} Auto population {lightgreen}STARTED{default}.");
+        }
+        else if (StrEqual(info, "stop"))
+        {
+            if (KirinUncommonPopulation_Stop(client))
+                CPrintToChat(client, "{olive}[Kirin Uncommon]{default} Auto population {yellow}STOPPED{default}.");
+        }
+        else if (StrEqual(info, "restart"))
+        {
+            if (KirinUncommonPopulation_Restart(client))
+                CPrintToChat(client, "{olive}[Kirin Uncommon]{default} Controller direstart.");
+        }
+        else if (StrEqual(info, "random"))
+        {
+            KirinUncommonPopulation_SpawnRandom(client);
+        }
+        else
+        {
+            KirinUncommonPopulation_SpawnKind(client, info);
+        }
+
+        Menu_KirinUncommonPopulation(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_InfectedPopulation(client);
     }
     else if (action == MenuAction_End)
     {
@@ -11538,14 +11654,16 @@ void SafezoneToggleEffectInfo(const char[] info)
 void SafezoneMenu(int client)
 {
     Menu menu = new Menu(Handler_SafezoneMain);
-    char preset[48], title[160];
+    char preset[48], core[48], title[192];
     SafezoneGetPresetName(g_iSafezonePreset, preset, sizeof(preset));
+    SafezoneGetCoreModeName(g_iSafezoneMode, core, sizeof(core));
     Format(
         title,
         sizeof(title),
-        "== Safezone 2.0 ==\n%s | %s | %.0f/%.0f Integrity",
+        "== Safezone 2.0 ==\n%s | %s | Core: %s | %.0f/%.0f",
         g_bSafeZoneActive ? "ACTIVE" : "INACTIVE",
         preset,
+        core,
         g_fSafezoneIntegrity,
         g_fSafezoneIntegrityMax
     );
@@ -11553,7 +11671,9 @@ void SafezoneMenu(int client)
 
     menu.AddItem("create", g_bSafeZoneActive ? "Move Safezone Here" : "Create Safezone Here");
     menu.AddItem("presets", "Special Safezone Modes");
-    menu.AddItem("core", "Core Effect (Existing Modes)");
+    menu.AddItem("core", "Core Effect v1.0");
+
+    menu.AddItem("marks_random", "Saved Marks / Auto / Random [BUILT-IN]");
     menu.AddItem("offensive", "Offensive Effects");
     menu.AddItem("defensive", "Defensive Effects");
     menu.AddItem("support", "Survivor Support");
@@ -11584,6 +11704,10 @@ public int Handler_SafezoneMain(Menu menu, MenuAction action, int client, int it
         if (StrEqual(info, "create")) { SetZoneHere(client); SafezoneMenu(client); }
         else if (StrEqual(info, "presets")) Menu_SafezonePresets(client);
         else if (StrEqual(info, "core")) Menu_SafezoneMode(client);
+        else if (StrEqual(info, "marks_random"))
+        {
+            ShowMainMenu(client);
+        }
         else if (StrEqual(info, "offensive")) Menu_SafezoneOffensive(client);
         else if (StrEqual(info, "defensive")) Menu_SafezoneDefensive(client);
         else if (StrEqual(info, "support")) Menu_SafezoneSupport(client);
@@ -11609,6 +11733,7 @@ public int Handler_SafezoneMain(Menu menu, MenuAction action, int client, int it
 void Menu_SafezonePresets(int client)
 {
     Menu menu = new Menu(Handler_SafezonePresets);
+    char info[8], name[64], label[96];
     menu.SetTitle("== Special Safezone Modes ==\nON resumes the last preset and position");
 
     if (g_iSafezonePreset > 0)
@@ -11622,22 +11747,13 @@ void Menu_SafezonePresets(int client)
         g_iSafezonePreset >= 7 ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
     );
 
-    menu.AddItem("1", g_iSafezonePreset == 1 ? "[X] Viy Holy Circle" : "Viy Holy Circle");
-    menu.AddItem("2", g_iSafezonePreset == 2 ? "[X] Moria Invisible Sanctuary (37s)" : "Moria Invisible Sanctuary (37s)");
-    menu.AddItem("3", g_iSafezonePreset == 3 ? "[X] Kirin Hybrid Sanctuary" : "Kirin Hybrid Sanctuary");
-    menu.AddItem("4", g_iSafezonePreset == 4 ? "[X] Emergency Dome" : "Emergency Dome");
-    menu.AddItem("5", g_iSafezonePreset == 5 ? "[X] Mobile Escort Ring" : "Mobile Escort Ring");
-    menu.AddItem("6", g_iSafezonePreset == 6 ? "[X] Last Stand Circle" : "Last Stand Circle");
-    menu.AddItem("7", g_iSafezonePreset == 7 ? "[X] Guardian Totem" : "Guardian Totem");
-    menu.AddItem("8", g_iSafezonePreset == 8 ? "[X] Shrinking Sanctuary" : "Shrinking Sanctuary");
-    menu.AddItem("9", g_iSafezonePreset == 9 ? "[X] Pulse Fortress" : "Pulse Fortress");
-    menu.AddItem("10", g_iSafezonePreset == 10 ? "[X] Twin Safezone" : "Twin Safezone");
-    menu.AddItem("11", g_iSafezonePreset == 11 ? "[X] Medic Camp" : "Medic Camp");
-    menu.AddItem("12", g_iSafezonePreset == 12 ? "[X] Kill-Charge Sanctuary" : "Kill-Charge Sanctuary");
-    menu.AddItem("13", g_iSafezonePreset == 13 ? "[X] Anti-Boss Bunker" : "Anti-Boss Bunker");
-    menu.AddItem("14", g_iSafezonePreset == 14 ? "[X] Silent Shelter" : "Silent Shelter");
-    menu.AddItem("15", g_iSafezonePreset == 15 ? "[X] Rescue Relay" : "Rescue Relay");
-    menu.AddItem("16", g_iSafezonePreset == 16 ? "[X] Overload Dome" : "Overload Dome");
+    for (int preset = 1; preset <= SAFEZONE_SPECIAL_MAX_PRESET; preset++)
+    {
+        IntToString(preset, info, sizeof(info));
+        SafezoneGetPresetName(preset, name, sizeof(name));
+        Format(label, sizeof(label), "%s%d. %s", g_iSafezonePreset == preset ? "[X] " : "", preset, name);
+        menu.AddItem(info, label);
+    }
     menu.AddItem("custom", "Custom Safezone Builder");
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -11679,7 +11795,11 @@ void Menu_SafezonePresetControls(int client)
 
     menu.AddItem("move", g_bSafeZoneActive ? "Move / Rebuild Here" : "Activate Here");
 
-    switch (g_iSafezonePreset)
+    if (g_iSafezonePreset >= 17 && g_iSafezonePreset <= SAFEZONE_SPECIAL_MAX_PRESET)
+    {
+        SafezoneSpecialAddPresetControls(menu);
+    }
+    else switch (g_iSafezonePreset)
     {
         case 7:
         {
@@ -11769,6 +11889,8 @@ public int Handler_SafezonePresetControls(Menu menu, MenuAction action, int clie
             SafezoneReturnRelayHome(true);
         else if (StrEqual(info, "overload_restart"))
             SafezoneRestartOverload();
+        else if (g_iSafezonePreset >= 17 && g_iSafezonePreset <= SAFEZONE_SPECIAL_MAX_PRESET)
+            SafezoneSpecialHandlePresetControl(client, info);
 
         Menu_SafezonePresetControls(client);
     }
@@ -11782,12 +11904,17 @@ public int Handler_SafezonePresetControls(Menu menu, MenuAction action, int clie
 void Menu_SafezoneMode(int client)
 {
     Menu menu = new Menu(Handler_SafezoneMode);
-    menu.SetTitle("== Core Effect ==\nOne core mode + compatible optional effects");
-    char info[8], label[64], name[32];
-    for (int mode = 0; mode <= 10; mode++)
+    menu.SetTitle("== Core Effect v1.0 ==\nSatu core aktif pada satu masa");
+    char info[8], label[72], name[48];
+    for (int mode = 0; mode <= SAFEZONE_CORE_MAX_MODE; mode++)
     {
+        if (!SafezoneCoreModeValid(mode))
+            continue;
         IntToString(mode, info, sizeof(info));
         SafezoneGetCoreModeName(mode, name, sizeof(name));
+        // Keep the C identifier visible. The normal numbered Mark/Random pack
+        // is a separate selection group and must not be confused with these
+        // Core Effect IDs.
         Format(label, sizeof(label), "%s%s", g_iSafezoneMode == mode ? "[X] " : "", name);
         menu.AddItem(info, label);
     }
@@ -11802,7 +11929,22 @@ public int Handler_SafezoneMode(Menu menu, MenuAction action, int client, int it
         RememberMenuPage(client, menu, item);
         char info[8];
         menu.GetItem(item, info, sizeof(info));
-        g_iSafezoneMode = StringToInt(info);
+        int mode = StringToInt(info);
+        if (!SafezoneCoreModeValid(mode))
+        {
+            CPrintToChat(client, "{green}[SafeZone]{default} Core ID tidak sah; pilihan tidak diubah.");
+            Menu_SafezoneMode(client);
+            return 0;
+        }
+
+        SafezoneResetCoreRuntime();
+        g_iSafezoneMode = mode;
+        if (g_iSafezoneMode == 33 && IsPlayerAlive(client))
+        {
+            float angles[3];
+            GetClientEyeAngles(client, angles);
+            g_fSafezoneCoreWindYaw = angles[1];
+        }
         if (g_iSafezoneMode == 3)
             g_iSafezoneExtraEffects &= ~SZFX_REVERSE;
         SafezoneMarkCustom();
@@ -13217,6 +13359,7 @@ void Menu_BotsManager(int client) {
 
     // v202.1.6.4.3.1.11: Susun 23 arahan asal ke kategori sahaja.
     // Backend command, target selection dan format chat Left4Bots kekal seperti asal.
+    menu.AddItem("kirin", "Kirin Commands (01-100)");
     menu.AddItem("movement", "Movement & Position");
     menu.AddItem("items", "Items & Interaction");
     menu.AddItem("combat", "Combat & Support");
@@ -13233,7 +13376,8 @@ public int Handler_BotsManager(Menu menu, MenuAction action, int client, int ite
         char info[32];
         menu.GetItem(item, info, sizeof(info));
 
-        if (StrEqual(info, "movement")) Menu_BotsMovement(client);
+        if (StrEqual(info, "kirin")) Menu_BotsKirinCommands(client);
+        else if (StrEqual(info, "movement")) Menu_BotsMovement(client);
         else if (StrEqual(info, "items")) Menu_BotsItems(client);
         else if (StrEqual(info, "combat")) Menu_BotsCombat(client);
         else if (StrEqual(info, "orders")) Menu_BotsOrdersAI(client);
@@ -13400,6 +13544,294 @@ public int Handler_BotsAdminDebug(Menu menu, MenuAction action, int client, int 
         delete menu;
     }
     return 0;
+}
+
+
+// ============================================================================
+// LEFT4BOTS2 MANAGER - KIRIN COMMAND MENU (README v3.0.0)
+// Commands are grouped to mirror KIRIN_L4B2_COMMANDS_README.txt.
+// Commands requiring arbitrary text/setting/player/zone input show chat syntax
+// instead of inventing a parameter. All executable commands keep the original
+// Left4Bots source format: bot / bots / survivor name + command.
+// ============================================================================
+
+void KirinL4B2_StartCommand(int client, const char[] command)
+{
+    strcopy(g_sSelectedBotCmd, sizeof(g_sSelectedBotCmd), command);
+    Menu_BotTargetSelection(client);
+}
+
+void KirinL4B2_ShowManualSyntax(int client, const char[] packed)
+{
+    char syntax[128];
+    strcopy(syntax, sizeof(syntax), packed);
+    ReplaceString(syntax, sizeof(syntax), "manual|", "", false);
+
+    CPrintToChat(client,
+        "{olive}[KIRIN L4B2]{default} Type in chat: {lightgreen}bots %s",
+        syntax);
+}
+
+void Menu_BotsKirinCommands(int client)
+{
+    Menu menu = new Menu(Handler_BotsKirinCommands);
+    menu.SetTitle("== Left4Bots: Kirin Commands ==");
+
+    menu.AddItem("system", "System / Settings");
+    menu.AddItem("squad", "Squad / Rescue / Formation");
+    menu.AddItem("combat", "Combat / Safety");
+    menu.AddItem("itemnav", "Items / Objectives / Navigation");
+    menu.AddItem("tactics", "Tactics 51-75");
+    menu.AddItem("operations", "Operations 76-100");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_BotsKirinCommands(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrEqual(info, "system")) Menu_BotsKirinSystem(client);
+        else if (StrEqual(info, "squad")) Menu_BotsKirinSquad(client);
+        else if (StrEqual(info, "combat")) Menu_BotsKirinCombat(client);
+        else if (StrEqual(info, "itemnav")) Menu_BotsKirinItemNav(client);
+        else if (StrEqual(info, "tactics")) Menu_BotsKirinTactics(client);
+        else if (StrEqual(info, "operations")) Menu_BotsKirinOperations(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_BotsManager(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+public int Handler_BotsKirinCommandList(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+
+        char info[128];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrContains(info, "manual|", false) == 0)
+        {
+            KirinL4B2_ShowManualSyntax(client, info);
+            Menu_BotsKirinCommands(client);
+        }
+        else
+        {
+            KirinL4B2_StartCommand(client, info);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_BotsKirinCommands(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_BotsKirinSystem(int client)
+{
+    Menu menu = new Menu(Handler_BotsKirinCommandList);
+    menu.SetTitle("== Kirin: System / Settings ==");
+
+    menu.AddItem("khelp", "Help / Command List (khelp)");
+    menu.AddItem("kstatus", "Status (kstatus)");
+    menu.AddItem("kdebug", "Debug: Show State");
+    menu.AddItem("kdebug on", "Debug: ON [Admin]");
+    menu.AddItem("kdebug off", "Debug: OFF [Admin]");
+    menu.AddItem("manual|kget <setting>", "kget <setting> (chat input)");
+    menu.AddItem("manual|kfind <word>", "kfind <word> (chat input)");
+    menu.AddItem("manual|kset <setting> <value>", "kset <setting> <value> [Admin]");
+    menu.AddItem("kreload", "Reload Kirin Config [Admin]");
+    menu.AddItem("kreset all", "Reset ALL Kirin Settings [Admin]");
+    menu.AddItem("kpreset safe", "Preset: Safe [Admin]");
+    menu.AddItem("kpreset balanced", "Preset: Balanced [Admin]");
+    menu.AddItem("kpreset strong", "Preset: Strong [Admin]");
+    menu.AddItem("kpreset performance", "Preset: Performance [Admin]");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+void Menu_BotsKirinSquad(int client)
+{
+    Menu menu = new Menu(Handler_BotsKirinCommandList);
+    menu.SetTitle("== Kirin: Squad / Rescue / Formation ==");
+
+    menu.AddItem("rescue", "Rescue Now");
+    menu.AddItem("role auto", "Role: Auto");
+    menu.AddItem("role medic", "Role: Medic");
+    menu.AddItem("role assault", "Role: Assault");
+    menu.AddItem("role support", "Role: Support");
+    menu.AddItem("role scavenger", "Role: Scavenger");
+    menu.AddItem("formation auto", "Formation: Auto");
+    menu.AddItem("formation tight", "Formation: Tight");
+    menu.AddItem("formation normal", "Formation: Normal");
+    menu.AddItem("formation spread", "Formation: Spread");
+    menu.AddItem("regroup", "Regroup");
+    menu.AddItem("cover", "Cover Player");
+    menu.AddItem("guard", "Bodyguard Player");
+    menu.AddItem("escort", "Escort Player");
+    menu.AddItem("squad", "Recalculate Squad Roles");
+    menu.AddItem("focus", "Focus Aimed / Nearest SI");
+    menu.AddItem("retreat", "Retreat to Safe Ground");
+    menu.AddItem("support", "Immediate Fire Support");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+void Menu_BotsKirinCombat(int client)
+{
+    Menu menu = new Menu(Handler_BotsKirinCommandList);
+    menu.SetTitle("== Kirin: Combat / Safety ==");
+
+    menu.AddItem("tankmode auto", "Tank Mode: Auto");
+    menu.AddItem("tankmode kite", "Tank Mode: Kite");
+    menu.AddItem("tankmode hold", "Tank Mode: Hold");
+    menu.AddItem("tankmode focus", "Tank Mode: Focus");
+    menu.AddItem("rockguard", "Tank Rock Guard");
+    menu.AddItem("witchmode auto", "Witch Mode: Auto");
+    menu.AddItem("witchmode avoid", "Witch Mode: Avoid");
+    menu.AddItem("witchmode crown", "Witch Mode: Crown");
+    menu.AddItem("combatmode auto", "Combat Mode: Auto");
+    menu.AddItem("combatmode safe", "Combat Mode: Safe");
+    menu.AddItem("combatmode normal", "Combat Mode: Normal");
+    menu.AddItem("combatmode aggressive", "Combat Mode: Aggressive");
+    menu.AddItem("aggression auto", "Aggression: Auto");
+    menu.AddItem("aggression safe", "Aggression: Safe");
+    menu.AddItem("aggression normal", "Aggression: Normal");
+    menu.AddItem("aggression strong", "Aggression: Strong");
+    menu.AddItem("firesafe on", "Fire Safety: ON");
+    menu.AddItem("firesafe off", "Fire Safety: OFF");
+    menu.AddItem("throwmode auto", "Throw Mode: Auto");
+    menu.AddItem("throwmode hold", "Throw Mode: Hold");
+    menu.AddItem("throwmode safe", "Throw Mode: Safe");
+    menu.AddItem("throwmode normal", "Throw Mode: Normal");
+    menu.AddItem("throwmode free", "Throw Mode: Free");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+void Menu_BotsKirinItemNav(int client)
+{
+    Menu menu = new Menu(Handler_BotsKirinCommandList);
+    menu.SetTitle("== Kirin: Items / Objective / Navigation ==");
+
+    menu.AddItem("share", "Share Item");
+    menu.AddItem("fetch", "Fetch Aimed Item");
+    menu.AddItem("ammo on", "Ammo Reservation: ON");
+    menu.AddItem("ammo off", "Ammo Reservation: OFF");
+    menu.AddItem("weaponlock on", "Weapon Lock: ON");
+    menu.AddItem("weaponlock off", "Weapon Lock: OFF");
+    menu.AddItem("weaponlock rare", "Weapon Lock: Rare / T3");
+    menu.AddItem("t3mode conserve", "T3 Mode: Conserve");
+    menu.AddItem("t3mode normal", "T3 Mode: Normal");
+    menu.AddItem("t3mode free", "T3 Mode: Free");
+    menu.AddItem("defib", "Defib Target");
+    menu.AddItem("carriercover", "Carrier Cover");
+    menu.AddItem("objective", "Queue Aimed Objective");
+    menu.AddItem("doorguard on", "Door Guard: ON");
+    menu.AddItem("doorguard off", "Door Guard: OFF");
+    menu.AddItem("interactmode queue", "Interact Mode: Queue");
+    menu.AddItem("interactmode free", "Interact Mode: Free");
+    menu.AddItem("unstuck", "Safe Unstuck");
+    menu.AddItem("route record", "Route: Record");
+    menu.AddItem("route mark", "Route: Mark");
+    menu.AddItem("route undo", "Route: Undo Last Marker");
+    menu.AddItem("route status", "Route: Status");
+    menu.AddItem("route save", "Route: Save [Admin]");
+    menu.AddItem("route load", "Route: Load");
+    menu.AddItem("route play", "Route: Play");
+    menu.AddItem("route mode once", "Route Mode: Once");
+    menu.AddItem("route mode loop", "Route Mode: Loop");
+    menu.AddItem("route mode patrol", "Route Mode: Patrol");
+    menu.AddItem("route stop", "Route: Stop");
+    menu.AddItem("route clear", "Route: Clear [Admin]");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+void Menu_BotsKirinTactics(int client)
+{
+    Menu menu = new Menu(Handler_BotsKirinCommandList);
+    menu.SetTitle("== Kirin: Tactics 51-75 ==");
+
+    menu.AddItem("holdpos", "Hold Position (default radius)");
+    menu.AddItem("holdpos off", "Hold Position: OFF");
+    menu.AddItem("guardpoint", "Guard Aimed Point");
+    menu.AddItem("guardpoint off", "Guard Point: OFF");
+    menu.AddItem("kfollow me", "Follow Me");
+    menu.AddItem("kfollow off", "Follow Human: OFF");
+    menu.AddItem("manual|kfollow <player_name>", "Follow Named Player (chat input)");
+    menu.AddItem("fallback", "Fallback to Safe Position");
+    menu.AddItem("emergency", "Emergency Cancel + Regroup");
+    menu.AddItem("aipause", "Pause Kirin AI");
+    menu.AddItem("airesume", "Resume Kirin AI");
+    menu.AddItem("finalemode off", "Finale Mode: OFF");
+    menu.AddItem("finalemode auto", "Finale Mode: Auto");
+    menu.AddItem("finalemode hold", "Finale Mode: Hold");
+    menu.AddItem("finalemode escape", "Finale Mode: Escape");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+void Menu_BotsKirinOperations(int client)
+{
+    Menu menu = new Menu(Handler_BotsKirinCommandList);
+    menu.SetTitle("== Kirin: Operations 76-100 ==");
+
+    menu.AddItem("ping auto", "Ping: Auto");
+    menu.AddItem("ping enemy", "Ping: Enemy");
+    menu.AddItem("ping item", "Ping: Item");
+    menu.AddItem("ping location", "Ping: Location");
+    menu.AddItem("ping clear", "Ping: Clear");
+    menu.AddItem("orders", "Inspect Orders");
+    menu.AddItem("priority", "Priority: +1");
+    menu.AddItem("priority up", "Priority: Up");
+    menu.AddItem("priority down", "Priority: Down");
+    menu.AddItem("priority 0", "Priority: 0");
+    menu.AddItem("priority 3", "Priority: 3");
+    menu.AddItem("priority 5", "Priority: 5");
+    menu.AddItem("priority 7", "Priority: 7");
+    menu.AddItem("priority 9", "Priority: 9");
+    menu.AddItem("skiporder", "Skip Current Order");
+    menu.AddItem("leader me", "Leader: Me");
+    menu.AddItem("leader off", "Leader: Auto / OFF");
+    menu.AddItem("manual|leader <player_name>", "Leader: Named Player (chat input)");
+    menu.AddItem("leash", "Leash: Show Current");
+    menu.AddItem("leash 500", "Leash: 500");
+    menu.AddItem("leash 900", "Leash: 900");
+    menu.AddItem("leash 1500", "Leash: 1500");
+    menu.AddItem("leash 3000", "Leash: 3000");
+    menu.AddItem("leash 5000", "Leash: 5000");
+    menu.AddItem("nogo add", "No-Go: Add (default radius)");
+    menu.AddItem("nogo list", "No-Go: List");
+    menu.AddItem("manual|nogo remove <number>", "No-Go: Remove # (chat input)");
+    menu.AddItem("nogo clear", "No-Go: Clear");
+    menu.AddItem("singlefile on", "Single File: ON");
+    menu.AddItem("singlefile off", "Single File: OFF");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
 }
 
 void Menu_BotTargetSelection(int client) {
@@ -19147,5 +19579,3 @@ public int Handler_MapControlTrigger(Menu menu, MenuAction action, int client, i
 // -----------------------------------------------------------------------------
 // 14. PRESET BUILDER
 // -----------------------------------------------------------------------------
-
-// ============================================================================

@@ -1,0 +1,2 @@
+The previous .smx was removed because it predates the v0.18 L4B2 Kirin Commands menu.
+Compile the included .sp with SourceMod 1.12 (and the included modular .inc files where applicable).
