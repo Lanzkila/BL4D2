@@ -1,5 +1,5 @@
-KIRIN L4B2 AI EXTENSION v3.0.0
-Build: 2026-09-15
+KIRIN L4B2 AI EXTENSION v3.0.1
+Build: 2026-09-16
 
 ============================================================
 1. ISI VPK DAN CARA PASANG
@@ -15,6 +15,23 @@ Pasang:
 2. Jangan hidupkan salinan Left 4 Bots 2 atau Left 4 Lib lain pada masa sama.
 3. Restart game/server.
 4. Uji di chat biasa dengan: bots kstatus
+
+TINGKAH LAKU SOLO v3.0.1
+
+- Pemain hidup: default command-driven. Bot menggunakan AI asal L4B2 dan Kirin
+  hanya mengekalkan tugasan yang kau arahkan; scheduler Kirin tidak lagi spam
+  high-priority move.
+- Pemain down/incap/pinned: bot kekal pada AI asal L4B2 supaya rescue normal
+  terus berjalan. Mode takeover belum bermula selagi manusia masih boleh diselamatkan.
+- Semua manusia mati: Kirin melepaskan movement dan automation asal L4B2 mengambil
+  alih secara automatik untuk meneruskan serta cuba menamatkan chapter/map.
+- Semasa spectate: command menggunakan pandangan dan posisi bot yang sedang ditonton.
+  Jika observer target tiada, bot hidup pertama menjadi anchor.
+- Arahan pemain dilindungi: selagi bot mempunyai order pemain, scheduler autonomi
+  Kirin tidak dibenarkan menindihnya.
+
+Untuk takeover selepas mati, pastikan setting asal L4B2 `automation = 1`.
+Semak state semasa dengan `bots kstatus`: human, human-down atau takeover.
 
 ============================================================
 2. FORMAT COMMAND CHAT
@@ -207,8 +224,13 @@ COMMAND OPERASI 76-100
 ============================================================
 
 Semua command bot asal di bawah masih tersedia dalam chat tanpa simbol dengan
-format bot/bots/nama_bot. Tujuh command bertanda [KIRIN+] mendapat pemeriksaan
-tambahan tetapi fungsi asalnya masih dikekalkan.
+format bot/bots/nama_bot. Command bertanda [KIRIN+] mendapat pemeriksaan tambahan
+tetapi fungsi asalnya masih dikekalkan.
+
+Ketika pemain mati, 20 command native berikut menggunakan bot yang sedang ditonton
+sebagai anchor pandangan/posisi: cancel, carry, come, deploy, destroy, follow, goto,
+heal, hurry, lead, lock, move, scavenge, tempheal, throw, use, usereset, wait, warp
+dan witch. Give/swap kekal native kerana pemain mati tidak boleh menerima item.
 
 ADMIN ASAL
 
@@ -400,7 +422,7 @@ perkataan, chat tanpa simbol yang diterangkan pada Bahagian 2 paling mudah.
  100. Preset safe/balanced/strong/performance — kirin_presets; kpreset.
 
 ============================================================
-6. SEMUA SETTING KIRIN (159)
+6. SEMUA SETTING KIRIN (162)
 ============================================================
 
 Semua setting di bawah dimuat dan disimpan melalui:
@@ -418,6 +440,9 @@ SETTING TERAS
   kirin_chat_feedback = 1 — paparkan keputusan/warning command dalam chat.
   kirin_debug = 0 — tulis log diagnosis Kirin.
   kirin_max_managed_bots = 16 — had bot Kirin; kset mengehadkan 1-32.
+  kirin_command_driven = 1 — default stabil: Kirin bergerak hanya bagi command/state eksplisit.
+  kirin_solo_takeover = 1 — serah semua movement kepada automation asal apabila manusia mati.
+  kirin_spectator_commands = 1 — guna bot yang ditonton sebagai anchor command selepas mati.
 
 TOGGLE FITUR 01-15
 
@@ -623,7 +648,7 @@ Gunakan bots kreload selepas mengedit profile ketika map sedang berjalan.
 
 Preset:
 - safe: keselamatan, jarak dan conservation paling ketat.
-- balanced: pulihkan semua 159 setting Kirin kepada default dokumen ini.
+- balanced: pulihkan semua 162 setting Kirin kepada default dokumen ini.
 - strong: combat lebih agresif, focus Tank dan T3 bebas.
 - performance: scheduler lebih ringan dan beberapa scan tambahan dimatikan.
 
@@ -639,7 +664,23 @@ Preset:
 - Scheduler dan state pause Kirin dimulakan semula dengan selamat selepas retry round.
 - Default maksimum ialah 16 bot. Naikkan hanya jika server mampu menanggungnya.
 - Jika bot kelihatan beku selepas setting pause diubah, gunakan: bots airesume
+- Jika bot perlu habiskan map selepas kau mati, kekalkan setting asal `automation = 1`.
+- Untuk AI Kirin autonomi lama, `bots kset command_driven off`; order pemain masih
+  menghentikan scheduler Kirin sementara order itu aktif.
 - Untuk konfigurasi default: bots kpreset balanced
 - Untuk server lemah: bots kpreset performance
+
+============================================================
+9. RELEASE NOTES v3.0.1
+============================================================
+
+- Pulihkan rasa AI asal L4B2 ketika pemain solo masih hidup.
+- Tambah state human, human-down dan takeover tanpa mengganggu rescue pemain down.
+- Apabila semua manusia mati, task automation asal L4B2 mengambil alih map.
+- Cegah scheduler Kirin menindih current/queued order milik pemain.
+- Sokong command spectator melalui bot yang sedang ditonton.
+- Betulkan escort, regroup, cover, focus, retreat, warp dan command berasaskan
+  pandangan supaya tidak lagi menggunakan posisi mayat pemain.
+- Kekalkan semua fitur Kirin 01-100, command asal L4B2 dan 162 setting.
 
 END OF README

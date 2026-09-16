@@ -2,9 +2,9 @@
 {
     // MAKLUMAT ASAS
     "addontitle"            "Kirin L4B2 AI Extension + Left 4 Lib"
-    "addonversion"          "3.0.0"
+    "addonversion"          "3.0.1"
     "addonauthor"           "Kirin"
-    "addonDescription"      "Left 4 Bots 2 and Left 4 Lib by smilzo, extended with Kirin AI features 1-100, field commands, safety, coordination and route tools."
+    "addonDescription"      "Left 4 Bots 2 and Left 4 Lib by smilzo with Kirin AI 1-100, stable command-driven control, spectator commands and automatic solo bot takeover."
     "addonSteamAppID"       "550"
 
     // JENIS KANDUNGAN (Set 1 jika ada folder berkaitan dalam VPK)
