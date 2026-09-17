@@ -877,6 +877,7 @@ public void OnMapStart() {
     }
 
     g_bEvericeSpawnBusy = false;
+    g_bEvericeBootstrapTried = false;
     g_iEvericeRequesterUserId = 0;
     g_iEvericeSpawnChecks = 0;
     g_sEvericePendingTank[0] = '\0';
@@ -3698,20 +3699,33 @@ bool Everice_RunScriptCode(int activator, const char[] code)
     return accepted;
 }
 
-bool Everice_IsLoaded()
+bool Everice_QueryRuntime(bool bootstrap)
 {
     int script = CreateEntityByName("logic_script");
 
     if (script == -1)
-        return KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, false);
+        return false;
 
     DispatchKeyValue(script, "targetname", "kirin_everice_probe");
     DispatchSpawn(script);
     ActivateEntity(script);
 
-    SetVariantString(
-        "if((\"SuperTankScript\" in getroottable())&&(\"RandomTankSkill\" in getroottable())&&(\"TankSettingsTable\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ready\");"
-    );
+    if (bootstrap)
+    {
+        // The VPK normally loads from director_base_addon.nut. If the menu's
+        // first probe wins that race, include only the original core script and
+        // probe again. Respect the VPK's own safe-mode list: do not inject VSLib
+        // into scripted Mutation/Community modes.
+        SetVariantString(
+            "try{local gm=Director.GetGameMode();local ok=false;if(gm!=null){local m=gm.tolower();ok=(m==\"coop\"||m==\"realism\"||m==\"survival\"||m==\"versus\"||m==\"teamversus\"||m==\"scavenge\"||m==\"teamscavenge\");}if(ok&&!(\"SuperTankScript\" in getroottable()))IncludeScript(\"spmainfile\");if((\"SuperTankScript\" in getroottable())&&(\"RandomTankSkill\" in getroottable())&&(\"TankSettingsTable\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ready\");}catch(e){self.__KeyValueFromString(\"targetname\",\"kirin_everice_error\");}"
+        );
+    }
+    else
+    {
+        SetVariantString(
+            "if((\"SuperTankScript\" in getroottable())&&(\"RandomTankSkill\" in getroottable())&&(\"TankSettingsTable\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ready\");"
+        );
+    }
 
     AcceptEntityInput(script, "RunScriptCode");
 
@@ -3731,6 +3745,26 @@ bool Everice_IsLoaded()
 
     bool ready = StrEqual(name, "kirin_everice_ready", false);
     AcceptEntityInput(script, "Kill");
+
+    return ready;
+}
+
+bool Everice_IsLoaded()
+{
+    // A confirmed runtime remains valid for this map. Avoid repeated includes
+    // and transient white/missing menu states after it has been detected once.
+    if (KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, false))
+        return true;
+
+    bool ready = Everice_QueryRuntime(false);
+
+    // One bounded self-reconnect per map. This fixes servers where Kirin Menu
+    // probes before the VPK's director bootstrap has populated the root table.
+    if (!ready && !g_bEvericeBootstrapTried)
+    {
+        g_bEvericeBootstrapTried = true;
+        ready = Everice_QueryRuntime(true);
+    }
 
     // Runtime signature only. Nama luar VPK bebas diubah. Once detected on
     // this map, keep READY even if one later probe is transiently empty.

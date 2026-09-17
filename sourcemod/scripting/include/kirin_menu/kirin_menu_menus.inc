@@ -938,7 +938,7 @@ void Menu_Spawn(int client) {
 
     bool evericeReady = Everice_IsLoaded();
     bool crazyJockeyReady = CrazyJockey_IsLoaded();
-    menu.AddItem("everice_tanks", "Super Tanks", evericeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("everice_tanks", evericeReady ? "Super Tanks" : "Super Tanks [MISSING]", evericeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("crazy_jockeys", "Crazy Jockeys", crazyJockeyReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
     menu.AddItem(
@@ -12611,6 +12611,19 @@ public int Handler_SafezoneStatusWarp(Menu menu, MenuAction action, int client, 
 // 08. WORLD EVENTS
 // -----------------------------------------------------------------------------
 
+bool KirinWeather_IsLoaded()
+{
+    return
+        KirinExternal_CommandReady("sm_stormstart") ||
+        KirinExternal_CommandReady("sm_stormstop") ||
+        KirinExternal_CommandReady("sm_stormrefresh") ||
+        KirinExternal_CommandReady("sm_stormreset") ||
+        KirinExternal_CommandReady("sm_lightning") ||
+        KirinExternal_CommandReady("sm_stormpreset") ||
+        KirinExternal_CommandReady("sm_stormconfig") ||
+        KirinExternal_CommandReady("sm_stormset");
+}
+
 void Menu_WorldEvents(int client) {
     Menu menu = new Menu(Handler_WorldEvents);
     menu.SetTitle("== World Events ==");
@@ -12626,6 +12639,7 @@ void Menu_WorldEvents(int client) {
     bool airstrikeReady = KirinExternal_CommandReady("sm_strike") || KirinExternal_CommandReady("sm_strikes") || KirinExternal_CommandReady("sm_strike_triggers");
     bool strongmanReady = KirinExternal_CommandReady("sm_strong") || KirinExternal_CommandReady("sm_strongman");
     bool mustachioReady = KirinExternal_CommandReady("sm_must") || KirinExternal_CommandReady("sm_mustachio");
+    bool weatherReady = KirinWeather_IsLoaded();
 
     menu.AddItem("everice_cnc", "CnC Superweapons", cncReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("bridge", "Bridge Destruction", crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
@@ -12639,7 +12653,7 @@ void Menu_WorldEvents(int client) {
     menu.AddItem("lamp", "Lamp", lampReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("locker", "Footlocker");
     menu.AddItem("barrel", "Barrel");
-    menu.AddItem("storm", "Weather Control");
+    menu.AddItem("storm", weatherReady ? "Weather Control" : "Weather Control [MISSING]", weatherReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("anomaly", "Anomaly");
     menu.AddItem("strongman", strongmanReady ? "Strongman" : "Strongman [MISSING]", strongmanReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("mustachio", mustachioReady ? "Mustachio" : "Mustachio [MISSING]", mustachioReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
@@ -12712,7 +12726,16 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
         else if (StrEqual(info, "airstrike")) Menu_AirstrikeManager(client);
         else if (StrEqual(info, "locker")) Menu_LockerManager(client);
         else if (StrEqual(info, "barrel")) Menu_BarrelManager(client);
-        else if (StrEqual(info, "storm")) Menu_StormHub(client);
+        else if (StrEqual(info, "storm"))
+        {
+            if (KirinWeather_IsLoaded())
+                Menu_StormHub(client);
+            else
+            {
+                CPrintToChat(client, "{olive}[Weather]{default} Weather Control addon/commands {red}MISSING{default}.");
+                Menu_WorldEvents(client);
+            }
+        }
         else if (StrEqual(info, "anomaly")) Menu_AnomalyControl(client);
         else if (StrEqual(info, "strongman")) Menu_StrongmanManager(client);
         else if (StrEqual(info, "mustachio")) Menu_MustachioManager(client);
