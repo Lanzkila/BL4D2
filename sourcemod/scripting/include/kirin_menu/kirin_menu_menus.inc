@@ -936,7 +936,6 @@ void Menu_Spawn(int client) {
     menu.AddItem("uncommon", "Uncommon Infected");
     menu.AddItem("population_static", "Population Menu");
 
-    // Integrations moved here from Kirin main menu.
     bool evericeReady = Everice_IsLoaded();
     bool crazyJockeyReady = CrazyJockey_IsLoaded();
     menu.AddItem("everice_tanks", "Super Tanks", evericeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
@@ -951,9 +950,9 @@ void Menu_Spawn(int client) {
     menu.AddItem("mob", "Horde / Panic Events");
     menu.AddItem("gacha", "Gacha Menu");
     menu.AddItem("time_menu", "Time of Day");
-
     menu.AddItem("release_victim", "Release Victim");
     menu.AddItem("witch_aggro", "Witch Aggro Manager");
+
     bool greaterWitchReady = KirinExternal_CommandReady("sm_greaterwitch");
     menu.AddItem(
         "greater_witch",
@@ -966,6 +965,26 @@ void Menu_Spawn(int client) {
         "playable_witch",
         "Playable Witch",
         PlayableWitch_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    );
+
+    // v0.28: infected-specific display/control entries moved here from Display/World Events.
+    char infectedCameraLabel[64];
+    ConVar cvarView = FindConVar("z_view_distance");
+    bool infectedCameraOn = (cvarView != null && cvarView.FloatValue < 0.0);
+    Format(infectedCameraLabel, sizeof(infectedCameraLabel), "Infected Camera: %s", infectedCameraOn ? "ON" : "OFF");
+    menu.AddItem("infected_camera", infectedCameraLabel);
+
+    char tankControlLabel[64];
+    ConVar cvarTank = FindConVar("z_frustration");
+    bool tankControlOn = (cvarTank != null && cvarTank.IntValue == 0);
+    Format(tankControlLabel, sizeof(tankControlLabel), "Tank Control: %s", tankControlOn ? "ON" : "OFF");
+    menu.AddItem("tank_control", tankControlLabel);
+
+    bool mutantReady = KirinExternal_CommandReady("sm_mutantbomb") || KirinExternal_CommandReady("sm_mutants");
+    menu.AddItem(
+        "mutants",
+        mutantReady ? "Mutant" : "Mutant [MISSING]",
+        mutantReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
     );
 
     menu.ExitBackButton = true;
@@ -1055,6 +1074,35 @@ public int Handler_Cat(Menu menu, MenuAction action, int client, int item) {
             else
             {
                 PlayableWitch_PrintStatus(client);
+                Menu_Spawn(client);
+            }
+            return 0;
+        }
+        if (StrEqual(info, "infected_camera")) {
+            ConVar cvar = FindConVar("z_view_distance");
+            if (cvar != null) {
+                int flags = cvar.Flags;
+                cvar.Flags = flags & ~FCVAR_CHEAT;
+                float currentVal = cvar.FloatValue;
+                cvar.SetFloat(currentVal < 0.0 ? 0.0 : -100.0);
+                cvar.Flags = flags;
+            }
+            Menu_Spawn(client);
+            return 0;
+        }
+        if (StrEqual(info, "tank_control")) {
+            ConVar cvar = FindConVar("z_frustration");
+            if (cvar != null)
+                SetConVarInt(cvar, (GetConVarInt(cvar) == 0) ? 1 : 0);
+            Menu_Spawn(client);
+            return 0;
+        }
+        if (StrEqual(info, "mutants")) {
+            if (KirinExternal_CommandReady("sm_mutantbomb") || KirinExternal_CommandReady("sm_mutants"))
+                Menu_MutantHub(client);
+            else
+            {
+                CPrintToChat(client, "{olive}[Kirin]{default} Mutant backend: {red}MISSING");
                 Menu_Spawn(client);
             }
             return 0;
@@ -6109,14 +6157,16 @@ void Menu_Guns(int client) {
     Menu menu = new Menu(Handler_GunsMain);
     menu.SetTitle("== Weapons & Items ==");
 
-    // v202.1.6.4.3.1.12: UI-only reorganization.
-    // All original give/drop/upgrade/mounted backends remain unchanged.
     menu.AddItem("give_hub", "Give Weapons & Items");
     menu.AddItem("drop_spawn", "Drop / Spawn Items");
     menu.AddItem("upgrades", "Ammo & Upgrades");
 
     bool ammoSpawnReady = KirinExternal_CommandReady("sm_ammo_spawn");
     bool mountedReady = KirinExternal_CommandReady("sm_mg") || KirinExternal_CommandReady("sm_mgfire");
+    bool cabinetReady = KirinExternal_NativeReady("GunCabinet_ShowMenu");
+    bool healthCabinetReady = KirinExternal_CommandReady("sm_cabinet") || KirinExternal_CommandReady("sm_cabinetsave");
+    bool flareGunReady = KirinExternal_NativeReady("FlareGun_ShowMenu");
+
     menu.AddItem(
         "ammo_spawn",
         ammoSpawnReady ? "Ammo Spawn Tools" : "Ammo Spawn Tools [MISSING]",
@@ -6127,6 +6177,12 @@ void Menu_Guns(int client) {
         mountedReady ? "Mounted Weapons" : "Mounted Weapons [MISSING]",
         mountedReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
     );
+
+    // v0.28: weapon/item placement tools moved from World Events.
+    menu.AddItem("cabinet", cabinetReady ? "Gun Cabinet" : "Gun Cabinet [MISSING]", cabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("health_cabinet", healthCabinetReady ? "Health Cabinet" : "Health Cabinet [MISSING]", healthCabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("flaregun", flareGunReady ? "Flare Gun" : "Flare Gun [MISSING]", flareGunReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("grenade", "Grenade");
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -6150,6 +6206,37 @@ public int Handler_GunsMain(Menu menu, MenuAction action, int client, int item) 
         {
             if (KirinExternal_CommandReady("sm_mg") || KirinExternal_CommandReady("sm_mgfire")) Menu_MountedWeaponsHub(client);
             else CPrintToChat(client, "{olive}[Kirin]{default} Mounted Gun backend: {red}MISSING");
+        }
+        else if (StrEqual(info, "cabinet"))
+        {
+            if (KirinExternal_NativeReady("GunCabinet_ShowMenu")) Menu_GunCabinetManager(client);
+            else
+            {
+                CPrintToChat(client, "{olive}[Kirin]{default} Gun Cabinet.sp tidak dijumpai / belum load.");
+                Menu_Guns(client);
+            }
+        }
+        else if (StrEqual(info, "health_cabinet"))
+        {
+            if (KirinExternal_CommandReady("sm_cabinet") || KirinExternal_CommandReady("sm_cabinetsave")) Menu_HealthCabinetManager(client);
+            else
+            {
+                CPrintToChat(client, "{olive}[Kirin]{default} Health Cabinet plugin: {red}MISSING");
+                Menu_Guns(client);
+            }
+        }
+        else if (StrEqual(info, "flaregun"))
+        {
+            if (KirinExternal_NativeReady("FlareGun_ShowMenu")) Menu_FlareGunManager(client);
+            else
+            {
+                CPrintToChat(client, "{olive}[Kirin]{default} Flare Gun.sp tidak dijumpai / belum load.");
+                Menu_Guns(client);
+            }
+        }
+        else if (StrEqual(info, "grenade"))
+        {
+            Menu_GrenadeHub(client);
         }
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
@@ -9501,6 +9588,8 @@ public void Menu_SurvivorActions(int client)
     menu.AddItem("survivor_settings", "Survivor Status");
     menu.AddItem("survivor_gameplay", "Survivor Gameplay");
     menu.AddItem("survivor_fun", "Fun Player Controls");
+    menu.AddItem("survivor_powers", "Survivor Powers");
+    menu.AddItem("survivor_support", "Survivor Support / Companion");
     menu.AddItem("bot_management", "Bot Management");
     menu.AddItem("speak_player", "Speak Player");
 
@@ -9525,6 +9614,10 @@ public int Handler_SurvivorActions(Menu menu, MenuAction action, int client, int
             Menu_SurvivorGameplaySettings(client);
         else if (StrEqual(info, "survivor_fun"))
             Menu_SurvivorFunControls(client);
+        else if (StrEqual(info, "survivor_powers"))
+            Menu_SurvivorPowers(client);
+        else if (StrEqual(info, "survivor_support"))
+            Menu_SurvivorSupport(client);
         else if (StrEqual(info, "bot_management"))
             Menu_SurvivorBotManagement(client);
         else if (StrEqual(info, "speak_player"))
@@ -9541,6 +9634,157 @@ public int Handler_SurvivorActions(Menu menu, MenuAction action, int client, int
 
     return 0;
 }
+
+// --------------------------------------------------------------------------
+// v0.28 Survivor menu reorganization.
+// Gameplay backends stay unchanged; only their menu entry points moved here.
+// --------------------------------------------------------------------------
+void Menu_SurvivorPowers(int client)
+{
+    Menu menu = new Menu(Handler_SurvivorPowers);
+    menu.SetTitle("== Survivor Powers ==");
+
+    char label[96];
+
+    ConVar infiniteAmmo = FindConVar("sv_infinite_ammo");
+    bool infiniteOn = (infiniteAmmo != null && infiniteAmmo.BoolValue);
+    Format(label, sizeof(label), "Infinite Ammo: %s", infiniteOn ? "ON" : "OFF");
+    menu.AddItem("toggle_ammo", label);
+
+    bool godOn = (GetEntProp(client, Prop_Data, "m_takedamage") == 0);
+    Format(label, sizeof(label), "Godmode: %s", godOn ? "ON" : "OFF");
+    menu.AddItem("toggle_god", label);
+
+    ConVar openFire = FindConVar("sb_open_fire");
+    bool openFireOn = (openFire != null && openFire.IntValue == 1);
+    Format(label, sizeof(label), "Open Fire: %s", openFireOn ? "ON" : "OFF");
+    menu.AddItem("toggle_sb_fire", label);
+
+    menu.AddItem(
+        "supershove",
+        "Super Shove",
+        SuperShoveIntegration_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    );
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SurvivorPowers(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrEqual(info, "toggle_ammo"))
+        {
+            ConVar cvar = FindConVar("sv_infinite_ammo");
+            if (cvar != null)
+                SetConVarInt(cvar, cvar.BoolValue ? 0 : 1);
+            Menu_SurvivorPowers(client);
+        }
+        else if (StrEqual(info, "toggle_god"))
+        {
+            int val = (GetEntProp(client, Prop_Data, "m_takedamage") == 0) ? 2 : 0;
+            SetEntProp(client, Prop_Data, "m_takedamage", val);
+            Menu_SurvivorPowers(client);
+        }
+        else if (StrEqual(info, "toggle_sb_fire"))
+        {
+            ConVar cvar = FindConVar("sb_open_fire");
+            if (cvar != null)
+                SetConVarInt(cvar, (cvar.IntValue == 1) ? 0 : 1);
+            Menu_SurvivorPowers(client);
+        }
+        else if (StrEqual(info, "supershove"))
+        {
+            if (SuperShoveIntegration_IsLoaded())
+                Menu_SuperShoveIntegration(client);
+            else
+            {
+                SuperShoveIntegration_PrintStatus(client);
+                Menu_SurvivorPowers(client);
+            }
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_SurvivorActions(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_SurvivorSupport(int client)
+{
+    Menu menu = new Menu(Handler_SurvivorSupport);
+    menu.SetTitle("== Survivor Support / Companion ==");
+
+    menu.AddItem(
+        "guardcat",
+        "Guard Cat Drone",
+        GuardCat_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    );
+    menu.AddItem(
+        "undeadsurvivors",
+        "Undead Survivors",
+        UndeadSurvivorsIntegration_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    );
+    menu.AddItem("cfmenu", "Finale Soldiers");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SurvivorSupport(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrEqual(info, "guardcat"))
+        {
+            if (GuardCat_IsLoaded())
+                Menu_GuardCatDrone(client);
+            else
+            {
+                GuardCat_PrintIntegrationStatus(client);
+                Menu_SurvivorSupport(client);
+            }
+        }
+        else if (StrEqual(info, "undeadsurvivors"))
+        {
+            if (UndeadSurvivorsIntegration_IsLoaded())
+                Menu_UndeadSurvivorsIntegration(client);
+            else
+            {
+                UndeadSurvivorsIntegration_PrintStatus(client);
+                Menu_SurvivorSupport(client);
+            }
+        }
+        else if (StrEqual(info, "cfmenu"))
+        {
+            Menu_CFSettings(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_SurvivorActions(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
 
 void Menu_SurvivorActionCommands(int client)
 {
@@ -9801,6 +10045,7 @@ void Menu_SurvivorBotManagement(int client)
     menu.AddItem("take_control", "Take Control Bot");
     menu.AddItem("kick_bot", "Kick Bot");
     menu.AddItem("kick_all_bots", "Kick All Bots");
+    menu.AddItem("left4bots", "Left4Bots2 / L4B2");
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
 }
@@ -9846,6 +10091,11 @@ public int Handler_SurvivorBotManagement(Menu menu, MenuAction action, int clien
             }
             CPrintToChat(client, "{olive}[Menu]{default} Survivor bots kicked: {lightgreen}%d", kicked);
             Menu_SurvivorBotManagement(client);
+            return 0;
+        }
+        if (StrEqual(info, "left4bots"))
+        {
+            Menu_BotsManager(client);
             return 0;
         }
     }
@@ -12371,16 +12621,12 @@ void Menu_WorldEvents(int client) {
     bool crashReady = KirinCrash_IsLoaded();
     bool cncReady = EvericeCnC_IsLoaded();
     bool lampReady = KirinExternal_NativeReady("Lamp_ShowMenu");
-    bool cabinetReady = KirinExternal_NativeReady("GunCabinet_ShowMenu");
-    bool flareReady = KirinExternal_NativeReady("FlareGun_ShowMenu");
     bool fireFlareReady = KirinExternal_CommandReady("sm_flare");
     bool barricadeReady = KirinExternal_CommandReady("sm_barricade_add");
     bool closetReady = KirinExternal_CommandReady("sm_closet");
     bool micReady = KirinExternal_CommandReady("sm_mic") || KirinExternal_CommandReady("sm_micstand");
-    bool healthCabinetReady = KirinExternal_CommandReady("sm_cabinet") || KirinExternal_CommandReady("sm_cabinetsave");
     bool giftTreeReady = KirinExternal_CommandReady("sm_tree_spawn") || KirinExternal_CommandReady("sm_tree_save");
     bool airstrikeReady = KirinExternal_CommandReady("sm_strike") || KirinExternal_CommandReady("sm_strikes") || KirinExternal_CommandReady("sm_strike_triggers");
-    bool mutantReady = KirinExternal_CommandReady("sm_mutantbomb") || KirinExternal_CommandReady("sm_mutants");
     bool strongmanReady = KirinExternal_CommandReady("sm_strong") || KirinExternal_CommandReady("sm_strongman");
     bool mustachioReady = KirinExternal_CommandReady("sm_must") || KirinExternal_CommandReady("sm_mustachio");
 
@@ -12388,26 +12634,20 @@ void Menu_WorldEvents(int client) {
     menu.AddItem("bridge", "Bridge Destruction", crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("gas", "Gas Station", crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("plane", "Plane Crash", crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("cabinet", "Gun Cabinet Menu", cabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("mic_manager", micReady ? "Mic / Mic Stand Manager" : "Mic / Mic Stand Manager [MISSING]", micReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("health_cabinet", healthCabinetReady ? "Health Cabinet Manager" : "Health Cabinet Manager [MISSING]", healthCabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("gift_tree", giftTreeReady ? "Gift / Tree Manager" : "Gift / Tree Manager [MISSING]", giftTreeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("airstrike", airstrikeReady ? "Airstrike Manager" : "Airstrike Manager [MISSING]", airstrikeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("flaregun", "Flare Gun Menu", flareReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("flare", "Flare Manager", fireFlareReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("barricade", barricadeReady ? "Barricade Manager" : "Barricade Manager [MISSING]", barricadeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("lamp", "Lamp Manager", lampReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("locker", "Footlocker Manager");
-    menu.AddItem("bots", "Left4Bots Manager");
-    menu.AddItem("barrel", "Barrel Manager");
-    // menu.AddItem("storm", "Storm Manager");
-    menu.AddItem("grenade", "Grenade Manager");
-    menu.AddItem("anomaly", "Anomaly Manager");
-    menu.AddItem("mutants", mutantReady ? "Mutant Manager" : "Mutant Manager [MISSING]", mutantReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("strongman", strongmanReady ? "Strongman Manager" : "Strongman Manager [MISSING]", strongmanReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("mustachio", mustachioReady ? "Mustachio Manager" : "Mustachio Manager [MISSING]", mustachioReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("closet", closetReady ? "Rescue Closet Manager" : "Rescue Closet Manager [MISSING]", closetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    
+    menu.AddItem("mic_manager", micReady ? "Mic Stand" : "Mic Stand [MISSING]", micReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("gift_tree", giftTreeReady ? "Christmas Tree" : "Christmas Tree [MISSING]", giftTreeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("airstrike", airstrikeReady ? "Airstrike" : "Airstrike [MISSING]", airstrikeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("flare", "Flare", fireFlareReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("barricade", barricadeReady ? "Barricade" : "Barricade [MISSING]", barricadeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("lamp", "Lamp", lampReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("locker", "Footlocker");
+    menu.AddItem("barrel", "Barrel");
+    menu.AddItem("storm", "Weather Control");
+    menu.AddItem("anomaly", "Anomaly");
+    menu.AddItem("strongman", strongmanReady ? "Strongman" : "Strongman [MISSING]", strongmanReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("mustachio", mustachioReady ? "Mustachio" : "Mustachio [MISSING]", mustachioReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("closet", closetReady ? "Rescue Closet" : "Rescue Closet [MISSING]", closetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
 }
@@ -12441,36 +12681,10 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
             else if (StrEqual(info, "gas")) Menu_GasControl(client);
             else Menu_PlaneControl(client);
         }
-        else if (StrEqual(info, "cabinet"))
-        {
-            if (KirinExternal_NativeReady("GunCabinet_ShowMenu"))
-            {
-                Menu_GunCabinetManager(client);
-            }
-            else
-            {
-                CPrintToChat(client, "{olive}[Kirin]{default} Gun Cabinet.sp tidak dijumpai / belum load.");
-                Menu_WorldEvents(client);
-            }
-        }
-        else if (StrEqual(info, "flaregun"))
-        {
-            if (KirinExternal_NativeReady("FlareGun_ShowMenu"))
-            {
-                Menu_FlareGunManager(client);
-            }
-            else
-            {
-                CPrintToChat(client, "{olive}[Kirin]{default} Flare Gun.sp tidak dijumpai / belum load.");
-                Menu_WorldEvents(client);
-            }
-        }
         else if (StrEqual(info, "flare"))
         {
             if (KirinExternal_CommandReady("sm_flare"))
-            {
                 Menu_FlareManager(client);
-            }
             else
             {
                 CPrintToChat(client, "{olive}[Kirin]{default} Flare plugin tidak dijumpai / belum load.");
@@ -12489,9 +12703,7 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
         else if (StrEqual(info, "lamp"))
         {
             if (KirinExternal_NativeReady("Lamp_ShowMenu"))
-            {
                 Lamp_ShowMenu(client);
-            }
             else
             {
                 CPrintToChat(client, "{olive}[Kirin]{default} Lamp.sp tidak dijumpai / belum load.");
@@ -12499,18 +12711,14 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
             }
         }
         else if (StrEqual(info, "mic_manager")) Menu_MicManager(client);
-        else if (StrEqual(info, "health_cabinet")) Menu_HealthCabinetManager(client);
         else if (StrEqual(info, "gift_tree")) Menu_GiftTreeManager(client);
         else if (StrEqual(info, "airstrike")) Menu_AirstrikeManager(client);
         else if (StrEqual(info, "locker")) Menu_LockerManager(client);
-        else if (StrEqual(info, "bots")) Menu_BotsManager(client);
-        // else if (StrEqual(info, "storm")) Menu_StormHub(client);
-        else if (StrEqual(info, "grenade")) Menu_GrenadeHub(client);
+        else if (StrEqual(info, "barrel")) Menu_BarrelManager(client);
+        else if (StrEqual(info, "storm")) Menu_StormHub(client);
         else if (StrEqual(info, "anomaly")) Menu_AnomalyControl(client);
-        else if (StrEqual(info, "mutants")) Menu_MutantHub(client);
         else if (StrEqual(info, "strongman")) Menu_StrongmanManager(client);
         else if (StrEqual(info, "mustachio")) Menu_MustachioManager(client);
-        else if (StrEqual(info, "barrel")) Menu_BarrelManager(client);
         else if (StrEqual(info, "closet"))
         {
             if (KirinExternal_CommandReady("sm_closet")) Menu_ClosetControl(client);
@@ -12520,11 +12728,9 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
                 Menu_WorldEvents(client);
             }
         }
-        
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
-        // FIX: Patah balik ke Kirin Menu Utama, bukan menu kick/ban
-        Command_SPMMain(client, 0); 
+        Command_SPMMain(client, 0);
     }
     else if (action == MenuAction_End) delete menu;
     return 0;
@@ -12546,7 +12752,7 @@ int g_iKirinAirstrikeTargetType[MAXPLAYERS + 1];
 void Menu_AirstrikeManager(int client)
 {
     Menu menu = new Menu(Handler_AirstrikeManager);
-    menu.SetTitle("== Airstrike Manager ==");
+    menu.SetTitle("== Airstrike ==");
 
     bool originalReady = KirinExternal_CommandReady("sm_strike");
     bool directReady = KirinExternal_CommandReady("sm_strikes");
@@ -12803,7 +13009,7 @@ public int Handler_AirstrikeAmount(Menu menu, MenuAction action, int client, int
 void Menu_MicManager(int client)
 {
     Menu menu = new Menu(Handler_MicManager);
-    menu.SetTitle("== Mic / Mic Stand Manager ==");
+    menu.SetTitle("== Mic Stand ==");
 
     bool micReady = KirinExternal_CommandReady("sm_mic");
     bool standReady = KirinExternal_CommandReady("sm_micstand");
@@ -12931,7 +13137,7 @@ public int Handler_MicTargets(Menu menu, MenuAction action, int client, int item
 void Menu_HealthCabinetManager(int client)
 {
     Menu menu = new Menu(Handler_HealthCabinetManager);
-    menu.SetTitle("== Health Cabinet Manager ==");
+    menu.SetTitle("== Health Cabinet ==");
 
     bool spawnReady = KirinExternal_CommandReady("sm_cabinet");
     bool saveReady = KirinExternal_CommandReady("sm_cabinetsave");
@@ -12989,7 +13195,7 @@ public int Handler_HealthCabinetManager(Menu menu, MenuAction action, int client
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Menu_WorldEvents(client);
+        Menu_Guns(client);
     }
     else if (action == MenuAction_End)
     {
@@ -13039,7 +13245,7 @@ public int Handler_HealthCabinetSavePresets(Menu menu, MenuAction action, int cl
         else
         {
             CPrintToChat(client, "{olive}[Kirin]{default} Health Cabinet plugin: {red}MISSING");
-            Menu_WorldEvents(client);
+            Menu_Guns(client);
         }
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
@@ -13088,7 +13294,7 @@ public int Handler_HealthCabinetTeleport(Menu menu, MenuAction action, int clien
         else
         {
             CPrintToChat(client, "{olive}[Kirin]{default} Health Cabinet plugin: {red}MISSING");
-            Menu_WorldEvents(client);
+            Menu_Guns(client);
         }
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
@@ -13108,7 +13314,7 @@ public int Handler_HealthCabinetTeleport(Menu menu, MenuAction action, int clien
 void Menu_GiftTreeManager(int client)
 {
     Menu menu = new Menu(Handler_GiftTreeManager);
-    menu.SetTitle("== Gift / Tree Manager ==");
+    menu.SetTitle("== Christmas Tree ==");
 
     bool spawnReady = KirinExternal_CommandReady("sm_tree_spawn");
     bool saveReady = KirinExternal_CommandReady("sm_tree_save");
@@ -13378,7 +13584,7 @@ public int Handler_GunCabinetManager(Menu menu, MenuAction action, int client, i
         FakeClientCommand(client, "say %s", info);
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
-        Menu_WorldEvents(client); // Balik ke menu utama
+        Menu_Guns(client); // Balik ke menu utama
     }
     else if (action == MenuAction_End) delete menu;
     return 0;
@@ -13395,7 +13601,7 @@ public int Handler_GunCabinetManager(Menu menu, MenuAction action, int client, i
 void Menu_GunCabinetManager(int client)
 {
     Menu menu = new Menu(Handler_GunCabinetManager);
-    menu.SetTitle("== Gun Cabinet Manager ==");
+    menu.SetTitle("== Gun Cabinet ==");
 
     bool cabinetReady = KirinExternal_NativeReady("GunCabinet_ShowMenu");
     int draw = cabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED;
@@ -13452,7 +13658,7 @@ public int Handler_GunCabinetManager(Menu menu, MenuAction action, int client, i
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Menu_WorldEvents(client);
+        Menu_Guns(client);
     }
     else if (action == MenuAction_End)
     {
@@ -13473,7 +13679,7 @@ public int Handler_GunCabinetManager(Menu menu, MenuAction action, int client, i
 void Menu_FlareGunManager(int client)
 {
     Menu menu = new Menu(Handler_FlareGunManager);
-    menu.SetTitle("== Flare Gun Manager ==");
+    menu.SetTitle("== Flare Gun ==");
 
     bool flareReady = KirinExternal_NativeReady("FlareGun_ShowMenu");
     int draw = flareReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED;
@@ -13514,7 +13720,7 @@ public int Handler_FlareGunManager(Menu menu, MenuAction action, int client, int
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Menu_WorldEvents(client);
+        Menu_Guns(client);
     }
     else if (action == MenuAction_End)
     {
@@ -13546,7 +13752,7 @@ public int Handler_FlareGunManager(Menu menu, MenuAction action, int client, int
 void Menu_FlareManager(int client)
 {
     Menu menu = new Menu(Handler_FlareManager);
-    menu.SetTitle("== Flare Manager ==");
+    menu.SetTitle("== Flare ==");
 
     bool flareReady = KirinExternal_CommandReady("sm_flare");
     bool flareMeReady = KirinExternal_CommandReady("sm_flareme");
@@ -13910,7 +14116,7 @@ public int Handler_FlareActionColor(Menu menu, MenuAction action, int client, in
 
 void Menu_BarricadeControl(int client) {
     Menu menu = new Menu(Handler_Barricade);
-    menu.SetTitle("== Barricade Manager ==");
+    menu.SetTitle("== Barricade ==");
     
     menu.AddItem("add_s_break", "Add: Small Breakable");
     menu.AddItem("add_l_break", "Add: Large Breakable");
@@ -13981,7 +14187,7 @@ public int Handler_Barricade(Menu menu, MenuAction action, int client, int item)
 /*
 void Menu_LampControl(int client) {
     Menu menu = new Menu(Handler_Lamp);
-    menu.SetTitle("== Lamp Manager ==");
+    menu.SetTitle("== Lamp ==");
     
     // Menggunakan format yang sama seperti Gun Cabinet (terus letak command ! di AddItem)
     menu.AddItem("!lamp",         "Spawn Lamp");
@@ -14058,7 +14264,7 @@ public int Handler_LampSettings(Menu menu, MenuAction action, int client, int it
 
 void Menu_LockerManager(int client) {
     Menu menu = new Menu(Handler_LockerManager);
-    menu.SetTitle("Footlocker Manager");
+    menu.SetTitle("Footlocker");
     
     // Semua command diletak terus sebagai info (termasuk parameter)
     menu.AddItem("!sm_locker 1 0",    "Spawn: Molotov");
@@ -14131,7 +14337,7 @@ public int Handler_BotsManager(Menu menu, MenuAction action, int client, int ite
         else if (StrEqual(info, "admin")) Menu_BotsAdminDebug(client);
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
-        Menu_WorldEvents(client);
+        Menu_SurvivorBotManagement(client);
     }
     else if (action == MenuAction_End) {
         delete menu;
@@ -14857,7 +15063,6 @@ public int Handler_AutoTarget(Menu menu, MenuAction action, int client, int item
     return 0;
 }
 
-/*
 void Menu_StormControl(int client) {
     Menu menu = new Menu(Handler_Storm);
     menu.SetTitle("Storm Control");
@@ -14925,8 +15130,8 @@ public int Handler_Storm(Menu menu, MenuAction action, int client, int item) {
 
 void Menu_StormHub(int client) {
     Menu menu = new Menu(Handler_StormHub);
-    menu.SetTitle("Storm Selection");
-    menu.AddItem("control", "Storm Control");
+    menu.SetTitle("== Weather Control ==");
+    menu.AddItem("control", "Storm Controls");
     menu.AddItem("env",     "Environment Settings");
     menu.AddItem("adv",     "Advanced Settings");
 
@@ -14949,7 +15154,6 @@ public int Handler_StormHub(Menu menu, MenuAction action, int client, int item) 
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
-*/
 
 void Menu_GrenadeHub(int client) {
     Menu menu = new Menu(Handler_GrenadeHub);
@@ -14970,7 +15174,7 @@ public int Handler_GrenadeHub(Menu menu, MenuAction action, int client, int item
         else if (StrEqual(info, "pipe")) Menu_GrenadeSelect(client, 2); // 2 = Pipe Group
         else if (StrEqual(info, "vomit")) Menu_GrenadeSelect(client, 3); // 3 = Vomit Group
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_WorldEvents(client);
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_Guns(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -15037,7 +15241,7 @@ public int Handler_GrenadeExec(Menu menu, MenuAction action, int client, int ite
 
 void Menu_AnomalyControl(int client) {
     Menu menu = new Menu(Handler_Anomaly);
-    menu.SetTitle("Anomaly Manager");
+    menu.SetTitle("Anomaly");
     
     menu.AddItem("!anomaly",   "Create Anomaly (Aim)");
     menu.AddItem("!anom",      "Spawn Anomaly (Random)");
@@ -15069,7 +15273,7 @@ public int Handler_Anomaly(Menu menu, MenuAction action, int client, int item) {
 
 void Menu_MutantHub(int client) {
     Menu menu = new Menu(Handler_MutantHub);
-    menu.SetTitle("Mutant Manager");
+    menu.SetTitle("Mutant");
     menu.AddItem("spawner", "Spawn Mutants");
     menu.AddItem("utility", "Utility Settings");
     menu.ExitBackButton = true;
@@ -15084,7 +15288,7 @@ public int Handler_MutantHub(Menu menu, MenuAction action, int client, int item)
         if (StrEqual(info, "spawner")) Menu_MutantControl(client);
         else if (StrEqual(info, "utility")) Menu_MutantUtility(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_WorldEvents(client);
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_Spawn(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -15208,7 +15412,7 @@ public int Handler_MustachioManager(Menu menu, MenuAction action, int client, in
 
 void Menu_BarrelManager(int client) {
     Menu menu = new Menu(Handler_BarrelManager);
-    menu.SetTitle("== Barrel Manager ==");
+    menu.SetTitle("== Barrel ==");
     
     menu.AddItem("barrel", "Spawn Barrel");
     menu.AddItem("barrelsave", "Spawn & Save Barrel");
@@ -15243,7 +15447,7 @@ public int Handler_BarrelManager(Menu menu, MenuAction action, int client, int i
 
 public void Menu_ClosetControl(int client) {
     Menu menu = new Menu(Handler_ClosetControl);
-    menu.SetTitle("== Rescue Closet Manager ==");
+    menu.SetTitle("== Rescue Closet ==");
     
     menu.AddItem("sm_closet", "Spawn Temp Closet");
     menu.AddItem("sm_closet_save", "Spawn & Save Closet");
@@ -15354,40 +15558,28 @@ void Menu_DisplaySettings(int client) {
     Menu menu = new Menu(Handler_DisplaySettings);
     menu.SetTitle("== [SPM] Display Settings ==");
 
-    char radarLabel[64], statsLabel[64], ptgLabel[64], viewDist[64], fbLabel[64], thirdPersonLabel[64], downpourLabel[96];
-    char infAmmo[64], godmode[64], blind[64], tankControl[64], sbFire[64], directorToggle[64];
+    char radarLabel[64], statsLabel[64], ptgLabel[64], fbLabel[64], thirdPersonLabel[64], downpourLabel[96];
+    char blind[64], directorToggle[64];
     Format(radarLabel, sizeof(radarLabel), "World Scanner: [%s]", g_bShowRadar[client] ? "HIDUP" : "MATI");
     Format(statsLabel, sizeof(statsLabel), "Damage Stats: [%s]", g_bShowStats[client] ? "HIDUP" : "MATI");
     Format(ptgLabel, sizeof(ptgLabel), "Spawn PTG");
-    ConVar cvarView = FindConVar("z_view_distance");
-    bool isViewDistanceOn = (cvarView != null && cvarView.FloatValue < 0.0);
-    Format(viewDist, sizeof(viewDist), "Infected Camera: %s", isViewDistanceOn ? "ON" : "OFF");
     ConVar cvarFB = FindConVar("mat_fullbright");
     bool isFullbrightOn = (cvarFB != null && cvarFB.IntValue > 0);
     Format(fbLabel, sizeof(fbLabel), "Fullbright Mode: %s", isFullbrightOn ? "ON" : "OFF");
     Format(thirdPersonLabel, sizeof(thirdPersonLabel), "3rd Person: [%s]", g_bThirdPerson[client] ? "HIDUP" : "MATI");
 
-    // Former CVar Settings status rows moved here.
-    Format(infAmmo, sizeof(infAmmo), "Infinite Ammo: %s", GetConVarBool(FindConVar("sv_infinite_ammo")) ? "ON" : "OFF");
-    Format(godmode, sizeof(godmode), "Godmode: %s", (GetEntProp(client, Prop_Data, "m_takedamage") == 0) ? "ON" : "OFF");
+    // Display-only CVar rows. Survivor/Infected controls moved to their own menus.
     Format(blind, sizeof(blind), "Blind (Idle): %s", (GetConVarInt(FindConVar("nb_blind")) == 1) ? "ON" : "OFF");
-    Format(tankControl, sizeof(tankControl), "Tank Control: %s", (GetConVarInt(FindConVar("z_frustration")) == 0) ? "ON" : "OFF");
-    Format(sbFire, sizeof(sbFire), "Open Fire: %s", (GetConVarInt(FindConVar("sb_open_fire")) == 1) ? "ON" : "OFF");
     Format(directorToggle, sizeof(directorToggle), "Director Spawn: %s", g_bDirectorActive ? "ON" : "OFF");
 
     menu.AddItem("world_scanner", radarLabel);
     menu.AddItem("damage_stats", statsLabel);
     menu.AddItem("ptg", ptgLabel);
-    menu.AddItem("zview", viewDist);
     menu.AddItem("fullbright", fbLabel);
     menu.AddItem("thirdperson", thirdPersonLabel);
 
     // CVar Settings merged into Display Menu.
-    menu.AddItem("toggle_ammo", infAmmo);
-    menu.AddItem("toggle_god", godmode);
     menu.AddItem("toggle_blind", blind);
-    menu.AddItem("toggle_tank", tankControl);
-    menu.AddItem("toggle_sb_fire", sbFire);
     menu.AddItem("director_toggle", directorToggle);
     menu.AddItem("event_settings", "Event Settings");
     bool crashReady = KirinCrash_IsLoaded();
@@ -15421,38 +15613,14 @@ void Menu_DisplaySettings(int client) {
         downpourReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
     );
 
-    bool guardCatReady = GuardCat_IsLoaded();
     bool gasPourReady = GasPour_IsLoaded();
 
-    menu.AddItem(
-        "guardcat",
-        "Guard Cat Drone",
-        guardCatReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
     menu.AddItem(
         "gaspour",
         "Gas Pour Trap",
         gasPourReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
     );
 
-    // Remaining Kirin All integrations stay in Display Menu.
-    // Kurochama Turret/Turret Core moved under Kirin Crash to keep both turret families together.
-    // Availability is based on the internal VScript filenames, never the VPK name.
-    menu.AddItem(
-        "supershove",
-        "Super Shove",
-        SuperShoveIntegration_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-    menu.AddItem(
-        "undeadsurvivors",
-        "Undead Survivors",
-        UndeadSurvivorsIntegration_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
-
-    menu.AddItem(
-        "cfmenu",
-        "Finale Soldiers"
-    );
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -15472,24 +15640,8 @@ public int Handler_DisplaySettings(Menu menu, MenuAction action, int client, int
             Menu_DamageStats(client);
             return 0;
         }
-        else if (StrEqual(info, "toggle_ammo")) {
-            ConVar cvar = FindConVar("sv_infinite_ammo");
-            SetConVarInt(cvar, GetConVarBool(cvar) ? 0 : 1);
-        }
-        else if (StrEqual(info, "toggle_god")) {
-            int val = (GetEntProp(client, Prop_Data, "m_takedamage") == 0) ? 2 : 0;
-            SetEntProp(client, Prop_Data, "m_takedamage", val);
-        }
         else if (StrEqual(info, "toggle_blind")) {
             ConVar cvar = FindConVar("nb_blind");
-            SetConVarInt(cvar, (GetConVarInt(cvar) == 1) ? 0 : 1);
-        }
-        else if (StrEqual(info, "toggle_tank")) {
-            ConVar cvar = FindConVar("z_frustration");
-            SetConVarInt(cvar, (GetConVarInt(cvar) == 0) ? 1 : 0);
-        }
-        else if (StrEqual(info, "toggle_sb_fire")) {
-            ConVar cvar = FindConVar("sb_open_fire");
             SetConVarInt(cvar, (GetConVarInt(cvar) == 1) ? 0 : 1);
         }
         else if (StrEqual(info, "director_toggle")) {
@@ -15518,17 +15670,6 @@ public int Handler_DisplaySettings(Menu menu, MenuAction action, int client, int
         else if (StrEqual(info, "ptg")) { // Logik ikut greater witch
             FakeClientCommand(client, "say !ptg"); // !path_to_goal, !pathtogoal, !wheretogo, !imlost, !guide
             CPrintToChat(client, "{green}[SPM] {default}Navmesh Path dipanggil!");
-        }
-        else if (StrEqual(info, "zview")) {
-            ConVar cvar = FindConVar("z_view_distance");
-            if (cvar != null) {
-                int flags = cvar.Flags;
-                cvar.Flags = flags & ~FCVAR_CHEAT;
-                // Tiga logik: Jika berada di 0.0 (OFF), tukar ke -100.0 (ON). Jika < 0.0, kembalikan ke 0.0
-                float currentVal = cvar.FloatValue;
-                cvar.SetFloat(currentVal < 0.0 ? 0.0 : -100.0);
-                cvar.Flags = flags;
-            }
         }
         else if (StrEqual(info, "fullbright")) {
             ConVar cvar = FindConVar("mat_fullbright");
@@ -15587,17 +15728,6 @@ public int Handler_DisplaySettings(Menu menu, MenuAction action, int client, int
                 );
             }
         }
-        else if (StrEqual(info, "guardcat")) {
-            if (!GuardCat_IsLoaded())
-            {
-                GuardCat_PrintIntegrationStatus(client);
-                Menu_DisplaySettings(client);
-                return 0;
-            }
-
-            Menu_GuardCatDrone(client);
-            return 0;
-        }
         else if (StrEqual(info, "gaspour")) {
             if (!GasPour_IsLoaded())
             {
@@ -15609,34 +15739,8 @@ public int Handler_DisplaySettings(Menu menu, MenuAction action, int client, int
             Menu_GasPourTrap(client);
             return 0;
         }
-        else if (StrEqual(info, "supershove")) {
-            if (!SuperShoveIntegration_IsLoaded())
-            {
-                SuperShoveIntegration_PrintStatus(client);
-                Menu_DisplaySettings(client);
-                return 0;
-            }
-
-            Menu_SuperShoveIntegration(client);
-            return 0;
-        }
-        else if (StrEqual(info, "undeadsurvivors")) {
-            if (!UndeadSurvivorsIntegration_IsLoaded())
-            {
-                UndeadSurvivorsIntegration_PrintStatus(client);
-                Menu_DisplaySettings(client);
-                return 0;
-            }
-
-            Menu_UndeadSurvivorsIntegration(client);
-            return 0;
-        }
         else if (StrEqual(info, "flashlight")) {
             Menu_FlashlightSettings(client);
-            return 0;
-        }
-        else if (StrEqual(info, "cfmenu")) {
-            Menu_CFSettings(client);
             return 0;
         }
         // Refresh menu ni balik supaya status [HIDUP/MATI] terupdate
@@ -16469,7 +16573,7 @@ void Menu_SuperShoveIntegration(int client)
     if (!SuperShoveIntegration_IsLoaded())
     {
         SuperShoveIntegration_PrintStatus(client);
-        Menu_DisplaySettings(client);
+        Menu_SurvivorPowers(client);
         return;
     }
 
@@ -16574,7 +16678,7 @@ public int Handler_SuperShoveIntegration(Menu menu, MenuAction action, int clien
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Menu_DisplaySettings(client);
+        Menu_SurvivorPowers(client);
     }
     else if (action == MenuAction_End)
     {
@@ -16588,7 +16692,7 @@ void Menu_UndeadSurvivorsIntegration(int client)
     if (!UndeadSurvivorsIntegration_IsLoaded())
     {
         UndeadSurvivorsIntegration_PrintStatus(client);
-        Menu_DisplaySettings(client);
+        Menu_SurvivorSupport(client);
         return;
     }
 
@@ -16664,7 +16768,7 @@ public int Handler_UndeadSurvivorsIntegration(Menu menu, MenuAction action, int 
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Menu_DisplaySettings(client);
+        Menu_SurvivorSupport(client);
     }
     else if (action == MenuAction_End)
     {
@@ -16990,7 +17094,7 @@ void Menu_GuardCatDrone(int client)
     if (!GuardCat_IsLoaded())
     {
         GuardCat_PrintIntegrationStatus(client);
-        Menu_DisplaySettings(client);
+        Menu_SurvivorSupport(client);
         return;
     }
 
@@ -17038,7 +17142,7 @@ public int Handler_GuardCatDrone(Menu menu, MenuAction action, int client, int i
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Menu_DisplaySettings(client);
+        Menu_SurvivorSupport(client);
     }
     else if (action == MenuAction_End)
     {
@@ -17053,7 +17157,7 @@ void Menu_GuardCatWeapon(int client)
     if (!GuardCat_IsLoaded())
     {
         GuardCat_PrintIntegrationStatus(client);
-        Menu_DisplaySettings(client);
+        Menu_SurvivorSupport(client);
         return;
     }
 
@@ -17099,7 +17203,7 @@ void Menu_GuardCatProjectile(int client)
     if (!GuardCat_IsLoaded())
     {
         GuardCat_PrintIntegrationStatus(client);
-        Menu_DisplaySettings(client);
+        Menu_SurvivorSupport(client);
         return;
     }
 
@@ -17143,7 +17247,7 @@ void Menu_GuardCatDamage(int client)
     if (!GuardCat_IsLoaded())
     {
         GuardCat_PrintIntegrationStatus(client);
-        Menu_DisplaySettings(client);
+        Menu_SurvivorSupport(client);
         return;
     }
 
@@ -18045,7 +18149,7 @@ public int Handler_CFSettings(Menu menu, MenuAction action, int client, int item
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Menu_DisplaySettings(client);
+        Menu_SurvivorSupport(client);
     }
     else if (action == MenuAction_End)
     {
@@ -18069,10 +18173,10 @@ void Menu_CFSpawn(int client)
     Menu menu = new Menu(Handler_CFSpawn);
     menu.SetTitle("== [CF] Spawn Menu ==");
 
-    menu.AddItem("class_rifle", "Rifle Class");
-    menu.AddItem("class_marksman", "Marksman Class");
-    menu.AddItem("class_shotgun", "Shotgun Class");
-    menu.AddItem("class_special", "Special Class");
+    menu.AddItem("class_rifle", "Rifle Class >");
+    menu.AddItem("class_marksman", "Marksman Class >");
+    menu.AddItem("class_shotgun", "Shotgun Class >");
+    menu.AddItem("class_special", "Special Class >");
     menu.AddItem("cfremove", "Remove NPC");
     menu.AddItem("cfautospawn", "Auto Spawn");
     menu.AddItem("cffinalespawn", "Finale Spawn");
