@@ -18069,10 +18069,10 @@ void Menu_CFSpawn(int client)
     Menu menu = new Menu(Handler_CFSpawn);
     menu.SetTitle("== [CF] Spawn Menu ==");
 
-    menu.AddItem("class_rifle", "Rifle Class >");
-    menu.AddItem("class_marksman", "Marksman Class >");
-    menu.AddItem("class_shotgun", "Shotgun Class >");
-    menu.AddItem("class_special", "Special Class >");
+    menu.AddItem("class_rifle", "Rifle Class");
+    menu.AddItem("class_marksman", "Marksman Class");
+    menu.AddItem("class_shotgun", "Shotgun Class");
+    menu.AddItem("class_special", "Special Class");
     menu.AddItem("cfremove", "Remove NPC");
     menu.AddItem("cfautospawn", "Auto Spawn");
     menu.AddItem("cffinalespawn", "Finale Spawn");
