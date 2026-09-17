@@ -2528,16 +2528,7 @@ void Menu_KirinUncommonPopulation(int client)
     menu.AddItem("reload", "Reload Settings", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("reset_cycle", "Reset Rare Cycle", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("random", "Spawn Random", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("kind_arsonist", "Spawn Arsonist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("kind_cultist", "Spawn Cultist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("kind_corpse_eater", "Spawn Corpse Eater", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("kind_kamikaze", "Spawn Kamikaze", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("kind_paramedic", "Spawn Paramedic", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("kind_park_ranger", "Spawn Park Ranger", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("kind_prisoner", "Spawn Prisoner", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("kind_scientist", "Spawn Scientist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("kind_sewer_worker", "Spawn Sewer Worker", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("kind_soldier", "Spawn Soldier", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("spawn_special", "Spawn Zombie Special (10)", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
 }
@@ -2562,16 +2553,55 @@ public int Handler_KirinUncommonPopulation(Menu menu, MenuAction action, int cli
         else if (StrEqual(info, "reload")) KirinUncommon_RunAction(client, "reload");
         else if (StrEqual(info, "reset_cycle")) KirinUncommon_RunAction(client, "reset_cycle");
         else if (StrEqual(info, "random")) KirinUncommon_RunAction(client, "random");
-        else if (StrContains(info, "kind_", false) == 0)
+        else if (StrEqual(info, "spawn_special"))
         {
-            char kind[32];
-            strcopy(kind, sizeof(kind), info[5]);
-            KirinUncommon_RunAction(client, "spawn", kind);
+            Menu_KirinUncommonSpecialSpawn(client);
+            return 0;
         }
         Menu_KirinUncommonPopulation(client);
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_InfectedPopulation(client);
     else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+void Menu_KirinUncommonSpecialSpawn(int client)
+{
+    bool ready = KirinUncommon_RuntimeReady(true);
+    Menu menu = new Menu(Handler_KirinUncommonSpecialSpawn);
+    menu.SetTitle("== Kirin Uncommon | Spawn Zombie Special ==\nPilih 1 daripada 10 jenis");
+    menu.AddItem("arsonist", "1. Arsonist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("cultist", "2. Cultist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("corpse_eater", "3. Corpse Eater", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kamikaze", "4. Kamikaze", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("paramedic", "5. Paramedic", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("park_ranger", "6. Park Ranger", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("prisoner", "7. Prisoner", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("scientist", "8. Scientist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sewer_worker", "9. Sewer Worker", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("soldier", "10. Soldier", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_KirinUncommonSpecialSpawn(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char kind[32];
+        menu.GetItem(item, kind, sizeof(kind));
+        KirinUncommon_RunAction(client, "spawn", kind);
+        Menu_KirinUncommonSpecialSpawn(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_KirinUncommonPopulation(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
     return 0;
 }
 
@@ -12346,12 +12376,23 @@ void Menu_WorldEvents(int client) {
     bool fireFlareReady = KirinExternal_CommandReady("sm_flare");
     bool barricadeReady = KirinExternal_CommandReady("sm_barricade_add");
     bool closetReady = KirinExternal_CommandReady("sm_closet");
+    bool micReady = KirinExternal_CommandReady("sm_mic") || KirinExternal_CommandReady("sm_micstand");
+    bool healthCabinetReady = KirinExternal_CommandReady("sm_cabinet") || KirinExternal_CommandReady("sm_cabinetsave");
+    bool giftTreeReady = KirinExternal_CommandReady("sm_tree_spawn") || KirinExternal_CommandReady("sm_tree_save");
+    bool airstrikeReady = KirinExternal_CommandReady("sm_strike") || KirinExternal_CommandReady("sm_strikes") || KirinExternal_CommandReady("sm_strike_triggers");
+    bool mutantReady = KirinExternal_CommandReady("sm_mutantbomb") || KirinExternal_CommandReady("sm_mutants");
+    bool strongmanReady = KirinExternal_CommandReady("sm_strong") || KirinExternal_CommandReady("sm_strongman");
+    bool mustachioReady = KirinExternal_CommandReady("sm_must") || KirinExternal_CommandReady("sm_mustachio");
 
     menu.AddItem("everice_cnc", "CnC Superweapons", cncReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("bridge", "Bridge Destruction", crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("gas", "Gas Station", crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("plane", "Plane Crash", crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("cabinet", "Gun Cabinet Menu", cabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("mic_manager", micReady ? "Mic / Mic Stand Manager" : "Mic / Mic Stand Manager [MISSING]", micReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("health_cabinet", healthCabinetReady ? "Health Cabinet Manager" : "Health Cabinet Manager [MISSING]", healthCabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("gift_tree", giftTreeReady ? "Gift / Tree Manager" : "Gift / Tree Manager [MISSING]", giftTreeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("airstrike", airstrikeReady ? "Airstrike Manager" : "Airstrike Manager [MISSING]", airstrikeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("flaregun", "Flare Gun Menu", flareReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("flare", "Flare Manager", fireFlareReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("barricade", barricadeReady ? "Barricade Manager" : "Barricade Manager [MISSING]", barricadeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
@@ -12362,9 +12403,9 @@ void Menu_WorldEvents(int client) {
     // menu.AddItem("storm", "Storm Manager");
     menu.AddItem("grenade", "Grenade Manager");
     menu.AddItem("anomaly", "Anomaly Manager");
-    // menu.AddItem("mutants", "Mutant Manager");
-    // menu.AddItem("strongman", "Strongman Manager");
-    // menu.AddItem("mustachio", "Mustachio Manager");
+    menu.AddItem("mutants", mutantReady ? "Mutant Manager" : "Mutant Manager [MISSING]", mutantReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("strongman", strongmanReady ? "Strongman Manager" : "Strongman Manager [MISSING]", strongmanReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("mustachio", mustachioReady ? "Mustachio Manager" : "Mustachio Manager [MISSING]", mustachioReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("closet", closetReady ? "Rescue Closet Manager" : "Rescue Closet Manager [MISSING]", closetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     
     menu.ExitBackButton = true;
@@ -12457,14 +12498,18 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
                 Menu_WorldEvents(client);
             }
         }
+        else if (StrEqual(info, "mic_manager")) Menu_MicManager(client);
+        else if (StrEqual(info, "health_cabinet")) Menu_HealthCabinetManager(client);
+        else if (StrEqual(info, "gift_tree")) Menu_GiftTreeManager(client);
+        else if (StrEqual(info, "airstrike")) Menu_AirstrikeManager(client);
         else if (StrEqual(info, "locker")) Menu_LockerManager(client);
         else if (StrEqual(info, "bots")) Menu_BotsManager(client);
         // else if (StrEqual(info, "storm")) Menu_StormHub(client);
         else if (StrEqual(info, "grenade")) Menu_GrenadeHub(client);
         else if (StrEqual(info, "anomaly")) Menu_AnomalyControl(client);
-        // else if (StrEqual(info, "mutants")) Menu_MutantHub(client);
-        // else if (StrEqual(info, "strongman")) Menu_StrongmanManager(client);
-        // else if (StrEqual(info, "mustachio")) Menu_MustachioManager(client);
+        else if (StrEqual(info, "mutants")) Menu_MutantHub(client);
+        else if (StrEqual(info, "strongman")) Menu_StrongmanManager(client);
+        else if (StrEqual(info, "mustachio")) Menu_MustachioManager(client);
         else if (StrEqual(info, "barrel")) Menu_BarrelManager(client);
         else if (StrEqual(info, "closet"))
         {
@@ -12482,6 +12527,751 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
         Command_SPMMain(client, 0); 
     }
     else if (action == MenuAction_End) delete menu;
+    return 0;
+}
+
+
+
+// -----------------------------------------------------------------------------
+// World Events -> Airstrike Manager
+// Bridge for Silver's L4D2 Airstrike plugin:
+//   sm_strike          = original core menu
+//   sm_strikes         = direct player/position strike command
+//   sm_strike_triggers = original saved map trigger editor (optional module)
+// Kirin only wraps these commands; Airstrike logic/config remains in the plugin.
+// -----------------------------------------------------------------------------
+int g_iKirinAirstrikeTargetUserId[MAXPLAYERS + 1];
+int g_iKirinAirstrikeTargetType[MAXPLAYERS + 1];
+
+void Menu_AirstrikeManager(int client)
+{
+    Menu menu = new Menu(Handler_AirstrikeManager);
+    menu.SetTitle("== Airstrike Manager ==");
+
+    bool originalReady = KirinExternal_CommandReady("sm_strike");
+    bool directReady = KirinExternal_CommandReady("sm_strikes");
+    bool triggerReady = KirinExternal_CommandReady("sm_strike_triggers");
+
+    menu.AddItem("original", originalReady ? "Original Airstrike Menu" : "Original Airstrike Menu [MISSING]", originalReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("my_aim", directReady ? "Manual: Strike At My Crosshair" : "Manual: Strike At My Crosshair [MISSING]", directReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("my_pos", directReady ? "Manual: Strike At My Position" : "Manual: Strike At My Position [MISSING]", directReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("player", directReady ? "Player / Bot Airstrike..." : "Player / Bot Airstrike... [MISSING]", directReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("triggers", triggerReady ? "Trigger / Map Event Editor" : "Trigger / Map Event Editor [TRIGGERS MISSING]", triggerReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_AirstrikeManager(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+        ClientCommand(client, "play buttons/button14");
+
+        if (StrEqual(info, "original"))
+        {
+            if (KirinExternal_CommandReady("sm_strike"))
+                FakeClientCommand(client, "sm_strike");
+            else
+            {
+                CPrintToChat(client, "{olive}[Kirin]{default} Airstrike core command {red}sm_strike{default}: MISSING");
+                Menu_AirstrikeManager(client);
+            }
+        }
+        else if (StrEqual(info, "my_aim") || StrEqual(info, "my_pos"))
+        {
+            if (KirinExternal_CommandReady("sm_strikes"))
+            {
+                int type = StrEqual(info, "my_aim") ? 1 : 2;
+                FakeClientCommand(client, "sm_strikes #%d %d", GetClientUserId(client), type);
+                Menu_AirstrikeManager(client);
+            }
+            else
+            {
+                CPrintToChat(client, "{olive}[Kirin]{default} Airstrike core command {red}sm_strikes{default}: MISSING");
+                Menu_AirstrikeManager(client);
+            }
+        }
+        else if (StrEqual(info, "player"))
+        {
+            Menu_AirstrikeTargets(client);
+        }
+        else if (StrEqual(info, "triggers"))
+        {
+            if (KirinExternal_CommandReady("sm_strike_triggers"))
+                FakeClientCommand(client, "sm_strike_triggers");
+            else
+            {
+                CPrintToChat(client, "{olive}[Kirin]{default} l4d2_airstrike.triggers module: {red}MISSING");
+                Menu_AirstrikeManager(client);
+            }
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_WorldEvents(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_AirstrikeTargets(int client)
+{
+    Menu menu = new Menu(Handler_AirstrikeTargets);
+    menu.SetTitle("== Airstrike Target: Player / Bot ==");
+
+    int count = 0;
+    for (int target = 1; target <= MaxClients; target++)
+    {
+        if (!IsClientInGame(target) || !IsPlayerAlive(target))
+            continue;
+
+        char userid[16];
+        char name[MAX_NAME_LENGTH];
+        char label[128];
+        IntToString(GetClientUserId(target), userid, sizeof(userid));
+        GetClientName(target, name, sizeof(name));
+        Format(label, sizeof(label), "%s%s", name, IsFakeClient(target) ? " [BOT]" : "");
+        menu.AddItem(userid, label);
+        count++;
+    }
+
+    if (count == 0)
+        menu.AddItem("0", "No alive players available", ITEMDRAW_DISABLED);
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_AirstrikeTargets(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[16];
+        menu.GetItem(item, info, sizeof(info));
+        int userid = StringToInt(info);
+        int target = GetClientOfUserId(userid);
+
+        if (!KirinExternal_CommandReady("sm_strikes"))
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Airstrike core command {red}sm_strikes{default}: MISSING");
+            Menu_AirstrikeManager(client);
+        }
+        else if (target <= 0 || !IsClientInGame(target) || !IsPlayerAlive(target))
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Target sudah tidak tersedia / tidak hidup.");
+            Menu_AirstrikeTargets(client);
+        }
+        else
+        {
+            g_iKirinAirstrikeTargetUserId[client] = userid;
+            Menu_AirstrikeTargetMode(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_AirstrikeManager(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_AirstrikeTargetMode(int client)
+{
+    int userid = g_iKirinAirstrikeTargetUserId[client];
+    int target = GetClientOfUserId(userid);
+    if (target <= 0 || !IsClientInGame(target) || !IsPlayerAlive(target))
+    {
+        CPrintToChat(client, "{olive}[Kirin]{default} Target sudah tidak tersedia / tidak hidup.");
+        Menu_AirstrikeTargets(client);
+        return;
+    }
+
+    char name[MAX_NAME_LENGTH];
+    GetClientName(target, name, sizeof(name));
+
+    Menu menu = new Menu(Handler_AirstrikeTargetMode);
+    menu.SetTitle("== Airstrike Target Mode ==\nTarget: %s", name);
+    menu.AddItem("1", "At Target Crosshair / Aim Position");
+    menu.AddItem("2", "On Target Position");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_AirstrikeTargetMode(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[8];
+        menu.GetItem(item, info, sizeof(info));
+        g_iKirinAirstrikeTargetType[client] = StringToInt(info);
+        Menu_AirstrikeAmount(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_AirstrikeTargets(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_AirstrikeAmount(int client)
+{
+    int userid = g_iKirinAirstrikeTargetUserId[client];
+    int target = GetClientOfUserId(userid);
+    if (target <= 0 || !IsClientInGame(target) || !IsPlayerAlive(target))
+    {
+        CPrintToChat(client, "{olive}[Kirin]{default} Target sudah tidak tersedia / tidak hidup.");
+        Menu_AirstrikeTargets(client);
+        return;
+    }
+
+    char name[MAX_NAME_LENGTH];
+    GetClientName(target, name, sizeof(name));
+
+    Menu menu = new Menu(Handler_AirstrikeAmount);
+    menu.SetTitle("== Airstrike Amount ==\nTarget: %s\nMode: %s", name, g_iKirinAirstrikeTargetType[client] == 1 ? "Aim" : "Position");
+    menu.AddItem("1", "1 Airstrike");
+    menu.AddItem("2", "2 Airstrikes");
+    menu.AddItem("3", "3 Airstrikes");
+    menu.AddItem("5", "5 Airstrikes");
+    menu.AddItem("8", "8 Airstrikes");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_AirstrikeAmount(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[8];
+        menu.GetItem(item, info, sizeof(info));
+
+        int userid = g_iKirinAirstrikeTargetUserId[client];
+        int type = g_iKirinAirstrikeTargetType[client];
+        int amount = StringToInt(info);
+        int target = GetClientOfUserId(userid);
+
+        if (!KirinExternal_CommandReady("sm_strikes"))
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Airstrike core command {red}sm_strikes{default}: MISSING");
+            Menu_AirstrikeManager(client);
+        }
+        else if (target <= 0 || !IsClientInGame(target) || !IsPlayerAlive(target))
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Target sudah tidak tersedia / tidak hidup.");
+            Menu_AirstrikeTargets(client);
+        }
+        else
+        {
+            FakeClientCommand(client, "sm_strikes #%d %d %d", userid, type, amount);
+            CPrintToChat(client, "{olive}[Kirin]{default} Airstrike dihantar ke {lightgreen}%N{default} x%d.", target, amount);
+            Menu_AirstrikeAmount(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_AirstrikeTargetMode(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
+// World Events -> Mic / Mic Stand Manager
+// External plugin bridge. Commands are checked live so a missing/reloaded plugin
+// cannot break the Kirin Menu runtime.
+// -----------------------------------------------------------------------------
+void Menu_MicManager(int client)
+{
+    Menu menu = new Menu(Handler_MicManager);
+    menu.SetTitle("== Mic / Mic Stand Manager ==");
+
+    bool micReady = KirinExternal_CommandReady("sm_mic");
+    bool standReady = KirinExternal_CommandReady("sm_micstand");
+    bool saveReady = KirinExternal_CommandReady("sm_micsave");
+    bool listReady = KirinExternal_CommandReady("sm_miclist");
+    bool delReady = KirinExternal_CommandReady("sm_micdel");
+    bool clearReady = KirinExternal_CommandReady("sm_micclear");
+    bool wipeReady = KirinExternal_CommandReady("sm_micwipe");
+
+    menu.AddItem("attach", micReady ? "Attach Mic Effect To Player" : "Attach Mic Effect To Player [MISSING]", micReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_micstand", standReady ? "Spawn Temporary Mic Stand" : "Spawn Temporary Mic Stand [MISSING]", standReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_micsave", saveReady ? "Spawn & Save Mic Stand" : "Spawn & Save Mic Stand [MISSING]", saveReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_miclist", listReady ? "List Mic Stands" : "List Mic Stands [MISSING]", listReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_micdel", delReady ? "Delete Nearest Mic Stand" : "Delete Nearest Mic Stand [MISSING]", delReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_micclear", clearReady ? "Clear Mic Stands (Map)" : "Clear Mic Stands (Map) [MISSING]", clearReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_micwipe", wipeReady ? "Wipe Mic Stands + Config" : "Wipe Mic Stands + Config [MISSING]", wipeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_MicManager(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[64];
+        menu.GetItem(item, info, sizeof(info));
+        ClientCommand(client, "play buttons/button14");
+
+        if (StrEqual(info, "attach"))
+        {
+            Menu_MicTargets(client);
+        }
+        else if (KirinExternal_CommandReady(info))
+        {
+            FakeClientCommand(client, "%s", info);
+            Menu_MicManager(client);
+        }
+        else
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Mic command {red}%s{default} tidak dijumpai / belum load.", info);
+            Menu_MicManager(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_WorldEvents(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_MicTargets(int client)
+{
+    Menu menu = new Menu(Handler_MicTargets);
+    menu.SetTitle("== Attach Mic Effect: Player ==");
+
+    int count = 0;
+    for (int target = 1; target <= MaxClients; target++)
+    {
+        if (!IsClientInGame(target))
+            continue;
+
+        char userid[16];
+        char name[MAX_NAME_LENGTH];
+        char label[128];
+        IntToString(GetClientUserId(target), userid, sizeof(userid));
+        GetClientName(target, name, sizeof(name));
+        Format(label, sizeof(label), "%s%s", name, IsFakeClient(target) ? " [BOT]" : "");
+        menu.AddItem(userid, label);
+        count++;
+    }
+
+    if (count == 0)
+        menu.AddItem("0", "No players available", ITEMDRAW_DISABLED);
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_MicTargets(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[16];
+        menu.GetItem(item, info, sizeof(info));
+        int userid = StringToInt(info);
+        int target = GetClientOfUserId(userid);
+
+        if (!KirinExternal_CommandReady("sm_mic"))
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Mic plugin: {red}MISSING");
+            Menu_MicManager(client);
+        }
+        else if (target <= 0 || !IsClientInGame(target))
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Player sudah tidak tersedia.");
+            Menu_MicTargets(client);
+        }
+        else
+        {
+            FakeClientCommand(client, "sm_mic #%d", userid);
+            Menu_MicTargets(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_MicManager(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
+// World Events -> Health Cabinet Manager
+// -----------------------------------------------------------------------------
+void Menu_HealthCabinetManager(int client)
+{
+    Menu menu = new Menu(Handler_HealthCabinetManager);
+    menu.SetTitle("== Health Cabinet Manager ==");
+
+    bool spawnReady = KirinExternal_CommandReady("sm_cabinet");
+    bool saveReady = KirinExternal_CommandReady("sm_cabinetsave");
+    bool listReady = KirinExternal_CommandReady("sm_cabinetlist");
+    bool glowReady = KirinExternal_CommandReady("sm_cabinetglow");
+    bool teleReady = KirinExternal_CommandReady("sm_cabinettele");
+    bool delReady = KirinExternal_CommandReady("sm_cabinetdel");
+    bool clearReady = KirinExternal_CommandReady("sm_cabinetclear");
+    bool wipeReady = KirinExternal_CommandReady("sm_cabinetwipe");
+    bool angReady = KirinExternal_CommandReady("sm_cabinetang");
+    bool posReady = KirinExternal_CommandReady("sm_cabinetpos");
+
+    menu.AddItem("sm_cabinet", spawnReady ? "Spawn Temporary Cabinet" : "Spawn Temporary Cabinet [MISSING]", spawnReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("save", saveReady ? "Spawn & Save Cabinet..." : "Spawn & Save Cabinet... [MISSING]", saveReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_cabinetlist", listReady ? "List Cabinets" : "List Cabinets [MISSING]", listReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_cabinetglow", glowReady ? "Toggle Cabinet Glow" : "Toggle Cabinet Glow [MISSING]", glowReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("tele", teleReady ? "Teleport To Cabinet..." : "Teleport To Cabinet... [MISSING]", teleReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_cabinetdel", delReady ? "Delete Aimed Cabinet" : "Delete Aimed Cabinet [MISSING]", delReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_cabinetclear", clearReady ? "Clear Cabinets (Map)" : "Clear Cabinets (Map) [MISSING]", clearReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_cabinetwipe", wipeReady ? "Wipe Cabinets + Config" : "Wipe Cabinets + Config [MISSING]", wipeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_cabinetang", angReady ? "Adjust Cabinet Angles" : "Adjust Cabinet Angles [MISSING]", angReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_cabinetpos", posReady ? "Adjust Cabinet Position" : "Adjust Cabinet Position [MISSING]", posReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_HealthCabinetManager(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[64];
+        menu.GetItem(item, info, sizeof(info));
+        ClientCommand(client, "play buttons/button14");
+
+        if (StrEqual(info, "save"))
+        {
+            Menu_HealthCabinetSavePresets(client);
+        }
+        else if (StrEqual(info, "tele"))
+        {
+            Menu_HealthCabinetTeleport(client);
+        }
+        else if (KirinExternal_CommandReady(info))
+        {
+            FakeClientCommand(client, "%s", info);
+            Menu_HealthCabinetManager(client);
+        }
+        else
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Cabinet command {red}%s{default} tidak dijumpai / belum load.", info);
+            Menu_HealthCabinetManager(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_WorldEvents(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_HealthCabinetSavePresets(int client)
+{
+    Menu menu = new Menu(Handler_HealthCabinetSavePresets);
+    menu.SetTitle("== Cabinet Save: Contents ==\nFirst Aid / Pills / Adren / Defib");
+
+    menu.AddItem("sm_cabinetsave -1 -1 -1 -1", "Use CVAR Defaults [-1/-1/-1/-1]");
+    menu.AddItem("sm_cabinetsave 1 1 1 1", "Equal Random Chance [1/1/1/1]");
+    menu.AddItem("sm_cabinetsave 100 100 100 100", "Maximum All [100/100/100/100]");
+    menu.AddItem("sm_cabinetsave 100 0 0 0", "First Aid Only [100/0/0/0]");
+    menu.AddItem("sm_cabinetsave 0 100 0 0", "Pills Only [0/100/0/0]");
+    menu.AddItem("sm_cabinetsave 0 0 100 0", "Adrenaline Only [0/0/100/0]");
+    menu.AddItem("sm_cabinetsave 0 0 0 100", "Defibrillator Only [0/0/0/100]");
+    menu.AddItem("sm_cabinetsave 50 100 100 0", "Mixed Example [50/100/100/0]");
+    menu.AddItem("custom", "Custom Values - Show Usage");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_HealthCabinetSavePresets(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[64];
+        menu.GetItem(item, info, sizeof(info));
+        ClientCommand(client, "play buttons/button14");
+
+        if (StrEqual(info, "custom"))
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Custom: {lightgreen}sm_cabinetsave <first> <pills> <adren> <defib>");
+            Menu_HealthCabinetSavePresets(client);
+        }
+        else if (KirinExternal_CommandReady("sm_cabinetsave"))
+        {
+            FakeClientCommand(client, "%s", info);
+            Menu_HealthCabinetManager(client);
+        }
+        else
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Health Cabinet plugin: {red}MISSING");
+            Menu_WorldEvents(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_HealthCabinetManager(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_HealthCabinetTeleport(int client)
+{
+    Menu menu = new Menu(Handler_HealthCabinetTeleport);
+    menu.SetTitle("== Teleport To Cabinet ==");
+
+    for (int i = 1; i <= 32; i++)
+    {
+        char info[8];
+        char label[32];
+        IntToString(i, info, sizeof(info));
+        Format(label, sizeof(label), "Cabinet #%d", i);
+        menu.AddItem(info, label);
+    }
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_HealthCabinetTeleport(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[8];
+        menu.GetItem(item, info, sizeof(info));
+        ClientCommand(client, "play buttons/button14");
+
+        if (KirinExternal_CommandReady("sm_cabinettele"))
+        {
+            FakeClientCommand(client, "sm_cabinettele %s", info);
+            Menu_HealthCabinetTeleport(client);
+        }
+        else
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Health Cabinet plugin: {red}MISSING");
+            Menu_WorldEvents(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_HealthCabinetManager(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
+// World Events -> Gift / Tree Manager
+// -----------------------------------------------------------------------------
+void Menu_GiftTreeManager(int client)
+{
+    Menu menu = new Menu(Handler_GiftTreeManager);
+    menu.SetTitle("== Gift / Tree Manager ==");
+
+    bool spawnReady = KirinExternal_CommandReady("sm_tree_spawn");
+    bool saveReady = KirinExternal_CommandReady("sm_tree_save");
+    bool delReady = KirinExternal_CommandReady("sm_tree_del");
+    bool clearReady = KirinExternal_CommandReady("sm_tree_clear");
+    bool wipeReady = KirinExternal_CommandReady("sm_tree_wipe");
+    bool reloadReady = KirinExternal_CommandReady("sm_tree_reload");
+    bool glowReady = KirinExternal_CommandReady("sm_tree_glow");
+    bool listReady = KirinExternal_CommandReady("sm_tree_list");
+    bool teleReady = KirinExternal_CommandReady("sm_tree_tele");
+    bool angReady = KirinExternal_CommandReady("sm_tree_ang");
+    bool posReady = KirinExternal_CommandReady("sm_tree_pos");
+
+    menu.AddItem("spawn", spawnReady ? "Spawn Temporary Gift/Tree..." : "Spawn Temporary Gift/Tree... [MISSING]", spawnReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("save", saveReady ? "Spawn & Save Gift/Tree..." : "Spawn & Save Gift/Tree... [MISSING]", saveReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_tree_del", delReady ? "Delete Aimed Gift/Tree" : "Delete Aimed Gift/Tree [MISSING]", delReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_tree_clear", clearReady ? "Clear Gifts/Trees (Map)" : "Clear Gifts/Trees (Map) [MISSING]", clearReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_tree_wipe", wipeReady ? "Wipe Gifts/Trees + Config" : "Wipe Gifts/Trees + Config [MISSING]", wipeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_tree_reload", reloadReady ? "Reload Tree Config/Spawns" : "Reload Tree Config/Spawns [MISSING]", reloadReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_tree_glow", glowReady ? "Toggle Gift/Tree Glow" : "Toggle Gift/Tree Glow [MISSING]", glowReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_tree_list", listReady ? "List Gift/Tree Positions" : "List Gift/Tree Positions [MISSING]", listReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("tele", teleReady ? "Teleport To Gift/Tree..." : "Teleport To Gift/Tree... [MISSING]", teleReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_tree_ang", angReady ? "Adjust Gift/Tree Angles" : "Adjust Gift/Tree Angles [MISSING]", angReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sm_tree_pos", posReady ? "Adjust Gift/Tree Position" : "Adjust Gift/Tree Position [MISSING]", posReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_GiftTreeManager(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[64];
+        menu.GetItem(item, info, sizeof(info));
+        ClientCommand(client, "play buttons/button14");
+
+        if (StrEqual(info, "spawn"))
+        {
+            Menu_GiftTreeType(client, false);
+        }
+        else if (StrEqual(info, "save"))
+        {
+            Menu_GiftTreeType(client, true);
+        }
+        else if (StrEqual(info, "tele"))
+        {
+            Menu_GiftTreeTeleport(client);
+        }
+        else if (KirinExternal_CommandReady(info))
+        {
+            FakeClientCommand(client, "%s", info);
+            Menu_GiftTreeManager(client);
+        }
+        else
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Gift/Tree command {red}%s{default} tidak dijumpai / belum load.", info);
+            Menu_GiftTreeManager(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_WorldEvents(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_GiftTreeType(int client, bool save)
+{
+    Menu menu = new Menu(Handler_GiftTreeType);
+    menu.SetTitle(save ? "== Save Gift / Tree ==" : "== Spawn Gift / Tree ==");
+    menu.AddItem(save ? "sm_tree_save 0" : "sm_tree_spawn 0", "Gift");
+    menu.AddItem(save ? "sm_tree_save 1" : "sm_tree_spawn 1", "Tree");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_GiftTreeType(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[64];
+        menu.GetItem(item, info, sizeof(info));
+        ClientCommand(client, "play buttons/button14");
+
+        bool save = StrContains(info, "sm_tree_save") == 0;
+        char command[32];
+        strcopy(command, sizeof(command), save ? "sm_tree_save" : "sm_tree_spawn");
+
+        if (KirinExternal_CommandReady(command))
+        {
+            FakeClientCommand(client, "%s", info);
+            Menu_GiftTreeManager(client);
+        }
+        else
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Gift/Tree plugin: {red}MISSING");
+            Menu_WorldEvents(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_GiftTreeManager(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_GiftTreeTeleport(int client)
+{
+    Menu menu = new Menu(Handler_GiftTreeTeleport);
+    menu.SetTitle("== Teleport To Gift / Tree ==");
+
+    for (int i = 1; i <= 32; i++)
+    {
+        char info[8];
+        char label[32];
+        IntToString(i, info, sizeof(info));
+        Format(label, sizeof(label), "Gift/Tree #%d", i);
+        menu.AddItem(info, label);
+    }
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_GiftTreeTeleport(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[8];
+        menu.GetItem(item, info, sizeof(info));
+        ClientCommand(client, "play buttons/button14");
+
+        if (KirinExternal_CommandReady("sm_tree_tele"))
+        {
+            FakeClientCommand(client, "sm_tree_tele %s", info);
+            Menu_GiftTreeTeleport(client);
+        }
+        else
+        {
+            CPrintToChat(client, "{olive}[Kirin]{default} Gift/Tree plugin: {red}MISSING");
+            Menu_WorldEvents(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_GiftTreeManager(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
     return 0;
 }
 
@@ -14277,7 +15067,6 @@ public int Handler_Anomaly(Menu menu, MenuAction action, int client, int item) {
     return 0;
 }
 
-/*
 void Menu_MutantHub(int client) {
     Menu menu = new Menu(Handler_MutantHub);
     menu.SetTitle("Mutant Manager");
@@ -14344,9 +15133,7 @@ public int Handler_Mutant(Menu menu, MenuAction action, int client, int item) {
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
-*/
 
-/*
 void Menu_StrongmanManager(int client) {
     Menu menu = new Menu(Handler_StrongmanManager);
     menu.SetTitle("Strongman Control");
@@ -14382,9 +15169,7 @@ public int Handler_StrongmanManager(Menu menu, MenuAction action, int client, in
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
-*/
 
-/*
 void Menu_MustachioManager(int client) {
     Menu menu = new Menu(Handler_MustachioManager);
     menu.SetTitle("Mustachio Control");
@@ -14420,7 +15205,6 @@ public int Handler_MustachioManager(Menu menu, MenuAction action, int client, in
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
-*/
 
 void Menu_BarrelManager(int client) {
     Menu menu = new Menu(Handler_BarrelManager);
@@ -17271,15 +18055,24 @@ public int Handler_CFSettings(Menu menu, MenuAction action, int client, int item
     return 0;
 }
 
+// -----------------------------------------------------------------------------
+// FINALE SOLDIERS - CLASS / WEAPON SPAWN MENU
+// -----------------------------------------------------------------------------
+// Finale Soldiers exposes forcedWeapon through cf_soldier_spawner.SpawnFromOwner().
+// Kirin calls that runtime API without modifying or repacking the Workshop VPK,
+// so Steam Workshop updates remain intact. "Random" deliberately keeps using
+// the addon's original chat commands.
+// -----------------------------------------------------------------------------
+
 void Menu_CFSpawn(int client)
 {
     Menu menu = new Menu(Handler_CFSpawn);
     menu.SetTitle("== [CF] Spawn Menu ==");
 
-    menu.AddItem("cfrifle", "NPC Rifle");
-    menu.AddItem("cfsniper", "NPC Sniper");
-    menu.AddItem("cfmg", "NPC Machinegun");
-    menu.AddItem("cfshotgun", "NPC Shotgun");
+    menu.AddItem("class_rifle", "Rifle Class >");
+    menu.AddItem("class_marksman", "Marksman Class >");
+    menu.AddItem("class_shotgun", "Shotgun Class >");
+    menu.AddItem("class_special", "Special Class >");
     menu.AddItem("cfremove", "Remove NPC");
     menu.AddItem("cfautospawn", "Auto Spawn");
     menu.AddItem("cffinalespawn", "Finale Spawn");
@@ -17298,14 +18091,26 @@ public int Handler_CFSpawn(Menu menu, MenuAction action, int client, int item)
         char displayName[64];
         menu.GetItem(item, info, sizeof(info), _, displayName, sizeof(displayName));
 
-        if (StrEqual(info, "cfrifle"))
-            FakeClientCommand(client, "say !cfrifle");
-        else if (StrEqual(info, "cfsniper"))
-            FakeClientCommand(client, "say !cfsniper");
-        else if (StrEqual(info, "cfmg"))
-            FakeClientCommand(client, "say !cfmg");
-        else if (StrEqual(info, "cfshotgun"))
-            FakeClientCommand(client, "say !cfshotgun");
+        if (StrEqual(info, "class_rifle"))
+        {
+            Menu_CFSpawnRifle(client);
+            return 0;
+        }
+        else if (StrEqual(info, "class_marksman"))
+        {
+            Menu_CFSpawnMarksman(client);
+            return 0;
+        }
+        else if (StrEqual(info, "class_shotgun"))
+        {
+            Menu_CFSpawnShotgun(client);
+            return 0;
+        }
+        else if (StrEqual(info, "class_special"))
+        {
+            Menu_CFSpawnSpecial(client);
+            return 0;
+        }
         else if (StrEqual(info, "cfremove"))
             FakeClientCommand(client, "say !cfremove");
         else if (StrEqual(info, "cfautospawn"))
@@ -17325,6 +18130,220 @@ public int Handler_CFSpawn(Menu menu, MenuAction action, int client, int item)
         delete menu;
     }
 
+    return 0;
+}
+
+bool CF_FinaleSoldiers_RunScriptCode(int activator, const char[] code)
+{
+    int script = CreateEntityByName("logic_script");
+    if (script == -1)
+        return false;
+
+    DispatchSpawn(script);
+    ActivateEntity(script);
+
+    SetVariantString(code);
+
+    int caller = -1;
+    if (activator > 0 && activator <= MaxClients && IsClientInGame(activator))
+        caller = activator;
+
+    bool accepted = AcceptEntityInput(script, "RunScriptCode", caller, caller);
+    AcceptEntityInput(script, "Kill");
+    return accepted;
+}
+
+bool CF_FinaleSoldiers_IsLoaded()
+{
+    int script = CreateEntityByName("logic_script");
+    if (script == -1)
+        return false;
+
+    DispatchKeyValue(script, "targetname", "kirin_cf_probe");
+    DispatchSpawn(script);
+    ActivateEntity(script);
+
+    SetVariantString(
+        "if(((\"cf_soldier_spawner\" in getroottable())&&(\"SpawnFromOwner\" in cf_soldier_spawner))||((\"cf_textmenu\" in getroottable())&&(\"RunCommand\" in cf_textmenu)))self.__KeyValueFromString(\"targetname\",\"kirin_cf_ready\");"
+    );
+    AcceptEntityInput(script, "RunScriptCode");
+
+    char name[64];
+    name[0] = '\0';
+    if (HasEntProp(script, Prop_Data, "m_iName"))
+        GetEntPropString(script, Prop_Data, "m_iName", name, sizeof(name));
+
+    bool ready = StrEqual(name, "kirin_cf_ready", false);
+    AcceptEntityInput(script, "Kill");
+    return ready;
+}
+
+void CF_SpawnForcedWeapon(int client, const char[] soldierType, const char[] weapon, const char[] label)
+{
+    if (client <= 0 || client > MaxClients || !IsClientInGame(client))
+        return;
+
+    // Workshop-safe integration: never patch/repack Finale Soldiers itself.
+    // Kirin only talks to the public cf_soldier_spawner table that the currently
+    // loaded Workshop version exposes, the same runtime-bridge pattern used by
+    // the Everice SuperTank integration.
+    if (!CF_FinaleSoldiers_IsLoaded())
+    {
+        CPrintToChat(client, "{olive}[CF]{default} {red}Finale Soldiers belum ready / API spawn Finale Soldiers tidak ditemui.");
+        return;
+    }
+
+    int userid = GetClientUserId(client);
+    if (userid <= 0)
+    {
+        CPrintToChat(client, "{olive}[CF]{default} Gagal mendapatkan userid untuk spawn soldier.");
+        return;
+    }
+
+    char code[640];
+    Format(
+        code,
+        sizeof(code),
+        "local p=GetPlayerFromUserID(%d);if(p!=null){if((\"cf_soldier_spawner\" in getroottable())&&(\"SpawnFromOwner\" in cf_soldier_spawner))cf_soldier_spawner.SpawnFromOwner(p,\"%s\",\"%s\");else if((\"cf_textmenu\" in getroottable())&&(\"RunCommand\" in cf_textmenu))cf_textmenu.RunCommand(p,\"spawnweapon\",\"%s|%s\");}",
+        userid,
+        soldierType,
+        weapon,
+        soldierType,
+        weapon
+    );
+
+    if (!CF_FinaleSoldiers_RunScriptCode(client, code))
+    {
+        CPrintToChat(client, "{olive}[CF]{default} {red}VScript call gagal untuk %s.", label);
+        return;
+    }
+
+    CPrintToChat(client, "{olive}[CF]{default} Spawn: {lightgreen}%s{default}.", label);
+}
+
+void Menu_CFSpawnRifle(int client)
+{
+    Menu menu = new Menu(Handler_CFSpawnRifle);
+    menu.SetTitle("== [CF] Rifle Class ==");
+    menu.AddItem("random", "Random Weapon");
+    menu.AddItem("weapon_rifle", "M16");
+    menu.AddItem("weapon_rifle_ak47", "AK47");
+    menu.AddItem("weapon_rifle_desert", "Desert Rifle");
+    menu.AddItem("weapon_rifle_sg552", "SG552");
+    menu.ExitBackButton = true;
+    menu.Display(client, MENU_TIME_FOREVER);
+}
+
+public int Handler_CFSpawnRifle(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        char info[64], label[64];
+        menu.GetItem(item, info, sizeof(info), _, label, sizeof(label));
+        if (StrEqual(info, "random"))
+            FakeClientCommand(client, "say !cfrifle");
+        else
+            CF_SpawnForcedWeapon(client, "rifle", info, label);
+        Menu_CFSpawnRifle(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Menu_CFSpawn(client);
+    else if (action == MenuAction_End)
+        delete menu;
+    return 0;
+}
+
+void Menu_CFSpawnMarksman(int client)
+{
+    Menu menu = new Menu(Handler_CFSpawnMarksman);
+    menu.SetTitle("== [CF] Marksman Class ==");
+    menu.AddItem("random", "Random Weapon");
+    menu.AddItem("weapon_hunting_rifle", "Hunting Rifle");
+    menu.AddItem("weapon_sniper_military", "Military Sniper");
+    menu.AddItem("weapon_sniper_scout", "Scout");
+    menu.AddItem("weapon_sniper_awp", "AWP");
+    menu.ExitBackButton = true;
+    menu.Display(client, MENU_TIME_FOREVER);
+}
+
+public int Handler_CFSpawnMarksman(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        char info[64], label[64];
+        menu.GetItem(item, info, sizeof(info), _, label, sizeof(label));
+        if (StrEqual(info, "random"))
+            FakeClientCommand(client, "say !cfsniper");
+        else
+            CF_SpawnForcedWeapon(client, "sniper", info, label);
+        Menu_CFSpawnMarksman(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Menu_CFSpawn(client);
+    else if (action == MenuAction_End)
+        delete menu;
+    return 0;
+}
+
+void Menu_CFSpawnShotgun(int client)
+{
+    Menu menu = new Menu(Handler_CFSpawnShotgun);
+    menu.SetTitle("== [CF] Shotgun Class ==");
+    menu.AddItem("random", "Random Weapon");
+    menu.AddItem("weapon_pumpshotgun", "Pump Shotgun");
+    menu.AddItem("weapon_shotgun_chrome", "Chrome Shotgun");
+    menu.AddItem("weapon_autoshotgun", "Auto Shotgun");
+    menu.AddItem("weapon_shotgun_spas", "SPAS-12");
+    menu.ExitBackButton = true;
+    menu.Display(client, MENU_TIME_FOREVER);
+}
+
+public int Handler_CFSpawnShotgun(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        char info[64], label[64];
+        menu.GetItem(item, info, sizeof(info), _, label, sizeof(label));
+        if (StrEqual(info, "random"))
+            FakeClientCommand(client, "say !cfshotgun");
+        else
+            CF_SpawnForcedWeapon(client, "shotgun", info, label);
+        Menu_CFSpawnShotgun(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Menu_CFSpawn(client);
+    else if (action == MenuAction_End)
+        delete menu;
+    return 0;
+}
+
+void Menu_CFSpawnSpecial(int client)
+{
+    Menu menu = new Menu(Handler_CFSpawnSpecial);
+    menu.SetTitle("== [CF] Special Class ==");
+    menu.AddItem("random", "Random Weapon");
+    menu.AddItem("weapon_rifle_m60", "M60");
+    menu.AddItem("weapon_grenade_launcher", "Grenade Launcher");
+    menu.ExitBackButton = true;
+    menu.Display(client, MENU_TIME_FOREVER);
+}
+
+public int Handler_CFSpawnSpecial(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        char info[64], label[64];
+        menu.GetItem(item, info, sizeof(info), _, label, sizeof(label));
+        if (StrEqual(info, "random"))
+            FakeClientCommand(client, "say !cfmg");
+        else
+            CF_SpawnForcedWeapon(client, "mg", info, label);
+        Menu_CFSpawnSpecial(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Menu_CFSpawn(client);
+    else if (action == MenuAction_End)
+        delete menu;
     return 0;
 }
 
