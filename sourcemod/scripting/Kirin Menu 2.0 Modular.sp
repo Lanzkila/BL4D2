@@ -2,6 +2,7 @@
 #pragma newdecls required
 
 #include <sourcemod>
+// v0.30: Survivor Status Remove/Drop Weapons menu removed due T-pose side effect.
 #include <multicolors>
 #include <sdktools>
 #include <sdkhooks>
@@ -16,5 +17,5 @@ public Plugin myinfo =
     name = "[SPM] Spawn Menu Master",
     author = "Kirin & Gemini AI",
     description = "Modular Kirin Menu + Safezone Special52 + Marks + Builder Bridge",
-    version = "73.68.30.22.5.6.0.28-Special52-MarksBuiltIn-L4B2KirinMenu-UncommonPopulation-WorldEvents-Airstrike-FinaleWorkshopSafe-UncommonSpawnMenu-MenuReorg-Modular"
+    version = "73.68.30.22.5.6.0.30-Special52-MarksBuiltIn-L4B2KirinMenu-UncommonPopulation-WorldEvents-Airstrike-FinaleWorkshopSafe-UncommonSpawnMenu-MenuReorg-RemoveMenuRemoved-Modular"
 };

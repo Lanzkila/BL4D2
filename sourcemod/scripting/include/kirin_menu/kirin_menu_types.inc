@@ -13,8 +13,7 @@ enum SurvivorActionType
     Survivor_Respawn,
     Survivor_Freeze,
     Survivor_Hurt,
-    Survivor_Revive,
-    Survivor_Remove
+    Survivor_Revive
 };
 enum ActionType
 {

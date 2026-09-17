@@ -10846,7 +10846,6 @@ public void Menu_SurvivorSettings(int client)
     menu.AddItem("surv_freeze", "Freeze");
     menu.AddItem("surv_hurt", "Hurt");
     menu.AddItem("surv_revive", "Revive");
-    menu.AddItem("surv_remove", "Remove");
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -10873,8 +10872,6 @@ public int Handler_SurvivorSettings(Menu menu, MenuAction action, int client, in
             selected = Survivor_Hurt;
         else if (StrEqual(info, "surv_revive"))
             selected = Survivor_Revive;
-        else if (StrEqual(info, "surv_remove"))
-            selected = Survivor_Remove;
 
         Menu_SurvivorTargets(client, selected);
     }

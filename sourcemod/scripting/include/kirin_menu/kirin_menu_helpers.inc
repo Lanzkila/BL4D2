@@ -4131,7 +4131,6 @@ void GetSurvivorActionName(SurvivorActionType action, char[] buffer, int maxlen)
         case Survivor_Freeze:    strcopy(buffer, maxlen, "Freeze");
         case Survivor_Hurt:      strcopy(buffer, maxlen, "Hurt");
         case Survivor_Revive:    strcopy(buffer, maxlen, "Revive");
-        case Survivor_Remove:    strcopy(buffer, maxlen, "Remove");
     }
 }
 
@@ -4145,6 +4144,7 @@ bool SurvivorCharacterMatches(int client, const char[] code)
 
     return StrContains(model, code, false) != -1;
 }
+
 
 void ApplySurvivorAction(int admin, int target, SurvivorActionType action)
 {
@@ -4250,19 +4250,6 @@ void ApplySurvivorAction(int admin, int target, SurvivorActionType action)
             }
         }
 
-        case Survivor_Remove:
-        {
-            // Remove target from survivor team. Human becomes spectator;
-            // bot is kicked so it does not immediately rejoin the survivor roster.
-            if (IsFakeClient(target))
-            {
-                KickClient(target, "Removed from Survivor Settings");
-            }
-            else
-            {
-                ChangeClientTeam(target, 1);
-            }
-        }
     }
 }
 
