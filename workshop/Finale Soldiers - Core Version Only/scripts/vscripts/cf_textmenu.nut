@@ -350,16 +350,16 @@ if ( !( "cf_textmenu" in getroottable() ) )
 			break;
 		case "removesource":
 		{
-			local removed = cf_soldier_spawner.RemoveAllBySource( arg );
+			local removed = cf_soldier_spawner.RemoveAllBySource( arg, false );
 			local sourceLabel = ( arg == "auto" ) ? "AutoSpawn" : ( arg == "finale" ? "FinaleSpawn" : arg );
 			cf_soldier_spawner.Print( "Removed " + removed + " " + sourceLabel + " soldier(s)." );
 			break;
 		}
 		case "removeeverything":
 		{
-			local removedManual = cf_soldier_spawner.RemoveAllBySource( "manual" );
-			local removedAuto = cf_soldier_spawner.RemoveAllBySource( "auto" );
-			local removedFinale = cf_soldier_spawner.RemoveAllBySource( "finale" );
+			local removedManual = cf_soldier_spawner.RemoveAllBySource( "manual", false );
+			local removedAuto = cf_soldier_spawner.RemoveAllBySource( "auto", false );
+			local removedFinale = cf_soldier_spawner.RemoveAllBySource( "finale", false );
 			cf_soldier_spawner.Print( "Removed " + ( removedManual + removedAuto + removedFinale ) + " soldier(s) total (all sources)." );
 			break;
 		}

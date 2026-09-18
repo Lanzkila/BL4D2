@@ -1674,7 +1674,7 @@ cf_soldier_spawner.RemoveEscapedFollowers <- function()
 // Removes every currently-spawned soldier matching sourceFilter, regardless
 // of position. Used by FinaleSpawn to sweep its whole squad away as a group
 // once the rescue vehicle leaves.
-cf_soldier_spawner.RemoveAllBySource <- function( sourceFilter )
+cf_soldier_spawner.RemoveAllBySource <- function( sourceFilter, preserveSurvivorTeam = true )
 {
 	local removedCount = 0;
 
@@ -1690,34 +1690,30 @@ cf_soldier_spawner.RemoveAllBySource <- function( sourceFilter )
 		if ( cf_soldier_spawner.GetSoldierSource( soldier ) != sourceFilter )
 			continue;
 
-		// v1.2.7.1: a finale soldier can now die as a mortal (team 2)
-		// survivor before the vehicle-leaving sweep reaches it. Leave
-		// that corpse alone - its team-2 death already resolved its
-		// roster slot, and deleting a team-2 entity the finale's
-		// tracking has registered is the exact operation that crashed
-		// the game in the teleport-then-delete build. The corpse is
-		// swept safely by the next round_start_post_nav cleanup (or
-		// discarded with the map when the campaign ends).
-		//
-		// v1.7.0 widens that from "dead mortal" to "on the survivor team
-		// at all, alive or not". The sentence this replaces said alive
-		// soldiers are always team 4 by now because the boarding watch
-		// converted them before vehicle_leaving could fire - that is no
-		// longer true by design. A FOLLOWER is now deliberately left on
-		// team 2 for the whole escape so it keeps its name and its AI and
-		// boards under its own power, which means one can still be alive,
-		// still team 2, and very possibly sitting inside the rescue
-		// vehicle the engine has just registered it into when this sweep
-		// runs. Killing that is the same forbidden operation as deleting
-		// the corpse, aimed at a live entity instead. Let go of it and let
-		// the next round_start_post_nav cleanup take it.
-		if ( NetProps.GetPropInt( soldier, "m_iTeamNum" ) == 2 )
+		// Automatic departure sweeps must not touch team-2 bodies registered
+		// by the rescue logic. Menu removal uses ordinary cleanup outside that
+		// window, like !cfremove. Keep skipped bodies tracked for later cleanup.
+		if ( NetProps.GetPropInt( soldier, "m_iTeamNum" ) == 2
+			&& ( preserveSurvivorTeam || cf_soldier_spawner.progression_vehicle_ready
+				|| cf_soldier_spawner.progression_vehicle_leaving ) )
 		{
-			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] RemoveAllBySource: leaving survivor-team soldier entIndex=" + soldier.GetEntityIndex()
-				+ " untouched (" + ( soldier.IsDead() ? "corpse" : "alive, boarding or aboard" )
-				+ " - removing a team-2 entity mid-finale is unsafe). round_start_post_nav sweeps it." );
-			cf_soldier_spawner.spawned.remove( i );
+			cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] RemoveAllBySource: retaining rescue-protected soldier entIndex=" + soldier.GetEntityIndex() );
+			if ( !preserveSurvivorTeam )
+				cf_soldier_spawner.Print( "Skipped a soldier protected by the rescue sequence; retained for round cleanup." );
 			continue;
+		}
+
+		if ( soldier.ValidateScriptScope() )
+		{
+			local scope = soldier.GetScriptScope();
+			if ( ( "cf_soldier_help_temp" in scope ) && scope.cf_soldier_help_temp
+				&& ( "cf_soldier_help_active" in scope ) && scope.cf_soldier_help_active )
+			{
+				// Dedicated help cleanup owns its roster entry and cooldown.
+				cf_soldier_spawner.RemoveHelpSoldier( soldier, scope );
+				removedCount++;
+				continue;
+			}
 		}
 
 		cf_soldier_spawner.CleanupSoldier( soldier );
