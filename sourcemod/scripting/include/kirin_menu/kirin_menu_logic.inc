@@ -877,7 +877,7 @@ public void OnMapStart() {
     }
 
     g_bEvericeSpawnBusy = false;
-    g_bEvericeBootstrapTried = false;
+    g_iEvericeBootstrapAttempts = 0;
     g_iEvericeRequesterUserId = 0;
     g_iEvericeSpawnChecks = 0;
     g_sEvericePendingTank[0] = '\0';
@@ -927,11 +927,14 @@ public void OnMapStart() {
     // Kirin's current runtime selection shortly afterwards without reloading VPK.
     CreateTimer(1.5, Timer_GuardCatApplyDamage, 0, TIMER_FLAG_NO_MAPCHANGE);
 
-    // Integration Stability Guard: prime both early and late-loading external
-    // bridges. These probes never change addon gameplay/config; they only latch
-    // a positive runtime signature for the current map.
+    // Integration Stability Guard: Everice probing is passive here. It never
+    // IncludeScript/reloads SuperTank while the map establishes its VScript scope.
     CreateTimer(0.85, Timer_KirinIntegrationWarmup, 0, TIMER_FLAG_NO_MAPCHANGE);
     CreateTimer(2.75, Timer_KirinIntegrationWarmup, 0, TIMER_FLAG_NO_MAPCHANGE);
+
+    // One automatic fallback after the map has settled. Because v0.36 allows all
+    // game modes, this also covers Mutation, community and custom mp_gamemode names.
+    CreateTimer(12.0, Timer_EvericeDelayedBootstrap, 0, TIMER_FLAG_NO_MAPCHANGE);
 
     // v73.68.24: CnC config is never forced/reset on map start.
     // Kirin only reads/writes the original known modsetting.txt keys.
@@ -3699,7 +3702,14 @@ bool Everice_RunScriptCode(int activator, const char[] code)
     return accepted;
 }
 
-bool Everice_QueryRuntime(bool bootstrap)
+bool Everice_ModeAllowsBootstrap()
+{
+    // v0.36: SuperTank is intentionally available in every game mode.
+    // Do not reject custom/community/mutation names through mp_gamemode filtering.
+    return true;
+}
+
+bool Everice_ProbeRuntime()
 {
     int script = CreateEntityByName("logic_script");
 
@@ -3710,22 +3720,9 @@ bool Everice_QueryRuntime(bool bootstrap)
     DispatchSpawn(script);
     ActivateEntity(script);
 
-    if (bootstrap)
-    {
-        // The VPK normally loads from director_base_addon.nut. If the menu's
-        // first probe wins that race, include only the original core script and
-        // probe again. Respect the VPK's own safe-mode list: do not inject VSLib
-        // into scripted Mutation/Community modes.
-        SetVariantString(
-            "try{local gm=Director.GetGameMode();local ok=false;if(gm!=null){local m=gm.tolower();ok=(m==\"coop\"||m==\"realism\"||m==\"survival\"||m==\"versus\"||m==\"teamversus\"||m==\"scavenge\"||m==\"teamscavenge\");}if(ok&&!(\"SuperTankScript\" in getroottable()))IncludeScript(\"spmainfile\");if((\"SuperTankScript\" in getroottable())&&(\"RandomTankSkill\" in getroottable())&&(\"TankSettingsTable\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ready\");}catch(e){self.__KeyValueFromString(\"targetname\",\"kirin_everice_error\");}"
-        );
-    }
-    else
-    {
-        SetVariantString(
-            "if((\"SuperTankScript\" in getroottable())&&(\"RandomTankSkill\" in getroottable())&&(\"TankSettingsTable\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ready\");"
-        );
-    }
+    SetVariantString(
+        "if((\"SuperTankScript\" in getroottable())&&(\"RandomTankSkill\" in getroottable())&&(\"TankSettingsTable\" in getroottable())&&(\"GameEventsRegister\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ready\");"
+    );
 
     AcceptEntityInput(script, "RunScriptCode");
 
@@ -3749,25 +3746,66 @@ bool Everice_QueryRuntime(bool bootstrap)
     return ready;
 }
 
+void Everice_BootstrapOriginalScripts()
+{
+    // Short, separate engine inputs avoid truncation of the old combined code.
+    Everice_RunScriptCode(
+        0,
+        "if(!(\"SuperTankScript\" in getroottable())){try{IncludeScript(\"spmainfile\",getroottable());}catch(e){}}"
+    );
+
+    Everice_RunScriptCode(
+        0,
+        "if((\"SuperTankScript\" in getroottable())&&!(\"GameEventsRegister\" in getroottable())){try{IncludeScript(\"spgameevents\",getroottable());}catch(e){}}"
+    );
+}
+
 bool Everice_IsLoaded()
 {
-    // A confirmed runtime remains valid for this map. Avoid repeated includes
-    // and transient white/missing menu states after it has been detected once.
+    // PASSIVE PROBE ONLY. Never IncludeScript from menu/status redraws.
+    // This avoids re-entering Everice scripts while a map is establishing its VScript scope.
     if (KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, false))
         return true;
 
-    bool ready = Everice_QueryRuntime(false);
+    bool ready = Everice_ProbeRuntime();
+    return KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, ready);
+}
 
-    // One bounded self-reconnect per map. This fixes servers where Kirin Menu
-    // probes before the VPK's director bootstrap has populated the root table.
-    if (!ready && !g_bEvericeBootstrapTried)
-    {
-        g_bEvericeBootstrapTried = true;
-        ready = Everice_QueryRuntime(true);
-    }
+bool Everice_TryDelayedBootstrapOnce()
+{
+    // Official maps / modes that already loaded SuperTank are never touched.
+    if (Everice_IsLoaded())
+        return true;
 
-    // Runtime signature only. Nama luar VPK bebas diubah. Once detected on
-    // this map, keep READY even if one later probe is transiently empty.
+    // Exactly one automatic fallback per map. Manual Reconnect remains available
+    // from the persistent SuperTank menu when an admin explicitly requests it.
+    if (g_iEvericeBootstrapAttempts >= 1 || !Everice_ModeAllowsBootstrap())
+        return false;
+
+    g_iEvericeBootstrapAttempts = 1;
+
+    Everice_BootstrapOriginalScripts();
+    return Everice_IsLoaded();
+}
+
+public Action Timer_EvericeDelayedBootstrap(Handle timer, any data)
+{
+    Everice_TryDelayedBootstrapOnce();
+    return Plugin_Stop;
+}
+
+bool Everice_ForceReconnect()
+{
+    if (Everice_ProbeRuntime())
+        return KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, true);
+
+    if (!Everice_ModeAllowsBootstrap())
+        return false;
+
+    g_iEvericeBootstrapAttempts = 0;
+    Everice_BootstrapOriginalScripts();
+
+    bool ready = Everice_ProbeRuntime();
     return KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, ready);
 }
 

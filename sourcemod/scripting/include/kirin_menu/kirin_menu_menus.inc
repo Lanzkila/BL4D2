@@ -936,9 +936,10 @@ void Menu_Spawn(int client) {
     menu.AddItem("uncommon", "Uncommon Infected");
     menu.AddItem("population_static", "Population Menu");
 
-    bool evericeReady = Everice_IsLoaded();
+    Everice_IsLoaded();
     bool crazyJockeyReady = CrazyJockey_IsLoaded();
-    menu.AddItem("everice_tanks", evericeReady ? "Super Tanks" : "Super Tanks [MISSING]", evericeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    // Keep the frontend alive even while the VPK runtime is reconnecting.
+    menu.AddItem("everice_tanks", "Super Tanks");
     menu.AddItem("crazy_jockeys", "Crazy Jockeys", crazyJockeyReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
     menu.AddItem(
@@ -1010,13 +1011,7 @@ public int Handler_Cat(Menu menu, MenuAction action, int client, int item) {
             return 0;
         }
         if (StrEqual(info, "everice_tanks")) {
-            if (Everice_IsLoaded())
-                Menu_EvericeSuperTanks(client);
-            else
-            {
-                Everice_PrintIntegrationStatus(client);
-                Menu_Spawn(client);
-            }
+            Menu_EvericeSuperTanks(client);
             return 0;
         }
         if (StrEqual(info, "crazy_jockeys")) {
@@ -3446,19 +3441,16 @@ public int Handler_ExtSpawnAction(Menu menu, MenuAction action, int client, int 
 
 void Menu_EvericeSuperTanks(int client)
 {
-    if (!Everice_IsLoaded())
-    {
-        Everice_PrintIntegrationStatus(client);
-        Menu_Spawn(client);
-        return;
-    }
+    bool ready = Everice_IsLoaded();
 
     Menu menu = new Menu(Handler_EvericeSuperTanks);
 
     menu.SetTitle(
-        "== Everice Super Tanks [Script] ==\nKirin_SuperTank.vpk | v7.1"
+        "== Everice Super Tanks [Script] ==\nKirin_SuperTank.vpk | v7.1 | Runtime: %s",
+        ready ? "READY" : "RECONNECTING"
     );
 
+    menu.AddItem("eve_reconnect", ready ? "Runtime Connected [READY]" : "Reconnect SuperTank VPK Now");
     menu.AddItem("eve_common", "Common Tanks (31)");
     menu.AddItem("eve_variant", "Variant Tanks (31)");
     menu.AddItem("eve_overlord", "Overlord Tanks (15)");
@@ -3489,7 +3481,16 @@ public int Handler_EvericeSuperTanks(
 
         ClientCommand(client, "play buttons/button14");
 
-        if (StrEqual(info, "eve_common"))
+        if (StrEqual(info, "eve_reconnect"))
+        {
+            bool ready = Everice_ForceReconnect();
+            CPrintToChat(
+                client,
+                "{olive}[Everice]{default} Manual reconnect: %s",
+                ready ? "{lightgreen}READY" : "{red}belum ready; pastikan VPK aktif lalu tukar map"
+            );
+        }
+        else if (StrEqual(info, "eve_common"))
         {
             g_eEvericeTankCategory[client] = EvericeTankCat_Common;
             Menu_EvericeTankBrowser(client);

@@ -2,7 +2,8 @@
 #pragma newdecls required
 
 #include <sourcemod>
-// v0.32: SuperTank bridge can bootstrap the installed Everice VPK before declaring it missing.
+// v0.36.1: Warning cleanup only; removed obsolete bootstrap-next-attempt state.
+// v0.36: SuperTank persistent menu + passive probe + one-shot fallback + ALL game modes.
 #include <multicolors>
 #include <sdktools>
 #include <sdkhooks>
@@ -17,5 +18,5 @@ public Plugin myinfo =
     name = "[SPM] Spawn Menu Master",
     author = "Kirin & Gemini AI",
     description = "Modular Kirin Menu + Safezone Special52 + Marks + Builder Bridge",
-    version = "73.68.30.22.5.6.0.32-Special52-MarksBuiltIn-L4B2KirinMenu-UncommonPopulation-WorldEvents-Airstrike-FinaleWorkshopSafe-UncommonSpawnMenu-MenuReorg-SuperTankReconnect-Modular"
+    version = "73.68.30.22.5.6.0.36.1-Special52-MarksBuiltIn-L4B2KirinMenu-UncommonPopulation-WorldEvents-Airstrike-FinaleWorkshopSafe-UncommonSpawnMenu-MenuReorg-SuperTankPersistentMenu-SuperTankAllModes-Modular"
 };
