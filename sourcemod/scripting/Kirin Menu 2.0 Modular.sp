@@ -18,5 +18,5 @@ public Plugin myinfo =
     name = "[SPM] Spawn Menu Master",
     author = "Kirin & Gemini AI",
     description = "Modular Kirin Menu + Safezone Special52 + Marks + Builder Bridge",
-    version = "73.68.30.22.5.6.0.36.1-Special52-MarksBuiltIn-L4B2KirinMenu-UncommonPopulation-WorldEvents-Airstrike-FinaleWorkshopSafe-UncommonSpawnMenu-MenuReorg-SuperTankPersistentMenu-SuperTankAllModes-Modular"
+    version = "73.68.30.22.5.6.0.36.1"
 };
