@@ -5,8 +5,8 @@
 **Backup / Mirror • Left 4 Dead 2 • SourceMod • VScript • Addon Assets**
 
 [![Tracker](https://img.shields.io/github/actions/workflow/status/Lanzkila/BL4D2/bl4d2.yml?label=ADL4D2%20BACKUP&logo=githubactions)](https://github.com/Lanzkila/BL4D2/actions)
-![Tracked Files](https://img.shields.io/badge/Tracked%20Files-2088-informational)
-![Vault Size](https://img.shields.io/badge/Vault%20Size-803MiB-blueviolet)
+![Tracked Files](https://img.shields.io/badge/Tracked%20Files-2125-informational)
+![Vault Size](https://img.shields.io/badge/Vault%20Size-805MiB-blueviolet)
 
 </div>
 
@@ -17,10 +17,10 @@
 | Status | Details |
 | :-- | :-- |
 | 🟢 Engine | **Active** |
-| 🕒 Last Update | `20 Sep 2026 • 12:37 MYT` |
-| 📦 Tracked Files | **2088** |
-| 💾 Tracked Size | **803MiB** |
-| 🔖 Latest Commit | [`f332e0e`](https://github.com/Lanzkila/BL4D2/commit/f332e0efeaac10c377eb52a6c4e2f50eaa726275) — Change version format in Kirin Menu 2.0 |
+| 🕒 Last Update | `20 Sep 2026 • 16:47 MYT` |
+| 📦 Tracked Files | **2125** |
+| 💾 Tracked Size | **805MiB** |
+| 🔖 Latest Commit | [`53a4d7f`](https://github.com/Lanzkila/BL4D2/commit/53a4d7f7b29202866590af9089cf321aa8e1a4e4) — New Update |
 | 👤 Commit Author | **Lanz Magick** |
 
 ## 🧩 Component Inventory
@@ -29,24 +29,24 @@
 | :-- | --: | :-- |
 | 📜 SourcePawn | **91** | `.sp` source |
 | 🔌 SourceMod Plugins | **81** | compiled `.smx` |
-| 🔗 Includes | **80** | `.inc` libraries |
+| 🔗 Includes | **93** | `.inc` libraries |
 | 🔩 VScript | **413** | `.nut` scripts |
 | ⚙️ Config & Data | **438** | `.cfg` / `.txt` / `.vdf` |
 | 📦 Packages | **5** | `.vpk` / `.zip` / `.rar` |
-| 🖼️ Materials | **978** | `.vtf` / `.vmt` |
+| 🖼️ Materials | **1002** | `.vtf` / `.vmt` |
 | 🌀 Tools | **2** | `.bat` helpers |
 
 ## 📊 File Type Statistics
 
 | Component | Files | Share |
 | :-- | --: | --: |
-| 📜 SourcePawn | **91** | **4.4%** |
-| 🔌 SourceMod Plugins | **81** | **3.9%** |
-| 🔗 Includes | **80** | **3.8%** |
-| 🔩 VScript | **413** | **19.8%** |
-| ⚙️ Config & Data | **438** | **21.0%** |
+| 📜 SourcePawn | **91** | **4.3%** |
+| 🔌 SourceMod Plugins | **81** | **3.8%** |
+| 🔗 Includes | **93** | **4.4%** |
+| 🔩 VScript | **413** | **19.4%** |
+| ⚙️ Config & Data | **438** | **20.6%** |
 | 📦 Packages | **5** | **0.2%** |
-| 🖼️ Materials | **978** | **46.8%** |
+| 🖼️ Materials | **1002** | **47.2%** |
 | 🌀 Tools | **2** | **0.1%** |
 
 ## 📂 Top Folders
@@ -68,37 +68,37 @@
 
 ## 📦 Latest Package
 
-> 📦 **[workshop/Crazy Special/Charger/myl4d2addons_cchar.vpk](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/workshop/Crazy%20Special/Charger/myl4d2addons_cchar.vpk)** • 431KiB  
+> 📦 **[workshop/Crazy Special/Charger/myl4d2addons_cchar.vpk](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Crazy%20Special/Charger/myl4d2addons_cchar.vpk)** • 431KiB  
 > 🕒 Updated: **06 Sep 2026 • 01:34 MYT**
 
 ## 🧾 Latest Source Update
 
-> 📜 **[sourcemod/scripting/Kirin Menu 2.0 Modular.sp](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/sourcemod/scripting/Kirin%20Menu%202.0%20Modular.sp)** • 678B  
-> 🕒 Updated: **20 Sep 2026 • 12:37 MYT**
+> 🔗 **[workshop/Zombie Master/addons/sourcemod/scripting/include/gvazdas_navmesh_utils.inc](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/gvazdas_navmesh_utils.inc)** • 12KiB  
+> 🕒 Updated: **20 Sep 2026 • 16:47 MYT**
 
 ## 🕒 Recent Updates
 
 | Type | File | Size | Updated |
 | :--: | :-- | --: | :-- |
-| 📜 | [`sourcemod/scripting/Kirin Menu 2.0 Modular.sp`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/sourcemod/scripting/Kirin%20Menu%202.0%20Modular.sp) | 678B | _just now_ |
-| 📝 | [`workshop/Finale Soldiers - Core Version Only/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/addoninfo.txt) | 1.1KiB | _1 days ago_ |
-| 🔩 | [`workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/lifecycle.nut`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/lifecycle.nut) | 145KiB | _1 days ago_ |
-| 🔩 | [`workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier_spawner.nut`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier_spawner.nut) | 137KiB | _1 days ago_ |
-| 🔩 | [`workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_textmenu.nut`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_textmenu.nut) | 34KiB | _1 days ago_ |
-| 🔩 | [`workshop/Super Tank/scripts/vscripts/director_base_addon.nut`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/workshop/Super%20Tank/scripts/vscripts/director_base_addon.nut) | 565B | _1 days ago_ |
-| 🔗 | [`sourcemod/scripting/include/kirin_menu/kirin_menu_integrations.inc`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/sourcemod/scripting/include/kirin_menu/kirin_menu_integrations.inc) | 21KiB | _1 days ago_ |
+| 📝 | [`workshop/Zombie Master/addons/sourcemod/gamedata/l4d2_zombie_master.txt`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/gamedata/l4d2_zombie_master.txt) | 13KiB | _just now_ |
+| 🔌 | [`workshop/Zombie Master/addons/sourcemod/plugins/l4d2_zombie_master.smx`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/plugins/l4d2_zombie_master.smx) | 284KiB | _just now_ |
+| 🔌 | [`workshop/Zombie Master/addons/sourcemod/plugins/l4d_path_to_goal.smx`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/plugins/l4d_path_to_goal.smx) | 44KiB | _just now_ |
+| 🔗 | [`workshop/Zombie Master/addons/sourcemod/scripting/include/gvazdas_navmesh_utils.inc`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/gvazdas_navmesh_utils.inc) | 12KiB | _just now_ |
+| 🔗 | [`workshop/Zombie Master/addons/sourcemod/scripting/include/l4d2_grid_lib.inc`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/l4d2_grid_lib.inc) | 67KiB | _just now_ |
+| 🔗 | [`workshop/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/eye_glow.inc`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/l4d2_zombie_master/eye_glow.inc) | 9.4KiB | _just now_ |
+| 🔗 | [`workshop/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/finale.inc`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/l4d2_zombie_master/finale.inc) | 15KiB | _just now_ |
 
 ## ⬆️ Recent Uploads
 
 | Type | File | Size | Added |
 | :--: | :-- | --: | :-- |
-| 🚀 | [`sourcemod/plugins/Kirin Menu 2.0 Modular.smx`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/sourcemod/plugins/Kirin%20Menu%202.0%20Modular.smx) | 463KiB | _2 days ago_ |
-| 🚀 | [`sourcemod/scripting/l4d_cabinet.sp`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/sourcemod/scripting/l4d_cabinet.sp) | 47KiB | _3 days ago_ |
-| 🚀 | [`sourcemod/plugins/l4d2_airstrike.core.smx`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/sourcemod/plugins/l4d2_airstrike.core.smx) | 23KiB | _3 days ago_ |
-| 🚀 | [`sourcemod/plugins/l4d2_airstrike.dead_air.smx`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/sourcemod/plugins/l4d2_airstrike.dead_air.smx) | 4.5KiB | _3 days ago_ |
-| 🚀 | [`sourcemod/plugins/l4d2_airstrike.no_mercy.smx`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/sourcemod/plugins/l4d2_airstrike.no_mercy.smx) | 4.6KiB | _3 days ago_ |
-| 🚀 | [`sourcemod/plugins/l4d2_airstrike.triggers.smx`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/sourcemod/plugins/l4d2_airstrike.triggers.smx) | 20KiB | _3 days ago_ |
-| 🚀 | [`sourcemod/scripting/include/l4d2_airstrike.inc`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/sourcemod/scripting/include/l4d2_airstrike.inc) | 1.2KiB | _3 days ago_ |
+| 🚀 | [`workshop/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/eye_glow.inc`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/l4d2_zombie_master/eye_glow.inc) | 9.4KiB | _just now_ |
+| 🚀 | [`workshop/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/finale.inc`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/l4d2_zombie_master/finale.inc) | 15KiB | _just now_ |
+| 🚀 | [`workshop/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/flashlight.inc`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/l4d2_zombie_master/flashlight.inc) | 6.8KiB | _just now_ |
+| 🚀 | [`workshop/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/fog.inc`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/l4d2_zombie_master/fog.inc) | 6.2KiB | _just now_ |
+| 🚀 | [`workshop/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/grid/grid_cell_state.inc`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/l4d2_zombie_master/grid/grid_cell_state.inc) | 2.5KiB | _just now_ |
+| 🚀 | [`workshop/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/grid/grid_draw_plan.inc`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/l4d2_zombie_master/grid/grid_draw_plan.inc) | 15KiB | _just now_ |
+| 🚀 | [`workshop/Zombie Master/addons/sourcemod/scripting/include/l4d2_zombie_master/hurt.inc`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Zombie%20Master/addons/sourcemod/scripting/include/l4d2_zombie_master/hurt.inc) | 19KiB | _just now_ |
 
 ## 🗑️ Recent Deleted Files
 
@@ -116,13 +116,13 @@
 
 | Type | From | To | Changed |
 | :--: | :-- | :-- | :-- |
-| 🔩 | `Mutations/Valve Mutations/L4d1.txt` | [`Mutations/Valve Mutations/L4d1.nut`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/Mutations/Valve%20Mutations/L4d1.nut) | _7 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/Mutation1 - Last Man on Earth.txt` | [`Mutations/Valve Mutations/Mutation1 - Last Man on Earth.nut`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/Mutations/Valve%20Mutations/Mutation1%20-%20Last%20Man%20on%20Earth.nut) | _7 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/Mutation10 - Room For One.txt` | [`Mutations/Valve Mutations/Mutation10 - Room For One.nut`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/Mutations/Valve%20Mutations/Mutation10%20-%20Room%20For%20One.nut) | _7 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/Mutation11 - Healthpackalypse!.txt` | [`Mutations/Valve Mutations/Mutation11 - Healthpackalypse!.nut`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/Mutations/Valve%20Mutations/Mutation11%20-%20Healthpackalypse!.nut) | _7 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/Mutation12 - Realism Versus.txt` | [`Mutations/Valve Mutations/Mutation12 - Realism Versus.nut`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/Mutations/Valve%20Mutations/Mutation12%20-%20Realism%20Versus.nut) | _7 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/Mutation13 - Follow the Liter.txt` | [`Mutations/Valve Mutations/Mutation13 - Follow the Liter.nut`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/Mutations/Valve%20Mutations/Mutation13%20-%20Follow%20the%20Liter.nut) | _7 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/Mutation14 - Gib Fest.txt` | [`Mutations/Valve Mutations/Mutation14 - Gib Fest.nut`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/Mutations/Valve%20Mutations/Mutation14%20-%20Gib%20Fest.nut) | _7 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/L4d1.txt` | [`Mutations/Valve Mutations/L4d1.nut`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/Mutations/Valve%20Mutations/L4d1.nut) | _7 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/Mutation1 - Last Man on Earth.txt` | [`Mutations/Valve Mutations/Mutation1 - Last Man on Earth.nut`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/Mutations/Valve%20Mutations/Mutation1%20-%20Last%20Man%20on%20Earth.nut) | _7 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/Mutation10 - Room For One.txt` | [`Mutations/Valve Mutations/Mutation10 - Room For One.nut`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/Mutations/Valve%20Mutations/Mutation10%20-%20Room%20For%20One.nut) | _7 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/Mutation11 - Healthpackalypse!.txt` | [`Mutations/Valve Mutations/Mutation11 - Healthpackalypse!.nut`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/Mutations/Valve%20Mutations/Mutation11%20-%20Healthpackalypse!.nut) | _7 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/Mutation12 - Realism Versus.txt` | [`Mutations/Valve Mutations/Mutation12 - Realism Versus.nut`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/Mutations/Valve%20Mutations/Mutation12%20-%20Realism%20Versus.nut) | _7 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/Mutation13 - Follow the Liter.txt` | [`Mutations/Valve Mutations/Mutation13 - Follow the Liter.nut`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/Mutations/Valve%20Mutations/Mutation13%20-%20Follow%20the%20Liter.nut) | _7 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/Mutation14 - Gib Fest.txt` | [`Mutations/Valve Mutations/Mutation14 - Gib Fest.nut`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/Mutations/Valve%20Mutations/Mutation14%20-%20Gib%20Fest.nut) | _7 days ago_ |
 
 ## 🔌 SourceMod Pair Status
 
@@ -190,7 +190,7 @@
 | Check | Count | Details |
 | :-- | --: | :-- |
 | VTF without same-name VMT | **107** | Repository pair check |
-| VMT `$basetexture` not found in repo | **548** | May also be a base-game texture |
+| VMT `$basetexture` not found in repo | **560** | May also be a base-game texture |
 
 <details>
 <summary>VTF files without same-name VMT</summary>
@@ -232,7 +232,7 @@
 - `workshop/Center HUD/materials/vgui/hud/max.vmt` → `vgui/hud/max.vtf`
 - `workshop/Center HUD/materials/vgui/hud/localoverlay_dead.vmt` → `vgui/hud/localoverlay_dead.vtf`
 - `workshop/Center HUD/materials/vgui/hud/digits_15.vmt` → `vgui/hud/digits_1.vtf`
-- _+533 more_
+- _+545 more_
 
 </details>
 
@@ -240,11 +240,11 @@
 
 | File | Size |
 | :-- | --: |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf) | **22MiB** |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf) | **22MiB** |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/iba_vest_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/iba_vest_nml.vtf) | **22MiB** |
-| 📦 [`workshop/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/workshop/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
-| 📦 [`workshop/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/f332e0efeaac10c377eb52a6c4e2f50eaa726275/workshop/Crazy%20Special/Jockey/cjockeycustom.vpk) | **19MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf) | **22MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf) | **22MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/iba_vest_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/iba_vest_nml.vtf) | **22MiB** |
+| 📦 [`workshop/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
+| 📦 [`workshop/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/53a4d7f7b29202866590af9089cf321aa8e1a4e4/workshop/Crazy%20Special/Jockey/cjockeycustom.vpk) | **19MiB** |
 
 ## 📋 Auto Changelog
 
