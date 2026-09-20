@@ -11,6 +11,7 @@ static Cookie g_cAutoCommonNum;
 static Cookie g_cAutoCommonUncommon;
 static Cookie g_cAutoCommonMode;
 static Cookie g_cUncommonNum;
+static Cookie g_cFog;
 
 // Register cookies. Call once from OnPluginStart.
 void ZMPrefs_Register()
@@ -21,6 +22,7 @@ void ZMPrefs_Register()
     g_cAutoCommonUncommon = RegClientCookie("zm_autocommon_uncommon", "ZM autocommon common/uncommon type preference", CookieAccess_Protected);
     g_cAutoCommonMode = RegClientCookie("zm_autocommon_mode", "ZM autocommon mode - OFF PANIC ALWAYS - preference", CookieAccess_Protected);
     g_cUncommonNum = RegClientCookie("zm_uncommon_num", "ZM uncommon number preference", CookieAccess_Protected);
+    g_cFog = RegClientCookie("zm_fog", "ZM fog preference", CookieAccess_Protected);
 }
 
 // Read an integer cookie, returning def when cookies are not cached or unset.
@@ -56,7 +58,7 @@ stock void ZMPrefs_Apply(int client)
     autocommon_uncommons = ReadCookieInt(client, g_cAutoCommonUncommon,0) == 1;
 
     // AutoCommon: Mode - OFF PANIC ALWAYS
-    autocommon_setting = ReadCookieInt(client, g_cAutoCommonMode,AUTOCOMMON_OFF);
+    autocommon_setting = ReadCookieInt(client, g_cAutoCommonMode,AUTOCOMMON_ALWAYS);
     if (autocommon_setting<0) autocommon_setting = 0;
     else if (autocommon_setting>AUTOCOMMON_ALWAYS) autocommon_setting = AUTOCOMMON_ALWAYS;
 
@@ -66,6 +68,9 @@ stock void ZMPrefs_Apply(int client)
 
     // PTG: saved value, or on by default.
     zm_draw_path = ReadCookieInt(client, g_cPTG, 1) > 0;
+
+    // Fog, OFF by default
+    zm_fog = ReadCookieInt(client, g_cFog, 0) > 0;
 }
 
 // Persist the current spawner mode for this player.
@@ -118,4 +123,13 @@ stock void ZMPrefs_SavePTG(int client)
     char buffer[4];
     IntToString(zm_draw_path ? 1 : 0, buffer, sizeof(buffer));
     g_cPTG.Set(client, buffer);
+}
+
+stock void ZMPrefs_SaveFog(int client)
+{
+    if (!IsValidClient(client) || IsFakeClient(client)) return;
+    if (!AreClientCookiesCached(client)) return;
+    char buffer[4];
+    IntToString(zm_fog ? 1 : 0, buffer, sizeof(buffer));
+    g_cFog.Set(client, buffer);
 }

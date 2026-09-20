@@ -5,9 +5,14 @@
 #define _zm_saferoom_included
 ///////////////////////////////////////
 
+#define PARTICLE_PREEXPLOSION "debris_generic_random"
+#define PARTICLE_EXPLOSION "awning_collapse_dust"
+#define PARTICLE_POSTEXPLOSION "embers_wood_02"
+
+
 Action saferoom_disturb(Handle timer, float vPos[3])
 {
-    if (!IsValidEntRef(g_iLockedDoor) || zm_stage>=ZM_STARTED) return Plugin_Stop;
+    if (!IsValidEntRef(g_iLockedDoor) || !g_bCvarAllow || zm_stage>=ZM_STARTED || zm_stage<ZM_PREP) return Plugin_Stop;
     int random = GetRandomInt(1,3);
     char sound[64];
     switch (random)
@@ -19,7 +24,6 @@ Action saferoom_disturb(Handle timer, float vPos[3])
     }
     EmitSoundToAll(sound,g_iLockedDoor,_,SNDLEVEL_GUNFIRE,_,SNDVOL_NORMAL,GetRandomInt(70,130));
     CreateShake(2.0,1000.0,vPos);
-    
     return Plugin_Stop;
 }
 
@@ -59,7 +63,9 @@ void CreateShake(float intensity, float range, float vPos[3])
 
 Action Open_Saferoom(Handle timer, bool scary = false)
 {
-    if (IsValidEntRef(g_iLockedDoor) && scary && zm_stage<ZM_STARTED)
+    if (!g_bCvarAllow) return Plugin_Stop;
+    if (scary && zm_stage<ZM_PREP) return Plugin_Stop;
+    if (IsValidEntRef(g_iLockedDoor) && scary && zm_stage<ZM_STARTED && zm_stage>=ZM_PREP)
     {
         EmitSoundToAll(SOUND_PANIC_ON,_,_,_,_,SNDVOL_NORMAL);
         if (g_ExplosionSprite > -1)
@@ -79,7 +85,7 @@ Action Open_Saferoom(Handle timer, bool scary = false)
 			CreateShake(50.0,5000.0,vPos);
 			CreateShake(50.0,5000.0,vPos);
 			
-			char sound_explosion[64];
+			static char sound_explosion[PLATFORM_MAX_PATH];
 			switch (GetRandomInt(1,3))
 			{
     			case 1: sound_explosion = EXPLOSION1;
@@ -88,9 +94,15 @@ Action Open_Saferoom(Handle timer, bool scary = false)
 			}
 			EmitSoundToAll(sound_explosion,g_iLockedDoor,_,SNDLEVEL_GUNFIRE,_,SNDVOL_NORMAL);
 			
-			char sModel[64];
+            vPos[2] -= 32.0;
+            int particle = CreateParticle(PARTICLE_EXPLOSION,vPos,{0.0,0.0,0.0},-1,"",true); // huge dust rise
+            if (particle>0 && IsValidEntity(particle)) Particle_AutoKill(particle);
+            particle = CreateParticle(PARTICLE_POSTEXPLOSION,vPos,{0.0,0.0,0.0},-1,"",true); // embers
+            if (particle>0 && IsValidEntity(particle)) Particle_AutoKill(particle,6.0);
+
+			static char sModel[64];
         	GetEntPropString(g_iLockedDoor, Prop_Data, "m_ModelName", sModel, sizeof(sModel));
-			GetEntPropVector(g_iLockedDoor, Prop_Data, "m_vecAbsOrigin", vPos);
+			GetEntPropVector(g_iLockedDoor, Prop_Data, "m_vecOrigin", vPos);
             GetEntPropVector(g_iLockedDoor, Prop_Send, "m_angRotation", vAng);
 			
 			AcceptEntityInput(g_iLockedDoor,"Kill");
@@ -137,6 +149,8 @@ Action Open_Saferoom(Handle timer, bool scary = false)
                     TeleportEntity(door,vPos,vAng,vecResult);
                 }
             }
+
+
 		}
     }
     start_zm_round(false); // doesnt play sound
@@ -150,6 +164,15 @@ Action Open_Saferoom(Handle timer, bool scary = false)
     return Plugin_Continue;
 }
 
+stock void Particle_AutoKill(const int particle, const float time = 5.0)
+{
+    static char buffer[128];
+    Format(buffer, sizeof(buffer), "OnUser1 !self,Kill,,%.1f,1",time);
+    SetVariantString(buffer);
+    AcceptEntityInput(particle, "AddOutput");
+    AcceptEntityInput(particle, "FireUser1");
+}
+
 void Force_Saferoom_Scary()
 {
     if (!IsValidEntRef(g_iLockedDoor) || zm_stage>=ZM_STARTED)
@@ -158,11 +181,13 @@ void Force_Saferoom_Scary()
         return;
     }
     
-    float vPos[3];
+    static float vPos[3];
     L4D_GetEntityWorldSpaceCenter(g_iLockedDoor,vPos);
+    int particle = CreateParticle(PARTICLE_PREEXPLOSION,vPos,{0.0,0.0,0.0},-1,"",true); // dust
+    if (particle>0 && IsValidEntity(particle)) Particle_AutoKill(particle,10.0);
     
-    float vPosOrigin[3];
-    GetEntPropVector(g_iLockedDoor, Prop_Data, "m_vecAbsOrigin", vPosOrigin);
+    //static float vPosOrigin[3];
+    //GetEntPropVector(g_iLockedDoor, Prop_Data, "m_vecOrigin", vPosOrigin);
     
     if (IsValidEntRef(entref_shake)) RemoveEdict(entref_shake);
     CreateShake(0.0,0.0,vPos); //precaching of some sort...
@@ -204,7 +229,7 @@ Action zm_start(int client, int args)
             if (zm_stage<ZM_STARTED && IsValidEntRef(g_iLockedDoor) && !force_started)
             {
                 int random = GetRandomInt(1,5);
-                char sound[64];
+                static char sound[64];
                 switch (random)
                 {
                     case 1: {sound=SOUND_SCARY1;}
@@ -239,34 +264,64 @@ Action zm_start(int client, int args)
     return Plugin_Continue;
 }
 
+// Open saferoom door, mimicking Survivor Use so rebar falls down.
+stock void Open_Door(const int door)
+{
+    // int client = GetRandomSurvivor(1);
+    // if (IsValidClient(client) && IsPlayerAlive(client) && GetClientTeam(client)==TEAM_SURVIVOR)
+    // {
+    //     //LogMessage("Trying fake door use");
+    //     AcceptEntityInput(door, "Use", client, client);
+    // }
+    //static char modelName[128];
+    //GetEntPropString(door, Prop_Data, "m_ModelName", modelName, sizeof(modelName));
+    //if (StrContains(modelName,"checkpoint_door_01",false)>=0)
+    if (GetEntProp(door,Prop_Send,"m_nBody")==1) SetEntProp(door, Prop_Send, "m_nBody", 0);
+    AcceptEntityInput(door, "Open");
+}
+
 bool saferoom_interacted = false;
 int hits = 0;
 MRESReturn DHook_Saferoom_AcceptInput(int pThis, DHookReturn hReturn, DHookParam hParams)
 {
-	if (!g_bCvarAllow || zm_stage>=ZM_STARTED) return MRES_Ignored;
-	
-	char inputName[256];
+	if (!g_bCvarAllow || zm_stage>=ZM_STARTED)
+    {
+        return MRES_Ignored;
+    }
+    int activator = hParams.IsNull(2) ? -1 : hParams.Get(2);
+    if (!IsValidClient(activator) || !IsPlayerAlive(activator)) return MRES_Ignored;
+    static char inputName[16];
 	hParams.GetString(1, inputName, sizeof(inputName));
-	int activator = hParams.IsNull(2) ? -1 : hParams.Get(2);
-	int caller = hParams.IsNull(3) ? -1 : hParams.Get(3);	
-	int actionId = hParams.Get(5);	
-	
-	if (strcmp(inputName,"PlayerOpen")==0 || strcmp(inputName,"Use")==0)
+    //LogMessage("Saferoom_AcceptInput %d %d %s", pThis, activator, inputName);
+	if (strcmp(inputName,"PlayerOpen",false)==0 || strcmp(inputName,"Use",false)==0)
 	{
-    	hits += 1;
-    	RequestFrame(verify_saferoom_closed);
+    	saferoom_used();
 	}
-	
-	if (DEBUG) LogMessage("[zm] rotating door accepted input %s %d %d %d", inputName, activator, caller, actionId);
-	
-	if (hits>1 && !saferoom_interacted)
+	return MRES_Ignored;
+}
+
+// void OnSaferoomUse(int entity, int activator, int caller, UseType type, float value)
+// {
+//     if (!g_bCvarAllow || zm_stage>=ZM_STARTED)
+//     {
+//         SDKUnhook(entity, SDKHook_UsePost, OnSaferoomUse);
+//         return;
+//     }
+//     if (!IsValidClient(activator) || !IsPlayerAlive(activator)) return;
+//     LogMessage("OnSaferoomUse %d %d", entity, activator);
+//     saferoom_used();
+// }
+
+stock void saferoom_used()
+{
+    hits += 1;
+    RequestFrame(verify_saferoom_closed);
+    if (hits>1 && !saferoom_interacted)
 	{
     	saferoom_interacted = true;
     	if (!zm_can_start) can_zm_start();
     	if (zm_stage<ZM_STARTED && (!zm_can_start || force_started)) saferoom_lock(true);
 	}
-	
-	return MRES_Ignored;
 }
 
 void check_saferoom()
@@ -291,6 +346,7 @@ void check_saferoom()
                 if (DEBUG) LogMessage("[zm] Hooking rotating door g_DHook_AcceptInput");
                 hits = 0;
                 DHookEntity(g_DHook_AcceptInput, true, g_iLockedDoor, INVALID_FUNCTION, DHook_Saferoom_AcceptInput);
+                //SDKHook(g_iLockedDoor, SDKHook_UsePost, OnSaferoomUse);
             }
             else saferoom_interacted = true;
         }
@@ -355,8 +411,9 @@ void saferoom_glow(bool state=true)
    
    if (state && zm_stage<ZM_STARTED && g_bLockSaferoom)
    {
+       SET_TRANSMIT_ALWAYS(g_iLockedDoor);
        SetEntProp(g_iLockedDoor, Prop_Send, "m_iGlowType", 3);
-       SetEntProp(g_iLockedDoor, Prop_Send, "m_glowColorOverride", 254); //red
+       SetEntProp(g_iLockedDoor, Prop_Send, "m_glowColorOverride", 250); //red
        SetEntProp(g_iLockedDoor, Prop_Send, "m_nGlowRangeMin", 0);
    	   SetEntProp(g_iLockedDoor, Prop_Send, "m_nGlowRange", 999999);
    }
@@ -438,10 +495,10 @@ void tp_survivor_start(int client, bool notify = false)
    if (L4D_IsSurvivalMode())
    {
        int survivor = GetRandomSurvivor(1,1);
-       if (IsValidClient(survivor) && client!=survivor)
+       if (IsValidAliveSurvivor(survivor) && client!=survivor)
        {
            GetClientEyePosition(survivor, vector);
-           vector[2] += 10.0;
+           //vector[2] += 10.0;
            TeleportEntity(client, vector, NULL_VECTOR, NULL_VECTOR);
            if (DEBUG) LogMessage("[zm] Teleported to random survivor");
        }
@@ -560,6 +617,7 @@ void tp_survivor_start(int client, bool notify = false)
                 }
            }
            //TeleportEntity(client, randomPos, NULL_VECTOR, NULL_VECTOR);
+           if (client==zm_client) randomPos[2] += 16.0;
            SetAbsOrigin(client,randomPos);
            if (DEBUG) LogMessage("[zm] Teleported %d to safezone", client);
            
@@ -580,6 +638,7 @@ Action Timer_StartPrecomputeNav(Handle timer)
 	if (DEBUG) LogMessage("[zm] Starting navmesh precomputation...");
 	float startTime = GetEngineTime(); // for profiling
     g_bNavReady = false;
+    if (L4D_IsSurvivalMode()) return Plugin_Stop;
 
     Address temp_navArea;
     static float vector_start[3];
@@ -632,7 +691,7 @@ Action Timer_StartPrecomputeNav(Handle timer)
     }
     if (!start_known)
     {
-        LogMessage("WARNING: could not find start area");
+        LogMessage("WARNING: could not find start area -> zm prep disabled");
         return Plugin_Stop;
     }
 
@@ -681,8 +740,11 @@ Action Timer_StartPrecomputeNav(Handle timer)
     delete pending;
     delete adjAreas;
 	g_bNavReady = true;
-	float duration = GetEngineTime() - startTime;
-	LogMessage("[zm] Found %d start area navmeshes in %f seconds", total_stored_start, duration);
+    if (DEBUG)
+    {
+        float duration = GetEngineTime() - startTime;
+        LogMessage("[zm] Found %d start area navmeshes in %f seconds", total_stored_start, duration);
+    }
 	return Plugin_Stop;
 }
 

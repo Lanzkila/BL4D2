@@ -10,39 +10,6 @@
  * Used by both analog and grid providers for consistent cell/position filtering.
  */
 
-bool DEBUG_SPAWNER = false;
-
-// ==========================================================================
-// Cell Cooldown - for reducing expensive revalidation
-// ==========================================================================
-
-// Check if cell is in cooldown
-bool cell_cooldown(int cellIdx)
-{
-    if (g_fGridCooldown<=0.0 || !g_CellCooldown || g_CellCooldown.Size<=0) return false;
-    char cellKey[8];
-    FormatEx(cellKey,sizeof(cellKey), "%x", cellIdx);
-    float t_cooldown; // gametime
-    if (!g_CellCooldown.GetValue(cellKey,t_cooldown)) return false;
-    if (t_cooldown>GetGameTime()) return true;
-    g_CellCooldown.Remove(cellKey);
-    return false;
-}
-
-// Set cell cooldown time
-void set_cell_cooldown(int cellIdx, float t = -1.0)
-{
-    if (t<0.0)
-    {
-        if (g_fGridCooldown<=0.0) return;
-        t = GetGameTime()+g_fGridCooldown;
-    }
-    char cellKey[8];
-    FormatEx(cellKey,sizeof(cellKey), "%x", cellIdx);
-    g_CellCooldown.SetValue(cellKey,t,true);
-    LogMessage("%s %f", cellKey, t);
-}
-
 // Batch PVS state for accelerated visibility checks in GridLib filter callbacks + other survivor data.
 // Call before a batch.
 /**
@@ -700,59 +667,4 @@ stock bool FilterSpawner_HitSurvivors(int entity, int mask, int self)
 	if (strcmp(class,"env_player_blocker")==0) return false;
 	if (strcmp(class,"entity_blocker")==0) return false;
 	return true;
-}
-
-Action check_fog_distance(Handle timer = null)
-{
-    if (DEBUG) LogMessage("[zm] check_fog_distance");
-    float new_fog_distance = FOG_DISTANCE;
-	int fog_controller = -1;
-	while( (fog_controller = FindEntityByClassname(fog_controller, "env_fog_controller")) != INVALID_ENT_REFERENCE )
-	{
-		if (g_DHook_AcceptInput)
-     	{
-           	if (IsValidEntity(fog_controller))
-           	{
-           	   if (DEBUG) LogMessage("[zm] Hooking fog_controller g_DHook_AcceptInput");
-           	   DHookEntity(g_DHook_AcceptInput, true, fog_controller, INVALID_FUNCTION, DHook_Fog_AcceptInput);
-           	}
-     	}
-		bool enabled = GetEntProp(fog_controller, Prop_Data, "m_fog.enable") > 0;
-		if (enabled)
-		{
-        		float fog_end = GetEntPropFloat(fog_controller, Prop_Data, "m_fog.end");
-        		float fog_farz = GetEntPropFloat(fog_controller, Prop_Data, "m_fog.farz");
-        		float maxdensity = GetEntPropFloat(fog_controller, Prop_Data, "m_fog.maxdensity");
-        		if (DEBUG) LogMessage("[zm] Found env_fog_controller %d", fog_controller);
-        		if (DEBUG) LogMessage("[zm] end farz maxdensity: %f %f %f", fog_end, fog_farz, maxdensity);
-        		if (maxdensity>=1.0)
-        		{
-            		if (fog_farz<new_fog_distance && fog_farz>0.0) new_fog_distance = fog_farz;
-        		}
-    		
-		}
-	}
-	
-	// FUTURE Better idea: loop over alive survivors and check their active fog entity.
-	
-	if (new_fog_distance!=fog_distance)
-	{
-	    fog_distance = new_fog_distance;
-	    fog_distance_sq = new_fog_distance * new_fog_distance;
-	    CreateTimer(10.0,check_fog_distance,TIMER_FLAG_NO_MAPCHANGE);
-	    CreateTimer(30.0,check_fog_distance,TIMER_FLAG_NO_MAPCHANGE);
-	    CreateTimer(45.0,check_fog_distance,TIMER_FLAG_NO_MAPCHANGE);
-	    CreateTimer(60.0,check_fog_distance,TIMER_FLAG_NO_MAPCHANGE);
-        LogMessage("[zm] ZM spawner fog distance: %f", fog_distance);
-	}
-	return Plugin_Stop;
-}
-
-MRESReturn DHook_Fog_AcceptInput(int pThis, DHookReturn hReturn, DHookParam hParams)
-{
-	if (DEBUG) LogMessage("[zm] DHook_Fog_AcceptInput");
-	if (!g_bCvarAllow) return MRES_Ignored;
-	check_fog_distance();
-	CreateTimer(2.0,check_fog_distance,TIMER_FLAG_NO_MAPCHANGE);
-	return MRES_Ignored;
 }

@@ -658,6 +658,26 @@
 	{
 		"fr"		"Aim at solid ground to place a tornado."
 	}
+	"Trap armed"
+	{
+		"fr"		"Trap armed."
+	}
+	"Trap disarmed"
+	{
+		"fr"		"Trap disarmed."
+	}
+	"Trap invalid"
+	{
+		"fr"		"Cannot trap this."
+	}
+	"Trap Panic Object"
+	{
+		"fr"		"Panic Object"
+	}
+	"Explosion"
+	{
+		"fr"        "Explosion"
+	}
 
 	"Weapons"
 	{
@@ -723,5 +743,50 @@
 	{
 		"fr"			"Stop Sound"
 	}
+
+	"Random"
+    {
+        "fr"                     "Random"
+    }
+
+	"Jumpscare"
+    {
+        "fr"                     "Jumpscare"
+    }
+
+	"Path ON"
+    {
+        "fr"                     "Path ON"
+    }
+
+	"Path OFF"
+    {
+        "fr"                     "Path OFF"
+    }
+
+	"Fog ON"
+    {
+        "fr"                     "Fog ON"
+    }
+
+	"Fog OFF"
+    {
+        "fr"                     "Fog OFF"
+    }
+
+	"Spawner Ring"
+    {
+        "fr"                     "Spawner Ring"
+    }
+
+	"Spawner Ring+Grid"
+    {
+        "fr"                     "Spawner Ring+Grid"
+    }
+
+	"Spawner Grid"
+    {
+        "fr"                     "Spawner Grid"
+    }
 	
 }

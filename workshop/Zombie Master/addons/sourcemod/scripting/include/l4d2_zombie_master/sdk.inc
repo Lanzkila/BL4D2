@@ -27,9 +27,6 @@ Handle hCreateTank = null;
 //Handle hInfectedAttackSurvivorTeam = null;
 //hTankEnterStasis, hTankLeaveStasis = null;
 
-// https://github.com/Ilusion9/entityIO-sm
-Handle g_DHook_AcceptInput;
-
 // TerrorNavArea::IsPotentiallyVisibleToTeam(int) -> bool
 Handle hNavIsPotentiallyVisibleToTeam;
 
@@ -58,6 +55,9 @@ void GetGameData()
 void PrepSDKCall()
 {
 
+	g_iOffs_m_iTankCount = hGameData.GetOffset(OFFSET_TANKCOUNT);
+	if (g_iOffs_m_iTankCount == -1) SetFailState("Missing offset \""...OFFSET_TANKCOUNT..."\"");
+	
 	StartPrepSDKCall(SDKCall_Player);
 
 	//find create bot signature
@@ -82,13 +82,27 @@ void PrepSDKCall()
 	//PrepSDKCall_SetFromConf(hGameData, SDKConf_Signature, "Infected::AttackSurvivorTeam");
 	//hInfectedAttackSurvivorTeam = EndPrepSDKCall();
 
-	//StartPrepSDKCall(SDKCall_Entity);
-	//PrepSDKCall_SetFromConf(hGameData_l4dhooks, SDKConf_Signature, "Tank::EnterStasis");
-	//hTankEnterStasis = EndPrepSDKCall();
+	//Handle gdd_l4dd = LoadGameConfigFile("left4dhooks.l4d2");
+    //if (gdd_l4dd != null)
+    //{
+        //StartPrepSDKCall(SDKCall_Entity);
+		//PrepSDKCall_SetFromConf(gdd_l4dd, SDKConf_Signature, "Tank::EnterStasis");
+		//hTankEnterStasis = EndPrepSDKCall();
 
-	//StartPrepSDKCall(SDKCall_Entity);
-	//PrepSDKCall_SetFromConf(hGameData_l4dhooks, SDKConf_Signature, "Tank::LeaveStasis");
-	//hTankLeaveStasis = EndPrepSDKCall();
+		//StartPrepSDKCall(SDKCall_Entity);
+		//PrepSDKCall_SetFromConf(gdd_l4dd, SDKConf_Signature, "Tank::LeaveStasis");
+		//hTankLeaveStasis = EndPrepSDKCall();
+    //}
+	//delete gdd_l4dd;
+
+	// StartPrepSDKCall(SDKCall_Entity);
+    // if (!PrepSDKCall_SetFromConf(hGameData, SDKConf_Signature, "CBaseEntity::PhysicsTouchTriggers"))
+    // {
+    //     LogMessage("PhysicsTouchTriggers signature failed");
+    // }
+	// PrepSDKCall_AddParameter(SDKType_Vector, SDKPass_Pointer);
+    // hTouchTriggers = EndPrepSDKCall();
+	// if (hTouchTriggers == null) LogMessage("PhysicsTouchTriggers failed");
 
 	int acceptInputOffset = GameConfGetOffset(hGameData, "CBaseEntity::AcceptInput");
 	if (acceptInputOffset == -1)
@@ -222,6 +236,39 @@ void PrepSDKCall()
 	//	LogMessage("[zm] INFO: TerrorNavArea::IsPotentiallyVisible SDKCall ready");
 
 	delete hGameData;
+
+	Load_PlayMusic_Detour();
+
+}
+
+// Setup Music::Play
+stock void Load_PlayMusic_Detour()
+{
+	Handle gdd_l4dd = LoadGameConfigFile("left4dhooks.l4d2");
+    if (gdd_l4dd == null)
+    {
+        LogMessage("WARNING: failed to load gamedata/left4dhooks.l4d2.txt");
+		delete gdd_l4dd;
+		return;
+    }
+	hPlayMusic = new DynamicDetour(Address_Null, CallConv_THISCALL, ReturnType_Void, ThisPointer_Ignore);
+	if (hPlayMusic==null)
+	{
+		LogMessage("WARNING: failed to load Music::Play from gamedata");
+		delete gdd_l4dd;
+		return;
+	}
+	DHookSetFromConf(hPlayMusic, gdd_l4dd, SDKConf_Signature, "Music::Play");
+    hPlayMusic.AddParam(HookParamType_CharPtr);      // 1: Track string path
+    hPlayMusic.AddParam(HookParamType_Int);          // 2: Source index / Profile flag
+    hPlayMusic.AddParam(HookParamType_Float);        // 3: Track delay 
+    hPlayMusic.AddParam(HookParamType_Int);          // 4: Boolean #1
+    hPlayMusic.AddParam(HookParamType_Int);          // 5: Boolean #2
+	if (hPlayMusic==null)
+	{
+		LogMessage("WARNING: failed to load Music::Play");
+	}
+	delete gdd_l4dd;
 }
 
 stock bool NavArea_IsPotentiallyVisibleToTeam(Address navArea, int team)

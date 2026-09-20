@@ -5,48 +5,95 @@
 #define _zm_glow_included
 ///////////////////////////////////////
 
-void remove_all_ZM_glows()
+int entref_glow_survivor = INVALID_ENT_REFERENCE;
+bool g_bAnyGlowZM = false; // track if there is at least one ZM glow entity
+float g_tSurvivorGlow; // last GameTime for survivor glow update
+
+#define ZM_GLOW_DOOR 0
+#define ZM_GLOW_ZOMBIE 1
+
+#define RGB_DOOR 254
+#define RGB_ZM 16777215 // white for outlines
+#define RGB_FLOW 16711680 // blue for flow target survivor
+
+///////////////////////////////////////
+
+// Bad glow cleanup
+
+// Delete all prop_dynamic_ornament attached to zm_client and survivors.
+stock void KillBadGlows()
 {
-    if (DEBUG) LogMessage("[zm] remove_all_ZM_glows");
-    for(int i = 0; i < sizeof(g_iGlowList); i++)
-	{
-		if (g_iGlowList[i]==INVALID_ENT_REFERENCE) continue;
-		remove_ZM_glow(i);
-	}
+    if (!g_bCvarAllow) return;
+    if (DEBUG) LogMessage("KillBadGlows");
+    int glow = -1;
+    while ((glow = FindEntityByClassname(glow, "prop_dynamic_ornament")) != -1)
+    {
+        if (BadOrnament(glow)) RequestFrame(KillBadOrnament,EntIndexToEntRef(glow));
+    }
 }
 
-void NextFrame_Remove(int entref)
+stock bool BadOrnament(const int entity)
 {
-    if (!IsValidEntRef(entref)) return;
-    RemoveEntity(entref);
+    if (!g_bCvarAllow) return false;
+    int parent = L4D_EntityParent(entity);
+    if (parent==zm_client)
+    {
+        return true;
+    }
+    if ( IsValidClient(parent) && ( GetClientTeam(parent)==TEAM_SURVIVOR || !IsPlayerAlive(parent) ) )
+    {
+        return true;
+    }
+    return false;
+}
+
+// Delete prop_dynamic_ornament attached to zm_client and survivors.
+stock void KillBadOrnament(const int entref)
+{
+    if (!IsValidEntRef(entref) || entref==entref_glow_survivor) return;
+    if (BadOrnament(entref))
+    {
+        if (DEBUG) LogMessage("KillBadOrnament %d", entref);
+        NextFrame_RemoveGlow(entref);
+    }
+}
+
+///////////////////////////////////////
+
+void remove_all_ZM_glows()
+{
+    if (!g_bAnyGlowZM) return;
+    if (DEBUG) LogMessage("[zm] remove_all_ZM_glows");
+    for(int i = 1; i < MAXENTITIES; i++)
+	{
+		remove_ZM_glow(i);
+	}
+    g_bAnyGlowZM = false;
 }
 
 // remove glow of parent entity
-void remove_ZM_glow(int entity)
+void remove_ZM_glow(const int entity)
 {
     if (DEBUG) LogMessage("[zm] remove_ZM_glow %d", entity);
-    if (!IsValidEntity(entity))
+    if (entity<=0 || entity>MAXENTITIES) return; 
+    hp_timers[entity] = null;
+    if (IsValidEntRef(g_iGlowList[entity]))
     {
-        if (DEBUG) LogMessage("[zm] remove_ZM_glow %d skipped", entity);
-        if (entity>=0 && entity<=MAXENTITIES) g_iGlowList[entity]=INVALID_ENT_REFERENCE;
-        return; 
-    }
-    int entref_glow = g_iGlowList[entity];
-    hp_timers[entity] = INVALID_HANDLE;
-    if (IsValidEntRef(entref_glow))
-    {
-       static char class[32];
-       GetEntityClassname(entref_glow, class, sizeof(class));
-       if (strncmp(class,"prop_dynamic_ornament",21,false)==0)
-       {
-   	       AcceptEntityInput(entref_glow, "StopGlowing");
-   	       NextFrame_Remove(entref_glow);
-   	       if (DEBUG) LogMessage("[zm] remove_ZM_glow %d killed prop_dynamic_ornament %d", entity, entref_glow);
-   	       return;
-       }
+        NextFrame_RemoveGlow(g_iGlowList[entity]);
+        if (DEBUG) LogMessage("[zm] remove_ZM_glow %d killed prop_dynamic_ornament %d", entity, g_iGlowList[entity]);
+        return;
     }
     g_iGlowList[entity] = INVALID_ENT_REFERENCE;
-    if (DEBUG) LogMessage("[zm] remove_ZM_glow %d unexpectedly did nothing", entity);
+    //LogMessage("[zm] remove_ZM_glow %d unexpectedly did nothing", entity);
+}
+
+// StopGlowing
+void NextFrame_RemoveGlow(const int entref)
+{
+    if (!IsValidEntRef(entref)) return;
+    AcceptEntityInput(entref,"StopGlowing");
+    //AcceptEntityInput(entref,"TurnOff");
+    RequestFrame(NextFrame_Remove,entref);
 }
 
 int arr_hp_vec[101][3];
@@ -76,9 +123,14 @@ void GetSurvivorHealthColor_pre(int hp, int color[3], bool rescue=false, bool cr
     color[2] = arr_hp_vec[hp][2];
 }
 
+// Check if Survivor is being dominated by Special Infected and needs help.
 bool survivor_dominated(int client)
 {
-    return L4D_IsPlayerPinned(client) || L4D2_GetQueuedPummelAttacker(client)>0 || L4D2_GetSpecialInfectedDominatingMe(client)>0;
+    if (live_SI<=0) return false;
+    if (L4D_IsPlayerPinned(client)) return true;
+    if (live_zombie_arr[ZOMBIECLASS_CHARGER]<=0) return false;
+    if (L4D2_GetQueuedPummelAttacker(client)>0) return true;
+    return false;
 }
 
 Action Check_Dominated(Handle timer, int victim)
@@ -103,7 +155,7 @@ Action CreateZMGlow_white(Handle timer, int targetRef)
 {
     if (!IsValidEntRef(targetRef)) return Plugin_Stop;
     int target = EntRefToEntIndex(targetRef);
-    CreateZMGlow(target);
+    if (target>0 && IsValidEntity(target)) CreateZMGlow(target,ZM_GLOW_ZOMBIE);
     return Plugin_Stop;
 }
 
@@ -112,166 +164,66 @@ Action CreateZMGlow_red(Handle timer, int targetRef)
 {
     if (!IsValidEntRef(targetRef)) return Plugin_Stop;
     int target = EntRefToEntIndex(targetRef);
-    CreateZMGlow(target,true);
+    if (target>0 && IsValidEntity(target)) CreateZMGlow(target,ZM_GLOW_DOOR);
     return Plugin_Stop;
 }
 
-// Handled: invisible
-// Continue: visible
-Action OnTransmitZM(int entity, int client)
-{
-   	int parent = GetEntPropEnt(entity,Prop_Data,"m_pParent");
-   	bool valid = IsValidEntity(parent);
-   	if (valid && IsValidClient(parent) && !IsPlayerAlive(parent)) valid = false;
-    //if (valid)
-    //{
-    //    static float pos[3];
-    //    GetEntPropVector(entity, Prop_Send, "m_vecOrigin", pos);
-    //    if (pos[0]==0.0 && pos[1]==0.0 && pos[2]==0.0) valid = false;
-    //}
-   	if (!valid || zm_client<0)
-   	{
-       	if (DEBUG) LogMessage("[zm] OnTransmitZM killing glow %d, parent %d", entity, parent); 
-       	if (parent>=0 && parent<MAXENTITIES) g_iGlowList[parent] = INVALID_ENT_REFERENCE;
-       	AcceptEntityInput(entity, "StopGlowing");
-        NextFrame_Remove(EntIndexToEntRef(entity));
-   	}
-   	if (client==zm_client) return Plugin_Continue;
-    return Plugin_Handled;
-}
-
-Action OnTransmitZM_FlowSurvivor(int entity, int client)
-{
-   	int parent = GetEntPropEnt(entity,Prop_Data,"m_pParent");
-   	bool valid = IsValidClient(parent) && IsPlayerAlive(parent) && zm_menu_state!=ZM_MENU_CLOSED;
-   	if (valid) valid = get_spawner_target_survivor()==parent;
-    //if (valid)
-    //{
-    //    static float pos[3];
-    //    GetEntPropVector(entity, Prop_Send, "m_vecOrigin", pos);
-    //    if (pos[0]==0.0 && pos[1]==0.0 && pos[2]==0.0) valid = false;
-    //}
-   	if (!valid || zm_client<0)
-   	{
-       	if (DEBUG) LogMessage("[zm] OnTransmitZM_FlowSurvivor killing glow %d, parent %d", entity, parent);
-       	if (parent>=0 && parent<MAXENTITIES) g_iGlowList[parent] = INVALID_ENT_REFERENCE;
-       	AcceptEntityInput(entity, "StopGlowing");
-        NextFrame_Remove(EntIndexToEntRef(entity));
-        //g_bFlowSurvivorGlowActive = false;
-   	}
-   	if (client==zm_client) return Plugin_Continue;
-    return Plugin_Handled;
-}
-
-//void NextFrame_ActivateGlow(int entref)
-//{
-//    if (entref==INVALID_ENT_REFERENCE) return;
-//    //SetEntProp(entref, Prop_Send, "m_nGlowRange", 999999);
-//    AcceptEntityInput(entref, "StartGlowing");
-//}
-
-//Action Timer_ActivateGlow(int entref)
-//{
-//    if (!IsValidEntRef(entref)) return Plugin_Stop;
-//    AcceptEntityInput(entref, "StartGlowing");
-//    return Plugin_Stop;
-//}
-
-// Red: last saferoom door
-// Flow: mark survivor blue
-// Otherwise white zombie glow
-void CreateZMGlow(int target, bool red = false, bool flow = false)
+stock void CreateZMGlow(const int target, const int type = ZM_GLOW_ZOMBIE)
 {
 	if (!IsValidClientZM()) return;
 	if (!IsValidEntity(target) || target==zm_client) return;
 	
-	if (!red && HasEntProp(target,Prop_Data,"m_iHealth"))
+	if (type==ZM_GLOW_ZOMBIE)
 	{
     	if (GetEntProp(target,Prop_Data,"m_iHealth")<=0) return;
 	}
 	
-	int glowref = g_iGlowList[target];
-	if ( glowref!=INVALID_ENT_REFERENCE && IsValidEntity(glowref) )
+	if (IsValidEntRef(g_iGlowList[target]))
 	{
-	    int parent = GetEntPropEnt(glowref,Prop_Data,"m_pParent");
+	    int parent = L4D_EntityParent(g_iGlowList[target]);
 	    if (parent==target) return;
-       	AcceptEntityInput(glowref, "StopGlowing");
-        NextFrame_Remove(glowref);
+        NextFrame_RemoveGlow(g_iGlowList[target]);
 	}
 	
 	if (DEBUG) LogMessage("[zm] CreateZMGlow");
 	
-	int glow = CreateEntityByName("prop_dynamic_ornament");
-	if (!IsEntitySafe(glow)) return;
-	
-	SET_TRANSMIT_ALWAYS(target);
-	
-	char sModelName[64];
-	GetEntPropString(target, Prop_Data, "m_ModelName", sModelName, sizeof(sModelName));
-	
-	SetEntityModel(glow, sModelName);
-	DispatchSpawn(glow);
-	SetEntProp(glow, Prop_Send, "m_CollisionGroup", 0);
-	SetEntProp(glow, Prop_Send, "m_nSolidType", 0);
-	SetEntProp(glow, Prop_Send, "m_nGlowRangeMin", 0);
-	SetEntProp(glow, Prop_Send, "m_nGlowRange", 999999);
-	//RequestFrame(NextFrame_ActivateGlow,EntIndexToEntRef(glow));
-	SetEntProp(glow, Prop_Send, "m_iGlowType", 3);
-	if (red) SetEntProp(glow, Prop_Send, "m_glowColorOverride", 254);
-	else if (flow)
-	{
-    	SetEntProp(glow, Prop_Send, "m_glowColorOverride", RGB_FLOW);
-    	if (L4D_IsPlayerOnThirdStrike(target)) SetEntProp(glow, Prop_Send, "m_bFlashing", 1);
-	}
-	else SetEntProp(glow, Prop_Send, "m_glowColorOverride", RGB_ZM);
-	AcceptEntityInput(glow, "StartGlowing");
-	SetEntityRenderMode(glow, RENDER_TRANSCOLOR);
-	SetEntityRenderColor(glow, 0, 0, 0, 0);
-	SetVariantString("!activator");
-	AcceptEntityInput(glow, "SetParent", target);
-	SetVariantString("!activator");
-	AcceptEntityInput(glow, "SetAttached", target);
-     g_iGlowList[target] = EntIndexToEntRef(glow);
-	if (flow)
-	{
-		//g_bFlowSurvivorGlowActive = true;
-		SDKHook(glow, SDKHook_SetTransmit, OnTransmitZM_FlowSurvivor);
-	}
-	else SDKHook(glow, SDKHook_SetTransmit, OnTransmitZM);
+    int color;
+    if (type==ZM_GLOW_DOOR) color = RGB_DOOR;
+    else color = RGB_ZM;
+
+    int glow = CreateZMGlowOrnament(target,color);
+	if (glow<=0) return;
+    g_bAnyGlowZM = true;
+    g_iGlowList[target] = EntIndexToEntRef(glow);
 	DispatchKeyValue(glow, "targetname", "zm_glow");
-	if (!red && !flow)
-	{
-    	// clients will hook to player_hurt; witches need this hook.
-    	if (!IsValidClient(target)) SDKHook(target, SDKHook_OnTakeDamage, OnTakeDamageWitch);
-        request_update_glow(target,true,0.0);
-	}
 	if (DEBUG) LogMessage("[zm] CreateZMGlow %d %d %d", target, glow, g_iGlowList[target]);
-	//CreateTimer(0.1,Timer_ActivateGlow,g_iGlowList[target],TIMER_FLAG_NO_MAPCHANGE);
 }
 
-void request_update_glow(int i, bool force = false, float delay=0.1)
+stock void request_update_glow(const int i, const bool force = false, const float delay=0.1)
 {
-    if (!IsValidEntity(i) || !IsValidEdict(i)) return;
-    if (!force && hp_timers[i]!=null) return;
+    if (i<=0 || i>MAXENTITIES) return;
+    if (!force && hp_timers[i]!=null) return; // do nothing if update is already pending
     if (DEBUG) LogMessage("request_update_glow %d force %d delay %f", i, force, delay)
     if (delay<0.1) update_glow(i);
     else hp_timers[i] = CreateTimer(delay,Timer_update_glow,EntIndexToEntRef(i));
 }
 
-Action Timer_update_glow(Handle timer, int entref)
+Action Timer_update_glow(Handle timer, const int entref)
 {
     if (!IsValidEntRef(entref)) return Plugin_Stop;
-    update_glow(EntRefToEntIndex(entref));
+    int i = EntRefToEntIndex(entref);
+    if (i<=0 || i>MAXENTITIES) return Plugin_Stop;
+    if (timer != hp_timers[i]) return Plugin_Stop; // another timer is king, or timer was cancelled.
+    update_glow(i);
     return Plugin_Stop;
 }
 
-void update_glow(int i)
+stock void update_glow(const int i)
 {
     if (DEBUG) LogMessage("[zm] update_glow %d", i);
-    if (!IsValidEdict(i)) return;
     hp_timers[i]=null;
-    if (!g_bCvarAllow) return;
-    if (!IsValidEntity(i) || zm_stage>=ZM_END) return;
+    if (!g_bCvarAllow || zm_stage>=ZM_END) return;
+    if (!IsValidEntity(i) || !IsValidEdict(i)) return;
     if (IsValidClient(i))
     {
         switch (GetClientTeam(i))
@@ -289,17 +241,19 @@ void update_glow(int i)
     }
     else
     {
-        char class[16];
+        static char class[16];
         GetEntityClassname(i,class,sizeof(class));
         if (strcmp(class,"witch")==0) update_zm_glow(i);
     }
 }
 
-void update_zm_glow(int parent)
+// Update witch or special infected glow
+stock void update_zm_glow(const int parent)
 {
-   	if (DEBUG) LogMessage("[zm] update_zm_glow %d", parent);
+    if (DEBUG) LogMessage("[zm] update_zm_glow %d", parent);
    	int health = GetEntProp(parent,Prop_Data,"m_iHealth");
-   	if (IsValidClient(parent))
+    bool client = IsValidClient(parent);
+   	if (client)
    	{
        	if (!IsPlayerAlive(parent) || L4D_IsPlayerGhost(parent) || parent==zm_client)
        	{
@@ -310,24 +264,19 @@ void update_zm_glow(int parent)
 	        SetEntProp(parent, Prop_Send, "m_glowColorOverride", 0);
        	}
        	else if (L4D_IsPlayerIncapacitated(parent)) health=1;
-        if (parent==zm_client) return;
    	}
    	
     int entref_glow = g_iGlowList[parent];
     if (!IsValidEntRef(entref_glow)) return;
 	
-	if (health<=0 || parent==zm_client || !IsValidClientZM())
+	if (health<=0 || !IsValidClientZM())
 	{
-    	if (parent>=0 && parent<MAXENTITIES) g_iGlowList[parent] = INVALID_ENT_REFERENCE;
-       	AcceptEntityInput(entref_glow, "StopGlowing");
-        SetEntProp(entref_glow, Prop_Send, "m_iGlowType", 0);
-	    SetEntProp(entref_glow, Prop_Send, "m_glowColorOverride", 0);
-        NextFrame_Remove(entref_glow);
+       	NextFrame_RemoveGlow(entref_glow);
 	}
 	else
 	{
-	    int color[3];
-	    bool vomited = IsValidClient(parent) && is_player_vomited(parent);
+	    static int color[3];
+	    bool vomited = client && is_player_vomited(parent);
 
        	if (health<=1) color[0] = 255;
         else
@@ -355,7 +304,7 @@ void update_zm_glow(int parent)
         	}
     	}
 	    
-       	char targetName[64];
+       	static char targetName[32];
         GetEntPropString(parent, Prop_Data, "m_iName", targetName, sizeof(targetName));
        	bool flashing = false;
        	if (EntIndexToEntRef(parent)==entref_control || strcmp(targetName,"zm_unit_spotted")==0 ) flashing = true;
@@ -365,9 +314,10 @@ void update_zm_glow(int parent)
 	
 }
 
-// There is a deeper layer of glows that the game is managing I can't seem to access with l4dhooks.
-void UpdateSurvivorGlow(int client)
+// Update survivor glow visible to all players on the server
+stock void UpdateSurvivorGlow(const int client)
 {   
+    if (!IsValidClient(client)) return;
     bool alive = IsPlayerAlive(client);
     bool survivor_glow = !alive || is_player_vomited(client);
     L4D2_SetPlayerSurvivorGlowState(client,survivor_glow);
@@ -398,7 +348,7 @@ void UpdateSurvivorGlow(int client)
            int hp = GetEntProp(client,Prop_Data,"m_iHealth");
            bool flashing = alive && L4D_IsPlayerOnThirdStrike(client);
            bool critical = alive && (L4D_IsPlayerIncapacitated(client) || L4D_IsPlayerHangingFromLedge(client));
-           int color[3];
+           static int color[3];
            GetSurvivorHealthColor_pre(hp,color,pinned,critical);
        	   L4D2_SetEntityGlow(client,
                               L4D2Glow_Constant,
@@ -413,17 +363,14 @@ void UpdateSurvivorGlow(int client)
         }
 	}
 
-    //CLIENT_GLOW_TRANSMIT_ALWAYS(client);
-    //RequestFrame(CLIENT_GLOW_TRANSMIT_ALWAYS,EntIndexToEntRef(client));
-
 }
 
 // Survivor health interpolator
-static int RGB_CRITICAL[3] =    {160,24,24};
-static int RGB_LOW[3] =         {178,63,0};
-static int RGB_MEDIUM[3] =      {150,122,8};
-static int RGB_HIGH[3] =        {9,175,49};
-static int RGB_RESCUE[3] =      {255,102,0};
+int RGB_CRITICAL[3] =    {160,24,24};
+int RGB_LOW[3] =         {178,63,0};
+int RGB_MEDIUM[3] =      {150,122,8};
+int RGB_HIGH[3] =        {9,175,49};
+int RGB_RESCUE[3] =      {255,102,0};
 stock void GetSurvivorHealthColor(int hp,int color[3],bool rescue=false,bool critical=false)
 {
       if (rescue)
@@ -475,94 +422,132 @@ stock void GetSurvivorHealthColor(int hp,int color[3],bool rescue=false,bool cri
       color[2] = mins[2] + RoundFloat(frac*(maxs[2]-mins[2]));
 }
 
-#endinput
-
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-// NEW SYSTEM BELOW - NOT FINISHED
-
-Action OnTransmitZM_Simple(int entity, int client)
-{
-    if (client==zm_client) return Plugin_Continue;
-    return Plugin_Handled;
-}
-
 // Update blue survivor glow for the client targeted for flow spawns.
-// Model may change with new client.
-stock void update_target_survivor(int client)
+stock void UpdateBlueSurvivorGlow(const int client = -1)
 {
-    if (g_iTargetSurvivor<0 && client<0) return;
-    if (g_entref_SurvivorGlow==INVALID_ENT_REFERENCE)
+    //LogMessage("UpdateBlueSurvivorGlow %d", client);
+    if (zm_stage>=ZM_END || !IsValidClientZM())
     {
-        int glow = create_glow_entity(client);
-        if (glow==INVALID_ENT_REFERENCE) return;
-        SDKHook(glow, SDKHook_SetTransmit, OnTransmitZM_Simple);
-        g_entref_SurvivorGlow = EntIndexToEntRef(glow);
-        if (g_entref_SurvivorGlow==INVALID_ENT_REFERENCE) return;
+        DeleteBlueSurvivorGlow();
+        return;
     }
-    bool valid_client = zm_menu_state!=ZM_MENU_CLOSED && IsValidClient(client) && IsPlayerAlive(client) && GetClientTeam(client)==TEAM_SURVIVOR;
-    bool flashing = false;
-    if (valid_client && g_iTargetSurvivor != client)
+    if (zm_menu_state==ZM_MENU_CLOSED || !IsValidAliveSurvivor(client))
+    {
+        HideBlueSurvivorGlow();
+        return;
+    }
+    if (IsPlayerAlive(zm_client) && L4D2_GetSurvivorVictim(zm_client)==client)
+    {
+        HideBlueSurvivorGlow();
+        return;
+    }
+    if (!IsValidEntRef(entref_glow_survivor))
+    {
+        int glow = CreateZMGlowOrnament(client,RGB_FLOW);
+        if (glow<=0) return;
+        entref_glow_survivor = EntIndexToEntRef(glow);
+    }
+    int parent = L4D_EntityParent(entref_glow_survivor);
+    if (parent != client)
     {
         static char sModelName[PLATFORM_MAX_PATH];
         GetEntPropString(client, Prop_Data, "m_ModelName", sModelName, sizeof(sModelName));
-        SetEntityModel(g_entref_SurvivorGlow, sModelName);
-        flashing = L4D_IsPlayerOnThirdStrike(client);
+        if (strncmp(sModelName,"models",6,false)==0) SetEntityModel(entref_glow_survivor, sModelName);
+        SetVariantString("!activator");
+        AcceptEntityInput(entref_glow_survivor, "SetParent", client);
+        SetVariantString("!activator");
+        AcceptEntityInput(entref_glow_survivor, "SetAttached", client);
+        TeleportEntity(entref_glow_survivor,{0.0,0.0,0.0},NULL_VECTOR,NULL_VECTOR);
     }
-    else client = -1;
-    update_glow_entity(g_entref_SurvivorGlow,client,_,RGB_FLOW,flashing);
-    g_iTargetSurvivor = client;
-    LogMessage("update_target_survivor %d", client);
+    DISABLE_TRANSMIT_ALWAYS(entref_glow_survivor);
+    SetEntProp(entref_glow_survivor, Prop_Send, "m_iGlowType", 3);
+    SetEntProp(entref_glow_survivor, Prop_Send, "m_bFlashing", L4D_IsPlayerOnThirdStrike(client));
+    AcceptEntityInput(entref_glow_survivor,"TurnOn");
+    AcceptEntityInput(entref_glow_survivor,"StartGlowing");
+    g_tSurvivorGlow = GetGameTime();
 }
 
-// Update glow parent, glow type and color.
-stock void update_glow_entity(int glow, int parent = -1, int glowtype = 3, int color = 0, bool flashing = false)
+stock void HideBlueSurvivorGlow()
 {
-    if (parent != INVALID_ENT_REFERENCE && IsValidEntity(parent) && GetEntPropEnt(glow,Prop_Data,"m_pParent") != parent)
+    g_tSurvivorGlow = GetGameTime();
+    if (!IsValidEntRef(entref_glow_survivor)) return;
+    SetEntProp(entref_glow_survivor, Prop_Send, "m_iGlowType", 0);
+    AcceptEntityInput(entref_glow_survivor,"StopGlowing")
+    //AcceptEntityInput(entref_glow_survivor, "TurnOff");
+    SET_TRANSMIT_ALWAYS(entref_glow_survivor);
+}
+
+stock void DeleteBlueSurvivorGlow()
+{
+    g_tSurvivorGlow = GetGameTime();
+    if (IsValidEntRef(entref_glow_survivor)) NextFrame_RemoveGlow(entref_glow_survivor);
+    entref_glow_survivor = INVALID_ENT_REFERENCE;
+}
+
+// Attach glow visible only to Zombie Master
+stock int CreateZMGlowOrnament(const int parent, const int color, const bool activate=true)
+{
+    static char sModelName[PLATFORM_MAX_PATH];
+	GetEntPropString(parent, Prop_Data, "m_ModelName", sModelName, sizeof(sModelName));
+    if (strncmp(sModelName,"models",6,false)!=0) return -1;
+    int glow = CreateEntityByName("prop_dynamic_ornament");
+    if (!IsEntitySafe(glow)) return -1;
+    DispatchKeyValue(glow, "solid", "0");            // Not solid
+	DispatchKeyValue(glow, "disableshadows", "1");    // No cast shadows
+	DispatchKeyValue(glow, "disablereceiveshadows", "1"); // No receive shadows
+    DispatchKeyValue(glow, "DisableBoneFollowers", "1"); // Save edicts
+    DispatchKeyValue(glow, "renderamt", "0");
+    DispatchKeyValue(glow, "glowstate", "OFF");
+    SET_TRANSMIT_ALWAYS(parent);
+    SET_TRANSMIT_ALWAYS(glow); // trying to prevent PVS culling of glow, may not be useful
+    if (activate) SDKHook(glow,SDKHook_SpawnPost,OrnamentSpawnedPost);
+	SetEntityModel(glow, sModelName);
+	DispatchSpawn(glow);
+	SetEntProp(glow, Prop_Send, "m_nGlowRangeMin", 0);
+	SetEntProp(glow, Prop_Send, "m_nGlowRange", 999999);
+	SetEntProp(glow, Prop_Send, "m_iGlowType", 0);
+	SetEntProp(glow, Prop_Send, "m_glowColorOverride", color);
+    SetEntityRenderMode(glow, RENDER_NONE);
+    if (parent>0)
     {
         SetVariantString("!activator");
         AcceptEntityInput(glow, "SetParent", parent);
         SetVariantString("!activator");
         AcceptEntityInput(glow, "SetAttached", parent);
-        AcceptEntityInput(glow, "StartGlowing");
     }
-    else
-    {
-        glowtype = 0;
-        color = 0;
-        flashing = false;
-        AcceptEntityInput(glow, "StopGlowing");
-    }
-    SetEntProp(glow, Prop_Send, "m_iGlowType", glowtype);
-	SetEntProp(glow, Prop_Send, "m_glowColorOverride", color);
-    SetEntProp(glow, Prop_Send, "m_bFlashing", flashing);
+    TeleportEntity(glow,{0.0,0.0,0.0},NULL_VECTOR,NULL_VECTOR);
+    if (DEBUG) LogMessage("CreateZMGlowOrnament %d %d color %d", glow, EntIndexToEntRef(glow), color);
+    return glow;
 }
 
-stock int create_glow_entity(int target, bool ornament = true)
+void OrnamentSpawnedPost(const int entity)
 {
-    if (!IsValidEntity(target) || target==zm_client) return -1;
-    int glow = CreateEntityByName( ornament ? "prop_dynamic_ornament" : "prop_dynamic");
-	if (!IsEntitySafe(glow)) return -1;
-    SET_TRANSMIT_ALWAYS(target);
-    SET_TRANSMIT_ALWAYS(glow);
-    static char sModelName[PLATFORM_MAX_PATH];
-	GetEntPropString(target, Prop_Data, "m_ModelName", sModelName, sizeof(sModelName));
-	SetEntityModel(glow, sModelName);
-	DispatchSpawn(glow);
-	SetEntProp(glow, Prop_Send, "m_CollisionGroup", 0);
-	SetEntProp(glow, Prop_Send, "m_nSolidType", 0);
-	SetEntProp(glow, Prop_Send, "m_nGlowRangeMin", 0);
-	SetEntProp(glow, Prop_Send, "m_nGlowRange", 999999);
-	SetEntProp(glow, Prop_Send, "m_iGlowType", 0);
-	SetEntProp(glow, Prop_Send, "m_glowColorOverride", 0);
-	AcceptEntityInput(glow, "StartGlowing");
-	SetEntityRenderMode(glow, RENDER_TRANSCOLOR);
-	SetEntityRenderColor(glow, 0, 0, 0, 0);
-	SetVariantString("!activator");
-	AcceptEntityInput(glow, "SetParent", target);
-	SetVariantString("!activator");
-	AcceptEntityInput(glow, "SetAttached", target);
-    return glow;
+    SDKUnhook(entity,SDKHook_SpawnPost,OrnamentSpawnedPost);
+    RequestFrame(ZM_Ornament_Post,EntIndexToEntRef(entity));
+}
+
+// Enable ornament a frame later after it's initialized
+stock void ZM_Ornament_Post(const int entref)
+{
+    if (!IsValidEntRef(entref)) return;
+    int parent = L4D_EntityParent(entref);
+    if (entref!=entref_glow_survivor)
+    {
+        if (parent<=0 || !IsValidEntity(parent) || BadOrnament(entref))
+        {
+            if (DEBUG) LogMessage("ZM_Ornament_Post killed parentless ornament %d", entref);
+            NextFrame_RemoveGlow(entref);
+            return;
+        }
+    }
+    DISABLE_TRANSMIT_ALWAYS(entref);
+    SDKHook(entref, SDKHook_SetTransmit, OnTransmitOnlyZM);
+    if (parent>0 && IsValidEntity(parent))
+    {
+        SetEntProp(entref, Prop_Send, "m_iGlowType", 3);
+        AcceptEntityInput(entref, "TurnOn");
+        AcceptEntityInput(entref, "StartGlowing");
+    }
 }
 
 

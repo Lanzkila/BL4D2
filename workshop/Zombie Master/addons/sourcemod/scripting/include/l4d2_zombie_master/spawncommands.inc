@@ -79,9 +79,9 @@ Action clown_check_rush(Handle timer, int entref)
     else
     {
        	int looktarget = GetEntPropEnt(entref, Prop_Send, "m_clientLookatTarget");
-       	if (IsValidClient(looktarget) && IsPlayerAlive(looktarget) && GetClientTeam(looktarget)==TEAM_SURVIVOR)
+       	if (IsValidAliveSurvivor(looktarget))
        	{
-           	float pos[3];
+           	static float pos[3];
            	L4D_GetEntityWorldSpaceCenter(entref,pos);
            	pos[2] += 36.0;
            	glow = L4D2_IsVisibleToPlayer(looktarget,TEAM_SURVIVOR,3,0,pos);
@@ -90,7 +90,7 @@ Action clown_check_rush(Handle timer, int entref)
     if (glow)
     {
        	int eFlags = GetEdictFlags(entref);
-        if ((eFlags & FL_EDICT_ALWAYS)<=0) SetEdictFlags(entref, eFlags | FL_EDICT_ALWAYS);
+        if ((eFlags&FL_EDICT_ALWAYS)<=0) SetEdictFlags(entref, eFlags | FL_EDICT_ALWAYS);
        	L4D2_SetEntityGlow(entref,L4D2Glow_Constant,3000,0,{160,40,40},false);
        	return Plugin_Stop;
    	}
@@ -103,6 +103,111 @@ Action clown_check_rush(Handle timer, int entref)
 void get_random_xy_orientation(float angle[3])
 {
     angle[1] = GetRandomFloat(-180.0,180.0);
+}
+
+// FLOW COMMON INFECTED QUEUE
+
+enum struct CommonRequest
+{
+	char type[16];
+	bool angry;
+	int victim;
+	bool free;
+	int cap;
+	bool force;
+}
+ArrayList g_CIQueue;
+int g_iQueueFlowFails;
+#define CIQUEUE_MAX_FAILS 30 // max consecutive fails
+bool g_bHordeFailGiveUp; // ZM_Horde failed predictably (cost etc.), tell flow queue to give up instead of trying again
+
+// Queue up flow common infected. These get processed one per frame.
+// Optional: chase victim if panic is active or angry is true.
+// Optional cap: do not spawn any more zombies if the live count is bigger than cap.
+stock void AddQueueFlowCommons(int count, const char type0[16] = "", const bool angry = false, const int victim = -1, const bool free = false, int cap = -1, const bool force = false)
+{
+    if (!g_bCvarAllow || zm_stage>=ZM_END || live_zombie_arr[ZOMBIECLASS_COMMON]>=max_zombie_arr[ZOMBIECLASS_COMMON]) return;
+	if (!force && !Spawner_Can_Spawn(0)) return;
+	if (available_zombie_arr[ZOMBIECLASS_COMMON]<=0) return;
+	if (cap>0 && live_zombie_arr[ZOMBIECLASS_COMMON]>=cap) return;
+	if (!g_hFlowCommonQueue.BoolValue)
+	{
+		int final_count = count;
+		if (cap>0)
+		{
+			int max_count = cap - live_zombie_arr[ZOMBIECLASS_COMMON];
+			if (final_count>max_count) final_count = max_count;
+		}
+		ZM_Horde(0,final_count,type0,angry,true,false,_,victim,free,force);
+		return;
+	}
+	//LogMessage("AddQueueFlowCommons %d %s", count, type0);
+	if (g_CIQueue==null) g_CIQueue = new ArrayList(sizeof(CommonRequest));
+	bool queue_active = g_CIQueue.Length>0; 
+	static CommonRequest request;
+	request.type = type0;
+	request.angry = angry;
+	request.victim = victim;
+	request.free = free;
+	request.force = force;
+	request.cap = cap<0 ? max_zombie_arr[ZOMBIECLASS_COMMON] : cap;
+	if ( (live_zombie_arr[ZOMBIECLASS_COMMON]+count+g_CIQueue.Length)>max_zombie_arr[ZOMBIECLASS_COMMON] )
+		count = max_zombie_arr[ZOMBIECLASS_COMMON]-live_zombie_arr[ZOMBIECLASS_COMMON]-g_CIQueue.Length;
+	if (count>0)
+	{
+		for(int i = 0; i < count; i++)
+		{
+			g_CIQueue.PushArray(request);
+		}
+	}
+	if (!queue_active && g_CIQueue.Length>0)
+	{
+		g_iQueueFlowFails = 0;
+		RequestFrame(OnFrameQueueFlowCommons);
+	}
+}
+
+// Clear queued flow common infected spawns.
+stock void ClearQueueFlowCommons()
+{
+	//LogMessage("ClearQueueFlowCommons");
+	g_iQueueFlowFails = 0;
+	if (g_CIQueue==null) return;
+	g_CIQueue.Clear();
+}
+
+stock void OnFrameQueueFlowCommons()
+{
+	if (!g_bCvarAllow || zm_stage>=ZM_END || live_zombie_arr[ZOMBIECLASS_COMMON]>=max_zombie_arr[ZOMBIECLASS_COMMON] ||
+		available_zombie_arr[ZOMBIECLASS_COMMON]<=0 || g_iQueueFlowFails>=CIQUEUE_MAX_FAILS || g_CIQueue==null || g_CIQueue.Length<=0)
+	{
+		ClearQueueFlowCommons();
+		return;
+	}
+	//LogMessage("OnFrameQueueFlowCommons size %d fails %d", g_CIQueue.Length, g_iQueueFlowFails);
+	static CommonRequest request;
+	g_CIQueue.GetArray(0, request);
+	if (request.cap<live_zombie_arr[ZOMBIECLASS_COMMON])
+	{
+		g_CIQueue.Erase(0);
+		OnFrameQueueFlowCommons();
+		return;
+	}
+	g_bHordeFailGiveUp = false;
+	if (ZM_Horde(0,1,request.type,request.angry,true,false,1.0,request.victim,request.free,request.force)>=1)
+	{
+		g_CIQueue.Erase(0);
+		g_iQueueFlowFails = 0;
+	}
+	else if (g_bHordeFailGiveUp) // ZM_Horde will predictably fail again, remove from queue.
+	{
+		g_CIQueue.Erase(0);
+	}
+	else
+	{
+		g_iQueueFlowFails += 1;
+	}
+	if (g_CIQueue.Length>0) RequestFrame(OnFrameQueueFlowCommons);
 }
 
 /**
@@ -118,103 +223,179 @@ void get_random_xy_orientation(float angle[3])
  * @param flow    If true, spawn near the highest-flow survivor instead of the aimed position
  * @param hint    If true, show HUD feedback to the ZM
  */
-void ZM_Horde(const int client, int count=10, const char type0[16] = "", bool angry = false, bool flow = false, bool hint = true, const float t_budget_ms = HORDE_BUDGET_MS)
+int ZM_Horde(
+			const int client = 0,
+			int count=10,
+			const char type0[16] = "",
+			bool angry = false,
+			bool flow = false,
+			bool hint = true,
+			float t_budget_ms = HORDE_BUDGET_MS,
+			int target_client = -1,
+			const bool free = false,
+			const bool force = false)
 {
-	if (!g_bCvarAllow) return;
-	if (!(client==zm_client || client==0)) return;
+	if (!g_bCvarAllow || (client>0 && client!=zm_client)) return 0;
 	if (DEBUG) LogMessage("[zm] ZM_Horde");
 	
-	if (client == zm_client) update_spawner_zombieclass(ZOMBIECLASS_COMMON);
+	if (client == zm_client && gamerules_allow_zClass(ZOMBIECLASS_COMMON)) update_spawner_zombieclass(ZOMBIECLASS_COMMON);
+	if (!force && !Spawner_Can_Spawn(client))
+	{
+		if (hint && IsValidClientZM() && client==zm_client)
+		{
+			ZM_Sound_Deny();
+			update_hint("%T", "Zombie spawns OFF", zm_client);
+		}
+		g_bHordeFailGiveUp = true;
+		return 0;
+	}
+
 	float t_start = GetEngineTime(); // for profiling
 	
-	if (hint && is_zm_spamming()) return;
-	
-	CountCommons(null,false);
-	if (live_zombie_arr[ZOMBIECLASS_COMMON]>=max_zombie_arr[ZOMBIECLASS_COMMON])
+	if (!force && hint && is_zm_spamming())
 	{
-        if (hint) update_hint("%T", "Limit reached", zm_client);
-        return;
+		if (client==zm_client) ZM_Sound_Deny();
+		return 0;
+	}
+
+	CountCommons(null,false);
+	int curr_live = live_zombie_arr[ZOMBIECLASS_COMMON];
+	//if (g_hFlowCommonQueue.BoolValue && g_CIQueue!=null) curr_live += g_CIQueue.Length;
+
+	if (curr_live>=max_zombie_arr[ZOMBIECLASS_COMMON])
+	{
+        if (hint)
+		{
+			if (client==zm_client) ZM_Sound_Deny();
+			update_hint("%T", "Limit reached", zm_client);
+		}
+		return 0;
 	}
 	
 	if (!is_zombie_available_cooldown(ZOMBIECLASS_COMMON))
 	{
-        if (hint) update_hint("%T", "Cooldown active", zm_client);
-        return;
+        if (hint)
+		{
+			if (client==zm_client) ZM_Sound_Deny();
+			update_hint("%T", "Cooldown active", zm_client);
+		}
+		return 0;
 	}
 	
-	if ((live_zombie_arr[ZOMBIECLASS_COMMON]+count)>max_zombie_arr[ZOMBIECLASS_COMMON])
-	   count = max_zombie_arr[ZOMBIECLASS_COMMON]-live_zombie_arr[ZOMBIECLASS_COMMON];
+	if ((curr_live+count)>max_zombie_arr[ZOMBIECLASS_COMMON])
+	   count = max_zombie_arr[ZOMBIECLASS_COMMON]-curr_live;
 	if (count>available_zombie_arr[ZOMBIECLASS_COMMON]) count = available_zombie_arr[ZOMBIECLASS_COMMON];
 	
-	g_iEntities = GetEntityCountEx();
-	if(count<=0 || (g_iEntities+count)>=ENTITY_SAFER_LIMIT)
+	// g_iEntities = GetEntityCountEx();
+	//if(count<=0 || (g_iEntities+count)>=ENTITY_SAFER_LIMIT)
+	if(count<=0)
 	{
-	   if (hint) update_hint("%T", "Limit reached", zm_client);
-	   return;
+	   if (hint)
+	   {
+	   		if (client==zm_client) ZM_Sound_Deny();
+			update_hint("%T", "Limit reached", zm_client);
+	   }
+	   return 0;
     }
-    
+
     if (IsValidClientZM()) update_t_zm_activity();
 
+	if (g_hCostAngry.IntValue<0) angry = false;
+
 	static char type[16];
-	strcopy(type,sizeof(type),type0);
-    
-    TrimString(type);
     bool force_type = false;
     if (valid_uncommon(g_sForceCommon))
     {
 		strcopy(type,sizeof(type),g_sForceCommon);
         force_type = true;
     }
-    else if (!valid_uncommon(type)) strcopy(type,sizeof(type), "");
-	
+    else
+	{
+		strcopy(type,sizeof(type),type0);
+		TrimString(type);
+		if (!valid_uncommon(type)) strcopy(type,sizeof(type), "");
+	}
+
 	if (g_iCostCommon<0 && (type[0]==0 || strcmp(type,"",false)==0)) type = "random"; // commons disabled -> can only spawn uncommons
 	else if ( (type[0]!=0 || strcmp(type,"",false)!=0) && g_iCostUncommon<0) strcopy(type,sizeof(type), ""); // uncommons disabled -> can only spawn commons
 	
-	if (strcmp(type,"jimmy",false)==0)
+	int temp_gender = label_to_gender(type);
+
+	if (temp_gender==TYPE_JIMMY_GIBBS)
 	{
-    	if (jimmy_spawned && !force_type) return;
-    	if (!force_type) count = 1;
+    	if (jimmy_spawned && !force_type)
+		{
+			if (hint)
+			{
+				if (client==zm_client) ZM_Sound_Deny();
+				update_hint("%T", "Limit reached", zm_client);
+			}
+			g_bHordeFailGiveUp = true;
+			return 0;
+		}
+		if (!force_type) count = 1;
 	}
-	else if (strcmp(type,"fallen",false)==0)
+	else if (temp_gender==TYPE_FALLEN)
    	{
-       	if (fallen_spawned && !force_type) return;
-       	if (!force_type) count = 1;
+		int max = g_hMaxFallen.IntValue - g_iLiveFallen;
+		//if (max<=0 || fallen_spawned)
+		if (max<=0)
+		{
+			if (hint)
+			{
+				if (client==zm_client) ZM_Sound_Deny();
+				update_hint("%T", "Limit reached", zm_client);
+			}
+			return 0;
+		}
+		if (count>max) count = max;
    	}
-   	
-   	TrimString(type);
+
+	angry = angry || panic || ZM_finale_announced || L4D_IsSurvivalMode(); // Will we chase survivors?
+	bool price_angry = angry && ( !panic && !ZM_finale_announced && !L4D_IsSurvivalMode() ); // Will chasing be expensive?
 	
-	int temp_cost = -1;
-	bool price_angry = angry && ( !panic && !ZM_finale_announced && !L4D_IsSurvivalMode() );
-	switch (price_angry)
+	int temp_cost = calculate_infected_cost(temp_gender,price_angry);
+	if (temp_cost<0) // negative cost -> game rules banned this type of common infected
 	{
-       	case false: // Not angry - regular price
-       	{
-           	if (type[0]!=0) temp_cost = g_iCostUncommon;
-           	else temp_cost = g_iCostCommon;
-       	}
-       	default: // Angry - more expensive. Doubly more expensive if angry uncommon.
-       	{
-           	if (type[0]!=0) temp_cost = 2*g_iCostUncommon;
-           	else if (g_iCostCommon>=0) temp_cost = g_iCostUncommon; // disables aggro common if commons are disabled
-       	}
+    	if (hint)
+		{
+			if (client==zm_client) ZM_Sound_Deny();
+			update_hint("%T", "Limit reached", zm_client);
+		}
+		g_bHordeFailGiveUp = true;
+		return 0;
 	}
 	
-	if (temp_cost<0)
+	if (!free && temp_cost>0)
 	{
-    	if (hint) update_hint("%T", "Limit reached", zm_client);
- 	    return;
-	}
-	
-	int max_count = RoundToFloor(float(bank)/(temp_cost));
-	if (count>max_count) count = max_count;
-	
-	if ( count<=0 || (bank-temp_cost*count)<0 )
-	{
-       	if (hint) update_hint("%T", "afford_common", zm_client);
-       	return;
+		int max_count = RoundToFloor(float(bank)/(temp_cost));
+		if (count>max_count) count = max_count;
+		if ( count<=0 || (bank-temp_cost*count)<0 )
+		{
+			if (hint)
+			{
+				if (client==zm_client) ZM_Sound_Deny();
+				update_hint("%T", "afford_common", zm_client);
+			}
+			g_bHordeFailGiveUp = true;
+			return 0;
+		}
 	}
 
-	angry = angry || panic;
+	if (target_client<0 && !flow && IsValidClientZM()) target_client = get_spawner_target_survivor();
+	if (target_client>0)
+	{
+		flow = true;
+		if (!IsValidAliveSurvivor(target_client)) target_client = -1;
+	}
+
+	if (g_hFlowCommonQueue.BoolValue && flow && count>1) // One zombie per frame to reduce server lag.
+	{
+		AddQueueFlowCommons(count-1,type0,angry,target_client,free,_,force);
+		count = 1;
+		hint = false;
+		if (t_budget_ms>1.0) t_budget_ms = 1.0;
+	}
 
 	// Resolve spawn positions via provider
 	static float resolvedPositions[1500]; // 500 * 3 flat
@@ -224,20 +405,15 @@ void ZM_Horde(const int client, int count=10, const char type0[16] = "", bool an
 	{
     	//if (zm_allow_spawns && g_iSpawnerMode>1 && hint) update_hint("%T", "Spawn failed", zm_client);
     	//update_hint_spawner(spawner_state);
-    	return;
+    	return 0;
     }
 
 	int spawned = 0;
-	float randomPos[3], angle[3];
-	bool glow, random;
-
+	static float randomPos[3], angle[3];
 	static char set_model[PLATFORM_MAX_PATH];
-	strcopy(set_model,sizeof(set_model), "")
-	if (strcmp(type,"random")==0) random = true;
-    else if (g_bClownGlow && strcmp(type,"clown")==0) glow = true;
-    
-    int target_client = -1;
-    if (angry && !flow && IsValidClientZM()) target_client = get_spawner_target_survivor(flow);
+
+	float t_game = GetGameTime();
+	bool can_choir = client==zm_client && FloatAbs(t_game-t_choir)>CHOIR_COOLDOWN;
 
 	for( int i = 0; i < count; i++  )
 	{
@@ -246,56 +422,106 @@ void ZM_Horde(const int client, int count=10, const char type0[16] = "", bool an
 		randomPos[1] = resolvedPositions[idx+1];
 		randomPos[2] = resolvedPositions[idx+2];
 
-        if (!angry) get_random_xy_orientation(angle);
+		temp_gender = label_to_gender(type);
+		temp_cost = calculate_infected_cost(temp_gender,price_angry);
+		if (temp_cost<0)
+		{
+			if (hint)
+			{
+				if (client==zm_client) ZM_Sound_Deny();
+				update_hint("%T", "Limit reached", zm_client);
+			}
+			g_bHordeFailGiveUp = true;
+			return spawned;
+		}
+		if (!free && temp_cost>bank)
+		{
+			if (hint && spawned<=0)
+			{
+				if (client==zm_client) ZM_Sound_Deny();
+				update_hint("%T", "afford_common", zm_client);
+			}
+			g_bHordeFailGiveUp = true;
+			return spawned;
+		}
+
+		bool glow = g_bClownGlow && temp_gender==TYPE_CLOWN && !ZM_finale_announced && !L4D_IsSurvivalMode();
+		if (i==0 && client==zm_client && !flow && g_iPreviewState==PREVIEW_STATE_ON) angle = vPreviewAng;
+		else get_random_xy_orientation(angle);
 		int zombie = -1;
-		if (strcmp(type,"",false)!=0 && type[0]!=0 && type[0]!=' ') get_uncommon_model(type,set_model);
-		if (strcmp(set_model,"",false)==0 || set_model[0]==0 || set_model[0]==' ') zombie = L4D_SpawnCommonInfected(randomPos,angle);
+		infected_gender_to_model(temp_gender,set_model);
+		if (temp_gender==TYPE_COMMON || set_model[0]==0)
+		{
+			zombie = L4D_SpawnCommonInfected(randomPos,angle); // zombie model will be picked from populations.txt
+			if (zombie>=ENTITY_SAFER_LIMIT)
+			{
+				AcceptEntityInput(zombie,"Kill"); // DispatchSpawn already fired -> safer to Kill
+				zombie = -1;
+			}
+		}
 		else
 		{
       		zombie = CreateEntityByName("infected");
-      		if (zombie!=-1)
+      		if (IsEntitySafe(zombie)) // Calls RemoveEntity if needed
       		{
-          		if (random) glow = strcmp(set_model,MODEL_CLOWN)==0;
           		SetEntityModel(zombie,set_model);
           		TeleportEntity(zombie,randomPos,angle,NULL_VECTOR);
                 DispatchSpawn(zombie);
-              	if (glow && !ZM_finale_announced && !L4D_IsSurvivalMode())
-                  	CreateTimer(1.0,clown_check_rush,EntIndexToEntRef(zombie),TIMER_REPEAT|TIMER_FLAG_NO_MAPCHANGE);
-                if (strcmp(set_model,MODEL_FALLEN3,false)==0) SetEntProp(zombie,Prop_Send,"m_nBody",GetRandomInt(0,1));
+              	if (glow) CreateTimer(1.0,clown_check_rush,EntIndexToEntRef(zombie),TIMER_REPEAT|TIMER_FLAG_NO_MAPCHANGE);
+                if (temp_gender==TYPE_FALLEN) SetEntProp(zombie,Prop_Send,"m_nBody",GetRandomInt(0,1));
           	}
+			else zombie = -1;
 		}
 		
-        if (zombie>0)
-        {
-           if (!playcount_increased && zm_stage>=ZM_STARTED && IsValidClientZM()) increase_playcount(zm_client);
-           spawned += 1;
-           bank -= temp_cost;
-           live_zombie_arr[ZOMBIECLASS_COMMON] += 1;
-           g_iEntities += 1;
-           if (angry)
-           {
-               //if (hInfectedAttackSurvivorTeam) SDKCall(hInfectedAttackSurvivorTeam,zombie);
-               SetEntProp(zombie, Prop_Send, "m_mobRush", 1);
-               if (target_client>0) command_infected_attack(zombie,target_client);
-           }
-           if (g_hCursed.BoolValue)
-           {
-               SetEntPropFloat(zombie,Prop_Send,"m_flModelScale",GetRandomFloat(0.5,2.0)); 
-               ChangeEdictState(zombie);
-           }
-           if (type[0]!=0 || price_angry) DispatchKeyValue(zombie, "targetname", "zm_unit_uncommon");
-           else DispatchKeyValue(zombie, "targetname", "zm_unit_common");
-           Spawner_NotifySpawned(zombie);
-		   SET_TRANSMIT_ALWAYS(zombie);
-        }
+		if (zombie<=0) // Could not create "infected" entity, give up completely. Probably hitting the entity limit.
+		{
+			ClearQueueFlowCommons();
+			break;
+		}
+
+		SetEntProp(zombie,Prop_Send,"m_nSequence",g_hCvarCommonSequence.IntValue);
+        
+		//ZombieVisibleNextFrame(zombie,ZOMBIECLASS_COMMON);
+		if (!playcount_increased && zm_stage>=ZM_STARTED && IsValidClientZM()) increase_playcount(zm_client);
+		spawned += 1;
+		if (!free) bank -= temp_cost;
+		live_zombie_arr[ZOMBIECLASS_COMMON] += 1;
+		//g_iEntities += 1;
+		if (angry)
+		{
+			//if (hInfectedAttackSurvivorTeam) SDKCall(hInfectedAttackSurvivorTeam,zombie);
+			SetEntProp(zombie, Prop_Send, "m_mobRush", 1);
+			if (target_client>0) command_infected_attack(zombie,target_client);
+		}
+		if (g_hCursed.BoolValue)
+		{
+			SetEntPropFloat(zombie,Prop_Send,"m_flModelScale",GetRandomFloat(0.5,2.0)); 
+			ChangeEdictState(zombie);
+		}
+		if (flow) mark_flow_survivor_and_zombie(-1,zombie);
+		DispatchKeyValue(zombie, "targetname", "zm_unit");
+		Spawner_NotifySpawned(zombie);
+		SET_TRANSMIT_ALWAYS(zombie);
+		g_iCostList[zombie] = free ? 0 : temp_cost;
+		if (can_choir)
+		{
+			EmitSoundToClient(zm_client,sounds_choir[GetRandomInt(0,sizeof(sounds_choir)-1)],zombie,_,SNDLEVEL_GUNFIRE,_,SNDVOL_NORMAL,GetRandomInt(95,105));
+			t_choir = t_game;
+			can_choir = false;
+		}
+		//if (temp_gender==TYPE_FALLEN) SDKHook(zombie, SDKHook_OnTakeDamage, Fallen_OnTakeDamage);
+        
         if ((GetEngineTime()-t_start)*1000.0>t_budget_ms) break;
     }
     Spawner_EndSpawn();
 
 	if (spawned<=0)
 	{
-    	if (hint) update_hint("%T", "Spawn failed", zm_client);
-    	if (live_zombie_arr[ZOMBIECLASS_COMMON]<10) SetConVarInt(FindConVar("director_panic_forever"), 0);
+    	if (hint)
+		{
+			update_hint("%T", "Spawn failed", zm_client);
+		}
+		if (live_zombie_arr[ZOMBIECLASS_COMMON]<10) SetConVarInt(FindConVar("director_panic_forever"), 0);
 	}
 	else
 	{
@@ -316,17 +542,23 @@ void ZM_Horde(const int client, int count=10, const char type0[16] = "", bool an
     	    }
     	    else if (strcmp(type,"fallen")==0)
     	    {
-        	    fallen_spawned = true;
+        	    g_iLiveFallen += spawned;
+				//fallen_spawned = true;
         	    create_boss_menu();
     	    }
 	    }
     	if (panic && live_zombie_arr[ZOMBIECLASS_COMMON]>=10) SetConVarInt(FindConVar("director_panic_forever"), 1);
     	//zm_update();
-    	update_EMS_HUD();
+    	if (IsValidClientZM()) update_EMS_HUD();
 	}
 	
-	float elapsed_ms = (GetEngineTime()-t_start)*1000.0;
-	if (elapsed_ms>t_budget_ms) LogMessage("ZM_Horde ct=%d(%d) %s angry=%d flow=%d took %f ms",count,spawned,type,angry,flow,elapsed_ms);
+	if (t_budget_ms>1.0)
+	{
+		float elapsed_ms = (GetEngineTime()-t_start)*1000.0;
+		if (elapsed_ms>t_budget_ms) LogMessage("ZM_Horde ct=%d(%d) %s angry=%d flow=%d took %f ms",count,spawned,type,angry,flow,elapsed_ms);
+	}
+
+	return spawned;
 	
 }
 
@@ -339,16 +571,33 @@ void ZM_Horde(const int client, int count=10, const char type0[16] = "", bool an
  * @param free        If true, skip cost deduction
  * @param flow        If true, spawn near the highest-flow survivor
  */
-void ZM_Witch(int client,int witch_type, bool free = false, bool flow = false)
+bool ZM_Witch(int client,int witch_type, bool free = false, bool flow = false)
 {
-
-	if (!g_bCvarAllow) return;
-	if (!(client==zm_client || client==0)) return;
-	if (client == zm_client) update_spawner_zombieclass(ZOMBIECLASS_WITCH);
+	if (!g_bCvarAllow) return false;
+	if (client>0 && client!=zm_client) return false;
+	if (client == zm_client)
+	{
+		if (gamerules_allow_zClass(ZOMBIECLASS_WITCH)) update_spawner_zombieclass(ZOMBIECLASS_WITCH);
+		g_bLastWitchMoving = witch_type==WITCH_MOVING;
+	}
 
 	if (DEBUG) LogMessage("[zm] ZM_Witch");
 
-	if (is_zm_spamming()) return;
+	if (!Spawner_Can_Spawn(client))
+	{
+		if (IsValidClientZM() && client==zm_client)
+		{
+			ZM_Sound_Deny();
+			update_hint("%T", "Zombie spawns OFF", zm_client);
+		}
+		return false;
+	}
+
+	if (client==zm_client && is_zm_spamming())
+	{
+		ZM_Sound_Deny();
+		return false;
+	}
 
 	int temp_cost;
 	if (!free)
@@ -357,22 +606,34 @@ void ZM_Witch(int client,int witch_type, bool free = false, bool flow = false)
     	else temp_cost=g_iCostWitchMoving;
     	if ((bank-temp_cost)<0)
     	{
-        	update_hint("%T", "Cannot afford", zm_client);
-        	return;
+        	if (client==zm_client)
+			{
+				ZM_Sound_Deny();
+				update_hint("%T", "Cannot afford", zm_client);
+			}
+			return false;
     	}
 	}
 
 	CountWitches(false);
 	if (live_zombie_arr[ZOMBIECLASS_WITCH]>=max_zombie_arr[ZOMBIECLASS_WITCH] || temp_cost<0)
 	{
-    	update_hint("%T", "Limit reached", zm_client);
-    	return;
+    	if (client==zm_client)
+		{
+			ZM_Sound_Deny();
+			update_hint("%T", "Limit reached", zm_client);
+		}
+		return false;
 	}
 
 	if (!is_zombie_available_cooldown(ZOMBIECLASS_WITCH))
 	{
-    	update_hint("%T", "Cooldown active", zm_client);
-        return;
+    	if (client==zm_client)
+		{
+			ZM_Sound_Deny();
+			update_hint("%T", "Cooldown active", zm_client);
+		}
+		return false;
 	}
 
 	if (IsValidClientZM()) update_t_zm_activity();
@@ -381,41 +642,57 @@ void ZM_Witch(int client,int witch_type, bool free = false, bool flow = false)
 	if (!Spawner_ResolveWitchPosition(flow,spawn_pos))
 	{
 	    //if (zm_allow_spawns && g_iSpawnerMode>1) update_hint("%T", "Spawn failed", zm_client);
-	    return;
+	    return false;
 	}
 
 	if (witch_type==WITCH_STATIC) SetConVarInt(FindConVar("sv_force_time_of_day"),0);
 	else SetConVarInt(FindConVar("sv_force_time_of_day"),3);
 
-	float angle[3];
-	get_random_xy_orientation(angle);
+	static float angle[3];
+	if (client==zm_client && !flow && g_iPreviewState==PREVIEW_STATE_ON) angle = vPreviewAng;
+	else get_random_xy_orientation(angle);
 
-	int witch;
+	int witch = -1;
 	if(g_bSpawnWitchBride) witch = L4D2_SpawnWitchBride(spawn_pos,angle);
     else witch = L4D2_SpawnWitch(spawn_pos,angle);
+	if (!IsEntitySafe(witch)) witch = -1;
 
 	if (witch>0)
 	{
-       	if (strcmp(g_sZMGamemode,"zm_jimmypocalypse",false)==0 && witch_type==WITCH_STATIC) SetEntityModel(witch,MODEL_JIMMY);
+		if (strcmp(g_sZMGamemode,"zm_jimmypocalypse",false)==0 && witch_type==WITCH_STATIC) SetEntityModel(witch,MODEL_JIMMY);
        	if (!free) bank -= temp_cost;
+		if (client==zm_client && live_zombie_arr[ZOMBIECLASS_WITCH]<=0)
+		{
+			int i_random = GetRandomInt(0,sizeof(sounds_witch)-1);
+			EmitSoundToClient(zm_client,sounds_witch[i_random],witch,_,SNDLEVEL_GUNFIRE,_,SNDVOL_NORMAL,GetRandomInt(95,105));
+		}
        	live_zombie_arr[ZOMBIECLASS_WITCH] += 1;
        	if (DEBUG) LogMessage("[zm] Created witch %d", witch);
-       	CreateTimer(g_fUpdateRate, CreateZMGlow_white, EntIndexToEntRef(witch), TIMER_FLAG_NO_MAPCHANGE);
+       	CreateTimer(0.1, CreateZMGlow_white, EntIndexToEntRef(witch), TIMER_FLAG_NO_MAPCHANGE);
        	entref_delete = EntIndexToEntRef(witch);
        	add_available_zombie(ZOMBIECLASS_WITCH,-1);
-       	static char label[32];
-   	    Format(label, sizeof(label), "%T", "Witch", zm_client);
-   	    update_hint("%T", "Spawned X Y", zm_client, 1, label);
+		if (client==zm_client)
+		{
+			static char label[32];
+			Format(label, sizeof(label), "%T", "Witch", zm_client);
+			update_hint("%T", "Spawned X Y", zm_client, 1, label);
+			Spawner_NotifySpawned(witch);
+		}
        	DispatchKeyValue(witch, "targetname", "zm_unit");
-       	Spawner_NotifySpawned(witch);
-       	if (!playcount_increased && zm_stage>=ZM_STARTED) increase_playcount(zm_client);
+       	if (client==zm_client && !playcount_increased && zm_stage>=ZM_STARTED) increase_playcount(zm_client);
        	if (g_hCursed.BoolValue)
        	{
            	SetEntPropFloat(witch,Prop_Send,"m_flModelScale",GetRandomFloat(0.5,2.0));
            	ChangeEdictState(witch);
        	}
+		g_iCostList[witch] = temp_cost;
+		SDKHook(witch,SDKHook_OnTakeDamage,OnTakeDamageWitch);
+		SetEntProp(witch,Prop_Send,"m_nSequence", witch_type==WITCH_MOVING ? 10 : 4);
+		return true;
 	}
-	else update_hint("%T", "Spawn failed", zm_client);
+	else if (client==zm_client) update_hint("%T", "Spawn failed", zm_client);
+
+	return false;
 
 }
 
@@ -431,25 +708,18 @@ void CountWitches(bool fast = true)
 }
 
 /**
- * Timer callback that kills an entity by firing the "Kill" input. Used as a
- * follow-up to dissolve_forcekill since L4D_Dissolve doesn't always kill.
+ * Dissolve an entity with a visual effect, then schedule a
+ * failsafe kill since L4D_Dissolve doesn't always remove the entity.
  */
-Action kill_entity(Handle timer, int entref)
+void dissolve_forcekill(const int entity, const bool remove_glow = true)
 {
-    if (!IsValidEntRef(entref)) return Plugin_Stop;
-    AcceptEntityInput(entref,"Kill");
-    return Plugin_Stop;
-}
-
-/**
- * Dissolve an entity with a visual effect, then schedule a hard kill 2 seconds later
- * as a failsafe since L4D_Dissolve doesn't always remove the entity.
- */
-void dissolve_forcekill(int entity, bool remove_glow = true)
-{
-    if (remove_glow) remove_ZM_glow(entity);
-	L4D_Dissolve(entity); // doesn't always kill them
-    CreateTimer(2.0,kill_entity,EntIndexToEntRef(entity),TIMER_FLAG_NO_MAPCHANGE);
+    if (remove_glow && IsValidEntRef(g_iGlowList[entity]))
+	{
+		AcceptEntityInput(g_iGlowList[entity],"StopGlowing");
+		CreateTimer(1.6,Timer_Remove,g_iGlowList[entity],TIMER_FLAG_NO_MAPCHANGE);
+	}
+	L4D_Dissolve(entity); // doesn't always kill them, each entity gets its own env_dissolve
+    CreateTimer(1.5,Timer_Remove,EntIndexToEntRef(entity),TIMER_FLAG_NO_MAPCHANGE);
 }
 
 // Any pipe bombs on field?
@@ -536,6 +806,8 @@ void delete_all_infected(bool common=true, bool witch=true, bool special=true)
    	if (DEBUG) LogMessage("[zm] delete_all_infected");
 	bool anything_to_delete = false;
 
+	if (common) ClearQueueFlowCommons();
+
    	if (common && live_zombie_arr[ZOMBIECLASS_COMMON]>0 && !delete_common_blocked()) anything_to_delete = true;
 	else common = false;
    	
@@ -555,13 +827,12 @@ void delete_all_infected(bool common=true, bool witch=true, bool special=true)
 		{
 			if (!IsValidClient(i) || !IsFakeClient(i) || !IsPlayerAlive(i) || GetClientTeam(i)!=TEAM_INFECTED) continue;
 			if (delete_special_blocked(i)) continue;
-			if ( (ZM_finale_announced || L4D_IsSurvivalMode()) && GetEntProp(i, Prop_Send, "m_zombieClass")==ZOMBIECLASS_TANK )
-            {
-				char targetName[8];
-				GetEntPropString(i, Prop_Data, "m_iName", targetName, sizeof(targetName));
-				if (strcmp(targetName,"zm_unit")!=0) continue;
-            }
-			remove_ZM_glow(i);
+			// if ( (ZM_finale_announced || L4D_IsSurvivalMode()) && GetEntProp(i, Prop_Send, "m_zombieClass")==ZOMBIECLASS_TANK )
+            // {
+			// 	static char targetName[16];
+			// 	GetEntPropString(i, Prop_Data, "m_iName", targetName, sizeof(targetName));
+			// 	if (strcmp(targetName,"zm_unit")!=0) continue;
+            // }
 			AcceptEntityInput(i,"Kill");
 		}
 	}
@@ -572,7 +843,6 @@ void delete_all_infected(bool common=true, bool witch=true, bool special=true)
 		while( (i = FindEntityByClassname(i,"witch")) != INVALID_ENT_REFERENCE )
 		{
 			if (delete_witch_blocked(i)) continue;
-			remove_ZM_glow(i);
 			dissolve_forcekill(i);
 		}
 	}
@@ -585,6 +855,7 @@ void delete_all_infected(bool common=true, bool witch=true, bool special=true)
 			dissolve_forcekill(i);
 		}
 	}
+
 }
 
 /**
@@ -634,9 +905,6 @@ Action ZM_Spawn_Witch(int client, int args)
 	return Plugin_Continue;
 }
 
-// asdf
-// 4. pipe bomb and bile no commons delete
-
 /**
  * Delete the entity the ZM is currently pointing at (tracked via entref_delete).
  * Validates the target, protects non-ZM tanks during finale/survival,
@@ -670,14 +938,14 @@ void zm_del_pointing(int client)
    {
        if (IsFakeClient(target) && GetClientTeam(target)==TEAM_INFECTED && !delete_special_blocked(target))
        {
-		   if ( (ZM_finale_announced || L4D_IsSurvivalMode()) &&
-               GetEntProp(target, Prop_Send, "m_zombieClass")==ZOMBIECLASS_TANK )
-           {
-               char targetName[16];
-               GetEntPropString(target, Prop_Data, "m_iName", targetName, sizeof(targetName));
-               if (strcmp(targetName,"zm_unit")!=0) group = -1;
-           }
-           else group = GROUP_SPECIAL;
+		   group = GROUP_SPECIAL;
+		//    if ( (ZM_finale_announced || L4D_IsSurvivalMode()) &&
+        //        GetEntProp(target, Prop_Send, "m_zombieClass")==ZOMBIECLASS_TANK )
+        //    {
+        //        static char targetName[16];
+        //        GetEntPropString(target, Prop_Data, "m_iName", targetName, sizeof(targetName));
+        //        if (strcmp(targetName,"zm_unit")!=0) group = -1; // prevent delete of non-ZM units
+        //    }
        }
    }
    else
@@ -705,13 +973,13 @@ void zm_del_pointing(int client)
    if (group == GROUP_SPECIAL)
    {
        AcceptEntityInput(target,"Kill");
-       if (clients_timer==INVALID_HANDLE) clients_timer = CreateTimer(0.1,CountClients);
+       if (clients_timer==INVALID_HANDLE) clients_timer = CreateTimer(0.1,CountClients,_,TIMER_FLAG_NO_MAPCHANGE);
    }
    else
    {
        dissolve_forcekill(target);
        if (group == GROUP_WITCH) RequestFrame(CountWitches);
-       else CreateTimer(0.1,CountCommons);
+       else CreateTimer(0.1,CountCommons,_,TIMER_FLAG_NO_MAPCHANGE);
    }
 
 }
@@ -727,43 +995,29 @@ void zm_del_pointing(int client)
  */
 void spawn_free_angry_zombies(int victim, int count, bool refund = true)
 {
-
+	if (max_zombie_arr[ZOMBIECLASS_COMMON]<=0) return;
     int old_count = count;
 
     if (DEBUG) LogMessage("[zm] spawn_free_angry_zombies");
 
+	add_available_zombie(ZOMBIECLASS_COMMON,count);
+
     CountCommons(null,false);
 
-    if ((live_zombie_arr[ZOMBIECLASS_COMMON]+count)>max_zombie_arr[ZOMBIECLASS_COMMON])
-       count = max_zombie_arr[ZOMBIECLASS_COMMON]-live_zombie_arr[ZOMBIECLASS_COMMON];
+	int curr_live = live_zombie_arr[ZOMBIECLASS_COMMON];
+	if (g_hFlowCommonQueue.BoolValue && g_CIQueue!=null) curr_live += g_CIQueue.Length; 
 
-    if (refund && old_count>count && g_iCostCommon>0) bank += g_iCostCommon*(old_count-count);
-    if (count<=0) return;
-    if (!IsValidClient(victim) || GetClientTeam(victim)!=TEAM_SURVIVOR) return;
+    if ((curr_live+count)>max_zombie_arr[ZOMBIECLASS_COMMON])
+       count = max_zombie_arr[ZOMBIECLASS_COMMON]-curr_live;
 
-    g_iEntities = GetEntityCountEx();
-	if((g_iEntities+count)>=ENTITY_SAFER_LIMIT) return;
-
-    float vecPos[3];
-    for( int i = 0; i < count; i++  )
-    {
-        int zombie = -1;
-        if(L4D_GetRandomPZSpawnPosition(victim,ZOMBIECLASS_TANK,10,vecPos))
-        {
-            zombie = L4D_SpawnCommonInfected(vecPos);
-            if (zombie>0)
-            {
-                live_zombie_arr[ZOMBIECLASS_COMMON] += 1;
-                //if (hInfectedAttackSurvivorTeam) SDKCall(hInfectedAttackSurvivorTeam,zombie);
-                SetEntProp(zombie, Prop_Send, "m_mobRush", 1);
-                if (IsPlayerAlive(victim)) command_infected_attack(zombie,victim);
-            }
-
-        }
-    }
-
-    if (IsValidClientZM()) update_EMS_HUD();
-
+    if (refund && g_bCvarAllow && zm_stage<ZM_END && old_count>count)
+	{
+		int cost = calculate_infected_cost();
+		if (cost>0) bank += cost*(old_count-count);
+	}
+	if (count<=0) return;
+    if (!IsValidAliveSurvivor(victim)) victim = -1;
+	ZM_Horde(0,count,"",true,true,false,_,victim,true,true);
 }
 
 /**
@@ -793,27 +1047,44 @@ void OnNextFrame_ZeroCooldown(int entity)
  */
 int ZM_Spawn_SI(int client, int ZOMBIECLASS, bool free = false, bool setpos=false, float pos[3] = {0.0,0.0,0.0}, bool glow = true, bool flow = false)
 {
-	if (!g_bCvarAllow || ZOMBIECLASS<=0) return -1;
+	if (!g_bCvarAllow || ZOMBIECLASS<=0 || ZOMBIECLASS>ZOMBIECLASS_TANK) return -1;
 	if (!(client==zm_client || client==0)) return -1;
 
 	if (!l4d2_specials)
     {
         if (ZOMBIECLASS==ZOMBIECLASS_SPITTER || ZOMBIECLASS==ZOMBIECLASS_JOCKEY || ZOMBIECLASS==ZOMBIECLASS_CHARGER)
-            return -1;
+		{
+            if (client==zm_client) ZM_Sound_Deny();
+			return -1;
+		}
     }
 
 	//LogMessage("[zm] ZM_Spawn_SI %d %d", ZOMBIECLASS, flow);
-    if (client == zm_client) update_spawner_zombieclass(ZOMBIECLASS);
+	if (gamerules_allow_zClass(ZOMBIECLASS)) update_spawner_zombieclass(ZOMBIECLASS);
     
-	if (!setpos && is_zm_spamming()) return -1;
-
+	if (!Spawner_Can_Spawn(client))
+	{
+		if (IsValidClientZM() && client==zm_client)
+		{
+			ZM_Sound_Deny();
+			update_hint("%T", "Zombie spawns OFF", zm_client);
+		}
+		return -1;
+	}
+	
+	if (!setpos && is_zm_spamming())
+	{
+		if (client==zm_client) ZM_Sound_Deny();
+		return -1;
+	}
 	int cost_SI;
 	if (!free)
 	{
     	cost_SI = costs_SI[ZOMBIECLASS];
     	if ((bank-cost_SI)<0)
     	{
-        	update_hint("%T", "afford_special", zm_client);
+        	if (client==zm_client) ZM_Sound_Deny();
+			update_hint("%T", "afford_special", zm_client);
         	return -1;
     	}
 	}
@@ -824,13 +1095,15 @@ int ZM_Spawn_SI(int client, int ZOMBIECLASS, bool free = false, bool setpos=fals
 	{
 	    if (live_SI>=max_SI || live_zombie_arr[ZOMBIECLASS]>=max_zombie_arr[ZOMBIECLASS] || cost_SI<0)
         {
-            update_hint("%T", "Limit reached", zm_client);
+            if (client==zm_client) ZM_Sound_Deny();
+			update_hint("%T", "Limit reached", zm_client);
             return -1;
         }
 
 	    if (!is_zombie_available_cooldown(ZOMBIECLASS))
         {
-           	update_hint("%T", "Cooldown active", zm_client);
+           	if (client==zm_client) ZM_Sound_Deny();
+			update_hint("%T", "Cooldown active", zm_client);
            	return -1;
         }
         
@@ -855,12 +1128,18 @@ int ZM_Spawn_SI(int client, int ZOMBIECLASS, bool free = false, bool setpos=fals
     	case ZOMBIECLASS_JOCKEY: bot = SDKCall(hCreateJockey, "ZM Jockey");
     	case ZOMBIECLASS_CHARGER: bot = SDKCall(hCreateCharger, "ZM Charger");
     	case ZOMBIECLASS_TANK: bot = SDKCall(hCreateTank, "ZM Tank");
+		default: return -1;
 	}
 
 	if (IsValidClient(bot))
 	{
-       	float angle[3];
-        get_random_xy_orientation(angle);
+		// if (ZOMBIECLASS==ZOMBIECLASS_TANK && ZM_finale_announced && g_bDirectorPointerValid)
+		// {
+		// 	LogMessage("Spawn_SI BEFORE TheDirector.m_iTankCount %d", TheDirector.m_iTankCount);
+		// }
+		static float angle[3];
+		if (client==zm_client && !flow && !setpos && g_iPreviewState==PREVIEW_STATE_ON) angle = vPreviewAng;
+        else get_random_xy_orientation(angle);
        	ChangeClientTeam(bot, TEAM_INFECTED);
        	SetEntProp(bot, Prop_Send, "m_usSolidFlags", 16);
        	SetEntProp(bot, Prop_Send, "deadflag", 0);
@@ -870,7 +1149,7 @@ int ZM_Spawn_SI(int client, int ZOMBIECLASS, bool free = false, bool setpos=fals
        	SetEntProp(bot, Prop_Send, "m_zombieState", 0);
        	DispatchSpawn(bot);
        	ActivateEntity(bot);
-       	TeleportEntity(bot, spawn_pos, angle, NULL_VECTOR);
+		TeleportEntity(bot, spawn_pos, angle, NULL_VECTOR);
        	if (zm_stage<ZM_STARTED || specials_frozen)
        	{
            	freeze_player(bot,true,TEAM_INFECTED);
@@ -878,10 +1157,11 @@ int ZM_Spawn_SI(int client, int ZOMBIECLASS, bool free = false, bool setpos=fals
        	else SetEntProp(bot, Prop_Send, "movetype", 2);
        	if (!free) bank -= cost_SI;
 
+		//g_fSpecialActivity[bot] = -1.0; // allow immediate ControlSI
        	request_crouch(EntIndexToEntRef(bot));
         RequestFrame(request_crouch,EntIndexToEntRef(bot));
 
-       	if (glow) CreateTimer(g_fUpdateRate, CreateZMGlow_white, EntIndexToEntRef(bot), TIMER_FLAG_NO_MAPCHANGE);
+       	if (glow) CreateTimer(0.1, CreateZMGlow_white, EntIndexToEntRef(bot), TIMER_FLAG_NO_MAPCHANGE);
 
        	entref_delete = EntIndexToEntRef(bot);
        	active_looktarget = true;
@@ -889,8 +1169,9 @@ int ZM_Spawn_SI(int client, int ZOMBIECLASS, bool free = false, bool setpos=fals
 
         if (!setpos)
         {
-
-            active_looktarget = true;
+			if (client==zm_client && live_zombie_arr[ZOMBIECLASS]<=0 && ZOMBIECLASS!=ZOMBIECLASS_TANK && !ZM_specials_frozen)
+				PlaySoundSI(ZOMBIECLASS,bot);
+			active_looktarget = true;
             add_available_zombie(ZOMBIECLASS,-1);
             L4D2_SetCustomAbilityCooldown(bot,1.0); // 1.0s cooldown to prevent abuse
             RequestFrame(OnNextFrame_ZeroCooldown,bot);
@@ -904,7 +1185,7 @@ int ZM_Spawn_SI(int client, int ZOMBIECLASS, bool free = false, bool setpos=fals
 
             if (IsValidClientZM())
             {
-                if (!zm_use_notify)
+                if (!zm_use_notify && g_hCvarControl.BoolValue)
                 {
                     update_hint("%T", "ZM control hint", zm_client);
                     if (IsValidClientZM()) PrintHintText(zm_client, "%t", "ZM control hint");
@@ -922,7 +1203,7 @@ int ZM_Spawn_SI(int client, int ZOMBIECLASS, bool free = false, bool setpos=fals
 			ignore_threats[bot] = false;
             if (!playcount_increased && zm_stage>=ZM_STARTED) increase_playcount(zm_client);
         }
-        else update_EMS_HUD();
+        //else if (client==zm_client) update_EMS_HUD();
 
         //L4D2_CommandABot(bot,L4D_GetHighestFlowSurvivor(),BOT_CMD_ATTACK);
         if (g_hCursed.BoolValue && ZOMBIECLASS==ZOMBIECLASS_JOCKEY)
@@ -930,6 +1211,18 @@ int ZM_Spawn_SI(int client, int ZOMBIECLASS, bool free = false, bool setpos=fals
             SetEntPropFloat(bot,Prop_Send,"m_flModelScale",GetRandomFloat(0.5,2.0));
             ChangeEdictState(bot);
         }
+
+		RequestFrame(Check_Stuck,bot);
+		register_live_zombie(ZOMBIECLASS);
+
+		if (ZOMBIECLASS==ZOMBIECLASS_TANK)
+		{
+			update_tank_music();
+			// if (ZM_finale_announced && g_bDirectorPointerValid)
+			// {
+			// 	LogMessage("Spawn_SI AFTER TheDirector.m_iTankCount %d", TheDirector.m_iTankCount);
+			// }
+		}
 
 	}
 	else update_hint("%T", "Spawn failed", zm_client);

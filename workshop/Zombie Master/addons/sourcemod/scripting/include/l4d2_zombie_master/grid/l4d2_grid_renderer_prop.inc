@@ -1,18 +1,6 @@
 /**
  * Grid Renderer Backend: prop_dynamic + Custom Model
- * Spawns flat colored quad models at cell positions
- *
- * Uses a custom flat quad .mdl (32x32 units) positioned at each cell.
- * Renders as FILLED SOLID colored rectangles instead of wireframe outlines.
- * Per-client visibility via SDKHook_SetTransmit.
- *
- *
- * Model files required in addons/sourcemod/:
- *   models/grid/grid_cell.mdl
- *   models/grid/grid_cell.vvd
- *   models/grid/grid_cell.dx90.vtx
- *   materials/models/grid/grid_cell.vmt
- *   materials/models/grid/grid_cell.vtf
+ * Spawns colored quad models at cell positions
  */
 
 #if defined _l4d2_grid_renderer_prop_included
@@ -27,8 +15,10 @@
 // Constants
 // ============================================================================
 
-#define GRIDRENDERERPROP_MAX_ENTITIES 25
-#define GRIDRENDERERPROP_MODEL "models/grid/grid_cell.mdl"
+#define GRIDRENDERERPROP_MODEL_BASE "models/grid/grid_cell7"
+#define GRIDRENDERERPROP_MODEL      GRIDRENDERERPROP_MODEL_BASE ... ".mdl"
+#define GRIDRENDERERPROP_MODEL_VVD  GRIDRENDERERPROP_MODEL_BASE ... ".vvd"
+#define GRIDRENDERERPROP_MODEL_VTX  GRIDRENDERERPROP_MODEL_BASE ... ".dx90.vtx"
 
 // Render modes
 #define RENDER_NORMAL     0
@@ -37,10 +27,29 @@
 #define RENDER_TRANSALPHA 4
 #define RENDER_TRANSADD   5
 
+#define GRID_RENDERMODE RENDER_TRANSCOLOR
+#define GRID_RENDERFX RENDERFX_MAX
+
 // Entity effect flags
+//#define EF_DIMLIGHT  4   // Dim, dynamic light at entity origin
 #define EF_NOINTERP  8   // Don't interpolate position (snap instantly)
 #define EF_NOSHADOW  16  // Don't cast shadows
 #define EF_NODRAW    32  // Don't render
+
+// The GRIDSKIN_* indices and the per-class tint/skin tables live in grid_draw_plan.inc,
+// alongside the code that picks between them.
+
+// One material per skin index, precached below. Order must match the GRIDSKIN_* indices
+// and the $texturegroup skin family list in tools/models/grid/grid_cell7.qc.
+static const char GRIDSKIN_NAMES[][24] = {
+	"valid", "blocked2", "conditional", "target", "ring",
+	"valid_xray", "blocked2_xray", "conditional_xray",
+	"seen", "near", "seen_xray", "near_xray"
+};
+
+#if GRIDRENDERER_MAX_CELLS > PVSFORCE_MAX_ORIGINS
+ #error PVSFORCE_MAX_ORIGINS must be at least GRIDRENDERER_MAX_CELLS
+#endif
 
 // ============================================================================
 // Data Structures
@@ -48,11 +57,27 @@
 
 enum struct PropPool
 {
-	int entities[GRIDRENDERERPROP_MAX_ENTITIES];      // Entity refs
-	int assignedCell[GRIDRENDERERPROP_MAX_ENTITIES];  // Cell index assigned to each entity (-1 = free)
+	int entities[GRIDRENDERER_MAX_CELLS];      // Entity refs
+	int assignedCell[GRIDRENDERER_MAX_CELLS];  // Cell index assigned to each entity (-1 = free)
+	int lastColor[GRIDRENDERER_MAX_CELLS];     // Last packed RGBA written
+	int lastSkin[GRIDRENDERER_MAX_CELLS];      // Last m_nSkin written
+	int lastBody[GRIDRENDERER_MAX_CELLS];      // Last m_nBody written
+	// Enum struct fields cannot be two-dimensional, so these hold 3 floats per slot,
+	// starting at idx*3. Only ResetSlot and TransformChanged touch them.
+	float lastPos[GRIDRENDERER_MAX_CELLS * 3];  // Last origin written
+	float lastAng[GRIDRENDERER_MAX_CELLS * 3];  // Last angles written
+	bool glowOn[GRIDRENDERER_MAX_CELLS];       // Last glow state written
+	int glowRgb[GRIDRENDERER_MAX_CELLS];       // Last glow colour written
+	bool hidden[GRIDRENDERER_MAX_CELLS];       // Currently EF_NODRAW'd by us
 	int activeCount;                                  // Currently visible entities
 	int totalAllocated;                               // Total allocated in pool
 	bool initialized;                                 // Pool is ready
+
+	int focusEntity;         // Entity ref, or INVALID_ENT_REFERENCE
+	int focusLastColor;      // Last packed RGBA written
+	int focusLastSkin;       // Last m_nSkin written
+	bool focusHidden;
+	bool focusCreateFailed;
 }
 
 // ============================================================================
@@ -62,33 +87,31 @@ enum struct PropPool
 static PropPool g_PropPool[MAXPLAYERS+1];
 static int g_Prop_OwnerClient[2049];   // Entity index -> owner client
 static bool g_PropModelPrecached = false;
-static bool g_PropAlphaFade = true;    // Distance-based alpha fade
+static bool g_PropClusterOverflowWarned = false;
 
 // ============================================================================
 // Backend Interface
 // ============================================================================
 
-/**
- * Enable or disable distance-based alpha fade on cells
- */
-stock void GridRendererProp_SetAlphaFade(bool enabled)
-{
-	g_PropAlphaFade = enabled;
-}
-
 stock void GridRendererProp_Init()
 {
+	for (int i = 0; i <= MaxClients; i++) // 0 is the zm_debug_grid pool
+		GridRendererProp_DestroyPool(i);
+
 	for (int i = 0; i <= MaxClients; i++)
 	{
 		g_PropPool[i].initialized = false;
 		g_PropPool[i].totalAllocated = 0;
 		g_PropPool[i].activeCount = 0;
-		for (int j = 0; j < GRIDRENDERERPROP_MAX_ENTITIES; j++)
-			g_PropPool[i].assignedCell[j] = -1;
+		for (int j = 0; j < GRIDRENDERER_MAX_CELLS; j++)
+			GridRendererProp_ResetSlot(i, j);
+		GridRendererProp_ResetFocus(i);
 	}
 
 	for (int i = 0; i < sizeof(g_Prop_OwnerClient); i++)
 		g_Prop_OwnerClient[i] = 0;
+
+	g_PropClusterOverflowWarned = false;
 
 	// Precache model and add to downloads table
 	if (GridRendererProp_PrecacheAssets())
@@ -105,7 +128,7 @@ stock void GridRendererProp_Init()
 
 stock void GridRendererProp_Cleanup()
 {
-	for (int i = 1; i <= MaxClients; i++)
+	for (int i = 0; i <= MaxClients; i++)
 	{
 		GridRendererProp_DestroyPool(i);
 	}
@@ -127,23 +150,17 @@ stock void GridRendererProp_OnClientDisabled(int client)
 /**
  * Draw cells using prop_dynamic entities with stable reconciliation.
  *
- * Entities are stably assigned to GridLib cell indices across frames. If a cell
- * persists between frames, the same entity keeps rendering it (color-only
- * update, no teleport). Only cells that appear/disappear cause entity
- * reassignment, eliminating visual "scrambling" when the grid moves.
+ * What to draw is decided by GridPlan_Build, which is pure. This function only feeds it
+ * the pool's current assignments and hands the resulting plan to ApplyPlan, which owns
+ * every entity write.
  *
  * assignedCell[] stores the GridLib cell index (can be any positive int),
- * NOT the 0-24 position in the cellIndices array.
+ * NOT the 0-24 slot in the cells array.
  */
 stock int GridRendererProp_DrawCells(int client,
-                                     const int cellIndices[GRIDRENDERER_MAX_CELLS],
-                                     const bool cellValid[GRIDRENDERER_MAX_CELLS],
+                                     GridCellState[] cells,
                                      int count,
-                                     int closestValidIdx,
-                                     const float overridePositions[GRIDRENDERER_MAX_CELLS][3],
-                                     const bool hasOverride[GRIDRENDERER_MAX_CELLS],
-                                     const bool overrideFlat[GRIDRENDERER_MAX_CELLS],
-                                     const float overrideNormals[GRIDRENDERER_MAX_CELLS][3])
+                                     int closestValidIdx)
 {
 	if (!g_PropPool[client].initialized || !g_PropModelPrecached)
 		return 0;
@@ -156,222 +173,143 @@ stock int GridRendererProp_DrawCells(int client,
 	if (count > totalEnts)
 		count = totalEnts;
 
-	// --- Phase 1: Classify entities as "kept" or "freed" ---
-	// An entity is "kept" if its assignedCell matches one of the new cellIndices.
-	// We also record which cellIndices[] slot it matched (for color lookup).
-	bool entityKept[GRIDRENDERERPROP_MAX_ENTITIES];
-	int entityDataIdx[GRIDRENDERERPROP_MAX_ENTITIES]; // index into cellIndices/cellValid for kept entities
-	bool cellHandled[GRIDRENDERER_MAX_CELLS];         // which cellIndices slots already have an entity
+	GridDrawOp ops[GRIDRENDERER_MAX_CELLS];
+	int clusterOrder[GRIDRENDERER_MAX_CELLS];
+	int clusterCount, focusSlot;
 
-	for (int i = 0; i < GRIDRENDERER_MAX_CELLS; i++)
-		cellHandled[i] = false;
+	int drawn = GridPlan_Build(cells, count, closestValidIdx, totalEnts,
+		g_PropPool[client].assignedCell, ops, clusterOrder, clusterCount, focusSlot);
 
-	for (int e = 0; e < totalEnts; e++)
-	{
-		entityKept[e] = false;
-		entityDataIdx[e] = -1;
-
-		int ac = g_PropPool[client].assignedCell[e];
-		if (ac < 0)
-			continue;
-
-		// Search for this entity's assigned cell in the new cellIndices
-		for (int i = 0; i < count; i++)
-		{
-			if (!cellHandled[i] && cellIndices[i] == ac)
-			{
-				// Match - keep this entity for this cell
-				entityKept[e] = true;
-				entityDataIdx[e] = i;
-				cellHandled[i] = true;
-				break;
-			}
-		}
-
-		if (!entityKept[e])
-		{
-			// Cell is gone - free this entity
-			g_PropPool[client].assignedCell[e] = -1;
-		}
-	}
-
-	// --- Phase 2: Assign freed entities to new (unmatched) cells ---
-	int freeIdx = 0;
-	for (int i = 0; i < count; i++)
-	{
-		if (cellHandled[i])
-			continue;  // Already has a kept entity
-
-		// Find next free entity
-		while (freeIdx < totalEnts && entityKept[freeIdx])
-			freeIdx++;
-
-		if (freeIdx >= totalEnts)
-			break;  // No more free entities
-
-		// Assign this freed entity to the new cell
-		g_PropPool[client].assignedCell[freeIdx] = cellIndices[i];
-		entityKept[freeIdx] = true;
-		entityDataIdx[freeIdx] = i;
-
-		// Get cell data and teleport
-		float position[3], normal[3];
-		Address navArea;
-		bool obstructed;
-
-		if (GridLib_GetCellData(cellIndices[i], position, normal, navArea, obstructed))
-		{
-			// Apply runtime rescue position override (prop top, etc.)
-			if (hasOverride[i])
-			{
-				position[0] = overridePositions[i][0];
-				position[1] = overridePositions[i][1];
-				position[2] = overridePositions[i][2];
-
-				if (overrideFlat[i])
-				{
-					normal[0] = 0.0;
-					normal[1] = 0.0;
-					normal[2] = 1.0;
-				}
-				else
-				{
-					normal[0] = overrideNormals[i][0];
-					normal[1] = overrideNormals[i][1];
-					normal[2] = overrideNormals[i][2];
-				}
-			}
-
-			int color[4];
-			bool isClosest = (i == closestValidIdx);
-			GridRenderer_ResolveColor(cellValid[i], isClosest, color, g_GridCellContext[i]);
-			color[3] = GridRendererProp_ComputeAlpha(i, count, isClosest, g_GridCellContext[i]);
-
-			bool glowThis = (isClosest && cellValid[i] && g_iSpawnerMode==2)
-			             || GridLib_IsCellUnderwater(cellIndices[i]);
-
-			float angles[3];
-			GridRendererProp_NormalToAngles(normal, angles);
-			GridRendererProp_UpdateEntity(client, freeIdx, position, angles, color, glowThis);
-		}
-
-		freeIdx++;
-	}
-
-	// --- Phase 3: Update kept entities (color + teleport if override changed) ---
-	int drawn = 0;
-	for (int e = 0; e < totalEnts; e++)
-	{
-		int dataIdx = entityDataIdx[e];
-		if (dataIdx < 0)
-			continue;  // Unused - will be hidden in Phase 4
-
-		// Update color (and ensure visible)
-		int color[4];
-		bool isClosest = (dataIdx == closestValidIdx);
-		GridRenderer_ResolveColor(cellValid[dataIdx], isClosest, color, g_GridCellContext[dataIdx]);
-		color[3] = GridRendererProp_ComputeAlpha(dataIdx, count, isClosest, g_GridCellContext[dataIdx]);
-
-		bool glowThis = (isClosest && cellValid[dataIdx] && g_iSpawnerMode==2)
-		             || GridLib_IsCellUnderwater(cellIndices[dataIdx]);
-
-		// If this cell has a rescue position override, teleport to the adjusted position
-		if (hasOverride[dataIdx])
-		{
-			float position[3], normal[3];
-			Address navArea;
-			bool obstructed;
-			if (GridLib_GetCellData(cellIndices[dataIdx], position, normal, navArea, obstructed))
-			{
-				position[0] = overridePositions[dataIdx][0];
-				position[1] = overridePositions[dataIdx][1];
-				position[2] = overridePositions[dataIdx][2];
-
-				if (overrideFlat[dataIdx])
-				{
-					normal[0] = 0.0;
-					normal[1] = 0.0;
-					normal[2] = 1.0;
-				}
-				else
-				{
-					normal[0] = overrideNormals[dataIdx][0];
-					normal[1] = overrideNormals[dataIdx][1];
-					normal[2] = overrideNormals[dataIdx][2];
-				}
-
-				float angles[3];
-				GridRendererProp_NormalToAngles(normal, angles);
-				GridRendererProp_UpdateEntity(client, e, position, angles, color, glowThis);
-			}
-			else
-			{
-				GridRendererProp_UpdateEntityColor(client, e, color, glowThis);
-			}
-		}
-		else
-		{
-			GridRendererProp_UpdateEntityColor(client, e, color, glowThis);
-		}
-		drawn++;
-	}
-
-	// --- Phase 4: Hide unused entities ---
-	for (int e = 0; e < totalEnts; e++)
-	{
-		if (g_PropPool[client].assignedCell[e] < 0)
-			GridRendererProp_HideEntity(client, e);
-	}
-
-	// Inject only the highlighted closest-valid cell through walls (the spawn target).
-    // TODO: should be center cell probably, since what if all cells are invalid
-	int primaryEnt = -1;
-	if (closestValidIdx >= 0)
-	{
-		for (int e = 0; e < totalEnts; e++)
-		{
-			if (entityDataIdx[e] == closestValidIdx)
-			{
-				primaryEnt = EntRefToEntIndex(g_PropPool[client].entities[e]);
-				break;
-			}
-		}
-	}
-	PvsForce_SetPrimary(client, primaryEnt);
+	GridRendererProp_ApplyPlan(client, cells, totalEnts, ops, clusterOrder, clusterCount, focusSlot);
 
 	g_PropPool[client].activeCount = drawn;
 	return drawn;
 }
 
-// ============================================================================
-// Alpha Helpers
-// ============================================================================
-
 /**
- * Compute alpha for a cell based on its distance rank from center.
- * Cells are sorted closest-first, so dataIdx 0 = center, count-1 = edge.
- *
- * @param dataIdx       Index in the sorted cellIndices array (0 = closest)
- * @param count         Total cells being rendered
- * @param isClosest     Whether this is the highlighted (closest valid) cell
- * @return              Alpha value (0-255)
+ * Write a draw plan to the world: entity assignments, transforms, colours, the focus
+ * marker and the PVS origin set. The only place in this module that touches entities
+ * during a frame.
  */
-static int GridRendererProp_ComputeAlpha(int dataIdx, int count, bool isClosest, int state = SPAWNER_OK)
+static void GridRendererProp_ApplyPlan(int client, GridCellState[] cells, int totalEnts,
+                                       GridDrawOp[] ops,
+                                       int clusterOrder[GRIDRENDERER_MAX_CELLS], int clusterCount,
+                                       int focusSlot)
 {
-	if (state==SPAWNER_BUDGET) return 0;
-	if (isClosest && g_iSpawnerMode==2) return 220;
-	if (!g_PropAlphaFade) return 50;
+	// --- Record the new assignments, then draw or hide each slot ---
+	for (int e = 0; e < totalEnts; e++)
+	{
+		g_PropPool[client].assignedCell[e] = ops[e].cellIdx;
 
-	// Fade from ALPHA_CENTER (nearest) to ALPHA_EDGE (furthest)
-	static const int ALPHA_CENTER = 150;
-	static const int ALPHA_EDGE = 35;
+		if (ops[e].slot < 0)
+		{
+			GridRendererProp_HideEntity(client, e);
+			continue;
+		}
 
-	if (count <= 1)
-		return ALPHA_CENTER;
+		// UpdateEntity gates its own teleport on TransformChanged, so it is safe to call
+		// unconditionally
+		GridRendererProp_UpdateEntity(client, e, ops[e].position, ops[e].angles,
+			ops[e].color, ops[e].skin, ops[e].body, ops[e].isTarget, ops[e].occluded);
+	}
 
-	// Linear interpolation: t goes from 0.0 (center) to 1.0 (edge)
-	float t = float(dataIdx) / float(count - 1);
-	return RoundToNearest(float(ALPHA_CENTER) + t * float(ALPHA_EDGE - ALPHA_CENTER));
+	// --- Claim one PVS origin per cluster, in the priority order the planner chose ---
+	int clusterKeys[PVSFORCE_MAX_ORIGINS];
+	int clusterEnts[PVSFORCE_MAX_ORIGINS];
+	int clusterSetCount = 0;
+
+	for (int k = 0; k < clusterCount; k++)
+	{
+		int e = clusterOrder[k];
+		GridRendererProp_CollectClusterOrigin(cells[ops[e].slot], ops[e].color[3],
+			EntRefToEntIndex(g_PropPool[client].entities[e]),
+			clusterKeys, clusterEnts, clusterSetCount);
+	}
+
+	// --- Position the focus marker on the target cell ---
+	if (!g_GridRenderPolicy.showFocusRing)
+	{
+		GridRendererProp_HideFocusMarker(client);
+	}
+	else
+	{
+		int focusTargetEnt = INVALID_ENT_REFERENCE;
+		if (focusSlot >= 0)
+			focusTargetEnt = EntRefToEntIndex(g_PropPool[client].entities[focusSlot]);
+
+		if (focusTargetEnt == INVALID_ENT_REFERENCE || !IsValidEntity(focusTargetEnt))
+		{
+			GridRendererProp_HideFocusMarker(client);
+		}
+		else if (!GridRendererProp_EnsureFocusMarker(client))
+		{
+			GridRendererProp_HideFocusMarker(client);
+		}
+		else
+		{
+			// Read the transform back off the prop instead of using the plan: an entity
+			// whose cell just lost its override is not teleported, so the prop is still
+			// at the old spot and the ring has to follow it there.
+			float focusPos[3], focusAng[3];
+			GetEntPropVector(focusTargetEnt, Prop_Send, "m_vecOrigin", focusPos);
+			GetEntPropVector(focusTargetEnt, Prop_Send, "m_angRotation", focusAng);
+			GridRendererProp_UpdateFocusMarker(client, focusPos, focusAng);
+		}
+	}
+
+	if (client>0) PvsForce_SetOrigins(client, clusterEnts, clusterSetCount);
+}
+
+static void GridRendererProp_CollectClusterOrigin(GridCellState cell, int alpha, int entity,
+                                                    int clusterKeys[PVSFORCE_MAX_ORIGINS],
+                                                    int clusterEnts[PVSFORCE_MAX_ORIGINS],
+                                                    int &setCount)
+{
+	if (alpha == 0 || entity <= 0 || !IsValidEntity(entity))
+		return;
+
+	// A rescued cell sits away from its baked cluster, so it cannot share a representative.
+	if (cell.hasOverride)
+	{
+		if (setCount >= PVSFORCE_MAX_ORIGINS)
+		{
+			if (!g_PropClusterOverflowWarned)
+			{
+				LogError("[GridRenderer Prop] PVS cluster set hit its bound (%d); some drawn cells might not transmit through walls this frame.", PVSFORCE_MAX_ORIGINS);
+				g_PropClusterOverflowWarned = true;
+			}
+			return;
+		}
+		clusterKeys[setCount] = -2 - setCount;
+		clusterEnts[setCount] = entity;
+		setCount++;
+		return;
+	}
+
+	int cluster = cell.cluster;
+
+	if (cluster == -1)
+		return;
+
+	for (int j = 0; j < setCount; j++)
+	{
+		if (clusterKeys[j] == cluster)
+			return; // Cluster already has a representative origin
+	}
+
+	if (setCount >= PVSFORCE_MAX_ORIGINS)
+	{
+		if (!g_PropClusterOverflowWarned)
+		{
+			LogError("[GridRenderer Prop] PVS cluster set hit its bound (%d); some drawn cells will not transmit through walls this frame.", PVSFORCE_MAX_ORIGINS);
+			g_PropClusterOverflowWarned = true;
+		}
+		return;
+	}
+
+	clusterKeys[setCount] = cluster;
+	clusterEnts[setCount] = entity;
+	setCount++;
 }
 
 // ============================================================================
@@ -394,14 +332,22 @@ stock bool GridRendererProp_PrecacheAssets()
 
 	PrecacheModel(GRIDRENDERERPROP_MODEL, true);
 
-	// Add model files to downloads table
+	// Add model files, and every skin family's material, to the downloads table
 	if (FindConVar("sv_allowdownload").BoolValue)
 	{
-		AddFileToDownloadsTable("models/grid/grid_cell.mdl");
-		AddFileToDownloadsTable("models/grid/grid_cell.vvd");
-		AddFileToDownloadsTable("models/grid/grid_cell.dx90.vtx");
-		AddFileToDownloadsTable("materials/models/grid/grid_cell.vmt");
-		AddFileToDownloadsTable("materials/models/grid/grid_cell.vtf");
+		AddFileToDownloadsTable(GRIDRENDERERPROP_MODEL);
+		AddFileToDownloadsTable(GRIDRENDERERPROP_MODEL_VVD);
+		AddFileToDownloadsTable(GRIDRENDERERPROP_MODEL_VTX);
+
+		char path[PLATFORM_MAX_PATH];
+		for (int i = 0; i < sizeof(GRIDSKIN_NAMES); i++)
+		{
+			FormatEx(path, sizeof(path), "materials/models/grid/grid_cell_%s.vmt", GRIDSKIN_NAMES[i]);
+			AddFileToDownloadsTable(path);
+
+			FormatEx(path, sizeof(path), "materials/models/grid/grid_cell_%s.vtf", GRIDSKIN_NAMES[i]);
+			AddFileToDownloadsTable(path);
+		}
 	}
 
 	return true;
@@ -410,6 +356,50 @@ stock bool GridRendererProp_PrecacheAssets()
 // ============================================================================
 // Pool Management
 // ============================================================================
+
+static void GridRendererProp_ResetSlot(int client, int idx)
+{
+	g_PropPool[client].assignedCell[idx] = -1;
+	g_PropPool[client].lastColor[idx] = 0;
+	g_PropPool[client].lastSkin[idx] = -1;
+	g_PropPool[client].lastBody[idx] = -1;
+	g_PropPool[client].glowOn[idx] = false;
+	g_PropPool[client].glowRgb[idx] = 0;
+	g_PropPool[client].hidden[idx] = true;
+
+	// Out of any map's bounds, so the first transform written always counts as a change.
+	for (int k = idx * 3; k < idx * 3 + 3; k++)
+	{
+		g_PropPool[client].lastPos[k] = 1.0e20;
+		g_PropPool[client].lastAng[k] = 1.0e20;
+	}
+}
+
+static void GridRendererProp_ResetFocus(int client)
+{
+	g_PropPool[client].focusEntity = INVALID_ENT_REFERENCE;
+	g_PropPool[client].focusLastColor = 0;
+	g_PropPool[client].focusLastSkin = -1;
+	g_PropPool[client].focusHidden = true;
+	g_PropPool[client].focusCreateFailed = false;
+}
+
+/**
+ * Draw one cell into the debug pool, which is owned by client 0 and so reaches nobody.
+ *
+ * @param idx      Pool slot, 0 to GRIDRENDERER_MAX_CELLS-1
+ * @param skin     GRIDSKIN_* to show; use GRIDSKIN_COUNT-1 as the upper bound when picking
+ * @return         false once idx runs past the pool
+ */
+stock bool GridRendererProp_DebugDrawCell(int idx, const float pos[3], const int color[4], int skin)
+{
+	if (idx < 0 || idx >= GRIDRENDERER_MAX_CELLS)
+		return false;
+
+	GridRendererProp_CreatePool(0);
+	GridRendererProp_UpdateEntity(0, idx, pos, {0.0, 0.0, 0.0}, color, skin, 0, false, false);
+	return true;
+}
 
 /**
  * Create the entity pool for a client
@@ -421,12 +411,12 @@ static void GridRendererProp_CreatePool(int client)
 
 	int created = 0;
 
-	for (int i = 0; i < GRIDRENDERERPROP_MAX_ENTITIES; i++)
+	for (int i = 0; i < GRIDRENDERER_MAX_CELLS; i++)
 	{
 		int ent = CreateEntityByName("prop_dynamic_override");
 		if (!IsEntitySafe(ent))
 		{
-			LogError("[GridRenderer Prop] Edict limit reached at %d/%d entities", i, GRIDRENDERERPROP_MAX_ENTITIES);
+			LogError("[GridRenderer Prop] Edict limit reached at %d/%d entities", i, GRIDRENDERER_MAX_CELLS);
 			break;
 		}
 
@@ -439,13 +429,16 @@ static void GridRendererProp_CreatePool(int client)
 		DispatchSpawn(ent);
 
 		// Set render mode for color/alpha support
-		SetEntityRenderMode(ent, view_as<RenderMode>(RENDER_TRANSCOLOR));
+		SetEntityRenderMode(ent, view_as<RenderMode>(GRID_RENDERMODE));
+		SetEntityRenderFx(ent,view_as<RenderFx>(GRID_RENDERFX));
 		SetEntityRenderColor(ent, 0, 0, 0, 0);
 
 		// Start hidden, no shadows, no interpolation
 		int effects = GetEntProp(ent, Prop_Send, "m_fEffects");
 		SetEntProp(ent, Prop_Send, "m_fEffects", effects | EF_NODRAW | EF_NOSHADOW | EF_NOINTERP);
-		
+
+		GridRendererProp_ResetSlot(client, i);
+
 		// Set up transmit hook for per-client visibility
 		g_Prop_OwnerClient[ent] = client;
 		SDKHook(ent, SDKHook_SetTransmit, GridRendererProp_OnSetTransmit);
@@ -455,15 +448,18 @@ static void GridRendererProp_CreatePool(int client)
 
 		// Force-visible to the owner through walls and across the whole map, while
 		// the SDKHook_SetTransmit gate above keeps it invisible to other clients.
-		PvsForce_Register(ent, client);
+		if (client>0) PvsForce_Register(ent, client);
 
 	}
 
+	for (int i = created; i < GRIDRENDERER_MAX_CELLS; i++)
+		GridRendererProp_ResetSlot(client, i);
+
 	g_PropPool[client].totalAllocated = created;
 	g_PropPool[client].activeCount = 0;
-	for (int i = 0; i < GRIDRENDERERPROP_MAX_ENTITIES; i++)
-		g_PropPool[client].assignedCell[i] = -1;
 	g_PropPool[client].initialized = true;
+
+	GridRendererProp_ResetFocus(client);
 
 	if (DEBUG) LogMessage("[GridRenderer Prop] Created pool for client %d: %d entities", client, created);
 }
@@ -491,7 +487,18 @@ static void GridRendererProp_DestroyPool(int client)
 			g_Prop_OwnerClient[ent] = 0;
 			RemoveEntity(ent);
 		}
+
+		GridRendererProp_ResetSlot(client, i);
 	}
+
+	PvsForce_UnregisterRef(g_PropPool[client].focusEntity);
+	int focus = EntRefToEntIndex(g_PropPool[client].focusEntity);
+	if (focus != INVALID_ENT_REFERENCE && IsValidEntity(focus))
+	{
+		g_Prop_OwnerClient[focus] = 0;
+		RemoveEntity(focus);
+	}
+	GridRendererProp_ResetFocus(client);
 
 	g_PropPool[client].totalAllocated = 0;
 	g_PropPool[client].activeCount = 0;
@@ -502,65 +509,129 @@ static void GridRendererProp_DestroyPool(int client)
 // Entity Updates
 // ============================================================================
 
+static bool GridRendererProp_ColorChanged(int client, int idx, const int color[4])
+{
+	int packed = (color[0] << 24) | (color[1] << 16) | (color[2] << 8) | color[3];
+	if (g_PropPool[client].lastColor[idx] == packed)
+		return false;
+
+	g_PropPool[client].lastColor[idx] = packed;
+	return true;
+}
+
 /**
- * Update a prop entity's position, angle, color, and glow state
+ * Bring a hidden pool entity back on screen.
+ */
+static void GridRendererProp_Reveal(int client, int idx, int ent)
+{
+	if (!g_PropPool[client].hidden[idx])
+		return;
+
+	DISABLE_TRANSMIT_ALWAYS(ent);
+
+	int effects = GetEntProp(ent, Prop_Send, "m_fEffects") & ~EF_NODRAW | EF_NOSHADOW;
+	if (g_GridRenderPolicy.noInterp) effects |= EF_NOINTERP;
+	SetEntProp(ent, Prop_Send, "m_fEffects", effects);
+
+	g_PropPool[client].hidden[idx] = false;
+}
+
+static bool GridRendererProp_SkinChanged(int client, int idx, int skin)
+{
+	if (g_PropPool[client].lastSkin[idx] == skin)
+		return false;
+
+	g_PropPool[client].lastSkin[idx] = skin;
+	return true;
+}
+
+/**
+ * The body only changes when the ZM's view crosses a quadrant boundary, and then every
+ * visible cell changes at once. Without the guard each cell would re-assert an unchanged
+ * body every tick.
+ */
+static bool GridRendererProp_BodyChanged(int client, int idx, int body)
+{
+	if (g_PropPool[client].lastBody[idx] == body)
+		return false;
+
+	g_PropPool[client].lastBody[idx] = body;
+	return true;
+}
+
+/**
+ * A cell that keeps its slot keeps its transform: the glyph's spin lives in the bodygroup,
+ * so the ZM turning moves nothing, and an override cell re-resolves to the same spot every
+ * tick. Teleport is the one write here with no cheap early-out of its own, so compare
+ * before spending it.
+ */
+static bool GridRendererProp_TransformChanged(int client, int idx, const float position[3], const float angles[3])
+{
+	int base = idx * 3;
+
+	if (g_PropPool[client].lastPos[base]     == position[0]
+	 && g_PropPool[client].lastPos[base + 1] == position[1]
+	 && g_PropPool[client].lastPos[base + 2] == position[2]
+	 && g_PropPool[client].lastAng[base]     == angles[0]
+	 && g_PropPool[client].lastAng[base + 1] == angles[1]
+	 && g_PropPool[client].lastAng[base + 2] == angles[2])
+		return false;
+
+	for (int k = 0; k < 3; k++)
+	{
+		g_PropPool[client].lastPos[base + k] = position[k];
+		g_PropPool[client].lastAng[base + k] = angles[k];
+	}
+	return true;
+}
+
+/**
+ * Update a prop entity's position, angle, color, skin, and glow state
  */
 static void GridRendererProp_UpdateEntity(int client, int idx,
                                            const float position[3],
                                            const float angles[3],
                                            const int color[4],
-                                           bool glow)
+                                           int skin,
+                                           int body,
+                                           bool isTarget,
+                                           bool occluded)
 {
 	int ent = EntRefToEntIndex(g_PropPool[client].entities[idx]);
 	if (ent == INVALID_ENT_REFERENCE || !IsValidEntity(ent))
 		return;
 
-	TeleportEntity(ent, position, angles, NULL_VECTOR);
-	SetEntityRenderColor(ent, color[0], color[1], color[2], color[3]);
+	GridRendererProp_Reveal(client, idx, ent);
+	if (GridRendererProp_TransformChanged(client, idx, position, angles))
+		TeleportEntity(ent, position, angles, {0.0,0.0,0.0});
+	if (GridRendererProp_ColorChanged(client, idx, color))
+		SetEntityRenderColor(ent, color[0], color[1], color[2], color[3]);
 
-	int effects = GetEntProp(ent, Prop_Send, "m_fEffects") & ~EF_NODRAW;
-	if (g_iSpawnerMode<2) effects = effects | EF_NOSHADOW;
-	else effects = effects | EF_NOSHADOW | EF_NOINTERP;
-	SetEntProp(ent, Prop_Send, "m_fEffects", effects);
+	bool glow = color[3] != 0 && (isTarget || occluded);
+	if (GridRendererProp_SkinChanged(client, idx, skin))
+		SetEntProp(ent, Prop_Send, "m_nSkin", skin);
+	if (GridRendererProp_BodyChanged(client, idx, body))
+		SetEntProp(ent, Prop_Send, "m_nBody", body);
 
-	if (!glow) glow = !can_ZM_see(position,1.0);
-	GridRendererProp_SetGlow(ent, glow, color);
+	GridRendererProp_SetGlow(client, idx, glow, color);
 }
 
-/**
- * Update a prop entity's color and glow only (no teleport) and ensure visible
- */
-static void GridRendererProp_UpdateEntityColor(int client, int idx, const int color[4], bool glow)
+static void GridRendererProp_SetGlow(int client, int idx, bool glow, const int color[4])
 {
+	int rgb = color[0] | (color[1] << 8) | (color[2] << 16);
+
+	if (g_PropPool[client].glowOn[idx] == glow && (!glow || g_PropPool[client].glowRgb[idx] == rgb))
+		return;
+
 	int ent = EntRefToEntIndex(g_PropPool[client].entities[idx]);
 	if (ent == INVALID_ENT_REFERENCE || !IsValidEntity(ent))
 		return;
 
-	SetEntityRenderColor(ent, color[0], color[1], color[2], color[3]);
+	g_PropPool[client].glowOn[idx] = glow;
 
-	int effects = GetEntProp(ent, Prop_Send, "m_fEffects") & ~EF_NODRAW;
-    if (g_iSpawnerMode<2) effects = effects | EF_NOSHADOW;
-    else effects = effects | EF_NOSHADOW | EF_NOINTERP;
-	SetEntProp(ent, Prop_Send, "m_fEffects", effects);
-	
-	if (!glow) // Deus Ex I never asked for this meme
-	{
-		static float position[3];
-		GetEntPropVector(ent,Prop_Send,"m_vecOrigin",position);
-		glow = !can_ZM_see(position,1.0);
-	}
-	GridRendererProp_SetGlow(ent, glow, color);
-}
-
-/**
- * Toggle glow on/off for a prop entity
- */
-static void GridRendererProp_SetGlow(int ent, bool glow, const int color[4])
-{
 	if (glow)
 	{
-		//int rgb = (color[0] << 16) | (color[1] << 8) | color[2];
-		int rgb = color[0] | (color[1] << 8) | (color[2] << 16);
+		g_PropPool[client].glowRgb[idx] = rgb;
 		SetEntProp(ent, Prop_Send, "m_iGlowType", 3);
 		SetEntProp(ent, Prop_Send, "m_glowColorOverride", rgb);
 		SetEntProp(ent, Prop_Send, "m_nGlowRangeMin", 0);
@@ -569,31 +640,29 @@ static void GridRendererProp_SetGlow(int ent, bool glow, const int color[4])
 	}
 	else
 	{
-		SetEntProp(ent, Prop_Send, "m_glowColorOverride", 0);
 		AcceptEntityInput(ent, "StopGlowing");
+		SetEntProp(ent, Prop_Send, "m_glowColorOverride", 0);
 	}
 }
 
-/**
- * Hide a prop entity
- */
 static void GridRendererProp_HideEntity(int client, int idx)
 {
+	if (g_PropPool[client].hidden[idx] && !g_PropPool[client].glowOn[idx])
+		return;
+	if (g_PropPool[client].entities[idx]==INVALID_ENT_REFERENCE) return;
 	int ent = EntRefToEntIndex(g_PropPool[client].entities[idx]);
-	if (ent != INVALID_ENT_REFERENCE && IsValidEntity(ent))
-	{
-		// Set EF_NODRAW, keep EF_NOSHADOW + EF_NOINTERP
-		int effects = GetEntProp(ent, Prop_Send, "m_fEffects");
-		SetEntProp(ent, Prop_Send, "m_fEffects", effects | EF_NODRAW | EF_NOSHADOW | EF_NOINTERP);
-
-		SetEntProp(ent, Prop_Send, "m_glowColorOverride", 0);
-		AcceptEntityInput(ent, "StopGlowing");
-	}
+	if (!IsValidEntity(ent)) return;
+	SET_TRANSMIT_ALWAYS(ent);
+	AcceptEntityInput(ent, "StopGlowing");
+	SetEntProp(ent, Prop_Send, "m_glowColorOverride", 0);
+	// Set EF_NODRAW, keep EF_NOSHADOW + EF_NOINTERP
+	int effects = GetEntProp(ent, Prop_Send, "m_fEffects");
+	SetEntProp(ent, Prop_Send, "m_fEffects", effects | EF_NODRAW | EF_NOSHADOW | EF_NOINTERP);
+	g_PropPool[client].hidden[idx] = true;
+	g_PropPool[client].glowOn[idx] = false;
+	g_PropPool[client].glowRgb[idx] = 0;
 }
 
-/**
- * Hide all prop entities for a client
- */
 void GridRendererProp_HideAll(int client)
 {
 	if (!g_PropPool[client].initialized) return;
@@ -604,31 +673,131 @@ void GridRendererProp_HideAll(int client)
 		GridRendererProp_HideEntity(client, e);
 	}
 	g_PropPool[client].activeCount = 0;
+	GridRendererProp_HideFocusMarker(client);
+}
+
+// ============================================================================
+// Focus Marker
+// ============================================================================
+
+/**
+ * Focus marker analog of GridRendererProp_ColorChanged.
+ */
+static bool GridRendererProp_FocusColorChanged(int client, const int color[4])
+{
+	int packed = (color[0] << 24) | (color[1] << 16) | (color[2] << 8) | color[3];
+	if (g_PropPool[client].focusLastColor == packed)
+		return false;
+
+	g_PropPool[client].focusLastColor = packed;
+	return true;
+}
+
+static bool GridRendererProp_FocusSkinChanged(int client, int skin)
+{
+	if (g_PropPool[client].focusLastSkin == skin)
+		return false;
+
+	g_PropPool[client].focusLastSkin = skin;
+	return true;
+}
+
+static bool GridRendererProp_EnsureFocusMarker(int client)
+{
+	int existing = EntRefToEntIndex(g_PropPool[client].focusEntity);
+	if (existing != INVALID_ENT_REFERENCE && IsValidEntity(existing))
+		return true;
+
+	PvsForce_UnregisterRef(g_PropPool[client].focusEntity);
+
+	int focus = CreateEntityByName("prop_dynamic_override");
+	if (!IsEntitySafe(focus))
+	{
+		if (!g_PropPool[client].focusCreateFailed)
+		{
+			LogError("[GridRenderer Prop] Edict limit reached creating focus marker for client %d", client);
+			g_PropPool[client].focusCreateFailed = true;
+		}
+		return false;
+	}
+
+	DispatchKeyValue(focus, "model", GRIDRENDERERPROP_MODEL);
+	DispatchKeyValue(focus, "solid", "0");
+	DispatchKeyValue(focus, "disableshadows", "1");
+	DispatchKeyValue(focus, "disablereceiveshadows", "1");
+	DispatchKeyValue(focus, "DisableBoneFollowers", "1");
+
+	DispatchSpawn(focus);
+
+	SetEntityRenderMode(focus, view_as<RenderMode>(GRID_RENDERMODE));
+	SetEntityRenderFx(focus,view_as<RenderFx>(GRID_RENDERFX));
+	SetEntityRenderColor(focus, 0, 0, 0, 0);
+
+	int focusEffects = GetEntProp(focus, Prop_Send, "m_fEffects");
+	SetEntProp(focus, Prop_Send, "m_fEffects", focusEffects | EF_NODRAW | EF_NOSHADOW | EF_NOINTERP);
+
+	g_Prop_OwnerClient[focus] = client;
+	SDKHook(focus, SDKHook_SetTransmit, GridRendererProp_OnSetTransmit);
+
+	g_PropPool[client].focusEntity = EntIndexToEntRef(focus);
+
+	if (client > 0) PvsForce_Register(focus, client);
+
+	g_PropPool[client].focusLastColor = 0;
+	g_PropPool[client].focusLastSkin = -1;
+	g_PropPool[client].focusHidden = true;
+	g_PropPool[client].focusCreateFailed = false;
+
+	if (DEBUG) LogMessage("[GridRenderer Prop] Lazily created focus marker for client %d", client);
+
+	//SET_TRANSMIT_ALWAYS(focus); // always render (no PVS culling) -> all clients can see
+	//SET_TRANSMIT_FULLCHECK(focus); // always runs SetTransmit
+	DISABLE_TRANSMIT_ALWAYS(focus);
+
+	return true;
+}
+
+static void GridRendererProp_HideFocusMarker(int client)
+{
+	if (g_PropPool[client].focusHidden)
+		return;
+
+	int ent = EntRefToEntIndex(g_PropPool[client].focusEntity);
+	if (ent != INVALID_ENT_REFERENCE && IsValidEntity(ent))
+	{
+		int effects = GetEntProp(ent, Prop_Send, "m_fEffects");
+		SetEntProp(ent, Prop_Send, "m_fEffects", effects | EF_NODRAW | EF_NOSHADOW | EF_NOINTERP);
+		g_PropPool[client].focusHidden = true;
+		SET_TRANSMIT_ALWAYS(ent);
+	}
+}
+
+static void GridRendererProp_UpdateFocusMarker(int client, const float position[3], const float angles[3])
+{
+	int ent = EntRefToEntIndex(g_PropPool[client].focusEntity);
+	if (ent == INVALID_ENT_REFERENCE || !IsValidEntity(ent)) return;
+	DISABLE_TRANSMIT_ALWAYS(ent);
+
+	TeleportEntity(ent, position, angles, {0.0,0.0,0.0});
+
+	int color[4] = GRIDRENDERER_COLOR_HIGHLIGHT;
+	if (GridRendererProp_FocusColorChanged(client, color))
+		SetEntityRenderColor(ent, color[0], color[1], color[2], color[3]);
+
+	if (GridRendererProp_FocusSkinChanged(client, GRIDSKIN_RING))
+		SetEntProp(ent, Prop_Send, "m_nSkin", GRIDSKIN_RING);
+
+	if (g_PropPool[client].focusHidden)
+	{
+		int effects = GetEntProp(ent, Prop_Send, "m_fEffects") & ~EF_NODRAW;
+		SetEntProp(ent, Prop_Send, "m_fEffects", effects);
+		g_PropPool[client].focusHidden = false;
+	}
 }
 
 // ============================================================================
 // Helpers
 // ============================================================================
-
-/**
- * Convert a surface normal vector to Euler angles for entity orientation.
- *
- * @param normal    Surface normal vector (unit length)
- * @param angles    Output: Pitch, Yaw, Roll angles in degrees
- */
-static void GridRendererProp_NormalToAngles(const float normal[3], float angles[3])
-{
-	float ny = normal[1];
-	if (ny > 0.99)  ny = 0.99;
-	if (ny < -0.99) ny = -0.99;
-
-	float pitch = RadToDeg(ArcTangent2(normal[0], normal[2]));
-	float roll  = -RadToDeg(ArcSine(ny));
-
-	angles[0] = pitch;
-	angles[1] = 0.0;
-	angles[2] = roll;
-}
 
 // ============================================================================
 // Transmit Hook

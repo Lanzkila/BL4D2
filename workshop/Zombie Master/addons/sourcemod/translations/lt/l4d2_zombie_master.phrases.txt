@@ -608,55 +608,75 @@
 
 		"Traps"
 	{
-		"lt"		"Traps"
+		"lt"		"Spąstai"
 	}
 	"Trap Panic Door"
 	{
-		"lt"		"Panic Door"
+		"lt"		"Panikos durys"
 	}
 	"Trap Alarm Car"
 	{
-		"lt"		"Alarm Car"
+		"lt"		"Mašinos aliarmas"
 	}
 	"Trap armed door"
 	{
-		"lt"		"Panic door armed. Survivors who open it trigger a horde."
+		"lt"		"Panikos durys sukurtos"
 	}
 	"Trap invalid door"
 	{
-		"lt"		"Aim at a normal door to arm it."
+		"lt"		"Taikyk į normalias duris."
 	}
 	"Trap max reached"
 	{
-		"lt"		"Maximum traps of this type already armed."
+		"lt"		"Spąstų maksimumas."
 	}
 	"Trap on cooldown"
 	{
-		"lt"		"Traps are on cooldown."
+		"lt"		"Spąstų pauzė."
 	}
 	"Trap armed car"
 	{
-		"lt"		"Alarm car armed. If survivors set it off, the horde comes."
+		"lt"		"Mašinos aliarmas paruoštas."
 	}
 	"Trap invalid car"
 	{
-		"lt"		"Aim at a car to arm it."
+		"lt"		"Taikyk į mašiną."
 	}
 	"Trap disabled"
 	{
-		"lt"		"Trap type disabled."
+		"lt"		"Spąstai išjungti."
 	}
 	"Trap Tornado"
 	{
-		"lt"		"Tornado"
+		"lt"		"Tornadas"
 	}
 	"Trap placed tornado"
 	{
-		"lt"		"Tornado placed."
+		"lt"		"Tornadas įjungtas."
 	}
 	"Trap invalid tornado"
 	{
-		"lt"		"Aim at solid ground to place a tornado."
+		"lt"		"Taikyk ant žemės."
+	}
+	"Trap armed"
+	{
+		"lt"		"Spąstai paruošti."
+	}
+	"Trap disarmed"
+	{
+		"lt"		"Spąstai sunaikinti."
+	}
+	"Trap invalid"
+	{
+		"lt"		"Spąstai negalimi."
+	}
+	"Trap Panic Object"
+	{
+		"lt"		"Panikos Objektas"
+	}
+	"Explosion"
+	{
+		"lt"        "Sprogmuo"
 	}
 
 	"Weapons"
@@ -723,5 +743,50 @@
 	{
 		"lt"			"Sustabdyti Garsą"
 	}
+
+	"Random"
+    {
+        "lt"                     "Atsitiktinis"
+    }
+
+	"Jumpscare"
+    {
+        "lt"                     "Išąsdinimas"
+    }
+
+	"Path ON"
+    {
+        "lt"                     "Kelias Įjungtas"
+    }
+
+	"Path OFF"
+    {
+        "lt"                     "Kelias Išjungtas"
+    }
+
+	"Fog ON"
+    {
+        "lt"                     "Rūkas Įjungtas"
+    }
+
+	"Fog OFF"
+    {
+        "lt"                     "Rūkas Išjungtas"
+    }
+
+	"Spawner Ring"
+    {
+        "lt"                     "Žiedų spawneris"
+    }
+
+	"Spawner Ring+Grid"
+    {
+        "lt"                     "Žiedų+matricos spawneris"
+    }
+
+	"Spawner Grid"
+    {
+        "lt"                     "Matricos spawneris"
+    }
 	
 }

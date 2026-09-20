@@ -11,8 +11,6 @@ void SetCvarsZM()
    if (!g_bCvarAllow) return;
    
    if (DEBUG) LogMessage("[zm] SetCvarsZM");
-   
-   SetConVarInt(FindConVar("director_tank_lottery_selection_time"), 9999);
    SetConVarInt(FindConVar("tank_stuck_time_suicide"), 0);
    SetConVarInt(FindConVar("z_frustration"), 0);
    SetConVarInt(FindConVar("tank_stuck_failsafe"), 0);
@@ -368,6 +366,9 @@ void ResetCvars()
 	
 	ResetConVar(FindConVar("z_large_volume_mob_too_far_xy"), true,true);
 	ResetConVar(FindConVar("z_large_volume_mob_too_far_z"), true,true);
+
+    ResetConVar(FindConVar("z_fallen_kill_suppress_time"), true,true);
+    ResetConVar(FindConVar("z_fallen_max_count"), true,true);
 	
 	// ask all plugins we are communicating with to reload their default values
 	if (shoot_alert_enable && GetConVarInt(shoot_alert_enable)<=0) ServerCommand("sm plugins reload l4d2_shoot_alert_common");
@@ -375,4 +376,21 @@ void ResetCvars()
 	if (jukebox_horde && GetConVarInt(jukebox_horde)<=0) ServerCommand("sm plugins reload l4d2_jukebox_spawner");
     if (ptg_enable) ServerCommand("sm plugins reload l4d_path_to_goal");
 	SetConVarInt(FindConVar("mp_restartgame"), 1);
+}
+
+bool PluginChallengeMode = false;
+
+// Set to true to enable EMS hud
+stock void SetChallengeMode(const bool state)
+{
+    if (!state && state==PluginChallengeMode) return; // if plugin didn't enable challenge mode, don't change anything.
+    if (!L4D_HasMapStarted() || FindEntityByClassname(-1,"terror_gamerules") == -1)
+    {
+        if (DEBUG) LogMessage("WARNING: SetChallengeMode %d failed", state);
+        RequestFrame(SetChallengeMode,state);
+        return;
+    }
+    GameRules_SetProp("m_bChallengeModeActive", state, _, _, true);
+    PluginChallengeMode = state;
+    EMS_hud_ready = state;
 }

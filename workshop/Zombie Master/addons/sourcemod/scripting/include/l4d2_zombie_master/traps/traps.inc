@@ -15,6 +15,8 @@ enum struct zm_trap
     int state;       // ZM_TRAP_STATE_*
     int costPaid;
     float armedAt;
+    int roundcount;
+    float pos[3];
 
     void Clear()
     {
@@ -27,6 +29,8 @@ enum struct zm_trap
         this.state = ZM_TRAP_STATE_FREE;
         this.costPaid = 0;
         this.armedAt = 0.0;
+        this.roundcount = -1;
+        this.pos = NULL_VECTOR;
     }
 }
 
@@ -63,9 +67,11 @@ stock int Trap_TypeCost(int type)
 {
     switch (type)
     {
-        case ZM_TRAP_TYPE_DOOR:    return g_iCostTrapDoor;
-        case ZM_TRAP_TYPE_CAR:     return g_iCostTrapCar;
-        case ZM_TRAP_TYPE_TORNADO: return g_iCostTrapTornado;
+        case ZM_TRAP_TYPE_EXPLOSION:    return g_hCostExplosion.IntValue;
+        case ZM_TRAP_TYPE_ENTITY:       return 0;
+        case ZM_TRAP_TYPE_DOOR:         return g_iCostTrapDoor;
+        case ZM_TRAP_TYPE_CAR:          return g_iCostTrapCar;
+        case ZM_TRAP_TYPE_TORNADO:      return g_iCostTrapTornado;
     }
     return -1;
 }
@@ -75,9 +81,11 @@ stock int Trap_TypeMax(int type)
 {
     switch (type)
     {
-        case ZM_TRAP_TYPE_DOOR:    return g_iMaxTrapDoor;
-        case ZM_TRAP_TYPE_CAR:     return g_iMaxTrapCar;
-        case ZM_TRAP_TYPE_TORNADO: return g_iMaxTrapTornado;
+        case ZM_TRAP_TYPE_EXPLOSION: return 1;
+        case ZM_TRAP_TYPE_ENTITY:    return g_iMaxTrapDoor;
+        case ZM_TRAP_TYPE_DOOR:      return g_iMaxTrapDoor;
+        case ZM_TRAP_TYPE_CAR:       return g_iMaxTrapCar;
+        case ZM_TRAP_TYPE_TORNADO:   return g_iMaxTrapTornado;
     }
     return 0;
 }
@@ -102,7 +110,7 @@ stock bool Trap_CanAfford(int type, bool hint)
         if (hint) update_hint("%T", "Trap on cooldown", zm_client);
         return false;
     }
-    if (bank - cost < 0)
+    if (cost>0 && (bank-cost)<0)
     {
         if (hint) update_hint("%T", "Cannot afford", zm_client);
         return false;
@@ -110,19 +118,29 @@ stock bool Trap_CanAfford(int type, bool hint)
     return true;
 }
 
-// Accept world/props; ignore the ZM and survivors so the ray lands on the door/car itself.
+// Accept world and visible objects; ignore the ZM and survivors
 public bool FilterTrapAim(int entity, int mask, int self)
 {
-    if (entity == self) return false;
-    if (entity > 0 && entity <= MaxClients) return false; // ignore all players
-    return true;
+    if (entity==0) return true;
+    if (entity==self || entity==zm_client) return false;
+    if (IsValidEntRef(entref_preview) && entity==EntRefToEntIndex(entref_preview)) return false;
+    if (IsValidClient(entity))
+    { 
+        if (GetClientTeam(entity)==TEAM_SURVIVOR || !IsPlayerAlive(entity)) return false;
+    }
+    static char sModelName[2];
+    GetEntPropString(entity,Prop_Data,"m_ModelName",sModelName,sizeof(sModelName));
+    return sModelName[0]!=0;
 }
 
 // Resolve what the ZM is aiming at. Returns entity index (>0) or -1; fills hitPos.
+int g_iEnumerate;
+float g_fEnumerateDist;
+float g_vEnumeratePos[3];
 stock int Trap_GetAimedEntity(float hitPos[3])
 {
     if (!IsValidClientZM()) return -1;
-    float vOrigin[3], vAngles[3];
+    static float vOrigin[3], vAngles[3];
     GetClientEyePosition(zm_client, vOrigin);
     GetClientEyeAngles(zm_client, vAngles);
     Handle trace = TR_TraceRayFilterEx(vOrigin, vAngles, MASK_SOLID, RayType_Infinite, FilterTrapAim, zm_client);
@@ -131,9 +149,45 @@ stock int Trap_GetAimedEntity(float hitPos[3])
     {
         TR_GetEndPosition(hitPos, trace);
         ent = TR_GetEntityIndex(trace);
+        if (ent<=0 || !IsValidEntity(ent))
+        {
+            // Find nearest entity
+            g_iEnumerate = -1;
+            g_fEnumerateDist = -1.0;
+            g_vEnumeratePos = hitPos;
+            TR_EnumerateEntitiesSphere(hitPos,10.0,PARTITION_SOLID_EDICTS,AimedEnumerator);
+            if (g_iEnumerate>0 && IsValidEntity(g_iEnumerate)) ent = g_iEnumerate;
+        }
+        static char cls[32];
+        GetEntityClassname(ent, cls, sizeof(cls));
+        //LogMessage("Trap_GetAimedEntity %d %s", ent, cls);
+        if (strncmp(cls,"prop_dynamic",12,false)==0) // prop_dynamic or prop_dynamic_ornament
+        {
+            int parent = L4D_EntityParent(ent);
+            if (parent>0 && IsValidEntity(parent)) ent = parent;
+        }
     }
     delete trace;
     return ent;
+}
+
+bool AimedEnumerator(int entity) // return true to continue enumerating, or false to stop
+{
+    if (entity>0 && IsValidEntity(entity) && HasEntProp(entity,Prop_Send,"m_vecOrigin"))
+    {
+        static char sModelName[2];
+        GetEntPropString(entity,Prop_Data,"m_ModelName",sModelName,sizeof(sModelName));
+        if (sModelName[0]==0) return true;
+        static float pos[3];
+        GetEntPropVector(entity, Prop_Send, "m_vecOrigin", pos);
+        float dist = GetVectorDistance(g_vEnumeratePos,pos,true);
+        if (g_fEnumerateDist<0.0 || dist<g_fEnumerateDist)
+        {
+            g_iEnumerate = entity;
+            g_fEnumerateDist = dist;
+        }
+    }
+    return true;	
 }
 
 // Reserve and populate a slot. Returns slot index or -1 if full. Deducts cost.
@@ -147,12 +201,15 @@ stock int Trap_Register(int type, int effect, int entity)
     g_Traps[slot].Clear();
     g_Traps[slot].type = type;
     g_Traps[slot].effect = effect;
-    g_Traps[slot].entRef = EntIndexToEntRef(entity);
+    if (IsValidEntity(entity)) g_Traps[slot].entRef = EntIndexToEntRef(entity);
+    else g_Traps[slot].entRef = INVALID_ENT_REFERENCE;
     g_Traps[slot].ownerUserId = (IsValidClientZM() ? GetClientUserId(zm_client) : -1);
     g_Traps[slot].state = ZM_TRAP_STATE_ARMED;
     g_Traps[slot].costPaid = cost;
     g_Traps[slot].armedAt = GetGameTime();
+    g_Traps[slot].roundcount = roundcount;
     bank -= cost;
+    if (IsValidClientZM()) update_t_zm_activity();
     return slot;
 }
 
@@ -191,32 +248,54 @@ public Action OnTransmitTrapDoorZM(int entity, int client)
     return Plugin_Handled;
 }
 
-// Spawn a glow ornament parented to target with the given packed color. No transmit hook here.
+// Spawn a glow parented to target with the given packed color. No transmit hook here.
 // Returns the glow entity index, or -1.
 static int Trap_SpawnOrnament(int target, int packedColor)
 {
     if (!IsValidEntity(target)) return -1;
-    int glow = CreateEntityByName("prop_dynamic_ornament");
-    if (!IsEntitySafe(glow)) return -1;
-
-    char sModelName[64];
+    static char sModelName[PLATFORM_MAX_PATH];
     GetEntPropString(target, Prop_Data, "m_ModelName", sModelName, sizeof(sModelName));
+    if (sModelName[0]==0 || sModelName[0]=='*') return -1;
+    static char cls[16];
+    GetEntityClassname(target, cls, sizeof(cls));
+    bool ornament = false;
+    if (strcmp(cls,"infected",false)==0 || strcmp(cls,"witch",false)==0 || strcmp(cls,"player",false)==0)
+    {
+        ornament = true;
+    }
+    else
+    {
+        ornament = HasEntProp(target,Prop_Send,"m_flPlaybackRate");
+        if (ornament) ornament = GetEntPropFloat(target, Prop_Send, "m_flPlaybackRate")>0.0;
+    }
+    int glow = CreateEntityByName(ornament ? "prop_dynamic_ornament" : "prop_dynamic_override")
+    if (!IsEntitySafe(glow)) return -1;
+    SET_TRANSMIT_ALWAYS(target);
     SetEntityModel(glow, sModelName);
+    //LogMessage("Trap_SpawnOrnament %d %d %s", target, glow, sModelName);
+    DispatchKeyValue(glow, "targetname", "zm_trap_glow");
+    DispatchKeyValue(glow, "solid", "0");            // Not solid
+	DispatchKeyValue(glow, "disableshadows", "1");    // No cast shadows
+	DispatchKeyValue(glow, "disablereceiveshadows", "1"); // No receive shadows
+    DispatchKeyValue(glow, "DisableBoneFollowers", "1"); // Save edicts
+    DispatchKeyValue(glow, "renderamt", "0");
     DispatchSpawn(glow);
-    SetEntProp(glow, Prop_Send, "m_CollisionGroup", 0);
-    SetEntProp(glow, Prop_Send, "m_nSolidType", 0);
     SetEntProp(glow, Prop_Send, "m_nGlowRangeMin", 0);
     SetEntProp(glow, Prop_Send, "m_nGlowRange", 999999);
     SetEntProp(glow, Prop_Send, "m_iGlowType", 3);
     SetEntProp(glow, Prop_Send, "m_glowColorOverride", packedColor);
-    AcceptEntityInput(glow, "StartGlowing");
-    SetEntityRenderMode(glow, view_as<RenderMode>(RENDER_TRANSCOLOR));
+    //AcceptEntityInput(glow, "StartGlowing");
+    SetEntityRenderMode(glow, view_as<RenderMode>(RENDER_NONE));
     SetEntityRenderColor(glow, 0, 0, 0, 0);
     SetVariantString("!activator");
     AcceptEntityInput(glow, "SetParent", target);
-    SetVariantString("!activator");
-    AcceptEntityInput(glow, "SetAttached", target);
-    DispatchKeyValue(glow, "targetname", "zm_trap_glow");
+    SetEntityMoveType(glow, MOVETYPE_NONE);
+    if (ornament)
+    {
+        SetVariantString("!activator");
+        AcceptEntityInput(glow, "SetAttached", target);
+    }
+    TeleportEntity(glow,{0.0,0.0,0.0},{0.0,0.0,0.0},NULL_VECTOR);
     return glow;
 }
 
@@ -225,6 +304,7 @@ stock int Trap_CreateDoorGlowSurv(int target)
     int glow = Trap_SpawnOrnament(target, TRAP_GLOW_SURV);
     if (glow < 0) return INVALID_ENT_REFERENCE;
     SDKHook(glow, SDKHook_SetTransmit, OnTransmitTrapDoorSurv);
+    AcceptEntityInput(glow, "StartGlowing");
     return EntIndexToEntRef(glow);
 }
 
@@ -233,6 +313,7 @@ stock int Trap_CreateDoorGlowZM(int target)
     int glow = Trap_SpawnOrnament(target, TRAP_GLOW_ZM);
     if (glow < 0) return INVALID_ENT_REFERENCE;
     SDKHook(glow, SDKHook_SetTransmit, OnTransmitTrapDoorZM);
+    AcceptEntityInput(glow, "StartGlowing");
     return EntIndexToEntRef(glow);
 }
 
@@ -258,6 +339,59 @@ stock void Trap_RemoveGlow(int slot)
     }
     g_Traps[slot].glowSurvRef = INVALID_ENT_REFERENCE;
     g_Traps[slot].glowZMRef = INVALID_ENT_REFERENCE;
+}
+
+// Fire on JoinZM -> create new glow entities for ZM
+stock void restore_all_ZM_trap_glows()
+{
+    if (!IsValidClientZM()) return;
+    for (int i = 0; i < ZM_TRAP_MAX; i++)
+    {
+        int z = g_Traps[i].glowZMRef;
+        if (IsValidEntRef(z))
+        {
+            AcceptEntityInput(z, "StopGlowing");
+            RemoveEntity(z);
+        }
+        g_Traps[i].glowZMRef = INVALID_ENT_REFERENCE;
+        if (g_Traps[i].state == ZM_TRAP_STATE_FREE) continue;
+        CreateTrapGlowZM(i);
+    }
+}
+
+// Create trap glow visible only to ZM.
+stock void CreateTrapGlowZM(const int slot)
+{
+    if (slot<0 || !IsValidClientZM()) return;
+    int entref = g_Traps[slot].entRef;
+    if (!IsValidEntRef(entref)) return;
+    int ent = EntRefToEntIndex(entref);
+    if (!IsValidEntity(ent) || !IsValidEdict(ent)) return;
+    switch (g_Traps[slot].type)
+    {
+        case ZM_TRAP_TYPE_ENTITY: TrapEntityAttachGlow(slot,ent);
+        case ZM_TRAP_TYPE_DOOR:
+        {
+            g_Traps[slot].glowZMRef = Trap_CreateDoorGlowZM(ent);
+        }
+    }
+}
+
+// Fire on QuitZM -> delete glow entities visible only to ZM
+stock void remove_all_ZM_trap_glows()
+{
+    for (int i = 0; i < ZM_TRAP_MAX; i++)
+    {
+        int z = g_Traps[i].glowZMRef;
+        if (IsValidEntRef(z))
+        {
+            int ent = EntRefToEntIndex(z);
+            AcceptEntityInput(ent, "StopGlowing");
+            RemoveEntity(ent);
+            //LogMessage("remove_all_ZM_trap_glows %d %d %d", i, z, ent);
+        }
+        g_Traps[i].glowZMRef = INVALID_ENT_REFERENCE;
+    }
 }
 
 // Resolve a stable effect id string to its enum
@@ -372,6 +506,7 @@ void Trap_Cleanup(int slot)
     // Source-specific teardown (e.g. unhook door output). Dispatch by source type.
     switch (g_Traps[slot].type)
     {
+        case ZM_TRAP_TYPE_ENTITY: TrapEntity_Teardown(slot);
         case ZM_TRAP_TYPE_DOOR: TrapDoor_Teardown(slot);
         case ZM_TRAP_TYPE_CAR:  TrapCar_Teardown(slot);
     }

@@ -22,6 +22,17 @@ float aimPos_cache[3];
 int cellCount_cache;
 #define AIMPOS_CACHE_TOL_SQ 100.0
 
+// Where the ZM was last looking, published by Grid_ResolveAimPos so the render policy can
+// spin the cell glyphs without asking the engine a second time.
+float g_GridZMYaw;
+
+// Cell glyphs snap to one of four compass directions. The ZM has to overshoot the halfway
+// point between two of them by this much before the grid re-snaps, so small aim
+// adjustments near a boundary do not make the whole grid flick back and forth.
+#define GRID_GLYPH_DEADZONE 25.0
+
+int g_GridGlyphQuadrant[MAXPLAYERS+1];
+
 void Grid_Init()
 {
     GridRenderer_Init();
@@ -52,6 +63,7 @@ void Grid_OnEnabled(int client)
     if (!g_bGridReady)
         Grid_Init();
     GridRenderer_OnClientEnabled(client);
+    g_GridGlyphQuadrant[client] = 0;  // do not inherit the last ZM's glyph orientation
     if (g_hGridTimer != null)
     {
         KillTimer(g_hGridTimer);
@@ -77,6 +89,67 @@ void Grid_OnDisabled(int client)
     if (client > 0 && client <= MaxClients)
         GridRenderer_OnClientDisabled(client);
     cellCount_cache = 0;
+}
+
+Action zm_debug_grid(int client, int args)
+{
+    if (args>0)
+    {
+        GridRenderer_HideAll(0);
+        LogMessage("zm_debug_grid hidden");
+        return Plugin_Continue;
+    }
+
+    static float pos[3];
+    int idx = 0;
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsValidClient(i) || i==zm_client) continue;
+        GetClientAbsOrigin(i,pos);
+        if (!GridRenderer_DebugDrawCell(idx, pos, color_allowed, GetRandomInt(0,GRIDSKIN_COUNT-1))) break;
+        idx += 1;
+    }
+    LogMessage("zm_debug_grid drew %d cells", idx);
+    return Plugin_Continue;
+}
+
+// Wrap an angle into [-180, 180].
+static float Grid_NormalizeAngle(float angle)
+{
+    angle = angle % 360.0;
+    if (angle > 180.0) angle -= 360.0;
+    else if (angle < -180.0) angle += 360.0;
+    return angle;
+}
+
+// Which quarter turn the cell glyphs take, held steady until the ZM's view leaves the
+// deadzone
+static int Grid_ResolveGlyphBody(int client)
+{
+    float offset = Grid_NormalizeAngle(g_GridZMYaw - g_GridGlyphQuadrant[client] * 90.0);
+
+    if (FloatAbs(offset) > 45.0 + GRID_GLYPH_DEADZONE)
+    {
+        int quadrant = RoundToNearest(g_GridZMYaw / 90.0) % 4;
+        if (quadrant < 0) quadrant += 4;
+        g_GridGlyphQuadrant[client] = quadrant;
+    }
+
+    return g_GridGlyphQuadrant[client];
+}
+
+// Grid-only mode is the one that treats the grid as the spawner UI, so it is the only mode
+// that highlights a pick, rings it, fades with distance and snaps cells into place.
+static void Grid_PushRenderPolicy(int client)
+{
+    GridRenderPolicy policy;
+    policy.highlightTarget = g_iSpawnerMode==2;
+    policy.showFocusRing = g_iSpawnerMode==2;
+    policy.alphaFade = g_iSpawnerMode==2;
+    policy.noInterp = g_iSpawnerMode==2;
+    policy.faceGlyphsToZM = g_iSpawnerMode==2;
+    policy.glyphBody = Grid_ResolveGlyphBody(client);
+    GridRenderer_SetPolicy(policy);
 }
 
 static bool Grid_CheckObstruction(int idx, float pos[3], bool obstructed)
@@ -172,9 +245,9 @@ static bool Grid_CheckObstruction(int idx, float pos[3], bool obstructed)
 // Run min_distance_to_survivors with store_client set to True until a valid survivor is hit with the grid cells. Then call the rest with
 // This will allow flow spawns to function as intended.
 int g_iGridValidateContext; // spawner context state
-static bool Grid_ValidateCell(int idx, float pos[3], Address navArea, bool obstructed, int zClass = ZOMBIECLASS_BOOMER)
+bool Grid_ValidateCell(int idx, float pos[3], Address navArea, bool obstructed, int zClass = ZOMBIECLASS_BOOMER)
 {
-    
+
     // Nav area attributes
     int navSpawnAttrs = -1; // skip LOS checks for obscured navmeshes
     float t = GetEngineTime();
@@ -191,6 +264,7 @@ static bool Grid_ValidateCell(int idx, float pos[3], Address navArea, bool obstr
     t = GetEngineTime();
     //if (!Grid_CheckDistance(pos, navArea))
     //    return false;
+    
     float distLast = distance_last_saferoom(pos);
     if (distLast > 0.0 && distLast < DISTANCE_LAST_SAFEROOM)
     {
@@ -198,17 +272,26 @@ static bool Grid_ValidateCell(int idx, float pos[3], Address navArea, bool obstr
         g_iGridValidateContext = SPAWNER_INVALID;
         return false;
     }
-    
-    if (!Valid_Ground(pos))
+
+    // Obstruction (includes z rescue)
+    if (!Grid_CheckObstruction(idx, pos, obstructed))
     {
         g_iGridValidateContext = SPAWNER_OTHER;
         return false;
     }
-
-    if (cell_cooldown(g_GridCellIndices[idx]))
+    
+    if (!Valid_Ground(pos))
     {
-       g_iGridValidateContext = SPAWNER_SIGHT;
-       return false;
+        g_iGridValidateContext = SPAWNER_INVALID;
+        return false;
+    }
+
+    //LogMessage("Grid_ValidateCell g_DataHurt Length %d", g_DataHurt.Length);
+    if (IsPointInHurt(pos))
+    {
+        //LogMessage("Grid_ValidateCell IsPointInHurt true");
+        g_iGridValidateContext = SPAWNER_INVALID;
+        return false;
     }
     
     // Check survivor distance: only care about too close if not in grid spawner mode. Otherwise always check because we need to see if flow should trigger.
@@ -231,13 +314,6 @@ static bool Grid_ValidateCell(int idx, float pos[3], Address navArea, bool obstr
         }
     }
     g_GridMs_dist += (GetEngineTime() - t) * 1000.0;
-    
-    // Obstruction (includes z rescue)
-    if (!Grid_CheckObstruction(idx, pos, obstructed))
-    {
-        g_iGridValidateContext = SPAWNER_OTHER;
-        return false;
-    }
 
     // Survivor line of sight
     t = GetEngineTime();
@@ -245,8 +321,8 @@ static bool Grid_ValidateCell(int idx, float pos[3], Address navArea, bool obstr
     bool obscured = navSpawnAttrs>0 && ( (navSpawnAttrs & NAV_SPAWN_OBSCURED) || (navSpawnAttrs & NAV_SPAWN_IGNORE_VISIBILITY) );
     if (!obscured)
     {
-        int cellCluster = GridLib_GetCellCluster(g_GridCellIndices[idx]);
-        if (can_any_alive_survivor_see_cheap(pos,cellCluster,navArea,g_GridCellIndices[idx]))
+        int cellCluster = g_GridCellStates[idx].cluster;
+        if (can_any_alive_survivor_see_cheap(pos,cellCluster,navArea,g_GridCellStates[idx].cellIdx))
         {
             g_GridMs_los += (GetEngineTime() - t) * 1000.0;
             g_GridN_los++;
@@ -274,96 +350,72 @@ Action Grid_TimerUpdate(Handle timer, int userid)
         return Plugin_Stop;
     }
 
-    if (!GridLib_IsReady())
-        return Plugin_Continue;
-    
-    g_iGridTargetClient = -1;
-    int zClass = get_spawner_zombieclass(); // either last spawn attempt zombie class or updated by ZM changing menus
-    g_iGridLastZombieClass = zClass;
-    
-    // Hide grid when menu is closed or flow survivor glow is active
-    if (zm_menu_state == ZM_MENU_CLOSED ||
-       (g_iSpawnerMode<2 && get_spawner_target_survivor(false,_)>0) ||
-       (g_iSpawnerMode==2 && Analog_CanSpawn(zClass,false,true)==SPAWNER_FLOW) )
-    {
-        if (g_GridCellCount > 0)
-        {
-            g_GridCellCount = 0;
-            g_GridHasValidCell = false;
-            g_GridValidCellCount = 0;
-            GridRenderer_HideAll(client);
-        }
-        return Plugin_Continue;
-    } 
-    
-    float t_start = GetEngineTime();
-    bool over_budget = false;
-    static float aimPos[3];
-    //if (g_iSpawnerMode==1 && zm_spawner_state==SPAWNER_OK) aimPos = zm_spawner_pos;
-    //else
-    //{
-        // Aim trace
-        static float eyePos[3], eyeAngles[3];
-        GetClientEyePosition(client, eyePos);
-        GetClientEyeAngles(client, eyeAngles);
-    
-        Handle trace = TR_TraceRayFilterEx(eyePos, eyeAngles, MASK_SOLID,
-            RayType_Infinite, FilterSpawner, client);
-    
-        if (!TR_DidHit(trace))
-        {
-            delete trace;
-            return Plugin_Continue;
-        }
-    
-        TR_GetEndPosition(aimPos, trace);
-        delete trace;
-    //}
+    Grid_Rebuild(client);
+    return Plugin_Continue;
+}
 
-    // Find nearby cells
-    float t_find = GetEngineTime();
-    int nearbyCells[GRID_MAX_CELLS];
-    
-    //int cellCount = GridLib_FindNearbyCells(aimPos, GRID_SEARCH_RADIUS,
-    //    GRID_MAX_Z_DIFF, nearbyCells, GRID_MAX_CELLS, _, GRID_BUDGET_MS);
-    
-    int cellCount;
-    bool use_cache = false;
-    if (cellCount_cache==GRID_MAX_CELLS && GetVectorDistance(aimPos,aimPos_cache,true)<AIMPOS_CACHE_TOL_SQ)
-    {
-        cellCount = cellCount_cache;
-        use_cache = true;
-    }
-    else
-    {
-        cellCount = GridLib_FindCellsConnected(aimPos,GRID_MAX_CELLS,nearbyCells,GRID_MAX_CELLS,300.0,_,GRID_BUDGET_MS,false);
-        aimPos_cache = aimPos;
-        cellCount_cache = cellCount;
-    }
-    
-    float ms_find = (GetEngineTime() - t_find) * 1000.0;
-    
-    //if (cellCount<=1 && g_iSpawnerMode==1 && zm_spawner_state==SPAWNER_OK)
-    //{
-    //    aimPos = zm_spawner_pos;
-    //    cellCount = GridLib_FindNearbyCells(aimPos, GRID_SEARCH_RADIUS,GRID_MAX_Z_DIFF, nearbyCells, GRID_MAX_CELLS);
-    //}
-    
-    if (cellCount == 0)
-    {
-        if (g_GridCellCount > 0)
-            GridRenderer_HideAll(client);
-        g_GridCellCount = 0;
-        g_GridHasValidCell = false;
-        g_GridValidCellCount = 0;
-        if (g_iSpawnerMode==2) zm_spawner_state = SPAWNER_INVALID;
-        return Plugin_Continue;
-    }
+static bool g_bGridRebuilding;
 
-    // Prepare validation context
-    float t_validate = GetEngineTime();
-    Spawner_CacheSurvivorData();
+void Grid_Rebuild(int client)
+{
+    if (g_bGridRebuilding || !GridLib_IsReady()) return;
 
+    g_bGridRebuilding = true;
+    Grid_RebuildCells(client);
+    g_bGridRebuilding = false;
+}
+
+// Forget the current cell set and stop drawing it.
+static void Grid_ClearCells(int client)
+{
+    if (g_GridCellCount > 0) GridRenderer_HideAll(client);
+    g_GridCellCount = 0;
+    g_GridHasValidCell = false;
+    g_GridValidCellCount = 0;
+}
+
+// The grid is only worth drawing while a menu is open and the ZM is not already committed
+// to a flow spawn.
+static bool Grid_ShouldHide(int zClass)
+{
+    if (zm_menu_state == ZM_MENU_CLOSED) return true;
+    if (g_iSpawnerMode==2) return Analog_CanSpawn(zClass,false,true)==SPAWNER_FLOW;
+    return get_spawner_target_survivor(false,_)>0;
+}
+
+// Where the ZM is looking. False when the aim ray hits nothing at all.
+static bool Grid_ResolveAimPos(int client, float aimPos[3])
+{
+    static float eyePos[3], eyeAngles[3];
+    GetClientEyePosition(client, eyePos);
+    GetClientEyeAngles(client, eyeAngles);
+    g_GridZMYaw = eyeAngles[1];
+
+    Handle trace = TR_TraceRayFilterEx(eyePos, eyeAngles, MASK_SOLID,
+        RayType_Infinite, FilterSpawner, client);
+
+    bool hit = TR_DidHit(trace);
+    if (hit) TR_GetEndPosition(aimPos, trace);
+    delete trace;
+    return hit;
+}
+
+// Cell indices around the aimed position. The previous set is reused while the aim stays
+// within AIMPOS_CACHE_TOL_SQ of where it was last searched, but only when that search
+// filled the whole batch.
+static int Grid_CollectCells(const float aimPos[3], int nearbyCells[GRID_MAX_CELLS], bool &useCache)
+{
+    useCache = cellCount_cache==GRID_MAX_CELLS && GetVectorDistance(aimPos,aimPos_cache,true)<AIMPOS_CACHE_TOL_SQ;
+    if (useCache) return cellCount_cache;
+
+    int cellCount = GridLib_FindCellsConnected(aimPos,GRID_MAX_CELLS,nearbyCells,GRID_MAX_CELLS,300.0,_,GRID_BUDGET_MS,false);
+    aimPos_cache = aimPos;
+    cellCount_cache = cellCount;
+    return cellCount;
+}
+
+static void Grid_ResetProfilingCounters()
+{
     g_GridMs_obstruct = 0.0;
     g_GridMs_nav = 0.0;
     g_GridMs_los = 0.0;
@@ -389,56 +441,59 @@ Action Grid_TimerUpdate(Handle timer, int userid)
     g_LosN_cellcache_hit_blk = 0;
     g_LosN_cellcache_miss = 0;
     g_LosN_cellcache_evict = 0;
+}
 
-    bool cellValid[GRID_MAX_CELLS];
-    int closestValidIdx = -1;
-    int closestIdx = -1;
-    float closestPos[3];
-    g_GridValidCellCount = 0;
+/**
+ * Fill g_GridCellStates for this tick and pick out the nearest cell and the nearest valid
+ * cell. Returns the number of populated slots, which is zero when a flow target took over.
+ */
+static int Grid_ValidateCells(int client, int cellCount, bool useCache, int nearbyCells[GRID_MAX_CELLS],
+                              const float aimPos[3], int zClass, float t_start,
+                              int &closestIdx, int &closestValidIdx, float closestPos[3], Address &closestNavArea)
+{
+    closestIdx = -1;
+    closestValidIdx = -1;
     float closestDist = 999999.0;
     float closestValidDist = 999999.0;
-    Address closestNavArea;
+    bool over_budget = false;
 
     for (int i = 0; i < GRID_MAX_CELLS; i++)
-    {
-        g_GridHasOverride[i] = false;
-        g_GridOverrideFlat[i] = false;
-    }
+        g_GridCellStates[i].Reset();
 
-    // Validate each cell
-    float pos[3], normal[3];
+    static float pos[3], normal[3];
     Address navArea;
     bool obstructed;
     int cell;
-    
+
     for (int i = 0; i < cellCount; i++)
     {
-        
-        if (use_cache) cell = nearbyCells_cache[i];
+        if (useCache) cell = nearbyCells_cache[i];
         else
         {
             cell = nearbyCells[i];
             nearbyCells_cache[i] = cell;
-        } 
-        
+        }
+
         if (!over_budget && ((GetEngineTime()-t_start)*1000.0)>=GRID_BUDGET_MS)
         {
-            if (DEBUG_SPAWNER) LogMessage("Grid_TimerUpdate over %1.f ms budget at %d/%d cells", GRID_BUDGET_MS, i, cellCount);
+            if (DEBUG_SPAWNER) LogMessage("Grid_ValidateCells over %1.f ms budget at %d/%d cells", GRID_BUDGET_MS, i, cellCount);
             over_budget = true;
         }
 
         if (over_budget || !GridLib_GetCellData(cell, pos, normal, navArea, obstructed))
         {
-            cellValid[i] = false;
-            g_GridCellContext[i] = SPAWNER_BUDGET;
+            g_GridCellStates[i].context = SPAWNER_BUDGET;
             continue;
         }
 
-        g_GridValidPositions[i] = pos;
-        g_GridCellIndices[i] = cell;
+        g_GridCellStates[i].cellIdx = cell;
+        g_GridCellStates[i].pos = pos;
+        g_GridCellStates[i].normal = normal;
+        g_GridCellStates[i].cluster = GridLib_GetCellCluster(cell);
 
-        cellValid[i] = Grid_ValidateCell(i, pos, navArea, obstructed, zClass);
-        g_GridCellContext[i] = g_iGridValidateContext;
+        g_GridCellStates[i].valid = Grid_ValidateCell(i, pos, navArea, obstructed, zClass);
+        g_GridCellStates[i].context = g_iGridValidateContext;
+
         float dist = GetVectorDistance(aimPos, pos);
         if (dist<closestDist)
         {
@@ -447,7 +502,7 @@ Action Grid_TimerUpdate(Handle timer, int userid)
             closestPos = pos;
         }
 
-        if (cellValid[i])
+        if (g_GridCellStates[i].valid)
         {
             if (dist < closestValidDist)
             {
@@ -455,92 +510,166 @@ Action Grid_TimerUpdate(Handle timer, int userid)
                 closestValidDist = dist;
                 closestNavArea = navArea;
             }
+            continue;
+        }
+
+        // Nothing here is spawnable, so in grid-only mode fall back to glowing a survivor
+        // for a flow spawn
+        if (g_iSpawnerMode==2 && Grid_TryFlowTarget())
+        {
+            closestValidIdx = -1;
+            Grid_ClearCells(client);
+            return 0;
+        }
+    }
+
+    // If at least one cell is valid, ZM should not see survivor marked for flow spawns.
+    if (g_iSpawnerMode==2 && closestValidIdx>=0) HideBlueSurvivorGlow();
+
+    Grid_ResolveOcclusion(cellCount);
+    return cellCount;
+}
+
+/**
+ * Flag the cells the ZM cannot see, so the renderer can draw them through geometry. Runs
+ * after validation because a rescued cell has moved onto a prop by then and the trace has to
+ * reach where it is drawn, and outside GRID_BUDGET_MS so a trace never costs a cell its slot.
+ */
+static void Grid_ResolveOcclusion(int cellCount)
+{
+    static float renderPos[3];
+    for (int i = 0; i < cellCount; i++)
+    {
+        if (g_GridCellStates[i].cellIdx < 0) continue;
+        g_GridCellStates[i].GetSpawnPos(renderPos);
+        g_GridCellStates[i].occluded = GridLib_IsCellUnderwater(g_GridCellStates[i].cellIdx)
+                                       || !can_ZM_see(renderPos, 1.0);
+    }
+}
+
+// Glow the survivor a flow spawn would chase. False when there is no such survivor.
+static bool Grid_TryFlowTarget()
+{
+    int target = get_spawner_target_survivor(false,_);
+    g_iGridTargetClient = target;
+    UpdateBlueSurvivorGlow(target);
+    if (target<=0) return false;
+    return true;
+}
+
+// In grid-only mode the winning cell IS the spawner state, so publish it and move the
+// preview zombie onto it.
+static void Grid_PublishSpawnerState(int closestIdx, int closestValidIdx, const float closestPos[3],
+                                     Address closestNavArea, const float aimPos[3])
+{
+    bool hasValidCell = closestValidIdx >= 0;
+    float validPos[3]; // not static: draw_preview_zombie runs between the write and the read
+    if (hasValidCell) g_GridCellStates[closestValidIdx].GetSpawnPos(validPos);
+
+    if (g_iSpawnerMode==2)
+    {
+        if (hasValidCell)
+        {
+            zm_spawner_pos = validPos;
+            zm_spawner_state = g_GridCellStates[closestValidIdx].context;
+            zm_spawner_navArea = closestNavArea;
+            draw_preview_zombie(zm_spawner_pos,zm_spawner_state);
         }
         else
         {
-            if (g_iSpawnerMode==2)
-            {
-                int target = get_spawner_target_survivor(false,_);
-                if (target>0)
-                {
-                    g_iGridTargetClient = target;
-                    if (g_iGlowList[target]==INVALID_ENT_REFERENCE && IsValidClientZM() && L4D2_GetSurvivorVictim(zm_client)!=target)
-                    {
-                        CreateZMGlow(target,false,true);
-                    }
-                    closestValidIdx = -1;
-                    cellCount = 0;
-                    GridRenderer_HideAll(client);
-                    break;
-                }
-                else set_cell_cooldown(cell);
-            }
-            else set_cell_cooldown(cell);
+            zm_spawner_state = closestIdx>=0 ? g_GridCellStates[closestIdx].context : SPAWNER_INVALID;
+            zm_spawner_pos = closestPos;
+            hide_preview_zombie();
         }
-        
-    }
 
-    float ms_validate = (GetEngineTime() - t_validate) * 1000.0;
-
-    // Cache results
-    g_GridCellCount = cellCount;
-    g_GridHasValidCell = (closestValidIdx >= 0);
-    for (int i = 0; i < cellCount; i++)
-        g_GridValidFlags[i] = cellValid[i];
-
-    if (g_GridHasValidCell)
-    {
-        g_GridClosestValidPos = g_GridValidPositions[closestValidIdx];
-        if (g_iSpawnerMode==2)
-        {
-            zm_spawner_pos = g_GridClosestValidPos;
-            zm_spawner_state = g_GridCellContext[closestValidIdx];
-            zm_spawner_navArea = closestNavArea;
-        }
-        g_GridValidCellIdx = closestValidIdx;
-    }
-    else if (g_iSpawnerMode==2)
-    {
-        zm_spawner_state = g_GridCellContext[closestIdx];
-        zm_spawner_pos = closestPos;
-    }
-    
-    if (g_iSpawnerMode==2)
-    {
         zm_target_pos = aimPos;
     }
+
+    // Last, because draw_preview_zombie can reach update_spawner_zombieclass, which clears
+    // these on a zombie-class group change and would otherwise leave them disagreeing with
+    // the cells this tick is about to draw.
+    g_GridHasValidCell = hasValidCell;
+    if (hasValidCell)
+    {
+        g_GridClosestValidPos = validPos;
+        g_GridValidCellIdx = closestValidIdx;
+    }
+}
+
+static void Grid_LogPerf(int cellCount, float t_start, float ms_find, float ms_validate, float ms_render)
+{
+    float elapsed_ms = (GetEngineTime() - t_start) * 1000.0;
+    if (!DEBUG_SPAWNER || elapsed_ms <= GRID_BUDGET_MS) return;
+
+    LogMessage("[zm] WARNING: Grid_Rebuild took %.1f ms (%d cells: %d valid, %d obstructed, %d nav, %d LOS, %d dist) find=%.1f validate=%.1f [obstruct=%.1f nav=%.1f los=%.1f dist=%.1f] render=%.1f",
+        elapsed_ms, cellCount, g_GridN_valid, g_GridN_obstructed,
+        g_GridN_nav, g_GridN_los, g_GridN_dist,
+        ms_find, ms_validate, g_GridMs_obstruct, g_GridMs_nav,
+        g_GridMs_los, g_GridMs_dist, ms_render);
+    LogMessage("[zm]   LOS breakdown: fog=%d nav_rej=%d shortcut=%d pvs_rej=%d trace_hit=%d safe_hit=%d clear=%d",
+        g_LosN_fog, g_LosN_nav_rej, g_LosN_shortcut,
+        g_LosN_pvs_rej, g_LosN_trace_hit, g_LosN_safe_hit, g_LosN_clear);
+    LogMessage("[zm]   LOS cost split: surv=%.2fms (%d traces) safe=%.2fms (%d traces, %d enters)",
+        g_LosMs_surv, g_LosN_surv_trace,
+        g_LosMs_safe, g_LosN_safe_trace, g_LosN_safe_enter);
+    LogMessage("[zm]   LOS cellcache: hit_vis=%d hit_blk=%d miss=%d evict=%d (enabled=%d ttl=%.2f)",
+        g_LosN_cellcache_hit_vis, g_LosN_cellcache_hit_blk,
+        g_LosN_cellcache_miss, g_LosN_cellcache_evict,
+        g_bLosCellCache ? 1 : 0, g_fLosCellCacheTTL);
+}
+
+static void Grid_RebuildCells(int client)
+{
+    g_iGridTargetClient = -1;
+    int zClass = get_spawner_zombieclass(); // last spawn attempt, or whichever menu the ZM opened
+    g_iGridLastZombieClass = zClass;
+
+    if (Grid_ShouldHide(zClass))
+    {
+        Grid_ClearCells(client);
+        return;
+    }
+
+    float t_start = GetEngineTime();
+    static float aimPos[3];
+    if (!Grid_ResolveAimPos(client, aimPos)) return;
+
+    float t_find = GetEngineTime();
+    int nearbyCells[GRID_MAX_CELLS];
+    bool useCache;
+    int cellCount = Grid_CollectCells(aimPos, nearbyCells, useCache);
+    float ms_find = (GetEngineTime() - t_find) * 1000.0;
+
+    if (cellCount == 0)
+    {
+        Grid_ClearCells(client);
+        if (g_iSpawnerMode==2) zm_spawner_state = SPAWNER_INVALID;
+        return;
+    }
+
+    float t_validate = GetEngineTime();
+    Spawner_CacheSurvivorData();
+    Grid_ResetProfilingCounters();
+
+    int closestIdx, closestValidIdx;
+    float closestPos[3];
+    Address closestNavArea;
+    cellCount = Grid_ValidateCells(client, cellCount, useCache, nearbyCells, aimPos, zClass, t_start,
+                                   closestIdx, closestValidIdx, closestPos, closestNavArea);
+    float ms_validate = (GetEngineTime() - t_validate) * 1000.0;
+
+    g_GridCellCount = cellCount;
+    Grid_PublishSpawnerState(closestIdx, closestValidIdx, closestPos, closestNavArea, aimPos);
     t_last_spawner_grid_update = GetGameTime();
 
-    // Render
     float t_render = GetEngineTime();
-    GridRenderer_DrawCells(client, g_GridCellIndices, cellValid, cellCount, closestValidIdx,
-                           g_GridOverridePositions, g_GridHasOverride, g_GridOverrideFlat,
-                           g_GridOverrideNormals);
+    Grid_PushRenderPolicy(client);
+    GridRenderer_DrawCells(client, g_GridCellStates, cellCount, closestValidIdx);
     float ms_render = (GetEngineTime() - t_render) * 1000.0;
 
-    float elapsed_ms = (GetEngineTime() - t_start) * 1000.0;
-    if (DEBUG_SPAWNER && elapsed_ms > GRID_BUDGET_MS)
-    {
-        LogMessage("[zm] WARNING: Grid_TimerUpdate took %.1f ms (%d cells: %d valid, %d obstructed, %d nav, %d LOS, %d dist) find=%.1f validate=%.1f [obstruct=%.1f nav=%.1f los=%.1f dist=%.1f] render=%.1f",
-            elapsed_ms, cellCount, g_GridN_valid, g_GridN_obstructed,
-            g_GridN_nav, g_GridN_los, g_GridN_dist,
-            ms_find, ms_validate, g_GridMs_obstruct, g_GridMs_nav,
-            g_GridMs_los, g_GridMs_dist, ms_render);
-        LogMessage("[zm]   LOS breakdown: fog=%d nav_rej=%d shortcut=%d pvs_rej=%d trace_hit=%d safe_hit=%d clear=%d",
-            g_LosN_fog, g_LosN_nav_rej, g_LosN_shortcut,
-            g_LosN_pvs_rej, g_LosN_trace_hit, g_LosN_safe_hit, g_LosN_clear);
-        LogMessage("[zm]   LOS cost split: surv=%.2fms (%d traces) safe=%.2fms (%d traces, %d enters)",
-            g_LosMs_surv, g_LosN_surv_trace,
-            g_LosMs_safe, g_LosN_safe_trace, g_LosN_safe_enter);
-        LogMessage("[zm]   LOS cellcache: hit_vis=%d hit_blk=%d miss=%d evict=%d (enabled=%d ttl=%.2f)",
-            g_LosN_cellcache_hit_vis, g_LosN_cellcache_hit_blk,
-            g_LosN_cellcache_miss, g_LosN_cellcache_evict,
-            g_bLosCellCache ? 1 : 0, g_fLosCellCacheTTL);
-    }
-    
+    Grid_LogPerf(cellCount, t_start, ms_find, ms_validate, ms_render);
+
     g_GridValidCellCount = g_GridN_valid;
-    
-    return Plugin_Continue;
 }
 
 // ==========================================================================
@@ -549,7 +678,7 @@ Action Grid_TimerUpdate(Handle timer, int userid)
 
 int Grid_Update()
 {
-    if (g_iSpawnerMode==1 && IsValidClientZM()) Grid_TimerUpdate(null,GetClientUserId(zm_client));
+    if (g_iSpawnerMode==1 && IsValidClientZM()) Grid_Rebuild(zm_client);
     return zm_spawner_state;
 }
 
@@ -595,15 +724,17 @@ int Grid_ResolveCommonPositions(int count, bool flow, bool angry, bool hint,
     int resolved = 0;
     for (int i = 0; i < g_GridCellCount && resolved < count && resolved < maxOut; i++)
     {
-        if (!g_GridValidFlags[i]) continue;
-        
+        if (!g_GridCellStates[i].valid) continue;
+
         // Check nav_can_spawn_zombies here for specific rules.
         // Update grid cell context here.
 
+        static float spawnPos[3];
+        g_GridCellStates[i].GetSpawnPos(spawnPos);
         int idx = resolved * 3;
-        outPositions[idx] = g_GridValidPositions[i][0];
-        outPositions[idx+1] = g_GridValidPositions[i][1];
-        outPositions[idx+2] = g_GridValidPositions[i][2];
+        outPositions[idx] = spawnPos[0];
+        outPositions[idx+1] = spawnPos[1];
+        outPositions[idx+2] = spawnPos[2];
         resolved++;
     }
 
@@ -666,15 +797,15 @@ bool Grid_ResolveSpecialPosition(int zombieclass, bool flow, float outPos[3])
 void Grid_InvalidateClosestValid()
 {
     g_GridHasValidCell = false;
-    g_GridValidFlags[g_GridValidCellIdx] = false;
-    if (g_GridValidCellCount<=1) return; // no more green cells
-    for (int i = 0; i < g_GridValidCellCount; i++)
+    g_GridCellStates[g_GridValidCellIdx].valid = false;
+    if (g_GridValidCellCount>0) g_GridValidCellCount -= 1;
+    if (g_GridValidCellCount<1) return; // no more green cells
+    for (int i = 0; i < g_GridCellCount; i++)
     {
-        if (g_GridValidFlags[i])
+        if (g_GridCellStates[i].valid)
         {
             g_GridValidCellIdx = i;
-            if (g_GridHasOverride[i]) g_GridClosestValidPos = g_GridOverridePositions[i];
-            else g_GridClosestValidPos = g_GridValidPositions[i];
+            g_GridCellStates[i].GetSpawnPos(g_GridClosestValidPos);
             g_GridHasValidCell = true;
             return;
         }

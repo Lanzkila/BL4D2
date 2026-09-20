@@ -214,13 +214,20 @@
 				"linux"			"45"
 				"mac"			"45"
 		    }
+
+			// From left4dhooks thanks to Silvers
+			"m_iTankCount"
+			{
+				"linux"			"448"
+				"windows"		"448"
+			}
              
         }
 		
 		
 		"Functions"
 		{
-		
+
 		}
 		
 		"Signatures"
@@ -341,6 +348,13 @@
                 "windows"   "\x55\x8B\xEC\x53\x8B\x5D\x08\x56\x8B\xF1\x85\xDB\x0F\x84\xEF\x00\x00\x00\x3B\xDE\x75\x08\x5E\xB0\x01\x5B\x5D\xC2\x04\x00"
                 /* 55 8B EC 53 8B 5D 08 56 8B F1 85 DB 0F 84 EF 00 00 00 3B DE 75 08 5E B0 01 5B 5D C2 04 00 */
             }
+
+			//"CBaseEntity::PhysicsTouchTriggers"
+            //{
+            //    "library"   "server"
+            //    "windows"   "\x55\x8B\xEC\x56\x8B\xF1\x8B\x0D\x2A\x2A\x2A\x2A\x57\x8B\x01"
+            //    "linux"     "@_ZN11CBaseEntity20PhysicsTouchTriggersEPK6Vector"
+            //}
 
 		}
 	}

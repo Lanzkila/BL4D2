@@ -54,7 +54,11 @@ void close_menus(int client)
     if (!IsValidClient(client)) return;
     InternalShowMenu(client, "\10", 1); // thanks to Zira
     CancelClientMenu(client, true, null);
-    if (client==zm_client) zm_menu_state = ZM_MENU_CLOSED;
+    if (client==zm_client)
+    {
+        zm_menu_state = ZM_MENU_CLOSED;
+        hide_preview_zombie();
+    }
 }
 
 void open_menu(int client, int MENU=ZM_MENU_MAIN, int time=MENU_TIME_FOREVER)
@@ -78,17 +82,18 @@ void open_menu(int client, int MENU=ZM_MENU_MAIN, int time=MENU_TIME_FOREVER)
         case ZM_MENU_MAIN: menu_main.Display(zm_client,time);
         case ZM_MENU_COMMON:
         {
-            update_spawner_zombieclass(ZOMBIECLASS_COMMON);
+            if (g_iLastZombieClass!=ZOMBIECLASS_COMMON) update_spawner_zombieclass(ZOMBIECLASS_COMMON,true);
             menu_common.Display(zm_client,time);
         }
         case ZM_MENU_UNCOMMON:
         {
-            update_spawner_zombieclass(ZOMBIECLASS_COMMON);
+            if (g_iLastZombieClass!=ZOMBIECLASS_COMMON) update_spawner_zombieclass(ZOMBIECLASS_COMMON,true);
             menu_uncommon.Display(zm_client,time);
         }
         case ZM_MENU_SPECIAL:
         {
-            update_spawner_zombieclass(ZOMBIECLASS_BOOMER);
+            if (get_zombieclass_group(g_iLastZombieClass)!=GROUP_SPECIAL)
+                update_spawner_zombieclass(GetRandomInt(ZOMBIECLASS_SMOKER,ZOMBIECLASS_CHARGER),true);
             menu_special.Display(zm_client,time);
         }
         case ZM_MENU_BOSS: menu_boss.Display(zm_client,time);
@@ -113,7 +118,7 @@ void open_menu(int client, int MENU=ZM_MENU_MAIN, int time=MENU_TIME_FOREVER)
         case ZM_MENU_CLOSED: close_menus(zm_client);
         default: menu_main.Display(zm_client,time);
     }
-    
+
     zm_menu_state = MENU;
     
 }
@@ -148,7 +153,7 @@ void create_main_menu()
 	
 	int zm_language = LANG_SERVER;
 	if (IsValidClientZM()) zm_language = zm_client;
-	char buffer[64]; 
+	static char buffer[64]; 
 	
 	Format(buffer, sizeof(buffer), "%T", "Zombie Master", zm_language);
 	menu_main.SetTitle(buffer);
@@ -174,7 +179,7 @@ void create_main_menu()
     Format(buffer, sizeof(buffer), "%T", "Inventory", zm_language);
     menu_main.AddItem("item_6",buffer);
 
-    Format(buffer, sizeof(buffer), "Weapons");
+    Format(buffer, sizeof(buffer), "%T", "Weapons", zm_language);
     if (!g_hTraps.BoolValue) buffer_add_rawline(buffer);
     menu_main.AddItem("item_7",buffer);
 
@@ -238,7 +243,7 @@ void create_common_menu()
 	
 	int zm_language = LANG_SERVER;
 	if (IsValidClientZM()) zm_language = zm_client;
-	char buffer[64]; 
+	static char buffer[64]; 
     	
     Format(buffer, sizeof(buffer), "%T", "Common", zm_language);
 	menu_common.SetTitle(buffer);
@@ -339,44 +344,47 @@ void create_uncommon_menu()
     
 	int zm_language = LANG_SERVER;
 	if (IsValidClientZM()) zm_language = zm_client;
-	char buffer[64]; 
+	static char buffer[64]; 
 	
 	Format(buffer, sizeof(buffer), "%T", "Uncommon", zm_language);
 	menu_uncommon.SetTitle(buffer);
     
-    if (g_iCostUncommon>=0) Format(buffer,sizeof(buffer),"%s %d", "Random", g_iCostUncommon);
+    bool b_ValidUncommon = valid_uncommon(g_sForceCommon);
+    
+    if (g_iCostUncommon>=0) Format(buffer,sizeof(buffer),"%T", "Random", zm_language);
     else buffer = "-";
     AddMenuItem(menu_uncommon, "item_1", buffer);
 
-    if (valid_uncommon(g_sForceCommon) && strcmp(g_sForceCommon,"riot")!=0) buffer = "-";
-    else if (g_iCostUncommon>=0) Format(buffer,sizeof(buffer),"%T %d", "Riot", zm_language, g_iCostUncommon);
+    if (b_ValidUncommon && strcmp(g_sForceCommon,"riot")!=0) buffer = "-";
+    else if (g_iCostUncommon>=0 && g_hCostRiot.IntValue>=0) Format(buffer,sizeof(buffer),"%T %d", "Riot", zm_language, g_hCostRiot.IntValue);
     else buffer = "-";
     AddMenuItem(menu_uncommon, "item_2", buffer);
     
-    if (valid_uncommon(g_sForceCommon) && strcmp(g_sForceCommon,"ceda")!=0) buffer = "-";
+    if (b_ValidUncommon && strcmp(g_sForceCommon,"ceda")!=0) buffer = "-";
     else if (g_iCostUncommon>=0) Format(buffer,sizeof(buffer),"%T %d", "CEDA", zm_language, g_iCostUncommon);
     else buffer = "-";
     AddMenuItem(menu_uncommon, "item_3", buffer);
     
-    if (valid_uncommon(g_sForceCommon) && strcmp(g_sForceCommon,"clown")!=0) buffer = "-";
+    if (b_ValidUncommon && strcmp(g_sForceCommon,"clown")!=0) buffer = "-";
     else if (g_iCostUncommon>=0) Format(buffer,sizeof(buffer),"%T %d", "Clown", zm_language, g_iCostUncommon);
     else buffer = "-";
     AddMenuItem(menu_uncommon, "item_4", buffer);
    
-    if (valid_uncommon(g_sForceCommon) && strcmp(g_sForceCommon,"mud")!=0) buffer = "-";
+    if (b_ValidUncommon && strcmp(g_sForceCommon,"mud")!=0) buffer = "-";
     else if (g_iCostUncommon>=0) Format(buffer,sizeof(buffer),"%T %d", "Mud", zm_language, g_iCostUncommon);
     else buffer = "-";
     AddMenuItem(menu_uncommon, "item_5", buffer);
     
-    if (valid_uncommon(g_sForceCommon) && strcmp(g_sForceCommon,"road")!=0) buffer = "-";
+    if (b_ValidUncommon && strcmp(g_sForceCommon,"road")!=0) buffer = "-";
     else if (g_iCostUncommon>=0) Format(buffer,sizeof(buffer),"%T %d", "Road", zm_language, g_iCostUncommon);
     else buffer = "-";
     AddMenuItem(menu_uncommon, "item_6", buffer);
     
-    if (!panic && !L4D_IsSurvivalMode() && !ZM_finale_announced && g_iCostUncommon>=0)
+    if (g_hCostAngry.IntValue>=0 && !panic && !ZM_finale_announced && !L4D_IsSurvivalMode())
     {
-        if (g_iCostCommon>=0 && !valid_uncommon(g_sForceCommon)) Format(buffer,sizeof(buffer),"%T %d", "Angry", zm_language, g_iCostUncommon);
-        else Format(buffer,sizeof(buffer),"%T %d", "Angry", zm_language, 2*g_iCostUncommon);
+        if (g_iCostCommon>=0 && !b_ValidUncommon) Format(buffer,sizeof(buffer),"%T %d", "Angry", zm_language, g_iCostCommon+g_hCostAngry.IntValue);
+        else if (g_iCostUncommon>=0) Format(buffer,sizeof(buffer),"%T %d", "Angry", zm_language, g_iCostUncommon+g_hCostAngry.IntValue);
+        else buffer = "-";
     }
     else buffer = "-";
     AddMenuItem(menu_uncommon, "item_7", buffer);
@@ -429,7 +437,7 @@ void create_special_menu()
     
     int zm_language = LANG_SERVER;
 	if (IsValidClientZM()) zm_language = zm_client;
-	char buffer[64]; 
+	static char buffer[64]; 
     int occupied, max;
     
     Format(buffer, sizeof(buffer), "%T", "Special", zm_language);
@@ -497,7 +505,8 @@ void create_special_menu()
     else buffer = "-";
     AddMenuItem(menu_special, "item_7", buffer);
 
-    Format(buffer, sizeof(buffer), "%T", "Control (USE)", zm_language);
+    if (g_hCvarControl.BoolValue) Format(buffer, sizeof(buffer), "%T", "Control (USE)", zm_language);
+    else buffer = "-";
     buffer_add_rawline(buffer);
     AddMenuItem(menu_special, "item_8", buffer);
 	
@@ -552,7 +561,7 @@ void create_boss_menu()
 	
 	int zm_language = LANG_SERVER;
 	if (IsValidClientZM()) zm_language = zm_client;
-	char buffer[64]; 
+	static char buffer[64]; 
 	
 	Format(buffer, sizeof(buffer), "%T", "Boss", zm_language);
 	menu_boss.SetTitle(buffer);
@@ -580,7 +589,8 @@ void create_boss_menu()
     AddMenuItem(menu_boss, "item_4", buffer);
     
     if (valid_uncommon(g_sForceCommon) && strcmp(g_sForceCommon,"fallen")!=0) buffer = "-";
-    else if (fallen_spawned || g_iCostUncommon<0 || max_zombie_arr[ZOMBIECLASS_COMMON]<=0) buffer = "-";
+    //else if (fallen_spawned || g_iLiveFallen>=g_hMaxFallen.IntValue || g_iCostUncommon<0 || max_zombie_arr[ZOMBIECLASS_COMMON]<=0) buffer = "-";
+    else if (g_iLiveFallen>=g_hMaxFallen.IntValue || g_iCostUncommon<0 || max_zombie_arr[ZOMBIECLASS_COMMON]<=0) buffer = "-";
     else Format(buffer, sizeof(buffer), "%T %d", "Fallen Survivor", zm_language,g_iCostUncommon);
     buffer_add_rawline(buffer);
     AddMenuItem(menu_boss, "item_5", buffer);
@@ -600,7 +610,7 @@ int boss_menu_Handler(Menu menu, MenuAction action, int param1, int param2)
             	case 1: ZM_Witch(zm_client,WITCH_STATIC);
             	case 2: ZM_Tank(zm_client,0);
             	case 3: { if (!jimmy_spawned) ZM_Horde(zm_client,1,"jimmy"); }
-            	case 4: { if (!fallen_spawned) ZM_Horde(zm_client,1,"fallen"); }
+            	case 4: ZM_Horde(zm_client,1,"fallen");
             	default: zm_menu_state=ZM_MENU_MAIN;
         	}
         	RequestFrame(reopen_zm_menu,true);
@@ -628,28 +638,41 @@ void create_traps_menu()
 
 	int zm_language = LANG_SERVER;
 	if (IsValidClientZM()) zm_language = zm_client;
-	char buffer[64];
+	static char buffer[64]; 
 
 	Format(buffer, sizeof(buffer), "%T", "Traps", zm_language);
 	menu_traps.SetTitle(buffer);
 
-	// Row 0: Panic door
-	if (g_iCostTrapDoor>=0 && g_iMaxTrapDoor>0)
-		Format(buffer, sizeof(buffer), "%T %d %d/%d", "Trap Panic Door", zm_language, g_iCostTrapDoor, Trap_CountActive(ZM_TRAP_TYPE_DOOR), g_iMaxTrapDoor);
-	else buffer = "-";
-	AddMenuItem(menu_traps, "item_1", buffer);
+    // Row 0: Explosion
+    Format(buffer, sizeof(buffer), "%T %d", "Explosion", zm_language, g_hCostExplosion.IntValue);
+    AddMenuItem(menu_traps, "item_0", buffer);
 
-	// Row 1: Alarm car
-	if (g_iCostTrapCar>=0 && g_iMaxTrapCar>0)
-		Format(buffer, sizeof(buffer), "%T %d %d/%d", "Trap Alarm Car", zm_language, g_iCostTrapCar, Trap_CountActive(ZM_TRAP_TYPE_CAR), g_iMaxTrapCar);
-	else buffer = "-";
-	AddMenuItem(menu_traps, "item_2", buffer);
+    // Row 1: Generic Entity Panic Trap
+    Format(buffer, sizeof(buffer), "%T %d/%d", "Trap Panic Object", zm_language, Trap_CountActive(ZM_TRAP_TYPE_ENTITY), g_iMaxTrapDoor);
+    if (g_hTraps.IntValue<=1) buffer_add_rawline(buffer);
+    AddMenuItem(menu_traps, "item_1", buffer);
 
-	if (g_iCostTrapTornado>=0 && g_iMaxTrapTornado>0)
-		Format(buffer, sizeof(buffer), "%T %d %d/%d", "Trap Tornado", zm_language, g_iCostTrapTornado, Trap_CountActive(ZM_TRAP_TYPE_TORNADO), g_iMaxTrapTornado);
-	else buffer = "-";
-    buffer_add_rawline(buffer);
-	AddMenuItem(menu_traps, "item_3", buffer);
+    if (g_hTraps.IntValue>1)
+    {
+        // Row 2: Panic door
+        if (g_iCostTrapDoor>=0 && g_iMaxTrapDoor>0)
+            Format(buffer, sizeof(buffer), "%T %d %d/%d", "Trap Panic Door", zm_language, g_iCostTrapDoor, Trap_CountActive(ZM_TRAP_TYPE_DOOR), g_iMaxTrapDoor);
+        else buffer = "-";
+        AddMenuItem(menu_traps, "item_2", buffer);
+
+        // Row 3: Alarm car
+        if (g_iCostTrapCar>=0 && g_iMaxTrapCar>0)
+            Format(buffer, sizeof(buffer), "%T %d %d/%d", "Trap Alarm Car", zm_language, g_iCostTrapCar, Trap_CountActive(ZM_TRAP_TYPE_CAR), g_iMaxTrapCar);
+        else buffer = "-";
+        AddMenuItem(menu_traps, "item_3", buffer);
+
+        // Row 4: Trap Tornado
+        if (g_iCostTrapTornado>=0 && g_iMaxTrapTornado>0)
+            Format(buffer, sizeof(buffer), "%T %d %d/%d", "Trap Tornado", zm_language, g_iCostTrapTornado, Trap_CountActive(ZM_TRAP_TYPE_TORNADO), g_iMaxTrapTornado);
+        else buffer = "-";
+        buffer_add_rawline(buffer);
+        AddMenuItem(menu_traps, "item_4", buffer);
+    }
 
 	if (zm_menu_state == ZM_MENU_TRAPS && IsValidClientZM()) open_menu(zm_client,ZM_MENU_TRAPS);
 }
@@ -662,9 +685,11 @@ int traps_menu_Handler(Menu menu, MenuAction action, int param1, int param2)
         	if (param1!=zm_client || zm_stage>=ZM_END) return 0;
         	switch(param2)
         	{
-            	case 0: TrapDoor_BeginArm();
-            	case 1: TrapCar_BeginArm();
-            	case 2: TrapTornado_BeginArm();
+            	case 0: TrapExplosion_BeginArm();
+                case 1: TrapEntity_BeginArm();
+                case 2: TrapDoor_BeginArm();
+            	case 3: TrapCar_BeginArm();
+            	case 4: TrapTornado_BeginArm();
             	default: zm_menu_state=ZM_MENU_MAIN;
         	}
         	RequestFrame(reopen_zm_menu,true);
@@ -691,7 +716,7 @@ void create_cleanup_menu()
 	
 	int zm_language = LANG_SERVER;
     if (IsValidClientZM()) zm_language = zm_client;
-    char buffer[64]; 
+    static char buffer[64]; 
 	
 	Format(buffer, sizeof(buffer), "%T", "Cleanup", zm_language);
 	menu_cleanup.SetTitle(buffer);
@@ -753,7 +778,7 @@ void create_other_menu()
 	
 	int zm_language = LANG_SERVER;
     if (IsValidClientZM()) zm_language = zm_client;
-    char buffer[64]; 
+    static char buffer[64]; 
 	
 	Format(buffer, sizeof(buffer), "%T", "Other", zm_language);
 	menu_other.SetTitle(buffer);
@@ -764,7 +789,7 @@ void create_other_menu()
     }
     else if (g_hJumpscare.BoolValue)
     {
-        Format(buffer, sizeof(buffer), "Jumpscare");
+        Format(buffer, sizeof(buffer), "%T", "Jumpscare", zm_language);
     }
     else buffer = "-";
     AddMenuItem(menu_other, "item_1", buffer);
@@ -773,9 +798,9 @@ void create_other_menu()
     {
         switch (g_iSpawnerMode)
         {
-            case 1: Format(buffer, sizeof(buffer), "Spawner: Default+Grid");
-            case 2: Format(buffer, sizeof(buffer), "Spawner: Grid");
-            default: Format(buffer, sizeof(buffer), "Spawner: Default");
+            case 1: Format(buffer, sizeof(buffer), "%T", "Spawner Ring+Grid", zm_language);
+            case 2: Format(buffer, sizeof(buffer), "%T", "Spawner Grid", zm_language);
+            default: Format(buffer, sizeof(buffer), "%T", "Spawner Ring", zm_language);
         }
     }
     else buffer = "-";
@@ -786,8 +811,8 @@ void create_other_menu()
 
     if (GetFeatureStatus(FeatureType_Native,"L4D_Path_To_Goal")==FeatureStatus_Available)
     {
-        if (zm_draw_path) Format(buffer, sizeof(buffer), "PTG ON");
-        else Format(buffer, sizeof(buffer), "PTG OFF");
+        if (zm_draw_path) Format(buffer, sizeof(buffer), "%T", "Path ON", zm_language);
+        else Format(buffer, sizeof(buffer), "%T", "Path OFF", zm_language);
     }
     else Format(buffer, sizeof(buffer), "-");
     AddMenuItem(menu_other, "item_4", buffer);
@@ -797,15 +822,19 @@ void create_other_menu()
     AddMenuItem(menu_other, "item_5", buffer);
 
     Format(buffer, sizeof(buffer), "%T", "Stop sound", zm_language);
-    if (!g_hJumpscare.BoolValue) buffer_add_rawline(buffer);
     AddMenuItem(menu_other, "item_6", buffer);
 
-    if (g_hJumpscare.BoolValue)
-    {
-        Format(buffer, sizeof(buffer), "Jumpscare");
-        buffer_add_rawline(buffer);
-        AddMenuItem(menu_other, "item_7", buffer);
-    }
+    if (zm_fog) Format(buffer, sizeof(buffer), "%T", "Fog ON", zm_language);
+    else Format(buffer, sizeof(buffer), "%T", "Fog OFF", zm_language);
+    buffer_add_rawline(buffer);
+    AddMenuItem(menu_other, "item_7", buffer);
+
+    // if (g_hJumpscare.BoolValue)
+    // {
+    //     Format(buffer, sizeof(buffer), "Jumpscare");
+    //     buffer_add_rawline(buffer);
+    //     AddMenuItem(menu_other, "item_8", buffer);
+    // }
 	
 	if (zm_menu_state == ZM_MENU_OTHER && IsValidClientZM()) open_menu(zm_client,ZM_MENU_OTHER);
 	
@@ -841,16 +870,11 @@ int other_menu_Handler(Menu menu, MenuAction action, int param1, int param2)
             	    create_other_menu(); 
             	}
             	case 2: ZMTeleport(zm_client,0);
-                case 3:
-                {
-                    zm_draw_path = !zm_draw_path;
-                    ZMPrefs_SavePTG(zm_client);
-                    if (GetFeatureStatus(FeatureType_Native,"L4D_Path_To_Goal")==FeatureStatus_Available)
-                        create_other_menu();
-                }
+                case 3: ZM_TogglePTG(zm_client,0);
                 case 4: {open_menu(zm_client, ZM_MENU_QUIT); return 0;}
                 case 5: stop_sound(zm_client);
-                case 6: zm_jumpscare();
+                case 6: ZM_ToggleFog(zm_client,0);
+                case 7: zm_jumpscare();
                 default: zm_menu_state=ZM_MENU_MAIN;
         	}
         	RequestFrame(reopen_zm_menu,true);     	
@@ -865,220 +889,6 @@ int other_menu_Handler(Menu menu, MenuAction action, int param1, int param2)
         }
     }
 	return 0;
-}
-
-// Clear looping music for client. if zm_joined, clear out survivor-related sounds but not background music or etc.
-void stop_sound(int client, bool zm_joined = false)
-{
-    if (!IsValidClient(client)) return;
-    if (!IsPlayerAlive(client)) L4D_CleanupPlayerState(client);
-    EmitSoundToClient(client,SOUND_READY,zm_client,SNDCHAN_AUTO,SNDLEVEL_RUSTLE,_,0.00);
-    EmitSoundToClient(client,SOUND_READY,zm_client,SNDCHAN_BODY,SNDLEVEL_RUSTLE,_,0.00);
-    EmitSoundToClient(client,SOUND_READY,zm_client,SNDCHAN_ITEM,SNDLEVEL_RUSTLE,_,0.00);
-    EmitSoundToClient(client,SOUND_READY,zm_client,SNDCHAN_REPLACE,SNDLEVEL_RUSTLE,_,0.00);
-    EmitSoundToClient(client,SOUND_READY,zm_client,SNDCHAN_STATIC,SNDLEVEL_RUSTLE,_,0.00);
-    EmitSoundToClient(client,SOUND_READY,zm_client,SNDCHAN_STREAM,SNDLEVEL_RUSTLE,_,0.00);
-    EmitSoundToClient(client,SOUND_READY,zm_client,SNDCHAN_WEAPON,SNDLEVEL_RUSTLE,_,0.00);
-    EmitSoundToClient(client,SOUND_READY,zm_client,SNDCHAN_VOICE,SNDLEVEL_RUSTLE,_,0.00);
-    ClientCommand(client,"cl_soundscape_flush");
-
-    // Future: https://github.com/LuxLuma/L4DMusic_stuff/tree/master/MusicCmdFilter
-
-    // Below full credit to HarryPotter l4dinfectedbots.sp
-    // https://github.com/fbef0102/L4D1_2-Plugins/blob/master/l4dinfectedbots/scripting/l4dinfectedbots.sp
-
-    // Zombat
-    L4D_StopMusic(client, "Event.Zombat_1");
-    L4D_StopMusic(client, "Event.Zombat_A_1");
-    L4D_StopMusic(client, "Event.Zombat_B_1");
-    L4D_StopMusic(client, "Event.Zombat_2");
-    L4D_StopMusic(client, "Event.Zombat_A_2");
-    L4D_StopMusic(client, "Event.Zombat_B_2");
-    L4D_StopMusic(client, "Event.Zombat_3");
-    L4D_StopMusic(client, "Event.Zombat_A_3");
-    L4D_StopMusic(client, "Event.Zombat_B_3");
-    L4D_StopMusic(client, "Event.Zombat_4");
-    L4D_StopMusic(client, "Event.Zombat_A_4");
-    L4D_StopMusic(client, "Event.Zombat_B_4");
-    L4D_StopMusic(client, "Event.Zombat_5");
-    L4D_StopMusic(client, "Event.Zombat_A_5");
-    L4D_StopMusic(client, "Event.Zombat_B_5");
-    L4D_StopMusic(client, "Event.Zombat_6");
-    L4D_StopMusic(client, "Event.Zombat_A_6");
-    L4D_StopMusic(client, "Event.Zombat_B_6");
-    L4D_StopMusic(client, "Event.Zombat_7");
-    L4D_StopMusic(client, "Event.Zombat_A_7");
-    L4D_StopMusic(client, "Event.Zombat_B_7");
-    L4D_StopMusic(client, "Event.Zombat_8");
-    L4D_StopMusic(client, "Event.Zombat_A_8");
-    L4D_StopMusic(client, "Event.Zombat_B_8");
-    L4D_StopMusic(client, "Event.Zombat_9");
-    L4D_StopMusic(client, "Event.Zombat_A_9");
-    L4D_StopMusic(client, "Event.Zombat_B_9");
-    L4D_StopMusic(client, "Event.Zombat_10");
-    L4D_StopMusic(client, "Event.Zombat_A_10");
-    L4D_StopMusic(client, "Event.Zombat_B_10");
-    L4D_StopMusic(client, "Event.Zombat_11");
-    L4D_StopMusic(client, "Event.Zombat_A_11");
-    L4D_StopMusic(client, "Event.Zombat_B_11");
-
-    L4D_StopMusic(client, "Event.Zombat_L4D1");
-    L4D_StopMusic(client, "Event.Zombat_A_L4D1");
-    L4D_StopMusic(client, "Event.Zombat_B_L4D1");
-    L4D_StopMusic(client, "Event.Zombat2_L4D1");
-    L4D_StopMusic(client, "Event.Zombat3_L4D1");
-    L4D_StopMusic(client, "Event.ZombatIntro_L4D1");
-
-    L4D_StopMusic(client, "Event.Zombat_ThePassing");
-    L4D_StopMusic(client, "Event.Zombat_A_1_ThePassing");
-    L4D_StopMusic(client, "Event.Zombat_B_1_ThePassing");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_ThePassing");
-    L4D_StopMusic(client, "Event.Zombat2_Intro_ThePassing");
-
-    L4D_StopMusic(client, "Event.Zombat2_Intro_Survival");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_Survival");
-
-    L4D_StopMusic(client, "Event.Zombat2_Intro_NoMercy");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_NoMercy");
-
-    L4D_StopMusic(client, "Event.Zombat2_Intro_Airport");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_Airport");
-
-    L4D_StopMusic(client, "Event.Zombat2_Intro_Farm");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_Farm");
-
-    L4D_StopMusic(client, "Event.Zombat2_Intro_coldstream");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_coldstream");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_Sacrifice");
-    
-    // C1 Mall
-    L4D_StopMusic(client, "Event.Zombat2_Intro_Mall");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_Mall");
-    L4D_StopMusic(client, "Event.Zombat3_A_Mall");
-    L4D_StopMusic(client, "Event.Zombat3_B_Mall");
-    
-    // A2 Fairgrounds
-    L4D_StopMusic(client, "Event.Zombat_Intro_Fairgrounds");
-    L4D_StopMusic(client, "Event.Zombat_Fairgrounds");
-    L4D_StopMusic(client, "Event.Zombat_A_Fairgrounds");
-    L4D_StopMusic(client, "Event.Zombat_B_Fairgrounds");
-    L4D_StopMusic(client, "Event.Zombat2_Intro_Fairgrounds");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_Fairgrounds");
-    L4D_StopMusic(client, "Event.Zombat3_A_Fairgrounds");
-    L4D_StopMusic(client, "Event.Zombat3_B_Fairgrounds");
-    
-    // C3 Plankcountry
-    L4D_StopMusic(client, "Event.Zombat_PlankCountry");
-    L4D_StopMusic(client, "Event.Zombat_A_PlankCountry");
-    L4D_StopMusic(client, "Event.Zombat_B_PlankCountry");
-    L4D_StopMusic(client, "Event.Zombat2_Intro_Plankcountry");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_Plankcountry");
-    L4D_StopMusic(client, "Event.Zombat3_A_Plankcountry");
-    L4D_StopMusic(client, "Event.Zombat3_B_Plankcountry");
-    
-    // A2 Milltown
-    L4D_StopMusic(client, "Event.Zombat2_Intro_Milltown");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_Milltown");
-    L4D_StopMusic(client, "Event.Zombat3_A_Milltown");
-    L4D_StopMusic(client, "Event.Zombat3_B_Milltown");
-    
-    // C5 BigEasy
-    L4D_StopMusic(client, "Event.Zombat2_Intro_BigEasy");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_BigEasy");
-    L4D_StopMusic(client, "Event.Zombat3_A_BigEasy");
-    L4D_StopMusic(client, "Event.Zombat3_B_BigEasy");
-
-    // Garage
-    L4D_StopMusic(client, "Event.Zombat2_Intro_Garage");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_Garage");
-
-    // Smalltown
-    L4D_StopMusic(client, "Event.Zombat2_Intro_SmallTown");
-    L4D_StopMusic(client, "Event.Zombat3_Intro_SmallTown");
-    
-    // A2 Clown
-    L4D_StopMusic(client, "Event.Zombat3_Intro_Clown");
-
-    // ledge hang
-    L4D_StopMusic(client, "Event.LedgeHangTwoHands");
-    L4D_StopMusic(client, "Event.LedgeHangOneHand");
-    L4D_StopMusic(client, "Event.LedgeHangFingers");
-    L4D_StopMusic(client, "Event.LedgeHangAboutToFall");
-    L4D_StopMusic(client, "Event.LedgeHangFalling");
-    
-    // Down
-    // Survivor is down and being beaten by infected
-    
-    L4D_StopMusic(client, "Event.Down");
-    L4D_StopMusic(client, "Event.Down_L4D1");
-    L4D_StopMusic(client, "Event.BleedingOut");
-    L4D_StopMusic(client, "Event.BleedingOut_L4D1");
-    
-    // Survivor death
-    // This is for the death of an individual survivor to be played after the health meter has reached zero
-    
-    L4D_StopMusic(client, "Event.SurvivorDeath");
-    L4D_StopMusic(client, "Event.SurvivorDeath_L4D1");
-    L4D_StopMusic(client, "Event.ScenarioLose");
-    L4D_StopMusic(client, "Event.ScenarioLose_L4D1");
-    
-    // Bosses
-    
-    // Tank
-    L4D_StopMusic(client, "Event.Tank");
-    L4D_StopMusic(client, "Event.TankMidpoint");
-    L4D_StopMusic(client, "Event.TankMidpoint_Metal");
-    L4D_StopMusic(client, "Event.TankBrothers");
-    L4D_StopMusic(client, "C2M5.RidinTank1");
-    L4D_StopMusic(client, "C2M5.RidinTank2");
-    L4D_StopMusic(client, "C2M5.BadManTank1");
-    L4D_StopMusic(client, "C2M5.BadManTank2");
-    
-    // Witch
-    L4D_StopMusic(client, "Event.WitchAttack");
-    L4D_StopMusic(client, "Event.WitchBurning");
-    L4D_StopMusic(client, "Event.WitchRage");
-    L4D_StopMusic(client, "Event.WitchDead");
-    
-    // mobbed
-    L4D_StopMusic(client, "Event.Mobbed");
-    
-    // Hunter
-    L4D_StopMusic(client, "Event.HunterPounce");
-    
-    // Smoker
-    L4D_StopMusic(client, "Event.SmokerChoke");
-    L4D_StopMusic(client, "Event.SmokerDrag");
-    
-    // Boomer
-    L4D_StopMusic(client, "Event.VomitInTheFace");
-    
-    // Charger
-    L4D_StopMusic(client, "Event.ChargerSlam");
-    
-    // Jockey
-    L4D_StopMusic(client, "Event.JockeyRide");
-    
-    // Spitter
-    L4D_StopMusic(client, "Event.SpitterSpit");
-    L4D_StopMusic(client, "Event.SpitterBurn");
-
-    if (zm_joined) return;
-
-    // Music when Mission Starts
-    L4D_StopMusic(client, "Event.MissionStart_BaseLoop_Mall");
-    L4D_StopMusic(client, "Event.MissionStart_BaseLoop_Fairgrounds");
-    L4D_StopMusic(client, "Event.MissionStart_BaseLoop_Plankcountry");
-    L4D_StopMusic(client, "Event.MissionStart_BaseLoop_Milltown");
-    L4D_StopMusic(client, "Event.MissionStart_BaseLoop_BigEasy");
-    
-    // Checkpoints
-    L4D_StopMusic(client, "Event.CheckPointBaseLoop_Mall");
-    L4D_StopMusic(client, "Event.CheckPointBaseLoop_Fairgrounds");
-    L4D_StopMusic(client, "Event.CheckPointBaseLoop_Plankcountry");
-    L4D_StopMusic(client, "Event.CheckPointBaseLoop_Milltown");
-    L4D_StopMusic(client, "Event.CheckPointBaseLoop_BigEasy");
-
 }
 
 void zm_jumpscare()
@@ -1106,7 +916,7 @@ void create_quit_menu()
 	menu_quit = CreateMenuEx(GetMenuStyleHandle(MenuStyle_Radio),quit_menu_Handler);
     apply_zm_menu_settings(menu_quit);
 
-    char buffer[64]; 
+    static char buffer[64]; 
     Format(buffer, sizeof(buffer), "%t ?", "Give Up", zm_client);
 	menu_quit.SetTitle(buffer);
 
@@ -1161,7 +971,7 @@ void create_items_menu()
     
     menu_items.SetTitle("%t: %d", "Survivors", g_iAliveSurvivors, zm_language);
 
-    char buffer[64]; 
+    static char buffer[64]; 
     
     if (g_iMolotov>0) Format(buffer, sizeof(buffer), "%t: %d", "Molotov", g_iMolotov, zm_language);
     else buffer = "";
@@ -1238,7 +1048,7 @@ void create_weapons_menu()
     
     menu_weapons.SetTitle("%t: %d", "Survivors", g_iAliveSurvivors, zm_language);
 
-    char buffer[64];
+    static char buffer[64]; 
 
     if (g_iPistol>0) Format(buffer, sizeof(buffer), "%t: %d", "Pistol", g_iPistol, zm_language);
     else buffer = "";
@@ -1402,6 +1212,34 @@ Action VoteZM(int client, int args)
     
     DoVoteMenu();
     return Plugin_Continue;
+}
+
+Action ZM_Votekick(int client, int args)
+{
+    if (!g_bCvarAllow || !IsValidClientZM() || IsVoteInProgress()) return Plugin_Stop;
+    DoVotekickMenu();
+    return Plugin_Continue;
+}
+
+int Handle_VotekickMenu(Menu menu, MenuAction action, int param1, int param2)
+{
+    if (action == MenuAction_End) delete menu;
+    else if (action == MenuAction_VoteEnd)
+    {
+        if (param1 == 0) zm_kick(0,0);
+    }
+    return 0;
+}
+ 
+void DoVotekickMenu()
+{
+    if (IsVoteInProgress()) return;
+    Menu menu = new Menu(Handle_VotekickMenu);
+    menu.SetTitle("Kick ZM?");
+    menu.ExitButton = false;
+    AddMenuItem(menu, "yes", "Yes");
+    AddMenuItem(menu, "no", "No");
+    menu.DisplayVoteToAll(20);
 }
 
 Action ZM_Menu(int client, int args)

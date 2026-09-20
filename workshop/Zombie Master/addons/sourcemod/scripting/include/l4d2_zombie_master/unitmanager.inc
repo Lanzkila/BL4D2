@@ -7,44 +7,77 @@
 
 // TANK BULLSHIT
 
-// Tank model consistency
-void NextFrame_SetModel(int entref)
+// // Tank model consistency
+// void NextFrame_SetModel(int entref)
+// {
+//     if (!IsValidEntRef(entref)) return;
+//     if (model_pending[0]==0) return;
+//     SetEntityModel(entref, model_pending);
+// }
+
+// Action Timer_Clear_targetname_pending(Handle timer = null)
+// {
+//     if (pending_tank)
+//     {
+//         targetName_pending = "";
+//         pending_tank = false;
+//         model_pending = "";
+//         LogMessage("[zm] unexpectedly cleared targetName_pending. Report to mod authors.");
+//     }
+//     return Plugin_Stop;
+// }
+
+int entref_camera = INVALID_ENT_REFERENCE;
+
+stock void CreateCameraEntity(const float position[3], const float angles[3])
 {
-    if (!IsValidEntRef(entref)) return;
-    if (model_pending[0]==0) return;
-    SetEntityModel(entref, model_pending);
-    pending_tank = false;
+    DeleteCameraEntity();
+    int camera = CreateEntityByName("point_viewcontrol");
+    if (!IsEntitySafe(camera)) return;
+    DispatchKeyValue(camera, "targetname", "zm_camera");
+    DispatchKeyValue(camera, "spawnflags", "12"); // Freeze Player + Infinite Hold Time + 
+    static char sOrigin[64], sAngle[64];
+    Format(sOrigin, sizeof(sOrigin), "%.2f %.2f %.2f", position[0], position[1], position[2]);
+    Format(sAngle, sizeof(sAngle), "%.2f %.2f %.2f", angles[0], angles[1], angles[2]);
+    DispatchKeyValue(camera, "origin", sOrigin);
+    DispatchKeyValue(camera, "angles", sAngle);
+    DispatchSpawn(camera);
+    SDKHook(camera, SDKHook_SetTransmit, OnTransmitOnlyZM);
+    TeleportEntity(camera, position, angles, NULL_VECTOR);
+    AcceptEntityInput(camera, "Enable");
+    entref_camera = EntIndexToEntRef(camera);
 }
 
-Action Timer_Clear_targetname_pending(Handle timer = null)
+stock void DeleteCameraEntity()
 {
-    if (pending_tank)
+    if (IsValidEntRef(entref_camera))
     {
-        targetName_pending = "";
-        pending_tank = false;
-        model_pending = "";
-        LogMessage("[zm] unexpectedly cleared targetName_pending. Report to mod authors.");
+        AcceptEntityInput(entref_camera,"Disable");
+        RequestFrame(NextFrame_Remove,entref_camera);
     }
-    return Plugin_Stop;
+    entref_camera = INVALID_ENT_REFERENCE;
 }
+
 
 float t_stutter = 0.0;
 bool verify_stutter_fixed()
 {
     if (!IsValidClientZM()) return true;
+    ZM_CleanupFrame();
     if (IsClientTimingOut(zm_client))
     {
         float latency = GetClientAvgLatency(zm_client, NetFlow_Both) * 2.0;
         t_stutter = GetGameTime() + latency;
         return false;
     }
-    if (IsPlayerAlive(zm_client))
+    if (L4D_IsPlayerGhost(zm_client)) return true;
+    if (IsPlayerAlive(zm_client) && GetEntProp(zm_client, Prop_Send, "m_zombieClass")==ZOMBIECLASS_BOOMER)
     {
         return true;
     }
     if ( GetGameTime()>(t_stutter+5.0) )
     {
-        LogMessage("[zm] Tank stutter fix timed out, report this to mod authors");
+        LogMessage("[zm] SI stutter fix timed out, report to mod authors");
         EmitSoundToAll(SOUND_BUG);
         return true;
     }
@@ -58,40 +91,106 @@ void NextFrame_Check_Stutter(int stored_roundcount)
     if (verify_stutter_fixed() && GetGameTime()>t_stutter)
     {
         RequestFrame(ZM_FixCamera,false);
-        CreateTimer(1.0,stop_tankmusic,TIMER_FLAG_NO_MAPCHANGE);
+        CreateTimer(0.1,stop_tankmusic,_,TIMER_FLAG_NO_MAPCHANGE);
     }
     else RequestFrame(NextFrame_Check_Stutter,stored_roundcount);
 }
 
 void ZM_FixTankStutter()
 {
-    ZM_ClientCleanup();
+    if (!IsValidClientZM()) return;
+    SetEntPropEnt(zm_client, Prop_Send, "m_hRagdoll", -1);
+    //LogMessage("ZM_FixTankStutter, alive %d", IsPlayerAlive(zm_client));
+    if (IsPlayerAlive(zm_client)) RequestFrame(ZM_ClientCleanup); // wait for ragdoll
+    else ZM_ClientCleanup();
+}
+
+// stock void ZM_ThinkGhostPost(int client)
+// {
+//     if (recordpos || client!=zm_client || !IsValidClientZM())
+//     {
+//         SDKUnhook(client, SDKHook_PostThinkPost, ZM_ThinkGhostPost);
+//         SDKUnhook(client, SDKHook_PreThinkPost, ZM_ThinkGhostPost);
+//         SDKUnhook(client, SDKHook_PostThink, ZM_ThinkGhostPost);
+//         return;
+//     }
+//     ZM_CleanupFrame();
+// }
+
+void ZM_CleanupFrame()
+{
+    //ZM_HUD_ShowGhost(false);
+    // L4D_SetPlayerGhostSpawnState(zm_client,1024); // prevents spawning
+    Bots_Ignore_ZM(null);
+    SetEntityHealth(zm_client,0);
+    TeleportEntity(zm_client, {0.0,0.0,0.0}, {0.0,0.0,0.0}, {0.0,0.0,0.0});
+    SetEntityMoveType(zm_client, MOVETYPE_NONE);
+    // SetEntProp(zm_client, Prop_Send, "m_iTeamNum",TEAM_SPECTATOR);
+    // SetEntProp(zm_client, Prop_Send, "deadflag", 1); // dead
+    // SetEntProp(zm_client, Prop_Send, "m_lifeState", 1); // dead
+    // SetEntProp(zm_client, Prop_Send, "m_iPlayerState", 1); // dead
+    // SetEntProp(zm_client, Prop_Send, "m_zombieState", 1); // dead
+    // SetEntProp(zm_client, Prop_Send, "m_iObserverMode", 1); // dead
+    SetEntProp(zm_client, Prop_Send, "m_bDrawViewmodel", 0);
+    if (IsValidEntRef(entref_camera)) SetClientViewEntity(zm_client,entref_camera);
+    SetEntPropEnt(zm_client, Prop_Send, "m_hRagdoll", -1);
+}
+
+void ZM_CleanupDone()
+{
+    //ZM_HUD_ShowGhost(true);
+    SetEntProp(zm_client, Prop_Send, "m_iTeamNum",       TEAM_ZM);
+    SetEntProp(zm_client, Prop_Send, "m_bDrawViewmodel", 1);
 }
 
 void ZM_ClientCleanup()
 {
     if (!IsValidClientZM()) return;
-    if (GetClientTeam(zm_client)==TEAM_SURVIVOR && IsPlayerAlive(zm_client)) return;
-
+    if (GetClientTeam(zm_client)==TEAM_SURVIVOR) return;
+    if (GetClientTeam(zm_client)!=TEAM_ZM)
+    {
+        ChangeClientTeam(zm_client,TEAM_ZM);
+        SetEntProp(zm_client,Prop_Send,  "m_iTeamNum",TEAM_ZM);
+    }
     recordpos = false;
     mute_zm();
+    SetEntPropEnt(zm_client, Prop_Send, "m_hRagdoll", -1);
+    static float vPos[3],vAng[3];
+    GetClientEyePosition(zm_client,vPos);
+    GetClientEyeAngles(zm_client,vAng);
+    CreateCameraEntity(vPos,vAng);
+    if (IsValidEntRef(entref_camera)) SetClientViewEntity(zm_client,entref_camera);
+    RequestFrame(ZM_ClientCleanup_Stage2);
+}
+
+void ZM_ClientCleanup_Stage2()
+{
+    if (!IsValidClientZM()) return;
+    if (GetClientTeam(zm_client)==TEAM_SURVIVOR) return;
+    if (GetClientTeam(zm_client)!=TEAM_ZM)
+    {
+        ChangeClientTeam(zm_client,TEAM_ZM);
+        SetEntProp(zm_client,Prop_Send,  "m_iTeamNum",TEAM_ZM);
+    }
     
-    L4D_CleanupPlayerState(zm_client);
-    SetEntityMoveType(zm_client, MOVETYPE_NONE);
+    SetEntPropEnt(zm_client, Prop_Send, "m_hRagdoll", -1);
     L4D_State_Transition(zm_client, STATE_OBSERVER_MODE);
-    L4D_BecomeGhost(zm_client);
-    L4D_SetClass(zm_client,ZOMBIECLASS_BOOMER);
-    TeleportEntity(zm_client, {0.0,0.0,0.0}, NULL_VECTOR, NULL_VECTOR);	
+    SetEntProp(zm_client, Prop_Send, "m_iObserverMode", 6);
+    L4D_CleanupPlayerState(zm_client);
+
     SetEntProp(zm_client, Prop_Send, "m_zombieClass", ZOMBIECLASS_BOOMER);
+    L4D2_SetPlayerZombieClass(zm_client, view_as<L4D2ZombieClassType>(ZOMBIECLASS_BOOMER));
+    L4D_SetClass(zm_client, ZOMBIECLASS_BOOMER);
+    L4D_State_Transition(zm_client, STATE_GHOST);
+    L4D_SetClass(zm_client, ZOMBIECLASS_BOOMER);
+    SetEntProp(zm_client, Prop_Send, "m_zombieClass", ZOMBIECLASS_BOOMER);
+    L4D2_SetPlayerZombieClass(zm_client, view_as<L4D2ZombieClassType>(ZOMBIECLASS_BOOMER));
     L4D_MaterializeFromGhost(zm_client);
-    L4D_RespawnPlayer(zm_client);
-    SetEntProp(zm_client, Prop_Send, "m_zombieClass", ZOMBIECLASS_BOOMER);
-    L4D_SetClass(zm_client,ZOMBIECLASS_BOOMER);
-    TeleportEntity(zm_client, {0.0,0.0,0.0}, NULL_VECTOR, NULL_VECTOR);	
-    SetEntityMoveType(zm_client, MOVETYPE_NONE);
-    SetEntProp(zm_client,Prop_Data,"m_iHealth",0);
+    
+    ZM_CleanupFrame()
     
     float latency = GetClientAvgLatency(zm_client, NetFlow_Both) * 2.0;
+    if (latency<=0.0) latency = 0.5;
     t_stutter = GetGameTime() + latency;
     
     if (DEBUG) LogMessage("[zm] ZM_FixTankStutter, latency %f", latency);
@@ -111,7 +210,7 @@ stock int get_occupied_units(int max, int available, int live)
 // When Freeze command is about to fire, here we check if client is fighting Survivors.
 bool should_ignore_freeze(int client)
 {
-    if (GetEntProp(client, Prop_Send, "m_hasVisibleThreats")>0) return true;
+    if (L4D_HasVisibleThreats(client)) return true;
     if (is_player_vomited(client)) return true;
     if (GetEntityFlags(client) & FL_ONFIRE) return true;
     if (L4D_IsPlayerIncapacitated(client)) return true;
@@ -164,10 +263,26 @@ void freeze_player(int client, bool state = true, int team = TEAM_SURVIVOR)
             {
                 if (zClass==ZOMBIECLASS_TANK)
                 {
+                    //int target_survivor = L4D_GetHighestFlowSurvivor();
                     //if (hTankLeaveStasis) SDKCall(hTankLeaveStasis,client);
-                    SetEntProp(client, Prop_Send, "m_hasVisibleThreats",1);
-                    SetEntPropEnt(client, Prop_Send, "m_lookatPlayer",GetRandomSurvivor(1,1));
-                    SetEntProp(client, Prop_Send, "m_zombieState",1);
+                    //AcceptEntityInput(client, "Activate");
+                    //AcceptEntityInput(client, "Enable");
+                    //SetEntProp(client, Prop_Send, "m_isGhost", 0);
+                    //SetEntProp(client, Prop_Send, "m_lifeState", 0);
+                    //SetEntProp(client, Prop_Send, "m_zombieState",1);
+                    //L4D2_CommandABot(client,target_survivor,BOT_CMD_ATTACK);
+                    //SDKHooks_TakeDamage(client, target_survivor, target_survivor, 1.0, DMG_SLASH);
+                    //SetEntProp(client, Prop_Send, "m_hasVisibleThreats",1);
+                    //SetEntPropEnt(client, Prop_Send, "m_lookatPlayer",GetRandomSurvivor(1,1));
+                    //SetEntProp(client, Prop_Send, "m_zombieState",1);
+                    //int health = GetEntProp(client,Prop_Data,"m_iHealth");
+                    //if (health>0)
+                    //{
+                    //    SetEntProp(client,Prop_Data,"m_iHealth",health+1);
+                    //    SDKHooks_TakeDamage(client,target_survivor,target_survivor,1.0,DMG_BURN);
+                    //}
+                    //SetEntPropEnt(client, Prop_Send, "m_lookatPlayer",target_survivor);
+                    //SetEntProp(client, Prop_Send, "m_hasVisibleThreats", 1);
                 }
             }
 		}
@@ -196,35 +311,96 @@ void freeze_team(bool state = true, int team = TEAM_SURVIVOR)
     else if (team==TEAM_SURVIVOR && g_iLockedDoor==INVALID_ENT_REFERENCE) saferoom_locked=state;
 }
 
+// Check if ControlSI can be used on client
+stock bool IsSpecialBusy(const int client)
+{
+    if (zm_stage!=ZM_STARTED || !IsValidClient(client) || GetClientTeam(client)!=TEAM_INFECTED || !IsPlayerAlive(client)) return false;
+    if (L4D_IsPlayerIncapacitated(client)) return true;
+    if (L4D2_GetSurvivorVictim(client)>0) return true;
+    int zClass = GetEntProp(client, Prop_Send, "m_zombieClass");
+    if (zClass==ZOMBIECLASS_TANK && client!=zm_client) // prevent Tank stuck while climbing
+    {
+        if ( (GetEntityFlags(client)&FL_ONGROUND)<=0 && GetEntityMoveType(client)!=MOVETYPE_LADDER ) return true;
+    }
+    float t = GetGameTime();
+    int ability = L4D_GetPlayerCustomAbility(client);
+    if (ability<=MaxClients) ability = -1;
+    int weapon = GetEntPropEnt(client, Prop_Send, "m_hActiveWeapon");
+    if (weapon<=MaxClients) weapon = -1;
+    if (!IsValidEntity(ability) && !IsValidEntity(weapon)) return false;
+    if (client==zm_client && IsValidEntity(weapon))
+    {
+        float t_next = GetEntPropFloat(weapon, Prop_Send, "m_flNextPrimaryAttack"); 
+        if (t_next>t) return true;
+    }
+    switch (zClass)
+    {
+        case ZOMBIECLASS_SMOKER:
+        {
+            if (IsValidEntity(ability) && GetEntProp(ability, Prop_Send, "m_tongueState")>0) return true;
+        }
+        case ZOMBIECLASS_BOOMER:
+        {
+            if (IsValidEntity(ability) && GetEntProp(ability, Prop_Send, "m_isSpraying")>0) return true;
+        }
+        case ZOMBIECLASS_HUNTER:
+        {
+            if (IsValidEntity(ability) && GetEntProp(ability, Prop_Send, "m_isLunging")>0) return true;
+        }
+        case ZOMBIECLASS_SPITTER:
+        {
+            if (IsValidEntity(ability) && GetEntProp(ability, Prop_Send, "m_bHasBeenActivated")>0) return true;
+        }
+        case ZOMBIECLASS_JOCKEY:
+        {
+            if (IsValidEntity(ability) && GetEntProp(ability, Prop_Send, "m_isLeaping")>0) return true;
+        }
+        case ZOMBIECLASS_CHARGER:
+        {
+            if (IsValidEntity(ability) && GetEntProp(ability, Prop_Send, "m_isCharging")>0) return true;
+        }
+        case ZOMBIECLASS_TANK:
+        {
+            int m_nSequence = GetEntProp(client,Prop_Send,"m_nSequence");
+            if (m_nSequence>=49 && m_nSequence<=51) return true; // throwing rock
+        }
+    }
+    return false;
+}
+
+stock float Get_SI_Default_Ability_Cooldown(const int zClass)
+{
+    switch(zClass)
+    {
+        case ZOMBIECLASS_SMOKER: return FindConVar("tongue_hit_delay").FloatValue;
+        case ZOMBIECLASS_BOOMER: return FindConVar("z_vomit_interval").FloatValue;
+        case ZOMBIECLASS_SPITTER: return FindConVar("z_spit_interval").FloatValue;
+        case ZOMBIECLASS_JOCKEY: return FindConVar("z_leap_interval_post_ride").FloatValue;
+        case ZOMBIECLASS_CHARGER: return FindConVar("z_charge_interval").FloatValue;
+        case ZOMBIECLASS_TANK: return FindConVar("z_tank_throw_interval").FloatValue;
+        default: return 10.0;
+    }
+}
+
 stock void transfer_SI_properties(int entity_new, char[] modelname, float vOrigin[3], float vAngles[3], float vVelocity[3],
-        int health, int maxhealth, int fFlags, float timestamp_cooldown, char targetname[64] = "", float vomit_timestamp = -1.0, bool stagger = false)
+        int health, int maxhealth, int fFlags, float timestamp_cooldown, char targetname[64] = "", float vomit_timestamp = -1.0, bool stagger = false, int sequence = 0)
 {
    if (!IsValidClient(entity_new)) return;
    int zClass = GetEntProp(entity_new, Prop_Send, "m_zombieClass");
-   if (zClass!=ZOMBIECLASS_BOOMER) SetEntityModel(entity_new, modelname); // gender swapping boomers because that's hilarious
+   //if (zClass!=ZOMBIECLASS_BOOMER) SetEntityModel(entity_new, modelname); // gender swapping boomers because that's hilarious
+   if (modelname[0] != 0) SetEntityModel(entity_new, modelname);
    
+   SetEntProp(entity_new,Prop_Send,"m_nSequence", sequence);
    TeleportEntity(entity_new,vOrigin,vAngles,vVelocity);
-   SetEntProp(entity_new,Prop_Data,"m_iHealth",health);
+   SetEntityHealth(entity_new,health);
    SetEntProp(entity_new,Prop_Data,"m_iMaxHealth",maxhealth);
    float cooldown_remaining = timestamp_cooldown - GetGameTime();
    if (cooldown_remaining<=0.0) cooldown_remaining = 0.0;
    else
    {
        // Prevent 3600 seconds cooldown bug
-       float default_cooldown;
-       switch(zClass)
-       {
-           case ZOMBIECLASS_SMOKER: default_cooldown = FindConVar("tongue_hit_delay").FloatValue;
-           case ZOMBIECLASS_BOOMER: default_cooldown = FindConVar("z_vomit_interval").FloatValue;
-           case ZOMBIECLASS_SPITTER: default_cooldown = FindConVar("z_spit_interval").FloatValue;
-           case ZOMBIECLASS_JOCKEY: default_cooldown = FindConVar("z_leap_interval_post_ride").FloatValue;
-           case ZOMBIECLASS_CHARGER: default_cooldown = FindConVar("z_charge_interval").FloatValue;
-           case ZOMBIECLASS_TANK: default_cooldown = FindConVar("z_tank_throw_interval").FloatValue;
-           default: default_cooldown = 10.0;
-       }
-       
+       float default_cooldown = Get_SI_Default_Ability_Cooldown(zClass);
        if (cooldown_remaining>default_cooldown) cooldown_remaining = default_cooldown;
-       
    }
 
    if (vomit_timestamp>0.0)
@@ -235,7 +411,6 @@ stock void transfer_SI_properties(int entity_new, char[] modelname, float vOrigi
    if (stagger) L4D_StaggerPlayer(entity_new,entity_new,NULL_VECTOR)
    
    L4D2_SetCustomAbilityCooldown(entity_new,cooldown_remaining);
-   //SetEntProp(entity_new, Prop_Data, "m_fFlags", fFlags); // causes charger to be stuck forever
    if (fFlags & FL_ONFIRE) IgniteEntity(entity_new, IGNITE_TIME);
    if (fFlags & FL_DUCKING)
    {
@@ -273,11 +448,16 @@ bool is_zombie_available_cooldown(int zClass)
     return false;
 }
 
-// Cooldowns for specials and witches
+// Cooldowns for specials and witches. -1.0 for infinite cooldown
 float get_class_cooldown(int ZOMBIECLASS)
 {
     switch (ZOMBIECLASS)
     {
+        case ZOMBIECLASS_COMMON:
+        {
+            if (g_fCommonRate<=0.0) return -1.0;
+            return 1.0/g_fCommonRate;
+        }
         case ZOMBIECLASS_WITCH: return g_fWitchCooldown;
         case ZOMBIECLASS_TANK: return g_fTankCooldown;
         case ZOMBIECLASS_SPITTER: return g_fSpitterCooldown;
@@ -304,9 +484,11 @@ void sanity_check_available(int zClass, float t_now = -1.0)
 
 void create_timer_add_available_zombie(float delay,int zClass, int round, int count=1)
 {
+    if (count>0 && available_zombie_arr[zClass]>=max_zombie_arr[zClass]) return;
     // sourcemod timers cannot be smaller than 0.1
     if (delay<0.1)
     {
+        if (delay<0.0) return;
         add_available_zombie(zClass);
         return;
     }
@@ -352,13 +534,7 @@ void add_available_zombie(int zClass, int add=1, bool draw = true)
     else if (available_zombie_arr[zClass]<0) available_zombie_arr[zClass] = 0;
      
     // Will this operation change available Specials?
-    int add_SI;
-    switch (zClass)
-    {
-        case ZOMBIECLASS_COMMON: add_SI=0;
-        case ZOMBIECLASS_WITCH: add_SI=0;
-        default: add_SI = add;
-    }
+    int add_SI = get_zombieclass_group(zClass)==GROUP_SPECIAL ? add : 0;
     
     if (add_SI!=0)
     {
@@ -386,7 +562,7 @@ void reset_live_zombie_arr(bool common=true, bool witch=true, bool special=true)
     		default: { if (special) live_zombie_arr[i] = 0; }
 		}
 	}
-	
+	if (special) live_SI = 0;
 }
 
 
@@ -408,10 +584,17 @@ int change_special_max(int ZOMBIECLASS, int new_max, bool draw = true)
     return 1;
 }
 
+// Fallen Survivor ignores damage from infected team to prevent physics abuse
+Action Fallen_OnTakeDamage(int victim, int &attacker, int &inflictor, float &damage, int &damagetype, int &weapon, float damageForce[3], float damagePosition[3])
+{
+   if (IsValidClient(attacker) && GetClientTeam(attacker)==TEAM_INFECTED) return Plugin_Handled;
+   if (IsValidClient(inflictor) && GetClientTeam(inflictor)==TEAM_INFECTED) return Plugin_Handled;
+   return Plugin_Continue;
+}
 
 Action OnTakeDamageWitch(int victim, int &attacker, int &inflictor, float &damage, int &damagetype, int &weapon, float damageForce[3], float damagePosition[3])
 {
-    if (damage>32.0)
+    if (damage>32.0 && IsValidEntity(inflictor))
     {
         char class[32];
         GetEntityClassname(inflictor, class, sizeof(class));
@@ -427,7 +610,7 @@ Action OnTakeDamageWitch(int victim, int &attacker, int &inflictor, float &damag
             }
         }
     }
-    request_update_glow(victim);
+    if (IsValidEntity(victim)) request_update_glow(victim);
     return Plugin_Continue;
 }
 
@@ -498,20 +681,21 @@ void update_dynamic_tank()
     }
 }
 
-Action stop_tankmusic(Handle timer=null)
+// Calculate cost to spawn infected entity. -1 if spawning is illegal.
+stock int calculate_infected_cost(const int gender = 1, const bool angry = false)
 {
-    if (live_zombie_arr[ZOMBIECLASS_TANK]>0) return Plugin_Stop;
-    for (int i=1;i<=MaxClients;i++)
-	{
-        if (!IsClientInGame(i) || IsFakeClient(i)) continue;
- 		L4D_StopMusic(i, "Event.Tank");
- 		L4D_StopMusic(i, "Event.TankMidpoint");
- 		L4D_StopMusic(i, "Event.TankMidpoint_Metal");
- 		L4D_StopMusic(i, "Event.TankBrothers");
- 		L4D_StopMusic(i, "C2M5.RidinTank1");
- 		L4D_StopMusic(i, "C2M5.RidinTank2");
- 		L4D_StopMusic(i, "C2M5.BadManTank1");
- 		L4D_StopMusic(i, "C2M5.BadManTank2");
+    int cost = -1;
+    if (gender==TYPE_RIOT && g_iCostUncommon>=0) cost = g_hCostRiot.IntValue;
+    else if (gender>=TYPE_CEDA) cost = g_iCostUncommon;
+    else cost = g_iCostCommon;
+
+    if (cost<0) return -1;
+
+    if (angry)
+    {
+        if (g_hCostAngry.IntValue<0) return -1;
+        cost += g_hCostAngry.IntValue;
     }
-    return Plugin_Stop;
+
+    return cost;
 }

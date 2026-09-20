@@ -31,7 +31,11 @@
 // ============================================================================
 
 #define GRIDRENDERER_VERSION "2.1.0"
-#define GRIDRENDERER_MAX_CELLS 25      // Max cells to render per client
+
+#if !defined GRID_MAX_CELLS
+ #define GRID_MAX_CELLS 25
+#endif
+#define GRIDRENDERER_MAX_CELLS GRID_MAX_CELLS   // one pool entity per cell
 
 // Cell colors (RGBA)
 #define GRIDRENDERER_COLOR_VALID             {0, 100, 0, 255}      // Dark green
@@ -43,10 +47,46 @@
 #define GRIDRENDERER_COLOR_CONDITIONAL           {0, 0,   100, 255}      // Dark blue
 #define GRIDRENDERER_COLOR_HIGHLIGHT_CONDITIONAL {0, 128, 255, 255}    // ???
 
+#define GRIDRENDERER_COLOR_PENDING           {40, 90, 200, 255}
+#define GRIDRENDERER_COLOR_HIGHLIGHT_PENDING {90, 170, 255, 255}
+
+#define GRIDCELL_CLASS_VALID   0
+#define GRIDCELL_CLASS_SEEN    1
+#define GRIDCELL_CLASS_NEAR    2
+#define GRIDCELL_CLASS_DEAD    3
+#define GRIDCELL_CLASS_UNKNOWN 4
+
 // ============================================================================
-// Include Prop Backend
+// Render Policy
 // ============================================================================
 
+/**
+ * How the caller wants the grid drawn.
+ */
+enum struct GridRenderPolicy
+{
+    bool  highlightTarget;  // tint and skin the closest valid cell as the ZM's active pick
+    bool  showFocusRing;    // draw the ring marker on that cell
+    bool  alphaFade;        // fade cells with distance from the centre
+    bool  noInterp;         // snap cells to new positions instead of interpolating
+    bool  faceGlyphsToZM;   // spin cells so their glyphs read upright from the ZM's view
+    int   glyphBody;        // quarter turns of glyph spin, 0-3, as a model bodygroup
+}
+
+GridRenderPolicy g_GridRenderPolicy;
+
+stock void GridRenderer_SetPolicy(const GridRenderPolicy policy)
+{
+	g_GridRenderPolicy = policy;
+}
+
+// ============================================================================
+// Include Draw Planner and Prop Backend
+// ============================================================================
+
+// The planner declares GridDrawOp and the skin vocabulary the backend consumes, so it
+// has to come first. Both need the policy and colour defines above.
+#include <l4d2_zombie_master/grid/grid_draw_plan>
 #include <l4d2_zombie_master/grid/l4d2_grid_renderer_prop>
 
 // ============================================================================
@@ -92,16 +132,6 @@ stock void GridRenderer_OnClientDisabled(int client)
 	GridRendererProp_OnClientDisabled(client);
 }
 
-/**
- * Enable or disable distance-based alpha fade on cells
- *
- * @param enabled    true = cells fade with distance, false = uniform alpha
- */
-stock void GridRenderer_SetAlphaFade(bool enabled)
-{
-	GridRendererProp_SetAlphaFade(enabled);
-}
-
 // ============================================================================
 // Public API - Rendering
 // ============================================================================
@@ -110,25 +140,15 @@ stock void GridRenderer_SetAlphaFade(bool enabled)
  * Draw cells for a client using prop_dynamic entities
  *
  * @param client             Client to draw for
- * @param cellIndices        Array of cell indices from GridLib
- * @param cellValid          Array of validation results (true = valid spawn)
+ * @param cells              Resolved cell slots, closest first
  * @param count              Number of cells (max GRIDRENDERER_MAX_CELLS)
- * @param closestValidIdx    Index into cellIndices of closest valid cell, or -1
- * @param overridePositions  Per-cell position overrides (e.g. on top of rescuable entities)
- * @param hasOverride        Whether each cell has a position override
- * @param overrideFlat       When true for a cell with hasOverride, render with flat (0,0,1) normal
- * @param overrideNormals    Sampled surface normal used when hasOverride && !overrideFlat
+ * @param closestValidIdx    Index into cells of the closest valid cell, or -1
  * @return                   Number of cells drawn
  */
 stock int GridRenderer_DrawCells(int client,
-                                 const int cellIndices[GRIDRENDERER_MAX_CELLS],
-                                 const bool cellValid[GRIDRENDERER_MAX_CELLS],
+                                 GridCellState[] cells,
                                  int count,
-                                 int closestValidIdx,
-                                 const float overridePositions[GRIDRENDERER_MAX_CELLS][3],
-                                 const bool hasOverride[GRIDRENDERER_MAX_CELLS],
-                                 const bool overrideFlat[GRIDRENDERER_MAX_CELLS],
-                                 const float overrideNormals[GRIDRENDERER_MAX_CELLS][3])
+                                 int closestValidIdx)
 {
 	if (count <= 0)
 		return 0;
@@ -136,10 +156,7 @@ stock int GridRenderer_DrawCells(int client,
 	if (count > GRIDRENDERER_MAX_CELLS)
 		count = GRIDRENDERER_MAX_CELLS;
 
-	return GridRendererProp_DrawCells(client, cellIndices, cellValid,
-	                                  count, closestValidIdx,
-	                                  overridePositions, hasOverride, overrideFlat,
-	                                  overrideNormals);
+	return GridRendererProp_DrawCells(client, cells, count, closestValidIdx);
 }
 
 /**
@@ -150,35 +167,37 @@ stock void GridRenderer_HideAll(int client)
 	GridRendererProp_HideAll(client);
 }
 
+/**
+ * Draw one cell into the debug pool. See GridRendererProp_DebugDrawCell.
+ */
+stock bool GridRenderer_DebugDrawCell(int idx, const float pos[3], const int color[4], int skin)
+{
+	return GridRendererProp_DebugDrawCell(idx, pos, color, skin);
+}
+
 // ============================================================================
 // Helpers
 // ============================================================================
 
 /**
- * Resolve color for a cell based on its validation state and highlight status
+ * Reduce a cell's validation result to the class that drives both its colour and
+ * its skin.
  *
- * @param isValid     Whether the cell is a valid spawn
- * @param isClosest   Whether this is the closest valid cell (highlighted)
- * @param color       Output RGBA color array
+ * @param isValid     Cell passed every validation check
+ * @param context     Cell's rejection reason (a SPAWNER_* constant)
+ * @return            One of the GRIDCELL_CLASS_* constants
  */
-stock void GridRenderer_ResolveColor(bool isValid, bool isClosest, int color[4], int context = SPAWNER_OK)
+stock int GridRenderer_ClassifyCell(bool isValid, int context)
 {
-	if (isClosest && g_iSpawnerMode==2)
+	if (isValid) return GRIDCELL_CLASS_VALID;
+
+	switch (context)
 	{
-		if (isValid) color = GRIDRENDERER_COLOR_HIGHLIGHT;
-		else
-		{
-			if (context>SPAWNER_NAV) color = GRIDRENDERER_COLOR_HIGHLIGHT_CONDITIONAL;
-			else color = GRIDRENDERER_COLOR_HIGHLIGHT_BLOCKED;
-		}
+		case SPAWNER_SIGHT:    return GRIDCELL_CLASS_SEEN;
+		case SPAWNER_DISTANCE: return GRIDCELL_CLASS_NEAR;
+		case SPAWNER_NAV, SPAWNER_INVALID, SPAWNER_OTHER: return GRIDCELL_CLASS_DEAD;
 	}
-	else
-	{
-		if (isValid) color = GRIDRENDERER_COLOR_VALID;
-		else
-		{
-			if (context>SPAWNER_NAV) color = GRIDRENDERER_COLOR_CONDITIONAL;
-            else color = GRIDRENDERER_COLOR_BLOCKED;
-		}
-	}
+
+	return GRIDCELL_CLASS_UNKNOWN;
 }
+

@@ -17,13 +17,13 @@
 #include <dhooks>
 #include <l4d_path_to_goal>
 
-#define PLUGIN_VERSION 			"1.50 2026-06-25"
+#define PLUGIN_VERSION 			"1.60 2026-08-18"
 
 public Plugin myinfo =
 {
 	name = "[L4D1/L4D2] Path To Goal",
 	author = "gvazdas, zyiks",
-	description = "Automatic path to goal indicator.",
+	description = "Automatic path to goal indicator for Survivor team.",
 	version = PLUGIN_VERSION,
 	url = "https://forums.alliedmods.net/showthread.php?t=352685, https://github.com/gvazdas/l4d2_zombie_master"
 }
@@ -108,12 +108,36 @@ public void OnPluginStart()
     HookEvent("finale_vehicle_incoming",  evtFinaleVehicle,  EventHookMode_PostNoCopy);
     }
 
+    finale = L4D_IsFinaleActive(); // Check if Finale is active
+    if (finale)
+    {
+        // ignore "fake" VScript finales
+        int entity = FindEntityByClassname(-1, "trigger_finale");
+        finale = entity>0 && IsValidEntity(entity);
+    }
+}
+
+public APLRes AskPluginLoad2(Handle myself, bool late, char[] error, int err_max)
+{
+    if(GetEngineVersion()!=Engine_Left4Dead2 && GetEngineVersion()!=Engine_Left4Dead)
+	{
+		strcopy(error,err_max,"Plugin only supports L4D1/L4D2.");
+		return APLRes_SilentFailure;
+	}
+    MarkNativeAsOptional("L4D_NavArea_GetZ");
+    MarkNativeAsOptional("L4D_NavArea_GetElevator");
+    MarkNativeAsOptional("L4D_NavArea_IsBlocked");
+    MarkNativeAsOptional("L4D_NavArea_GetCorner");
+    MarkNativeAsOptional("L4D_NavArea_GetLadder");
+    CreateNative("L4D_Path_To_Goal", Native_RequestGuide);
+	return APLRes_Success;
 }
 
 public void OnAllPluginsLoaded()
 {
     elevator_available = GetFeatureStatus(FeatureType_Native,"L4D_NavArea_GetElevator")==FeatureStatus_Available;
-    if (!elevator_available) LogMessage("Please update l4dhooks for better performance.");
+    blocked_available = GetFeatureStatus(FeatureType_Native,"L4D_NavArea_IsBlocked")==FeatureStatus_Available;
+    if (!elevator_available || !blocked_available) LogMessage("Please update l4dhooks for better performance.");
     if (g_bL4D2) g_hCvarZM = FindConVar("zm_enable"); // check if zombie master is active
 }
 
@@ -508,12 +532,6 @@ public void OnClientPutInServer(int client)
 }
 
 // NATIVE //
-
-public APLRes AskPluginLoad2(Handle myself, bool late, char[] error, int err_max)
-{
-	CreateNative("L4D_Path_To_Goal", Native_RequestGuide);
-	return APLRes_Success;
-}
 
 void Native_RequestGuide(Handle plugin, int numParams)
 {

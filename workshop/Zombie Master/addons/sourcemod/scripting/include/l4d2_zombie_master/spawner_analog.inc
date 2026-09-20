@@ -27,7 +27,7 @@ bool g_bSpawnerFilterZM = false; // mark cells invisible to ZM as invalid?
  */
 void update_ZM_spawner(const float target_pos[3], const float spawner_pos[3], const int state, bool draw=true)
 {
-    if (draw && IsValidClientZM() && g_iLaser>0 && g_iHalo>0)
+    if (draw && IsValidClientZM() && g_iLaser>0)
     {
         static int color[4];
         if (state==SPAWNER_OK) color = color_allowed;
@@ -43,7 +43,9 @@ void update_ZM_spawner(const float target_pos[3], const float spawner_pos[3], co
         draw_pos[2] += HULL_DZ;
         TE_SetupBeamRingPoint(draw_pos,HULL_DX-2.0,HULL_DX+2.0,g_iLaser,g_iHalo,0,0,g_fUpdateRate*2.0,1.5,0.0,color,0,0);
         TE_SendToClient(zm_client);
-        
+
+        draw_preview_zombie(spawner_pos,state);
+
         float t_now = GetGameTime();
         
         if ( (zm_spawner_state!=state && (t_now-t_last_spawner_sound)>=2.0) )
@@ -57,15 +59,9 @@ void update_ZM_spawner(const float target_pos[3], const float spawner_pos[3], co
         }
         t_last_spawner_update = t_now;
         
+        // Draw survivor with CONDITIONAL color
         int target = get_spawner_target_survivor(false,state);
-        if (target>0 && g_iGlowList[target]==INVALID_ENT_REFERENCE && L4D2_GetSurvivorVictim(zm_client)!=target) // Draw survivor with CONDITIONAL color
-        {
-            //GetClientEyePosition(target,draw_pos);
-            //draw_pos[2] += 10.0;
-            //TE_SetupBeamRingPoint(draw_pos,HULL_DX+2.0,HULL_DX,g_iLaser,g_iHalo,0,0,g_fUpdateRate*2.0,2.5,0.0,color_conditional,0,0);
-            //TE_SendToClient(zm_client);
-            CreateZMGlow(target,false,true);
-        }
+        UpdateBlueSurvivorGlow(target);
         
         if (state==SPAWNER_OK)
         {
@@ -79,6 +75,11 @@ void update_ZM_spawner(const float target_pos[3], const float spawner_pos[3], co
     zm_spawner_state = state;
 } 
 
+Action OnTransmitOnlyZM(int entity, int client)
+{
+   	if (client==zm_client) return Plugin_Continue;
+    return Plugin_Handled;
+}
 
 // Test if pos xy values are out of bounds for given navmesh center and size
 stock bool nav_xy_OOB(float pos[3], float center[3], float size[3])
@@ -113,7 +114,7 @@ int Analog_CanSpawn(int zClass=ZOMBIECLASS_BOOMER, bool hint = true, bool look_o
     if (IsValidEntRef(entref_lastlook))
     {
         int lastlook = EntRefToEntIndex(entref_lastlook);
-        if (IsValidClient(lastlook) && GetClientTeam(lastlook)==TEAM_SURVIVOR && IsPlayerAlive(lastlook))
+        if (IsValidAliveSurvivor(lastlook))
         {
             update_ZM_spawner({0.0,0.0,0.0},{0.0,0.0,0.0},SPAWNER_FLOW,true);
             return SPAWNER_FLOW;
@@ -252,12 +253,12 @@ int Analog_CanSpawnPos(float vPos[3], int zClass = ZOMBIECLASS_BOOMER,bool hint 
             }
             if (!fail && !obstruction_checked && IsObstructed(vPos_spawner,_,_,ignore_zombies)) // Navmesh xy is good, but we are obstructed. Try moving up.
             {
-                fail = Grid_TryRescueObstruction(-1,vPos_spawner);
-            
-                fail = !try_adjusting_obstructed_pos(vPos_spawner,_,zClass,navArea,navCenter,
-                                                    true,!obstruction_checked,!obstruction_checked,!obstruction_checked,!obstruction_checked);
-                
-                
+                fail = !Grid_TryRescueObstruction(-1,vPos_spawner);
+                if (fail)
+                {
+                    fail = !try_adjusting_obstructed_pos(vPos_spawner,_,zClass,navArea,navCenter,
+                                                        true,!obstruction_checked,!obstruction_checked,!obstruction_checked,!obstruction_checked);
+                }
             }
             if (!fail && vPos_spawner[2]<z_min)
             {
@@ -278,14 +279,24 @@ int Analog_CanSpawnPos(float vPos[3], int zClass = ZOMBIECLASS_BOOMER,bool hint 
             fail = true;
         }
     }
-    //if (!fail)
-    //{
-    //    if (!Valid_Ground(vPos_spawner))
-    //    {
-    //        fail = true;
-    //        spawner_state = SPAWNER_OTHER;
-    //    }
-    //}
+    if (!fail)
+    {
+       if (!Valid_Ground(vPos_spawner))
+       {
+           fail = true;
+           spawner_state = SPAWNER_INVALID;
+           //LogMessage("spawner_analog Valid_Ground false");
+       }
+    }
+    if (!fail)
+    {
+       if (IsPointInHurt(vPos_spawner))
+       {
+           //LogMessage("spawner_analog IsPointInHurt true");
+           fail = true;
+           spawner_state = SPAWNER_INVALID;
+       }
+    }
     if (!fail || draw) // nav area travel distance is expensive, skip if not needed
     {
         //float t = GetEngineTime();
@@ -410,15 +421,12 @@ int SpawnerCellFilter(int cellIdx)
     if (cellfilter_fails>=MAX_FAILS)
         return GRIDLIB_FILTER_DISCARD_ALL;
     
-    if (cell_cooldown(cellIdx))
-        return GRIDLIB_FILTER_DISCARD;
-    
     // Nav-blocked attributes apply to the entire nav area
     int navSpawnAttrs = GridLib_GetCellSpawnAttributes(cellIdx);
     if (navSpawnAttrs & GRIDLIB_NAV_BLOCKED_ZOMBIES)
         return GRIDLIB_FILTER_DISCARD_NAV;
 
-    float cellPos[3], normal[3];
+    static float cellPos[3], normal[3];
     Address navArea;
     bool obstructed;
     if (!GridLib_GetCellData(cellIdx, cellPos, normal, navArea, obstructed))
@@ -426,8 +434,8 @@ int SpawnerCellFilter(int cellIdx)
         return GRIDLIB_FILTER_DISCARD;
     }
     
-    //if (obstructed)
-    //    return GRIDLIB_FILTER_DISCARD;
+    if (obstructed)
+        return GRIDLIB_FILTER_DISCARD;
     
     if (!nav_can_spawn_zombies(g_iSpawnerZombieClass,navArea,_,navSpawnAttrs))
     {
@@ -443,18 +451,20 @@ int SpawnerCellFilter(int cellIdx)
         distance_last = distance_last_saferoom(cellPos);
         if (distance_last>0.0 && distance_last_saferoom(cellPos)<DISTANCE_LAST_SAFEROOM) // prevent last saferoom abuse
         {
-            set_cell_cooldown(cellIdx);
             return GRIDLIB_FILTER_DISCARD;
         }
     }
-    
-    //if (IsObstructed(cellPos,_,_,g_iSpawnerZombieClass==ZOMBIECLASS_COMMON))
-    //{ // my obstruction checks can be more restrictive
-    //    if (!obstruction_rescue_hull_up(cellPos,_,g_iSpawnerZombieClass))
-    //        return GRIDLIB_FILTER_DISCARD;
-    //}
+
+    if (IsObstructed(cellPos,_,_,true))
+        return GRIDLIB_FILTER_DISCARD;
+
+    if (IsPointInHurt(cellPos))
+        return GRIDLIB_FILTER_DISCARD;
     
     if (g_bSpawnerFilterZM && IsValidClientZM() && !can_ZM_see(cellPos)) // Check if ZM can actually see that location.
+        return GRIDLIB_FILTER_DISCARD;
+
+    if (!Valid_Ground(cellPos))
         return GRIDLIB_FILTER_DISCARD;
     
     bool obscured = navSpawnAttrs>0 && ( (navSpawnAttrs & NAV_SPAWN_OBSCURED) || (navSpawnAttrs & NAV_SPAWN_IGNORE_VISIBILITY) );
@@ -462,7 +472,6 @@ int SpawnerCellFilter(int cellIdx)
     {
         if (DEBUG_SPAWNER) LogMessage("[zm] SpawnerCellFilter: cell %d visible to survivors", cellIdx);
         {
-            set_cell_cooldown(cellIdx);
             return GRIDLIB_FILTER_DISCARD;
         }
     }
@@ -480,7 +489,6 @@ int SpawnerCellFilter(int cellIdx)
         if (minDist >= 0.0 && minDist < g_fSpawnMinDistance)
         {
             if (DEBUG_SPAWNER) LogMessage("[zm] SpawnerCellFilter: cell %d too close (%.0f)", cellIdx, minDist);
-            set_cell_cooldown(cellIdx);
             return GRIDLIB_FILTER_DISCARD;
         }
     }
@@ -575,12 +583,6 @@ int SpawnerCellFilter(int cellIdx)
         //    LogMessage("[zm] FindNearbyValidSpawnCell: cell %d zm_client LOS", i);
         //    continue;
         //}
-        
-//        if (IsObstructed(cellPos,_,_,zClass==ZOMBIECLASS_COMMON))
-//        {
-//            if (!obstruction_rescue_hull_up(cellPos,_,zClass))
-//                return false;
-//        }
 
 //        if (DEBUG_SPAWNER) LogMessage("[zm] FindNearbyValidSpawnCell: valid cell %d at (%.0f,%.0f,%.0f)", i, cellPos[0], cellPos[1], cellPos[2]);
 //        outPos = cellPos;
@@ -610,44 +612,42 @@ int SpawnerCellFilter(int cellIdx)
 int get_spawner_target_survivor(bool flow = false, int spawner_state = SPAWNER_DISTANCE)
 {
     int target_client = -1;
-    if (flow) target_client = L4D_GetHighestFlowSurvivor();
-    else
+    if (flow)
+    {
+        target_client = L4D_GetHighestFlowSurvivor();
+        if (!IsValidAliveSurvivor(target_client)) target_client = GetRandomSurvivor(1,-1);
+    }
+    else if (IsValidClientZM())
     {
         int lastlook = -1;
-        if (IsValidClientZM())
+        if (IsPlayerAlive(zm_client))
         {
-            if (IsPlayerAlive(zm_client))
+            lastlook = L4D2_GetSurvivorVictim(zm_client);
+            if (IsValidAliveSurvivor(lastlook)) target_client = lastlook;
+        }
+        else
+        {
+            int observermode = GetEntProp(zm_client, Prop_Send, "m_iObserverMode");
+            if (observermode==4 || observermode==5)
             {
-                 lastlook = L4D2_GetSurvivorVictim(zm_client);
-                 if (IsValidClient(lastlook) && IsPlayerAlive(lastlook) && GetClientTeam(lastlook)==TEAM_SURVIVOR)
-                     target_client = lastlook;
-            }
-            else
-            {
-                int observermode = GetEntProp(zm_client, Prop_Send, "m_iObserverMode");
-                if (observermode==4 || observermode==5)
-                {
-                    lastlook = GetEntPropEnt(zm_client, Prop_Send, "m_hObserverTarget");
-                    if (IsValidClient(lastlook) && IsPlayerAlive(lastlook) && GetClientTeam(lastlook)==TEAM_SURVIVOR)
-                        target_client = lastlook;
-                }
+                lastlook = GetEntPropEnt(zm_client, Prop_Send, "m_hObserverTarget");
+                if (IsValidAliveSurvivor(lastlook)) target_client = lastlook;
             }
         }
         if (target_client<0 && IsValidEntRef(entref_lastlook))
         {
             lastlook = EntRefToEntIndex(entref_lastlook);
-            if (IsValidClient(lastlook) && IsPlayerAlive(lastlook) && GetClientTeam(lastlook)==TEAM_SURVIVOR)
-                target_client = lastlook;
+            if (IsValidAliveSurvivor(lastlook)) target_client = lastlook;
         }
         
         if (target_client<0 && spawner_state!=SPAWNER_OK && spawner_nearest_survivor>0)
 	    {
             target_client = spawner_nearest_survivor;
-            float test_pos[3];
+            static float test_pos[3];
             test_pos = zm_target_pos;
             test_pos[2] += 25.0;
            	if (latest_distance<0.0 || latest_distance>250.0 || 
-           	!IsValidClient(target_client) || !IsPlayerAlive(target_client) ||
+           	!IsValidAliveSurvivor(target_client) ||
            	( latest_distance>50.0 && !L4D2_IsVisibleToPlayer(target_client,TEAM_SURVIVOR,3,0,test_pos) ) )
            	{
                	target_client = -1;
@@ -658,12 +658,11 @@ int get_spawner_target_survivor(bool flow = false, int spawner_state = SPAWNER_D
 	    {
         	update_ZM_looktarget();
         	if (IsValidEntRef(entref_lastlook)) lastlook = EntRefToEntIndex(entref_lastlook);
-        	if (IsValidClient(lastlook) && GetClientTeam(lastlook)==TEAM_SURVIVOR && IsPlayerAlive(lastlook))
-            	target_client = lastlook;	
+        	if (IsValidAliveSurvivor(lastlook)) target_client = lastlook;	
         }
        	
    	}
-	if (!IsValidClient(target_client) || !IsPlayerAlive(target_client) || GetClientTeam(target_client)!=TEAM_SURVIVOR) return -1;
+	if (!IsValidAliveSurvivor(target_client)) target_client = -1;
 	spawner_nearest_survivor = target_client;
 	return target_client;
 }
@@ -682,7 +681,7 @@ void mark_flow_survivor_and_zombie(int survivor=-1, int zombie=-1)
     if (!IsValidClientZM()) return;
     zm_flow_notify = true;
      
-    float vOrigin[3], draw_start[3], draw_end[3];
+    static float vOrigin[3], draw_start[3], draw_end[3];
     
     if (zombie>0 && IsValidEntity(zombie))
     {
@@ -755,6 +754,7 @@ void Analog_EndSpawn()
 int Analog_ResolveCommonPositions(int count, bool flow, bool angry, bool hint,
     float[] outPositions, int maxOut)
 {
+    if (count<=0 || maxOut<=0) return 0;
     Analog_BeginSpawn();
     g_bAnalogHint = hint;
     g_bAnalogBatchMode = true;
@@ -771,7 +771,7 @@ int Analog_ResolveCommonPositions(int count, bool flow, bool angry, bool hint,
     if (flow || spawner_state != SPAWNER_OK)
     {
         int target_client = get_spawner_target_survivor(flow, spawner_state);
-        if (!IsValidClient(target_client) || !IsPlayerAlive(target_client)) return 0;
+        if (!IsValidAliveSurvivor(target_client)) return 0;
 
         g_bAnalogFlowUsed = true;
         g_iAnalogTargetClient = target_client;
@@ -869,7 +869,7 @@ int Analog_ResolveCommonPositions(int count, bool flow, bool angry, bool hint,
     int gridlib_cell_count = 0;
     bool use_gridlib = false;
 
-    if (count > 1 && g_bGrid && GridLib_IsReady())
+    if (count>1 && g_bGrid && GridLib_IsReady())
     {
         if (g_iSpawnerMode>0 && g_GridValidCellCount>=count && GetVectorDistance(g_GridClosestValidPos,zm_spawner_pos)<150.0
             && L4D2_NavAreaTravelDistance(g_GridClosestValidPos,zm_spawner_pos,false)<150.0)
@@ -896,13 +896,14 @@ int Analog_ResolveCommonPositions(int count, bool flow, bool angry, bool hint,
             reset_SpawnerCellFilter();
             g_bSpawnerFilterZM = false;
             g_iSpawnerZombieClass = ZOMBIECLASS_COMMON;
-            gridlib_cell_count = GridLib_FindCellsFromClosest(zm_spawner_pos, count, gridlib_cells, 500, SpawnerCellFilter, GRID_BUDGET_MS, false);
+            gridlib_cell_count = GridLib_FindCellsFromClosest(zm_spawner_pos, count, gridlib_cells, 500, SpawnerCellFilter, GRID_BUDGET_MS, true);
             if (gridlib_cell_count > 0) use_gridlib = true;
         }
         
     }
 
     static float pos[3];
+    bool first_fallback = spawner_state==SPAWNER_OK; // spawn zombie in spawner position if it's ok
     for (int i = 0; i < count && resolved < maxOut; i++)
     {
         bool fallback_original_navmesh = false;
@@ -911,26 +912,31 @@ int Analog_ResolveCommonPositions(int count, bool flow, bool angry, bool hint,
             int cellIdx = gridlib_cells[i];
             static float cellNormal[3];
             Address cellNavArea;
-            bool cellObstructed;
-            if (!GridLib_GetCellData(cellIdx, pos, cellNormal, cellNavArea, cellObstructed))
+            static bool cellObstructed;
+            if (!GridLib_GetCellData(cellIdx,pos,cellNormal,cellNavArea,cellObstructed))
                 fallback_original_navmesh = true;
-            if (IsObstructed(pos,_,_,true))
-            {
-                if (!obstruction_rescue_hull_up(pos,_,ZOMBIECLASS_COMMON)) // use zyiks obstruction rescue
-                    fallback_original_navmesh = true;
-            }
+            else if (cellObstructed) fallback_original_navmesh = true;
+            // if (!fallback_original_navmesh && IsObstructed(pos,_,_,true))
+            // {
+            //     if (!Grid_TryRescueObstruction(-1,pos)) fallback_original_navmesh = true;
+            // }
+            // if (!fallback_original_navmesh && !Valid_Ground(pos)) fallback_original_navmesh = true;
         }
         else fallback_original_navmesh = true;
 
         if (fallback_original_navmesh)
         {
-            if (zm_spawner_navArea && count > 1 && (GetEngineTime()-t)*1000.0<GRID_BUDGET_MS)
+            if (zm_spawner_navArea && !first_fallback && (GetEngineTime()-t)*1000.0<GRID_BUDGET_MS)
             {
                 if (use_GetZ) L4D_FindRandomSpot_Constrained(zm_spawner_navArea,zm_spawner_pos,count,pos);
                 else L4D_FindRandomSpot(zm_spawner_navArea,pos);
-                if (valid_last && distance_last_saferoom(pos)<DISTANCE_LAST_SAFEROOM)
+                if (IsObstructed(pos,_,_,true) && !Grid_TryRescueObstruction(-1,pos))
                     pos = zm_spawner_pos;
-                else if (IsObstructed(pos,_,_,true) && !obstruction_rescue_hull_up(pos,_,ZOMBIECLASS_COMMON)) // use zyiks obstruction correction
+                else if (valid_last && distance_last_saferoom(pos)<DISTANCE_LAST_SAFEROOM)
+                    pos = zm_spawner_pos;
+                else if (IsPointInHurt(pos))
+                    pos = zm_spawner_pos;
+                else if (!Valid_Ground(pos))
                     pos = zm_spawner_pos;
                 else if ( g_fSpawnMinDistance>0.0 && distance_too_close(min_distance_to_survivors(pos,false,_,zm_spawner_navArea)) )
                     pos = zm_spawner_pos;
@@ -938,6 +944,7 @@ int Analog_ResolveCommonPositions(int count, bool flow, bool angry, bool hint,
                     pos = zm_spawner_pos;
             }
             else pos = zm_spawner_pos;
+            first_fallback = false;
         }
 
         int idx = resolved * 3;

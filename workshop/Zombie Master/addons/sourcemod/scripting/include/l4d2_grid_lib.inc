@@ -198,6 +198,7 @@ static int g_HashGridHeight;
 static bool g_IsReady = false;
 static int g_TotalCells = 0;
 static bool g_IsPrecomputing = false;
+static int g_Generation = 0;
 static float g_HeightOffset = 5.0;
 static bool g_CheckObstruction = true;
 static bool g_ExcludeObstructed = true;
@@ -231,7 +232,7 @@ stock void GridLib_Initialize()
 {
 	if (g_IsPrecomputing)
 	{
-		Log_Warn(GRIDLIB_LOG_CHANNEL, "Initialize skipped, precomputation in progress");
+		Log_Debug(GRIDLIB_LOG_CHANNEL, "Initialize ignored, precomputation already pending");
 		return;
 	}
 
@@ -260,7 +261,7 @@ stock bool GridLib_StartPrecomputation()
 		GridLib_Initialize();
 
 	g_IsPrecomputing = true;
-	CreateTimer(1.0, GridLib_Timer_StartPrecompute, _, TIMER_FLAG_NO_MAPCHANGE);
+	CreateTimer(1.0, GridLib_Timer_StartPrecompute, g_Generation, TIMER_FLAG_NO_MAPCHANGE);
 	return true;
 }
 
@@ -1212,6 +1213,9 @@ stock int GridLib_FindCellsConnected(const float position[3],
  */
 stock void GridLib_Cleanup()
 {
+	bool hadState = g_GridCells != null || g_IsPrecomputing || g_NavReach != null;
+	g_Generation++;
+
 	if (g_GridCells != null)
 	{
 		delete g_GridCells;
@@ -1275,7 +1279,8 @@ stock void GridLib_Cleanup()
 	g_TotalCells = 0;
 	g_IsPrecomputing = false;
 
-	Log_Info(GRIDLIB_LOG_CHANNEL, "Cleaned up");
+	if (hadState)
+		Log_Info(GRIDLIB_LOG_CHANNEL, "Cleaned up");
 }
 
 
@@ -1377,9 +1382,9 @@ static void GridLib_BuildNavReachForArea(Address seed, float D_max, StringMap ou
  * or until GRIDLIB_NAV_REACH_SLICE_MS elapses, whichever comes first.
  * Repeats itself until all pending areas are Dijkstra'd, then flips g_NavReachReady.
  */
-static Action GridLib_Timer_PrecomputeNavReach(Handle timer)
+static Action GridLib_Timer_PrecomputeNavReach(Handle timer, int generation)
 {
-	if (g_NavReachPending == null || g_NavReachReady)
+	if (generation != g_Generation || g_NavReachPending == null || g_NavReachReady)
 		return Plugin_Stop;
 
 	float t_start = GetEngineTime();
@@ -1422,17 +1427,21 @@ static Action GridLib_Timer_PrecomputeNavReach(Handle timer)
 // Private Implementation
 // ============================================================================
 
-static Action GridLib_Timer_StartPrecompute(Handle timer)
+static Action GridLib_Timer_StartPrecompute(Handle timer, int generation)
 {
-	Log_Info(GRIDLIB_LOG_CHANNEL, "Starting pre-computation");
-	g_IsPrecomputing = true;
+	if (generation != g_Generation)
+		return Plugin_Stop;
 
-	CreateTimer(0.1, GridLib_Timer_Precompute, _, TIMER_FLAG_NO_MAPCHANGE);
+	Log_Info(GRIDLIB_LOG_CHANNEL, "Starting pre-computation");
+	CreateTimer(0.1, GridLib_Timer_Precompute, generation, TIMER_FLAG_NO_MAPCHANGE);
 	return Plugin_Stop;
 }
 
-static Action GridLib_Timer_Precompute(Handle timer)
+static Action GridLib_Timer_Precompute(Handle timer, int generation)
 {
+	if (generation != g_Generation)
+		return Plugin_Stop;
+
 	float startTime = GetEngineTime();
 
 	// Get all nav areas
@@ -1551,7 +1560,7 @@ static Action GridLib_Timer_Precompute(Handle timer)
 	delete navAreasForReach;
 
 	Log_Info(GRIDLIB_LOG_CHANNEL, "Starting nav-reach precompute for %d areas", g_NavReachPending.Length);
-	CreateTimer(0.1, GridLib_Timer_PrecomputeNavReach, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+	CreateTimer(0.1, GridLib_Timer_PrecomputeNavReach, generation, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
 
 	return Plugin_Stop;
 }
@@ -2052,22 +2061,45 @@ static void GridLib_AddCellToNavMap(int cellIndex, Address navArea)
  * @param pos    Floor-level position to test (typically a cell position)
  * @return       true if the sample point is submerged
  */
-static bool GridLib_IsUnderwater(const float pos[3])
+// static bool GridLib_IsUnderwater(const float pos[3])
+// {
+// 	static float sample[3];
+// 	sample[0] = pos[0];
+// 	sample[1] = pos[1];
+// 	sample[2] = pos[2] + 8.0;
+
+// 	static float endPos[3];
+// 	endPos[0] = sample[0];
+// 	endPos[1] = sample[1];
+// 	endPos[2] = sample[2] + 1.0;
+
+// 	Handle trace = TR_TraceRayEx(sample, endPos, MASK_WATER, RayType_EndPoint);
+// 	bool underwater = TR_StartSolid(trace);
+// 	delete trace;
+// 	return underwater;
+// }
+
+stock bool GridLib_IsUnderwater(const float pos[3])
 {
-	float sample[3];
-	sample[0] = pos[0];
-	sample[1] = pos[1];
-	sample[2] = pos[2] + 8.0;
+	static float top[3], bottom[3];
+    bottom = pos; bottom[2] -= 1.0;
+    top = pos; top[2] += 8.0;
+	TR_TraceRayFilter(top,bottom,MASK_WATER,RayType_EndPoint,TraceFilterWater);
+	if (TR_AllSolid(INVALID_HANDLE) || TR_StartSolid(INVALID_HANDLE)) return true;
+	// if (TR_DidHit(INVALID_HANDLE))
+	// {
+	//     int entity = TR_GetEntityIndex(INVALID_HANDLE);
+	//     static char class[64];
+	//     GetEntityClassname(entity,class,sizeof(class));
+	//     LogMessage("GridLib_IsUnderwater hit %d %s", entity, class);
+	// 	return true;
+	// }
+    return TR_DidHit(INVALID_HANDLE);
+}
 
-	float endPos[3];
-	endPos[0] = sample[0];
-	endPos[1] = sample[1];
-	endPos[2] = sample[2] + 1.0;
-
-	Handle trace = TR_TraceRayEx(sample, endPos, MASK_WATER, RayType_EndPoint);
-	bool underwater = TR_StartSolid(trace);
-	delete trace;
-	return underwater;
+bool TraceFilterWater(int entity, int contentsMask)
+{
+	return entity == 0;
 }
 
 static bool GridLib_IsObstructed(const float pos[3])

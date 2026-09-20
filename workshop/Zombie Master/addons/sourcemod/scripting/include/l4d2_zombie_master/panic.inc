@@ -48,7 +48,11 @@ void toggle_panic(bool state = true, bool overwrite = false, bool free = false)
 {
     if (ZM_finale_announced || g_iPanicCost<0 || L4D_IsSurvivalMode())
     {
-        update_hint("%T", "Panic is automatic", zm_client);
+        if (IsValidClientZM())
+        {
+            update_hint("%T", "Panic is automatic", zm_client);
+            ZM_Sound_Deny();
+        }
         if (panic)
         {
             disable_chase();
@@ -76,7 +80,11 @@ void toggle_panic(bool state = true, bool overwrite = false, bool free = false)
        {
            if ((bank-g_iPanicCost)<0)
            {
-              update_hint("%T", "Cannot afford", zm_client);
+              if (IsValidClientZM())
+              {
+                update_hint("%T", "Cannot afford", zm_client);
+                ZM_Sound_Deny();
+              }
               return;
            }
            bank -= g_iPanicCost;
@@ -129,19 +137,33 @@ void toggle_panic(bool state = true, bool overwrite = false, bool free = false)
     zm_update();
 }
 
-stock void infected_panic(Handle InfectedAttackSurvivorTeam,bool update_look = false)
+stock void infected_panic(Handle InfectedAttackSurvivorTeam=null,bool update_look = false)
 {
     int zombie = INVALID_ENT_REFERENCE;
     while( INVALID_ENT_REFERENCE != (zombie = FindEntityByClassname(zombie, "infected")) )
     {
-   	    if( IsValidEntity(zombie) && GetEntProp(zombie,Prop_Data,"m_iHealth")>0 ) 
-   	    {
+   	    //if( IsValidEntity(zombie) ) 
+   	    //{
 	        if (update_look) SetEntPropEnt(zombie, Prop_Send, "m_clientLookatTarget",GetRandomSurvivor(1,1));
 	        if (InfectedAttackSurvivorTeam) SDKCall(InfectedAttackSurvivorTeam,zombie);
             else SetEntProp(zombie, Prop_Send, "m_mobRush", 1);
-        }
+            //if (finale && g_DHook_AcceptInput) DHookEntity(g_DHook_AcceptInput, false, zombie, INVALID_FUNCTION, DHook_Infected_AcceptInput);
+            // if (finale)
+            // {
+
+            // }
+        //}
     }
 }
+
+// MRESReturn DHook_Infected_AcceptInput(int pThis, DHookReturn hReturn, DHookParam hParams)
+// {
+// 	if (!g_bCvarAllow) return MRES_Ignored;
+// 	static char inputName[32];
+// 	hParams.GetString(1, inputName, sizeof(inputName));	
+// 	LogMessage("[zm] infected %d accepted input %s", pThis, inputName);
+// 	return MRES_Ignored;
+// }
 
 stock Action infinite_delay_natural_mob(Handle timer = null)
 {
@@ -394,7 +416,7 @@ MRESReturn DHook_Director_AcceptInput(int pThis, DHookReturn hReturn, DHookParam
 	if (DEBUG) LogMessage("[zm] DHook_Director_AcceptInput");
 	if (!g_bCvarAllow) return MRES_Ignored;
 	
-	char inputName[32];
+	static char inputName[32];
 	hParams.GetString(1, inputName, sizeof(inputName));
 	int activator = hParams.IsNull(2) ? -1 : hParams.Get(2);
 	int caller = hParams.IsNull(3) ? -1 : hParams.Get(3);	
@@ -402,7 +424,7 @@ MRESReturn DHook_Director_AcceptInput(int pThis, DHookReturn hReturn, DHookParam
 	
 	if (DEBUG) LogMessage("[zm] info_director accepted input %s %d %d %d", inputName, activator, caller, actionId);
 	
-	if (strcmp(inputName,"ForcePanicEvent")==0)
+	if (strcmp(inputName,"ForcePanicEvent",false)==0)
 	{
 	   if (zm_stage<ZM_STARTED) survival_activated=true;
 	   if (activator==-1 && caller==-1 && manual_panic) return MRES_Ignored; // Called by ZM -- do nothing
@@ -410,7 +432,7 @@ MRESReturn DHook_Director_AcceptInput(int pThis, DHookReturn hReturn, DHookParam
 	   manual_panic = false;
 	   update_panic();
 	}
-	else if (strcmp(inputName,"PanicEvent")==0 || strcmp(inputName,"ScriptedPanicEvent")==0)
+	else if (strcmp(inputName,"PanicEvent",false)==0 || strcmp(inputName,"ScriptedPanicEvent",false)==0)
 	{
         	if (panic && manual_panic) bank += g_iPanicCost;
         	manual_panic = false;

@@ -41,7 +41,7 @@ void count_survivor_items()
 	static char class[32];
 	for (int i = 1; i <= MaxClients; i++)
 	{
-		if (!IsClientInGame(i) || !IsPlayerAlive(i) || GetClientTeam(i)!=TEAM_SURVIVOR) continue;
+		if (!IsValidClient(i) || !IsPlayerAlive(i) || GetClientTeam(i)!=TEAM_SURVIVOR) continue;
 		for (int slot = 2; slot <= 5; slot++)
 		{
 			entity = GetPlayerWeaponSlot(i,slot);
@@ -93,7 +93,7 @@ void count_survivor_weapons()
 	static char class[32];
 	for (int i = 1; i <= MaxClients; i++)
 	{
-		if (!IsClientInGame(i) || !IsPlayerAlive(i) || GetClientTeam(i)!=TEAM_SURVIVOR) continue;
+		if (!IsValidClient(i) || !IsPlayerAlive(i) || GetClientTeam(i)!=TEAM_SURVIVOR) continue;
 
 		// Active Weapon
 		GetClientWeapon(i,class,sizeof(class));

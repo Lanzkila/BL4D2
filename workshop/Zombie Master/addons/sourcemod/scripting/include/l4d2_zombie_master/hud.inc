@@ -5,19 +5,39 @@
 #define _zm_hud_included
 ///////////////////////////////////////
 
-// To draw EMS HUD
-void enable_challenge_mode()
-{
-    //GameRules_SetProp("m_bChallengeModeActive", 1);
-    GameRules_SetProp("m_bChallengeModeActive", true, _, _, true);
-    EMS_hud_ready = true;
-}
+#define HUD_TIMER                          0
+#define HUD_ZM                             1
+#define HUD_TICKER                         2
+#define HUD_ZM_HINT                        3
+
+#define HUD_FLAG_NONE                 0     // no flag
+#define HUD_FLAG_PRESTR               1     // do you want a string/value pair to start(pre) with the string (default is PRE)
+#define HUD_FLAG_POSTSTR              2     // do you want a string/value pair to end(post) with the string
+#define HUD_FLAG_BEEP                 4     // Makes a countdown timer blink
+#define HUD_FLAG_BLINK                8     // do you want this field to be blinking
+#define HUD_FLAG_AS_TIME              16    // ?
+#define HUD_FLAG_COUNTDOWN_WARN       32    // auto blink when the timer gets under 10 seconds
+#define HUD_FLAG_NOBG                 64    // dont draw the background box for this UI element
+#define HUD_FLAG_ALLOWNEGTIMER        128   // by default Timers stop on 0:00 to avoid briefly going negative over network, this keeps that from happening
+#define HUD_FLAG_ALIGN_LEFT           256   // Left justify this text
+#define HUD_FLAG_ALIGN_CENTER         512   // Center justify this text
+#define HUD_FLAG_ALIGN_RIGHT          768   // Right justify this text
+#define HUD_FLAG_TEAM_SURVIVORS       1024  // only show to the survivor team
+#define HUD_FLAG_TEAM_INFECTED        2048  // only show to the special infected team
+#define HUD_FLAG_TEAM_MASK            3072  // ?
+#define HUD_FLAG_UNKNOWN1             4096  // ?
+#define HUD_FLAG_TEXT                 8192  // ?
+#define HUD_FLAG_NOTVISIBLE           16384 // if you want to keep the slot data but keep it from displaying
+#define HUD_TEXT_ALIGN_LEFT           1
+#define HUD_TEXT_ALIGN_CENTER         2
+#define HUD_TEXT_ALIGN_RIGHT          3
 
 char HintFormattedString[128];
 void update_hint(const char[] myString, any ...)
 {
 	if (!IsValidClientZM()) return;
 	VFormat(HintFormattedString,128,myString,2);
+    if (strcmp(ZM_hint,HintFormattedString,false)==0) return; // string is identical
     FormatEx(ZM_hint,sizeof(ZM_hint),"%s",HintFormattedString);
     update_EMS_HUD();
     active_looktarget = false;
@@ -32,20 +52,21 @@ char g_sData_HUD_TIMER_Text[128];
 
 void update_EMS_HUD(bool force = false, float delay = 0.1)
 {
-    if (!force && ems_hud_timer!=INVALID_HANDLE) return;
+    if (!force && ems_hud_timer!=INVALID_HANDLE) return; // update already pending
     if (delay<0.1) perform_HUD_update();
-    else ems_hud_timer = CreateTimer(delay,perform_HUD_update);
+    else ems_hud_timer = CreateTimer(delay,perform_HUD_update,_,TIMER_FLAG_NO_MAPCHANGE);
 }
 
 Action perform_HUD_update(Handle timer = null)
 {
+    if (timer!=null && timer!=ems_hud_timer) return Plugin_Stop; // another timer is king
     ems_hud_timer = INVALID_HANDLE;
     if (!EMS_hud_ready) return Plugin_Stop;
     
     if (DEBUG) LogMessage("[zm] perform_HUD_update");
     
     GameRules_SetProp("m_iScriptedHUDFlags", HUD_FLAG_NOTVISIBLE, _, HUD_TICKER);
-    if (!g_bCvarAllow || !clients_in_server || L4D_IsInIntro()>0 || zm_stage>=ZM_END || !L4D_HasMapStarted())
+    if (!g_bCvarAllow || !clients_in_server || zm_stage>=ZM_END || L4D_IsInIntro()>0 || !L4D_HasMapStarted())
     {
         GameRules_SetProp("m_iScriptedHUDFlags", HUD_FLAG_NOTVISIBLE, _, HUD_TIMER);
         GameRules_SetProp("m_iScriptedHUDFlags", HUD_FLAG_NOTVISIBLE, _, HUD_ZM);
@@ -53,7 +74,7 @@ Action perform_HUD_update(Handle timer = null)
         return Plugin_Stop;
     }
 
-    char pad[128];
+    static char pad[128];
     if (g_bHudPerElement) pad[0] = '\0';
     else strcopy(pad, sizeof(pad), g_sSpaces);
 
@@ -68,13 +89,22 @@ Action perform_HUD_update(Handle timer = null)
     if (IsValidClientZM() && zm_stage<ZM_END)
     {
         
-        char panic_str[32];
+        static char panic_str[32];
         if (panic || ZM_finale_announced || (L4D_IsSurvivalMode() && zm_stage==ZM_STARTED) )
         {
             float panic_left;
             if (ZM_finale_announced || L4D_IsSurvivalMode()) panic_left = 0.0;
             else panic_left = g_fPanicDuration - (t_now - t_last_panic);
-            if (panic_left<=0.0) Format(panic_str, sizeof(panic_str), "%T\n", "PANIC ON", zm_client);
+
+            if (ZM_finale_announced)
+            {
+                int stage = L4D2_GetCurrentFinaleStage();
+                if (stage == FINALE_CUSTOM_PANIC && can_change_finale_stage(true)) g_sBuffer = "Clearout";
+                else get_finale_label(stage,g_sBuffer);
+                TrimString(g_sBuffer);
+                Format(panic_str, sizeof(panic_str), "Finale %s\n", g_sBuffer);
+            }
+            else if (panic_left<=0.0) Format(panic_str, sizeof(panic_str), "%T\n", "PANIC ON", zm_client);
             else
             {
                 Format(panic_str, sizeof(panic_str), "%T\n", "PANIC ON time", zm_client, panic_left);
@@ -87,27 +117,30 @@ Action perform_HUD_update(Handle timer = null)
         }
         else Format(panic_str, sizeof(panic_str), "");
         
-        char bank_str[32];
-        char common_str[32];
-        char special_str[32];
-        char witch_str[32];
+        static char bank_str[32];
+        static char common_str[32];
+        static char special_str[32];
+        static char witch_str[32];
         
         if (bank_rate>0.0) Format(bank_str, sizeof(bank_str), "%T %d (%.1f)", "Bank", zm_client, bank, bank_rate);
         else Format(bank_str, sizeof(bank_str), "%T %d", "Bank", zm_client, bank);
         
-        Format(common_str, sizeof(common_str), "%T", "Common", zm_client);
+        int occupied_commons = get_occupied_units(max_zombie_arr[ZOMBIECLASS_COMMON],available_zombie_arr[ZOMBIECLASS_COMMON],live_zombie_arr[ZOMBIECLASS_COMMON]);
+        if (g_CIQueue==null || g_CIQueue.Length<=0)
+            Format(common_str,sizeof(common_str),"%T %d/%d","Common",zm_client,occupied_commons,max_zombie_arr[ZOMBIECLASS_COMMON]);
+        else
+            Format(common_str,sizeof(common_str),"%T %d/%d +%d","Common",zm_client,occupied_commons,max_zombie_arr[ZOMBIECLASS_COMMON],g_CIQueue.Length);
         Format(special_str, sizeof(special_str), "%T", "Special", zm_client);
         Format(witch_str, sizeof(witch_str), "%T", "Witch", zm_client);
         
         // ZM INFO
         int occupied_SI = get_occupied_units(max_SI,available_SI,live_SI);
-        int occupied_commons = get_occupied_units(max_zombie_arr[ZOMBIECLASS_COMMON],available_zombie_arr[ZOMBIECLASS_COMMON],live_zombie_arr[ZOMBIECLASS_COMMON]);
         int occupied_witches = get_occupied_units(max_zombie_arr[ZOMBIECLASS_WITCH],available_zombie_arr[ZOMBIECLASS_WITCH],live_zombie_arr[ZOMBIECLASS_WITCH]);
         FormatEx(g_sData_HUD_ZM_Text,sizeof(g_sData_HUD_ZM_Text),
-                 "%s\n%s%s %d/%d\n%s %d/%d\n%s %d/%d",
+                 "%s\n%s%s\n%s %d/%d\n%s %d/%d",
                  bank_str,
                  panic_str,
-                 common_str,occupied_commons,max_zombie_arr[ZOMBIECLASS_COMMON],
+                 common_str,
                  special_str,occupied_SI,max_SI,
                  witch_str,occupied_witches,max_zombie_arr[ZOMBIECLASS_WITCH]);
         
@@ -146,7 +179,7 @@ Action perform_HUD_update(Handle timer = null)
        
        if (IsValidClient(client_offer))
        {
-           char name[MAX_NAME_LENGTH]; 
+           static char name[MAX_NAME_LENGTH]; 
            GetClientName(client_offer,name,sizeof(name));
            int timeleft = RoundFloat(g_fFairQueueWait - (t_now - t_offer));
            if (timeleft<0) timeleft = 0;
@@ -274,4 +307,39 @@ Action OnPZDmgMsg(UserMsg msg_id, BfRead msg, const int[] players, int playersNu
     int userid = BfReadShort(msg);
     if (zm_client_userid==userid) return Plugin_Handled;
     return Plugin_Continue;
-} 
+}
+
+// // Hide ghost state information for ZM
+// Action OnVGUIMenu(UserMsg msg_id, BfRead msg, const int[] players, int playersNum, bool reliable, bool init)
+// {
+//     if (!g_bCvarAllow || playersNum>1 || players[0]!=zm_client) return Plugin_Continue;
+//     LogMessage("OnVGUIMenu Handled");
+//     return Plugin_Handled;
+//     // static char menuName[32];
+//     // msg.ReadString(menuName, sizeof(menuName));
+//     // LogMessage("OnVGUIMenu %s, num players %d", menuName, playersNum);
+//     // if (strcmp(menuName,"spawnmode_bar",false)==0)
+//     // {
+//     //     LogMessage("OnVGUIMenu Handled");
+//     //     return Plugin_Handled;
+//     // }
+//     // // BfReadByte(msg);
+//     // // int userid = BfReadShort(msg);
+//     // // if (zm_client_userid==userid)
+//     // // {
+//     // //     LogMessage("OnVGUIMenu Handled");
+//     // //     return Plugin_Handled;
+//     // // }
+//     //return Plugin_Continue;
+// } 
+
+// true to show Ghost and Sourcemod HUD elements, false to hide
+stock void ZM_HUD_ShowGhost(const bool show)
+{
+    if (show)
+    {
+        int flags = GetEntProp(zm_client, Prop_Send, "m_iHideHUD");
+        SetEntProp(zm_client, Prop_Send, "m_iHideHUD", flags&~64);
+    }
+    else SetEntProp(zm_client, Prop_Send, "m_iHideHUD", 64);
+}
