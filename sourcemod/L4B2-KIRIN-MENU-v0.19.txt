@@ -1,5 +1,0 @@
-Kirin Menu v73.68.30.22.5.6.0.18
-Left4Bots Manager now contains a dedicated Kirin Commands (01-100) menu.
-Categories mirror the Kirin L4B2 README: System, Squad, Combat, Items/Nav, Tactics, Operations.
-Commands needing arbitrary text input show the exact chat syntax instead of guessing a value.
-Old Left4Bots menus and target-selection behavior are preserved.
