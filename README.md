@@ -5,7 +5,7 @@
 **Backup / Mirror • Left 4 Dead 2 • SourceMod • VScript • Addon Assets**
 
 [![Tracker](https://img.shields.io/github/actions/workflow/status/Lanzkila/BL4D2/bl4d2.yml?label=ADL4D2%20BACKUP&logo=githubactions)](https://github.com/Lanzkila/BL4D2/actions)
-![Tracked Files](https://img.shields.io/badge/Tracked%20Files-2132-informational)
+![Tracked Files](https://img.shields.io/badge/Tracked%20Files-2135-informational)
 ![Vault Size](https://img.shields.io/badge/Vault%20Size-805MiB-blueviolet)
 
 </div>
@@ -17,10 +17,10 @@
 | Status | Details |
 | :-- | :-- |
 | 🟢 Engine | **Active** |
-| 🕒 Last Update | `26 Sep 2026 • 21:51 MYT` |
-| 📦 Tracked Files | **2132** |
+| 🕒 Last Update | `27 Sep 2026 • 21:54 MYT` |
+| 📦 Tracked Files | **2135** |
 | 💾 Tracked Size | **805MiB** |
-| 🔖 Latest Commit | [`f48b118`](https://github.com/Lanzkila/BL4D2/commit/f48b118739ad94a22971a136597b6b37a0a98c34) — Add Kirin GPS plugin with command interface |
+| 🔖 Latest Commit | [`2a186fa`](https://github.com/Lanzkila/BL4D2/commit/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1) — Update Kirin Menu with SuperTank Stable |
 | 👤 Commit Author | **Lanz Magick** |
 
 ## 🧩 Component Inventory
@@ -30,7 +30,7 @@
 | 📜 SourcePawn | **92** | `.sp` source |
 | 🔌 SourceMod Plugins | **81** | compiled `.smx` |
 | 🔗 Includes | **94** | `.inc` libraries |
-| 🔩 VScript | **413** | `.nut` scripts |
+| 🔩 VScript | **416** | `.nut` scripts |
 | ⚙️ Config & Data | **443** | `.cfg` / `.txt` / `.vdf` |
 | 📦 Packages | **5** | `.vpk` / `.zip` / `.rar` |
 | 🖼️ Materials | **1002** | `.vtf` / `.vmt` |
@@ -43,10 +43,10 @@
 | 📜 SourcePawn | **92** | **4.3%** |
 | 🔌 SourceMod Plugins | **81** | **3.8%** |
 | 🔗 Includes | **94** | **4.4%** |
-| 🔩 VScript | **413** | **19.4%** |
-| ⚙️ Config & Data | **443** | **20.8%** |
+| 🔩 VScript | **416** | **19.5%** |
+| ⚙️ Config & Data | **443** | **20.7%** |
 | 📦 Packages | **5** | **0.2%** |
-| 🖼️ Materials | **1002** | **47.0%** |
+| 🖼️ Materials | **1002** | **46.9%** |
 | 🌀 Tools | **2** | **0.1%** |
 
 ## 📂 Top Folders
@@ -68,61 +68,61 @@
 
 ## 📦 Latest Package
 
-> 📦 **[workshop/Crazy Special/Charger/myl4d2addons_cchar.vpk](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/workshop/Crazy%20Special/Charger/myl4d2addons_cchar.vpk)** • 431KiB  
+> 📦 **[workshop/Crazy Special/Charger/myl4d2addons_cchar.vpk](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Crazy%20Special/Charger/myl4d2addons_cchar.vpk)** • 431KiB  
 > 🕒 Updated: **06 Sep 2026 • 01:34 MYT**
 
 ## 🧾 Latest Source Update
 
-> 📜 **[sourcemod/scripting/kirin_gps.sp](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/sourcemod/scripting/kirin_gps.sp)** • 8.3KiB  
-> 🕒 Updated: **26 Sep 2026 • 21:50 MYT**
+> 🔩 **[workshop/Super Tank/scripts/vscripts/director_base_addon.nut](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Super%20Tank/scripts/vscripts/director_base_addon.nut)** • 466B  
+> 🕒 Updated: **27 Sep 2026 • 21:53 MYT**
 
 ## 🕒 Recent Updates
 
 | Type | File | Size | Updated |
 | :--: | :-- | --: | :-- |
-| 📜 | [`sourcemod/scripting/kirin_gps.sp`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/sourcemod/scripting/kirin_gps.sp) | 8.3KiB | _just now_ |
-| 🔗 | [`sourcemod/scripting/include/kirin_gps.inc`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/sourcemod/scripting/include/kirin_gps.inc) | 1.1KiB | _1 mins ago_ |
-| ⚙️ | [`cfg/sourcemod/Autosaferoom_v8_6_areaportal_fix.cfg`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/cfg/sourcemod/Autosaferoom_v8_6_areaportal_fix.cfg) | 1.8KiB | _6 days ago_ |
-| ⚙️ | [`cfg/sourcemod/DamageBoost.cfg`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/cfg/sourcemod/DamageBoost.cfg) | 7.4KiB | _6 days ago_ |
-| ⚙️ | [`cfg/sourcemod/KirinBhop.cfg`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/cfg/sourcemod/KirinBhop.cfg) | 703B | _6 days ago_ |
-| ⚙️ | [`cfg/sourcemod/KirinPureAbilities.cfg`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/cfg/sourcemod/KirinPureAbilities.cfg) | 22KiB | _6 days ago_ |
-| ⚙️ | [`cfg/sourcemod/kirin_c4.cfg`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/cfg/sourcemod/kirin_c4.cfg) | 9.1KiB | _6 days ago_ |
+| 🔩 | [`workshop/Super Tank/scripts/vscripts/director_base_addon.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Super%20Tank/scripts/vscripts/director_base_addon.nut) | 466B | _just now_ |
+| 🔩 | [`workshop/Super Tank/scripts/vscripts/kirin_supertank_bootstrap.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Super%20Tank/scripts/vscripts/kirin_supertank_bootstrap.nut) | 2.6KiB | _just now_ |
+| 🔩 | [`workshop/Super Tank/scripts/vscripts/kirin_supertank_bridge.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Super%20Tank/scripts/vscripts/kirin_supertank_bridge.nut) | 20KiB | _just now_ |
+| 🔩 | [`workshop/Super Tank/scripts/vscripts/kirin_supertank_custom_defaults.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Super%20Tank/scripts/vscripts/kirin_supertank_custom_defaults.nut) | 44KiB | _just now_ |
+| 🔩 | [`workshop/Super Tank/scripts/vscripts/spgameevents.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Super%20Tank/scripts/vscripts/spgameevents.nut) | 12KiB | _just now_ |
+| 🔩 | [`workshop/Super Tank/scripts/vscripts/spmainfile.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Super%20Tank/scripts/vscripts/spmainfile.nut) | 353KiB | _just now_ |
+| 🔩 | [`workshop/Super Tank/scripts/vscripts/spvslibs/sp_abilities.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Super%20Tank/scripts/vscripts/spvslibs/sp_abilities.nut) | 94KiB | _just now_ |
 
 ## ⬆️ Recent Uploads
 
 | Type | File | Size | Added |
 | :--: | :-- | --: | :-- |
-| 🚀 | [`sourcemod/scripting/kirin_gps.sp`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/sourcemod/scripting/kirin_gps.sp) | 8.3KiB | _just now_ |
-| 🚀 | [`sourcemod/scripting/include/kirin_gps.inc`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/sourcemod/scripting/include/kirin_gps.inc) | 1.1KiB | _1 mins ago_ |
-| 🚀 | [`cfg/sourcemod/kirin_c4.cfg`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/cfg/sourcemod/kirin_c4.cfg) | 9.1KiB | _6 days ago_ |
-| 🚀 | [`cfg/sourcemod/kirin_extended_slots.cfg`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/cfg/sourcemod/kirin_extended_slots.cfg) | 2.1KiB | _6 days ago_ |
-| 🚀 | [`cfg/sourcemod/kirin_finale_fire_zones.cfg`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/cfg/sourcemod/kirin_finale_fire_zones.cfg) | 1.3KiB | _6 days ago_ |
-| 🚀 | [`cfg/sourcemod/kirin_generator_objective.cfg`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/cfg/sourcemod/kirin_generator_objective.cfg) | 2.0KiB | _6 days ago_ |
-| 🚀 | [`cfg/sourcemod/kirin_human_infected_followers.cfg`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/cfg/sourcemod/kirin_human_infected_followers.cfg) | 2.6KiB | _6 days ago_ |
+| 🚀 | [`workshop/Super Tank/scripts/vscripts/kirin_supertank_bootstrap.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Super%20Tank/scripts/vscripts/kirin_supertank_bootstrap.nut) | 2.6KiB | _just now_ |
+| 🚀 | [`workshop/Super Tank/scripts/vscripts/kirin_supertank_bridge.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Super%20Tank/scripts/vscripts/kirin_supertank_bridge.nut) | 20KiB | _just now_ |
+| 🚀 | [`workshop/Super Tank/scripts/vscripts/kirin_supertank_custom_defaults.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Super%20Tank/scripts/vscripts/kirin_supertank_custom_defaults.nut) | 44KiB | _just now_ |
+| 🚀 | [`sourcemod/scripting/kirin_gps.sp`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/sourcemod/scripting/kirin_gps.sp) | 8.3KiB | _1 days ago_ |
+| 🚀 | [`sourcemod/scripting/include/kirin_gps.inc`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/sourcemod/scripting/include/kirin_gps.inc) | 1.1KiB | _1 days ago_ |
+| 🚀 | [`cfg/sourcemod/kirin_c4.cfg`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/cfg/sourcemod/kirin_c4.cfg) | 9.1KiB | _7 days ago_ |
+| 🚀 | [`cfg/sourcemod/kirin_extended_slots.cfg`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/cfg/sourcemod/kirin_extended_slots.cfg) | 2.1KiB | _7 days ago_ |
 
 ## 🗑️ Recent Deleted Files
 
 | Type | File | Deleted | Commit |
 | :--: | :-- | :-- | :--: |
-| 📝 | `sourcemod/BUILDER-LINK-VERIFIED.txt` | _6 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
-| 📝 | `sourcemod/CHECKSUMS_SHA256.txt` | _6 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
-| 📝 | `sourcemod/CLIENTMENU-SELECTED-1-2-3-7-8.txt` | _6 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
-| 📝 | `sourcemod/COMPILE_REQUIRED.txt` | _6 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
-| 📝 | `sourcemod/FLASHLIGHT-SPAWN-DELAY-FIX.txt` | _6 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
-| 📝 | `sourcemod/INTEGRATION-STABILITY-v0.12.txt` | _6 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
-| 📝 | `sourcemod/KIRIN_L4B2_COMMANDS_README.txt` | _6 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
+| 📝 | `sourcemod/BUILDER-LINK-VERIFIED.txt` | _7 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
+| 📝 | `sourcemod/CHECKSUMS_SHA256.txt` | _7 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
+| 📝 | `sourcemod/CLIENTMENU-SELECTED-1-2-3-7-8.txt` | _7 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
+| 📝 | `sourcemod/COMPILE_REQUIRED.txt` | _7 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
+| 📝 | `sourcemod/FLASHLIGHT-SPAWN-DELAY-FIX.txt` | _7 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
+| 📝 | `sourcemod/INTEGRATION-STABILITY-v0.12.txt` | _7 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
+| 📝 | `sourcemod/KIRIN_L4B2_COMMANDS_README.txt` | _7 days ago_ | [`4622c34`](https://github.com/Lanzkila/BL4D2/commit/4622c34bf5ea779b68d90d24facd76cbe2f21081) |
 
 ## 🔀 Recent Renamed / Moved Files
 
 | Type | From | To | Changed |
 | :--: | :-- | :-- | :-- |
-| ⚙️ | `cfg/sourcemod/Autosaferoom_v8_5_native.cfg` | [`cfg/sourcemod/Autosaferoom_v8_6_areaportal_fix.cfg`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/cfg/sourcemod/Autosaferoom_v8_6_areaportal_fix.cfg) | _6 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/L4d1.txt` | [`Mutations/Valve Mutations/L4d1.nut`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/Mutations/Valve%20Mutations/L4d1.nut) | _14 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/Mutation1 - Last Man on Earth.txt` | [`Mutations/Valve Mutations/Mutation1 - Last Man on Earth.nut`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/Mutations/Valve%20Mutations/Mutation1%20-%20Last%20Man%20on%20Earth.nut) | _14 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/Mutation10 - Room For One.txt` | [`Mutations/Valve Mutations/Mutation10 - Room For One.nut`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/Mutations/Valve%20Mutations/Mutation10%20-%20Room%20For%20One.nut) | _14 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/Mutation11 - Healthpackalypse!.txt` | [`Mutations/Valve Mutations/Mutation11 - Healthpackalypse!.nut`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/Mutations/Valve%20Mutations/Mutation11%20-%20Healthpackalypse!.nut) | _14 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/Mutation12 - Realism Versus.txt` | [`Mutations/Valve Mutations/Mutation12 - Realism Versus.nut`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/Mutations/Valve%20Mutations/Mutation12%20-%20Realism%20Versus.nut) | _14 days ago_ |
-| 🔩 | `Mutations/Valve Mutations/Mutation13 - Follow the Liter.txt` | [`Mutations/Valve Mutations/Mutation13 - Follow the Liter.nut`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/Mutations/Valve%20Mutations/Mutation13%20-%20Follow%20the%20Liter.nut) | _14 days ago_ |
+| ⚙️ | `cfg/sourcemod/Autosaferoom_v8_5_native.cfg` | [`cfg/sourcemod/Autosaferoom_v8_6_areaportal_fix.cfg`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/cfg/sourcemod/Autosaferoom_v8_6_areaportal_fix.cfg) | _7 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/L4d1.txt` | [`Mutations/Valve Mutations/L4d1.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/Mutations/Valve%20Mutations/L4d1.nut) | _15 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/Mutation1 - Last Man on Earth.txt` | [`Mutations/Valve Mutations/Mutation1 - Last Man on Earth.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/Mutations/Valve%20Mutations/Mutation1%20-%20Last%20Man%20on%20Earth.nut) | _15 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/Mutation10 - Room For One.txt` | [`Mutations/Valve Mutations/Mutation10 - Room For One.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/Mutations/Valve%20Mutations/Mutation10%20-%20Room%20For%20One.nut) | _15 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/Mutation11 - Healthpackalypse!.txt` | [`Mutations/Valve Mutations/Mutation11 - Healthpackalypse!.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/Mutations/Valve%20Mutations/Mutation11%20-%20Healthpackalypse!.nut) | _15 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/Mutation12 - Realism Versus.txt` | [`Mutations/Valve Mutations/Mutation12 - Realism Versus.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/Mutations/Valve%20Mutations/Mutation12%20-%20Realism%20Versus.nut) | _15 days ago_ |
+| 🔩 | `Mutations/Valve Mutations/Mutation13 - Follow the Liter.txt` | [`Mutations/Valve Mutations/Mutation13 - Follow the Liter.nut`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/Mutations/Valve%20Mutations/Mutation13%20-%20Follow%20the%20Liter.nut) | _15 days ago_ |
 
 ## 🔌 SourceMod Pair Status
 
@@ -240,11 +240,11 @@
 
 | File | Size |
 | :-- | --: |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf) | **22MiB** |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf) | **22MiB** |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/iba_vest_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/iba_vest_nml.vtf) | **22MiB** |
-| 📦 [`workshop/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/workshop/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
-| 📦 [`workshop/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/f48b118739ad94a22971a136597b6b37a0a98c34/workshop/Crazy%20Special/Jockey/cjockeycustom.vpk) | **19MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf) | **22MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf) | **22MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/iba_vest_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/iba_vest_nml.vtf) | **22MiB** |
+| 📦 [`workshop/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
+| 📦 [`workshop/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/2a186fa3f8a3e96dad5af212baecfbe2d55bfdc1/workshop/Crazy%20Special/Jockey/cjockeycustom.vpk) | **19MiB** |
 
 ## 📋 Auto Changelog
 
