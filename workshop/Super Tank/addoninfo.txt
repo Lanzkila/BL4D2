@@ -8,5 +8,5 @@
 	addonauthor				"Everice"
 	addonauthorSteamID		"everember"
 	addonURL0				"https://www.gamemaps.com/details/28881"
-	addonDescription		"Randomly gives Tank a special ability from total over 70 abilities"
+	addonDescription		"Super Tanks 7.1 + Kirin bridge v16 bugfix + Custom89 + 15 Overlord power audit"
 }
