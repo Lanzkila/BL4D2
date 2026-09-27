@@ -2,6 +2,7 @@
 {
 	OnGameEvent_round_start_post_nav = function(event)
 	{
+		KirinSuperTankRuntimeInitialized = true;
 		g_ModeScript.SpawnParticles();
 		Timers.AddTimer(0.5, true, SpawnTankIfnone, Utils.GetRandValueFromArray(Players.Survivors()));
 		EntFire("worldspawn", "RunScriptCode", "g_ModeScript.ConfigsFilesFunction()", 3.5, null);
@@ -26,7 +27,7 @@
 		if("userid" in event)
 		{
 			local entity = GetPlayerFromUserID(event.userid);
-			if(entity.IsValid())
+			if(entity != null && entity.IsValid())
 				HasTank = true;
 		}
 	}
@@ -92,28 +93,26 @@
 		{
 			local atk = GetPlayerFromUserID(event.attacker);
 			local vic = GetPlayerFromUserID(event.userid);
+			if(atk == null || vic == null || !atk.IsValid() || !vic.IsValid())
+				return;
+
 			local dmgType = GetEventInt(event, "type");
-			local TankScope = vic.GetScriptScope();
-			if(atk && vic)
+			if(GetEntityColor(atk) == 10066177)
 			{
-				if(GetEntityColor(atk) == 10066177)
+				foreach(victim in Players.All())
 				{
-					foreach(victim in Players.All())
-					{
-						if(victim.GetBaseEntity() == vic)
-							victim.HurtTime(RandomInt(1, 2), 8, 0.5, RandomFloat(1.0, 3.0));	
-					}
+					if(victim.GetBaseEntity() == vic)
+						victim.HurtTime(RandomInt(1, 2), 8, 0.5, RandomFloat(1.0, 3.0));
 				}
-				if(atk.GetZombieType() == 9 && vic.GetZombieType() == 8)
-				{
-					if(dmgType != 8 && dmgType != 2056 && dmgType != 268435464)
-					{
-						showhud(atk, vic);
-					}
-				}
+			}
+			if(atk.GetZombieType() == 9 && vic.GetZombieType() == 8)
+			{
+				if(dmgType != 8 && dmgType != 2056 && dmgType != 268435464)
+					showhud(atk, vic);
 			}
 		}
 	}
+
 	OnGameEvent_player_death = function(event)
 	{
 		if("userid" in event)
@@ -298,7 +297,7 @@
 			if(_ability == "ability_throw" && Director.IsTankInPlay())
 			{
 				local entity = GetPlayerFromUserID(event.userid);
-				if(entity.GetZombieType() == 8)
+				if(entity != null && entity.IsValid() && entity.GetZombieType() == 8)
 				{
 					entity.ValidateScriptScope();
 					local TankScope = entity.GetScriptScope();

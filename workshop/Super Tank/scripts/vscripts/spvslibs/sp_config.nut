@@ -1,8 +1,8 @@
 ::SPFilePaths <-
 [
-	"Evericemod/Super_Tanks/tank_setting.txt",
-	"Evericemod/Super_Tanks/tank_power_setting.txt",
-	"Custom_Tanks",
+	"evericemod/super_tanks/tank_setting.txt",
+	"evericemod/super_tanks/tank_power_setting.txt",
+	"custom_tanks",
 ]
 ::ConfigsFilesFunction <- function()
 {
@@ -17,7 +17,7 @@
 		{
 			for(local i = 1; i < TankSettingOption.Number_Custom_Tank_File + 1; ++i)
 			{
-				path = "Evericemod/Super_Tanks/Custom_Tanks/custom_tank_" + i.tostring() + ".txt";
+				path = "evericemod/super_tanks/custom_tanks/custom_tank_" + i.tostring() + ".txt";
 				LoadSuperTankSetting(FileToString(path), "Custom", path);
 			}
 		}
@@ -239,9 +239,9 @@ function LoadConfig(Table)
 	Hidden_Tank_Limit = 1
 	No_Hidden_Tank_After_Restart_Times = 1
 	Spawn_Custom_Tanks_Only = false
-	Spawn_Mod_Tanks_Only = true
-	Spawn_Both_Tanks = false
-	Number_Custom_Tank_File = 3
+	Spawn_Mod_Tanks_Only = false
+	Spawn_Both_Tanks = true
+	Number_Custom_Tank_File = 5
 }
 ::TankSettingsTable <-
 {
@@ -932,7 +932,7 @@ function LoadConfig(Table)
 }
 function LagacyLoader()
 {
-	local settingList = FileToString("Evericemod/Super_Tanks/general_setting.txt");
+	local settingList = FileToString("evericemod/super_tanks/general_setting.txt");
     local Comment = "";
 	if(settingList == null)
 	{
@@ -951,10 +951,12 @@ function LagacyLoader()
 	{
 		local function LoadSettingList()
 		{
-			local temp_list = FileToString("Evericemod/Super_Tanks/general_setting.txt");
+			local temp_list = FileToString("evericemod/super_tanks/general_setting.txt");
 			if(temp_list != null)
 			{
-				local settings = split(temp_list, "\r\n");
+				// Accept both Windows CRLF and Linux LF files. strip() below removes
+				// the remaining carriage return when the source uses CRLF.
+				local settings = split(temp_list, "\n");
 				foreach(setting in settings)
 				{
                     setting = strip(setting);
@@ -981,7 +983,7 @@ function LagacyLoader()
 		if(newSettingList != "")
 		{
 			settingList = Comment + settingList + newSettingList;
-			StringToFile("Evericemod/Super_Tanks/general_setting.txt", settingList);
+			StringToFile("evericemod/super_tanks/general_setting.txt", settingList);
 		}
 	}
 	else
@@ -1007,6 +1009,6 @@ function LagacyLoader()
 				sortedList += "\n";
 			sortedList += setting;
 		}
-		StringToFile("Evericemod/Super_Tanks/general_setting.txt", Comment + sortedList);
+		StringToFile("evericemod/super_tanks/general_setting.txt", Comment + sortedList);
     }
 }

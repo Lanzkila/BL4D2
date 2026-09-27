@@ -4436,8 +4436,7 @@ function SetGlowColorInterger(value, entity)
 	}
 	if(!CheckDifficulty(Name, string))
 	{
-		GetTankSpawnName();
-		return;
+		return GetTankSpawnName(string);
 	}
 	return Name;
 }
@@ -4831,6 +4830,7 @@ function SetGlowColorInterger(value, entity)
 
 	local timerA = null;
 	local timerB = null;
+	local kirinCustomOverlordRegistered = false;
 	if(arr.len() > 0)
 	{
 		TankScope.HasAbilities <- {};
@@ -4843,7 +4843,7 @@ function SetGlowColorInterger(value, entity)
 				TankScope.HasAbilities["Death"] <- true;
 				if(string.find("overlord") != null)
 				{
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					TankScope.deathlord <- true; 
 					TankScope.ovlclass <- true;
 					Timers.AddTimer(0.5, false, DeathCurse, ent);
@@ -4884,7 +4884,7 @@ function SetGlowColorInterger(value, entity)
 				TankScope.HasAbilities["Fire"] <- true;
 				if(string.find("overlord") != null)
 				{
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					timerA = TankPowerSetting.Fire.Overlord_Fire_Rains_Interval;
 					timerB = TankPowerSetting.Fire.Overlord_Flame_Cloack_Interval;
 					if(timerA < 1)
@@ -4944,7 +4944,7 @@ function SetGlowColorInterger(value, entity)
 					local sp = TankPowerSetting.Shield.Overlord_Shield_Point;
 					if(sp < 10)
 						sp = 10;
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					TankScope.ovlclass <- true;
 					TankScope.shieldlord <- true;
 					TankScope.ShieldOvl <- sp;
@@ -4973,7 +4973,7 @@ function SetGlowColorInterger(value, entity)
 				TankScope.HasAbilities["Swift"] <- true;
 				if(string.find("overlord") != null)
 				{
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					timerA = TankPowerSetting.Swift.Overlord_Teleport_Interval;
 					if(timerA < 3)
 						timerA = 3;
@@ -4998,7 +4998,7 @@ function SetGlowColorInterger(value, entity)
 					if(speed < 1)
 						speed = 1;
 					TankScope.SwiftTank <- true;
-					DoEntFire("!self", "RunScriptCode", "g_MapScript.SwiftImpact(self)", 0.5, null ent);
+					DoEntFire("!self", "RunScriptCode", "g_MapScript.SwiftImpact(self)", 0.5, null, ent);
 					NetProps.SetPropFloat(ent, "m_flLaggedMovementValue", speed);
 				}
 				continue;
@@ -5029,7 +5029,7 @@ function SetGlowColorInterger(value, entity)
 				TankScope.HasAbilities["BlackHole"] <- true;
 				if(string.find("overlord") != null)
 				{
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					TankScope.ovlclass <- true;
 					TankScope.blacklord <- true;
 					Timers.AddTimer(0.5, false, DeathBlackHole, ent);
@@ -5062,7 +5062,7 @@ function SetGlowColorInterger(value, entity)
 				TankScope.HasAbilities["Vomit"] <- true;
 				if(string.find("overlord") != null)
 				{
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					timerA = TankPowerSetting.Boomer.Overlord_Vomit_Interval;
 					if(timerA < 5)
 						timerA = 5;
@@ -5114,7 +5114,7 @@ function SetGlowColorInterger(value, entity)
 					timerA = TankPowerSetting.Lightning.Overlord_Electrocute_Interval;
 					if(timerA < 1)
 						timerA = 1;
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					TankScope.Lightning <- true;
 					TankScope.ovlclass <- true;
 					Timers.AddTimer(timerA, true, LightningZap, ent);
@@ -5153,7 +5153,7 @@ function SetGlowColorInterger(value, entity)
 					timerA = 5;
 				if(string.find("overlord") != null)
 				{
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					TankScope.ovlclass <- true;
 					TankScope.Exsive <- true;
 					if(SelfBomb == null)
@@ -5186,7 +5186,7 @@ function SetGlowColorInterger(value, entity)
 					timerA = TankPowerSetting.Spawner.Overlord_Spawn_Minions_Interval;
 					if(timerA < 5)
 						timerA = 5;
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					TankScope.ovlclass <- true;
 					TankScope.SpawnOvl <- true;
 					Timers.AddTimer(timerA, true, SpawnOvlMinion, ent);
@@ -5341,7 +5341,7 @@ function SetGlowColorInterger(value, entity)
 					timerA = TankPowerSetting.Meteor.Overlord_Meteor_Rain_Interval;
 					if(timerA < 0.1)
 						timerA = 0.1;
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					TankScope.ovlclass <- true;
 					TankScope.MeteorLord <- true;
 					Timers.AddTimer(timerA, true, MeteorStormOverlord, ent);
@@ -5376,7 +5376,7 @@ function SetGlowColorInterger(value, entity)
 				TankScope.HasAbilities["immortal"] <- true;
 				if(string.find("overlord") != null)
 				{
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					local BaseTime = TankPowerSetting.Immortal.Overlord_Base_Timer;
 					local dmult = TankPowerSetting.Immortal.Immortal_Timer_Difficulty_Multiply;
 					local diff = 0;
@@ -5438,7 +5438,7 @@ function SetGlowColorInterger(value, entity)
 				TankScope.HasAbilities["reflect"] <- true;
 				if(string.find("overlord") != null)
 				{
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					TankScope.ovlclass <- true;
 					TankScope.ReflectOvl <- true;
 					Timers.AddTimer(0.3, false, ReflecShieldOvl, ent);
@@ -5457,7 +5457,7 @@ function SetGlowColorInterger(value, entity)
 				TankScope.HasAbilities["freezing"] <- true;
 				if(string.find("overlord") != null)
 				{
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					TankScope.ovlclass <- true;
 					TankScope.Freezelord <- true;
 					Timers.AddTimer(1, false, FreezingAuraOvl, ent);
@@ -5491,7 +5491,7 @@ function SetGlowColorInterger(value, entity)
 				local timerC = null;
 				if(string.find("overlord") != null)
 				{
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					TankScope.ovlclass <- true;
 					TankScope.MechOvl <- true;
 					Timers.AddTimer(1, false, CreateIonCannon, ent);
@@ -5525,7 +5525,7 @@ function SetGlowColorInterger(value, entity)
 				TankScope.HasAbilities["nec"] <- true;
 				if(string.find("overlord") != null)
 				{
-					OverlordLimit++;
+					if(!kirinCustomOverlordRegistered){ OverlordLimit++; kirinCustomOverlordRegistered = true; }
 					TankScope.ovlclass <- true;
 					TankScope.NecOvl <- true;
 					Timers.AddTimer(0.3, true, NecroOvlAura, ent);

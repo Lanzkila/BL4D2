@@ -6,11 +6,11 @@
 		return;
 	
 	local map_name = Director.GetMapName().tolower();
-	if(map_name == "c1m1_hotel")
+	if(map_name == "c1m1_hotel" && !("KirinManualSuperTankApply" in getroottable() && KirinManualSuperTankApply))
 		return;
 	if(TankSettingOption.Disable_All_Powers > 0)
 		return;
-	if(ent.GetZombieType() == 8 && Director.IsTankInPlay())
+	if(ent.GetZombieType() == 8 && (Director.IsTankInPlay() || ("KirinManualSuperTankApply" in getroottable() && KirinManualSuperTankApply)))
 	{	
 		local TankID = GetTankSpawnName("def");
 		local OVL_CHANCE = RandomInt(0, 99);
@@ -1841,7 +1841,11 @@
 		hiddenlim = 1;
 	if(OverlordLimit < ovllim && AuthoTankLimit < hiddenlim && TankSettingOption.Disable_All_Powers < 1)
 	{
-		if(Director.IsTankInPlay())
+		// A Kirin menu spawn already supplies a verified live Tank handle.  The
+		// Director flag can lag behind that handle for a few frames; accepting the
+		// explicit manual latch avoids recursion and guarantees the selected
+		// Overlord branch is initialized.
+		if(Director.IsTankInPlay() || ("KirinManualSuperTankApply" in getroottable() && KirinManualSuperTankApply))
 		{
 			local TankID = id.tolower();
 			if(TankID == null)
@@ -2088,6 +2092,8 @@
 					SelfBomb <- g_ModeScript.SpawnEntityFromTable("env_explosion", exploder);
 				timerA = TankPowerSetting.Explosive.Overlord_Moving_Explosion_Interval;
 				if(timerA < 5)
+					timerA = 5;
+				Timers.AddTimer(0.5, false, ExplosivePath, entity);
 				Timers.AddTimer(timerA, true, ExplosivePath, entity);
 				NetProps.SetPropInt(entity, "m_Glow.m_glowColorOverride", RGBtoINT(255,255,51));
 				NetProps.SetPropInt(entity, "m_Glow.m_nGlowRange", 9999);
@@ -2327,7 +2333,7 @@
 	if(TankSettingOption.Disable_All_Powers > 0)
 		return;
 		
-	if(Director.IsTankInPlay())
+	if(Director.IsTankInPlay() || ("KirinManualSuperTankApply" in getroottable() && KirinManualSuperTankApply))
 	{
 		ent.ValidateScriptScope();
 		local TankScope = ent.GetScriptScope();
@@ -2418,11 +2424,11 @@
 		return;
 	}
 	local map_name = Director.GetMapName().tolower();
-	if(map_name == "c1m1_hotel")
+	if(map_name == "c1m1_hotel" && !("KirinManualSuperTankApply" in getroottable() && KirinManualSuperTankApply))
 		return;
 	if(TankSettingOption.Disable_All_Powers > 0)
 		return;
-	if(ent.GetZombieType() == 8 && Director.IsTankInPlay())
+	if(ent.GetZombieType() == 8 && (Director.IsTankInPlay() || ("KirinManualSuperTankApply" in getroottable() && KirinManualSuperTankApply)))
 	{	
 		local TankID = GetTankSpawnName("cust");
 		local OVL_CHANCE = RandomInt(0, 99);

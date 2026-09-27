@@ -3,10 +3,6 @@
 // of mp_gamemode. This includes official modes, Mutation, custom Mutation,
 // community modes and custom game-mode names.
 //
-// The guards below keep the bootstrap idempotent when another addon/map causes
-// director_base_addon.nut to execute again during the same VScript VM.
-if (!("SuperTankScript" in getroottable()))
-    IncludeScript("spmainfile");
-
-if (!("GameEventsRegister" in getroottable()))
-    IncludeScript("spgameevents");
+// Use the same single bootstrap/status contract as Kirin Menu's explicit
+// Check Integration action. Re-running it is safe and never duplicates setup.
+IncludeScript("kirin_supertank_bootstrap", getroottable());

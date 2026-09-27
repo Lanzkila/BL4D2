@@ -24,6 +24,17 @@
  *
  * \todo @TODO some of these can be moved to Utils table
  */
+// sp_Entity registers these constants later in spvslib.nut.  Functions in this
+// file are compiled before that include, so some dedicated-server VScript
+// scopes capture them as missing indices (most visibly SURVIVORS).  Keep local
+// team/type constants available while EasyLogic's closures are compiled.
+local SPECTATORS = 1;
+local SURVIVORS = 2;
+local INFECTED = 3;
+local L4D1_SURVIVORS = 4;
+local FEMALE = 2;
+local Z_BOOMER = 2;
+
 if (!("EasyLogic" in ::VSLib))
 {
 	::VSLib.EasyLogic <-

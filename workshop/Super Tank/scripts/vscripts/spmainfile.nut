@@ -911,7 +911,7 @@ function Update()
 	[
 		"ambient/weather/thunderstorm/lightning_strike_3.wav", 
 		"ambient/weather/thunderstorm/lightning_strike_2.wav", 
-		"ambient/weather/thunderstorm/lightning_strike_4.wav"
+		"ambient/weather/thunderstorm/lightning_strike_4.wav",
 		"ambient/ambience/rainscapes/Thunder_close04.wav", 
 		"ambient/weather/thunderstorm/thunder_far_away_1.wav",
 		"ambient/weather/thunderstorm/thunder_3.wav",
@@ -1991,6 +1991,8 @@ function Update()
 	if(!IsTankDying(entity) && GetDistanceToGround(entity.GetOrigin(), entity) <= 15.0)
 	{
 		local target = Players.RandomAliveSurvivor();
+		if(target == null)
+			return false;
 		local target_pos = target.GetLocation();
 		if((entity.GetOrigin() - target_pos).Length() > 300)
 		{
@@ -2003,15 +2005,15 @@ function Update()
 			dummy.SetOrigin(entity.GetOrigin() + Vector(0,0,10));
 			part_a.SetOrigin(dummy.GetOrigin());
 			part_b.SetOrigin(part_a.GetOrigin() + Vector(0,0,1200));
-			DoEntFire("self", "SetParent", "!activator", 0, dummy, part_a);
-			DoEntFire("self", "SetParent", "!activator", 0, dummy, part_b);
+			DoEntFire("!self", "SetParent", "!activator", 0, dummy, part_a);
+			DoEntFire("!self", "SetParent", "!activator", 0, dummy, part_b);
 			dummy.ValidateScriptScope();
 			dummy.GetScriptScope().PartThink <- function()
 			{
 				if(self.IsValid())
 				{
-					DoEntFire("self", "Start", "", 0, null, part_b);
-					DoEntFire("self", "Stop", "", 0.1, null, part_b);
+					DoEntFire("!self", "Start", "", 0, null, part_b);
+					DoEntFire("!self", "Stop", "", 0.1, null, part_b);
 					return 0.15;
 				}
 			}
@@ -2054,6 +2056,8 @@ function Update()
 		EmitSoundOn("ambient/weather/thunderstorm/lightning_strike_2.wav", dummy_target);
 		DoEntFire("!self", "Kill", "", 0.3, null, prop);
 		local target = Players.RandomAliveSurvivor();
+		if(target == null)
+			return false;
 		local base_target = target.GetBaseEntity();
 		entity.SetOrigin(target.GetLocation() + Vector(RandomInt(-80,80), RandomInt(-80,80), 0));
 		EmitSoundOn("ambient/weather/thunderstorm/lightning_strike_3.wav", dummy_target);
@@ -2263,8 +2267,9 @@ if(!Entities.FindByName(null, "stuck_think"))
 	{
 		foreach(_inf in Objects.OfClassnameWithin("infected", entity.GetOrigin(), 1300.0))
 		{
-			if(_inf)
-				_inf.BotAttack(Utils.GetRandValueFromArray(Players.Survivors()));
+			local target = Utils.GetRandValueFromArray(Players.Survivors());
+			if(_inf && target != null)
+				_inf.BotAttack(target);
 		}
 	}
 }
@@ -2329,12 +2334,14 @@ if(!Entities.FindByName(null, "stuck_think"))
 	local VLibEnt = Utils.GetEntityOrPlayer(entity);
 	local loc = null;
 	local MaxSI = DirectorScript.GetDirectorOptions().MaxSpecials;
+	if(MaxSI < 6)
+		MaxSI = 6;
 	local MinionSpawn = RandomInt(6, MaxSI);
 	local CMin = MinionLimit.len();
 	if(CMin < MinionSpawn)
 	{
 		local MaxSpawn = MinionSpawn - CMin;
-		for(CMin; CMin < MaxSpawn; ++CMin)
+		for(local spawned = 0; spawned < MaxSpawn; ++spawned)
 		{
 			local clouds = g_ModeScript.SpawnEntityFromTable("info_particle_system", effect);
 			loc = entity.GetOrigin() + Vector(RandomInt(-80, 80), RandomInt(-80, 80),0);
@@ -2351,6 +2358,7 @@ if(!Entities.FindByName(null, "stuck_think"))
 			
 		if((special.GetLocation() - VLibEnt.GetLocation()).Length() > 400)
 			special.SetLocation(loc);
+		special.GetBaseEntity().ValidateScriptScope();
 		if((special.GetLocation() - VLibEnt.GetLocation()).Length() <= 400 && !("SpwOvlMinion" in special.GetScriptScope()))
 		{
 			special.GetScriptScope().SpwOvlMinion <- true;
@@ -2896,14 +2904,14 @@ if(!Entities.FindByName(null, "stuck_think"))
 		{
 			local ex_ball = g_ModeScript.SpawnEntityFromTable("env_explosion", PathDeto);
 			ex_ball.SetOrigin((entity.GetOrigin() + Vector(0, 0, 14)) + VectorFromQAngle(entity.GetAngles() + QAngle(0,Vec,0), 200.0));
-			DoEntFire("!self", "DisableCollision", "" 0, null, ex_ball);
+			DoEntFire("!self", "DisableCollision", "", 0, null, ex_ball);
 			ex_ball.ValidateScriptScope();
 			Vec += 100;
 			ex_ball.GetScriptScope().ExplodeInt <- function()
 			{
 				if(self.IsValid())
 				{
-					DoEntFire("!self", "Explode", "" 0, null, self);
+					DoEntFire("!self", "Explode", "", 0, null, self);
 					return 0.5;
 				}
 				else
@@ -5038,6 +5046,9 @@ if(!Entities.FindByName(null, "stuck_think"))
 //----------------------------------------------------------------Overlord-----------------------------------------------------
 ::FreezingAuraOvl <- function(ent)
 {
+	if(ent == null || !ent.IsValid() || IsTankDying(ent))
+		return false;
+
 	local stream = ["steam_manhole", "steam_manhole_b"];
 	local water_eff =
 	{
@@ -5150,7 +5161,7 @@ if(!Entities.FindByName(null, "stuck_think"))
 	local ang_rotate = 0;
 	scope.HydroWall <- function()
 	{
-		if(ent.IsValid() && IsTankDying(ent))
+		if(ent.IsValid() && !IsTankDying(ent))
 		{
 			local end_dis = 400 + scope.range;
 			local start_dis = 300 + scope.range;
@@ -5193,7 +5204,7 @@ if(!Entities.FindByName(null, "stuck_think"))
 				return 1;
 			}
 		}
-		else if(!ent.IsValid())
+		else if(!ent.IsValid() || IsTankDying(ent))
 		{
 			self.Kill();
 			return 1;
@@ -6103,10 +6114,11 @@ if(!Entities.FindByName(null, "stuck_think"))
 		{
 			if(object.IsEntityValid())
 			{
-				if(object.GetClassname() == "infected")
-				{
-					local obj = object.GetBaseEntity();
-					local EntScope = obj.GetScriptScope();
+			if(object.GetClassname() == "infected")
+			{
+				local obj = object.GetBaseEntity();
+				obj.ValidateScriptScope();
+				local EntScope = obj.GetScriptScope();
 					if(!("NecroCommon" in EntScope) && !("NecroOvlCommon" in EntScope) && !("SpawnSpecial" in EntScope))
 					{
 						NetProps.SetPropInt(obj, "m_Glow.m_glowColorOverride", RGBtoINT(102,204,0));
@@ -7240,7 +7252,7 @@ if(!Entities.FindByName(null, "stuck_think"))
 	}
 	local Target = Utils.GetRandValueFromArray(Players.AliveSurvivors());
 	if(Target == null)
-		Target = ::VSLib.Player(ent);
+		Target = ::VSLib.Player(entity);
 	local pos = Target.GetLocation();
 	local lncprop = clone PDynamicProp;
 	local launcher = g_ModeScript.SpawnEntityFromTable("prop_dynamic", lncprop);
@@ -7263,7 +7275,7 @@ if(!Entities.FindByName(null, "stuck_think"))
 			local sprite = g_ModeScript.SpawnEntityFromTable("env_sprite",_spr)
 			sprite.SetOrigin(pos + Vector(RandomInt(-400, 400),RandomInt(-400, 400), RandomInt(0, 250)));
 			g_ModeScript.MoveEntityForward(sprite, sprite.GetOrigin() + Vector(0,0,RandomInt(300, 600)), 1.8);
-			PhaseA -= 0.5
+			LScope.PhaseA -= 0.5
 			return 0.5;
 		}
 		if(LScope.PhaseA <= 0 && LScope.PhaseB < BeamPos.len())
@@ -10426,4 +10438,244 @@ function ChatTriggers::noskill(player, args, text)
     local py = loc1.y + orbitRadius * sin(ang + orbitSpeed);
 
     return Vector(px, py, loc2.z);
+}
+
+
+// ============================================================================
+// KIRIN SUPERTANK BRIDGE v2
+// Compact public API for SourceMod. This avoids long RunScriptCode payloads,
+// supports late loading after round_start_post_nav, and returns real success.
+// ============================================================================
+::KirinSuperTankBridgeVersion <- 2;
+if (!("KirinSuperTankRuntimeInitialized" in getroottable()))
+    ::KirinSuperTankRuntimeInitialized <- false;
+if (!("KirinManualSuperTankApply" in getroottable()))
+    ::KirinManualSuperTankApply <- false;
+
+
+::KirinSuperTankRestoreTable <- function(dst, snapshot)
+{
+    if(dst == null || snapshot == null)
+        return false;
+    local keys = [];
+    foreach(k, v in dst) keys.append(k);
+    foreach(k in keys)
+    {
+        if(k in dst) delete dst[k];
+    }
+    foreach(k, v in snapshot) dst[k] <- v;
+    return true;
+}
+
+::KirinSuperTankSyncLists <- function()
+{
+    foreach(Tank, idx in TankSettingsTable)
+    {
+        local enabled = ("Enable" in idx) ? idx.Enable : true;
+        if(enabled)
+        {
+            if(!(Tank in TankList)) TankList[Tank] <- 0;
+        }
+        else if(Tank in TankList)
+            delete TankList[Tank];
+    }
+
+    foreach(Tank, idx in CustomTankTable)
+    {
+        local enabled = ("Enable" in idx) ? idx.Enable : true;
+        if(enabled)
+        {
+            if(!(Tank in CustomList)) CustomList[Tank] <- 0;
+        }
+        else if(Tank in CustomList)
+            delete CustomList[Tank];
+    }
+    return true;
+}
+
+::KirinSuperTankReloadConfigs <- function()
+{
+    try
+    {
+        LagacyLoader();
+        LoadSuperTankSetting(FileToString("evericemod/super_tanks/tank_setting.txt"), "Tank", "evericemod/super_tanks/tank_setting.txt");
+        LoadSuperTankSetting(FileToString("evericemod/super_tanks/tank_power_setting.txt"), "Power", "evericemod/super_tanks/tank_power_setting.txt");
+        for(local i = 1; i < TankSettingOption.Number_Custom_Tank_File + 1; ++i)
+        {
+            local p = "evericemod/super_tanks/custom_tanks/custom_tank_" + i.tostring() + ".txt";
+            LoadSuperTankSetting(FileToString(p), "Custom", p);
+        }
+        KirinSuperTankSyncLists();
+        return true;
+    }
+    catch(error)
+    {
+        printl("Kirin SuperTank bridge config reload error: " + error);
+        return false;
+    }
+}
+
+::KirinSuperTankLateInit <- function()
+{
+    if(KirinSuperTankRuntimeInitialized)
+        return true;
+
+    try
+    {
+        g_ModeScript.SpawnParticles();
+        ConfigsFilesFunction();
+        UpdateTankList();
+        local s = Utils.GetRandValueFromArray(Players.Survivors());
+        if(s != null)
+            Timers.AddTimer(1.5, true, SetupDummies, s);
+        KirinSuperTankRuntimeInitialized = true;
+        return true;
+    }
+    catch(error)
+    {
+        printl("Kirin SuperTank late init error: " + error);
+        return false;
+    }
+}
+
+::KirinSuperTankApplyBase <- function(ent, tankId, mode)
+{
+    if(ent == null || !ent.IsValid() || !(tankId in TankSettingsTable))
+        return false;
+
+    if(!KirinSuperTankRuntimeInitialized && !KirinSuperTankLateInit())
+        return false;
+
+    local oldList = clone TankList;
+    local oldDisable = TankSettingOption.Disable_All_Powers;
+    local oldHidden = TankSettingOption.Hidden_Tank_Enable;
+    local oldVariant = TankSettingsTable[tankId].Variant_Chance;
+    local oldOverlord = TankSettingsTable[tankId].Overlord_Chance;
+    local oldDifficulty = TankSettingsTable[tankId].Difficulty_Appearance;
+    local ok = true;
+
+    TankSettingOption.Disable_All_Powers = 0;
+    TankSettingOption.Hidden_Tank_Enable = 0;
+    TankSettingsTable[tankId].Difficulty_Appearance = 5;
+    foreach(k, v in TankList) TankList[k] = 1;
+    if(tankId in TankList) TankList[tankId] = 0; else TankList[tankId] <- 0;
+
+    if(mode == 0)
+    {
+        TankSettingsTable[tankId].Variant_Chance = 0;
+        TankSettingsTable[tankId].Overlord_Chance = 0;
+    }
+    else if(mode == 1)
+    {
+        TankSettingsTable[tankId].Variant_Chance = 99;
+        TankSettingsTable[tankId].Overlord_Chance = 0;
+    }
+
+    KirinManualSuperTankApply = true;
+    try { RandomTankSkill(ent); }
+    catch(error) { printl("Kirin SuperTank base apply error: " + error); ok = false; }
+    KirinManualSuperTankApply = false;
+
+    TankSettingsTable[tankId].Variant_Chance = oldVariant;
+    TankSettingsTable[tankId].Overlord_Chance = oldOverlord;
+    TankSettingsTable[tankId].Difficulty_Appearance = oldDifficulty;
+    TankSettingOption.Hidden_Tank_Enable = oldHidden;
+    TankSettingOption.Disable_All_Powers = oldDisable;
+    if(!KirinSuperTankRestoreTable(TankList, oldList)) ok = false;
+    return ok;
+}
+
+::KirinSuperTankApplyOverlord <- function(ent, tankId)
+{
+    if(ent == null || !ent.IsValid() || !(tankId in TankSettingsTable))
+        return false;
+    if(!KirinSuperTankRuntimeInitialized && !KirinSuperTankLateInit())
+        return false;
+
+    local oldDisable = TankSettingOption.Disable_All_Powers;
+    local oldO = TankSettingOption.Overlord_Tank_Limit;
+    local oldH = TankSettingOption.Hidden_Tank_Limit;
+    local ok = true;
+    TankSettingOption.Disable_All_Powers = 0;
+    TankSettingOption.Overlord_Tank_Limit = 999;
+    TankSettingOption.Hidden_Tank_Limit = 999;
+    KirinManualSuperTankApply = true;
+    try { OverLordTank(ent, tankId); }
+    catch(error) { printl("Kirin SuperTank overlord apply error: " + error); ok = false; }
+    KirinManualSuperTankApply = false;
+    TankSettingOption.Overlord_Tank_Limit = oldO;
+    TankSettingOption.Hidden_Tank_Limit = oldH;
+    TankSettingOption.Disable_All_Powers = oldDisable;
+    return ok;
+}
+
+::KirinSuperTankApplyCustom <- function(ent, tankId)
+{
+    if(ent == null || !ent.IsValid())
+        return false;
+    if(!KirinSuperTankRuntimeInitialized && !KirinSuperTankLateInit())
+        return false;
+    if(!(tankId in CustomTankTable))
+        KirinSuperTankReloadConfigs();
+    if(!(tankId in CustomTankTable))
+        return false;
+
+    local oldList = clone CustomList;
+    local oldDisable = TankSettingOption.Disable_All_Powers;
+    local oldO = TankSettingOption.Overlord_Tank_Limit;
+    local hadDifficulty = ("Difficulty_Appearance" in CustomTankTable[tankId]);
+    local oldDifficulty = hadDifficulty ? CustomTankTable[tankId].Difficulty_Appearance : null;
+    local ok = true;
+
+    TankSettingOption.Disable_All_Powers = 0;
+    TankSettingOption.Overlord_Tank_Limit = 999;
+    if(hadDifficulty) CustomTankTable[tankId].Difficulty_Appearance = 5;
+    else CustomTankTable[tankId].Difficulty_Appearance <- 5;
+    foreach(k, v in CustomList) CustomList[k] = 1;
+    if(tankId in CustomList) CustomList[tankId] = 0; else CustomList[tankId] <- 0;
+
+    KirinManualSuperTankApply = true;
+    try { RandomCustomTankSkill(ent); }
+    catch(error) { printl("Kirin SuperTank custom apply error: " + error); ok = false; }
+    KirinManualSuperTankApply = false;
+
+    if(hadDifficulty) CustomTankTable[tankId].Difficulty_Appearance = oldDifficulty;
+    else delete CustomTankTable[tankId].Difficulty_Appearance;
+    TankSettingOption.Overlord_Tank_Limit = oldO;
+    TankSettingOption.Disable_All_Powers = oldDisable;
+    if(!KirinSuperTankRestoreTable(CustomList, oldList)) ok = false;
+    return ok;
+}
+
+::KirinSuperTankApplyHidden <- function(ent)
+{
+    if(ent == null || !ent.IsValid()) return false;
+    if(!KirinSuperTankRuntimeInitialized && !KirinSuperTankLateInit()) return false;
+    local oldDisable = TankSettingOption.Disable_All_Powers;
+    local oldHidden = TankSettingOption.Hidden_Tank_Limit;
+    local ok = true;
+    TankSettingOption.Disable_All_Powers = 0;
+    TankSettingOption.Hidden_Tank_Limit = 999;
+    KirinManualSuperTankApply = true;
+    try { SpecialTank(ent); }
+    catch(error) { printl("Kirin SuperTank hidden apply error: " + error); ok = false; }
+    KirinManualSuperTankApply = false;
+    TankSettingOption.Hidden_Tank_Limit = oldHidden;
+    TankSettingOption.Disable_All_Powers = oldDisable;
+    return ok;
+}
+
+::KirinSuperTankApplyRandom <- function(ent)
+{
+    if(ent == null || !ent.IsValid()) return false;
+    if(!KirinSuperTankRuntimeInitialized && !KirinSuperTankLateInit()) return false;
+    local oldDisable = TankSettingOption.Disable_All_Powers;
+    local ok = true;
+    TankSettingOption.Disable_All_Powers = 0;
+    KirinManualSuperTankApply = true;
+    try { RandomTankSkill(ent); }
+    catch(error) { printl("Kirin SuperTank random apply error: " + error); ok = false; }
+    KirinManualSuperTankApply = false;
+    TankSettingOption.Disable_All_Powers = oldDisable;
+    return ok;
 }
