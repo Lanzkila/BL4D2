@@ -1,9 +1,7 @@
-###################################### Kirin 84 Custom Tanks ######################################
+###################################### Kirin 99 Custom Tanks ######################################
 # Everice Super Tanks custom_tanks format.
-# Keep each file under 12 KB. This pack is split into 5 files.
-# Required general setting: Number_Custom_Tank_File = 5 (or higher if you also use later-numbered custom files).
-# Common/Variant/Overlord entries reproduce their guide lineage through the matching Everice power class.
-# Authority/Arcana are custom approximations because the custom_tanks schema has no hidden class.
+# Pack split into 5 files; keep Number_Custom_Tank_File = 5 or higher.
+# Original 84 + Kirin custom mixes 85-99. Multi-power builds use max 3 powers for stability.
 # -------------------------------------------------------------------------------------------------
 
 Kirin84_001_Shield_Tank = {
@@ -311,3 +309,58 @@ Kirin84_017_Immortal_Tank = {
     Difficulty_Appearance = 5
     Finale_Only = false
 }
+
+Kirin84_018_Acid_Tank = {
+    Tank_Name = Acid_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r125,g255,b35
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Acid
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_019_Freezing_Tank = {
+    Tank_Name = Freezing_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r105,g220,b255
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Freezing
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+
+Kirin84_020_Necromancer_Tank = {
+    Tank_Name = Necromancer_Tank
+    Enable = true
+    Tank_Class = common
+    Base_Health = 4000
+    Base_Damage = 100
+    Glow_Color = r155,g75,b210
+    Skin_Color = r255,g255,b255
+    Skin_Alpha = 255
+    Glow_Type = 3
+    Glow_Flashing = false
+    Fire_Immune = false
+    Variant_Fire_Immune = false
+    Powers = Necromancer
+    Difficulty_Appearance = 5
+    Finale_Only = false
+}
+ 
