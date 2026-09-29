@@ -241,7 +241,7 @@ function LoadConfig(Table)
 	Spawn_Custom_Tanks_Only = false
 	Spawn_Mod_Tanks_Only = false
 	Spawn_Both_Tanks = true
-	Number_Custom_Tank_File = 5
+	Number_Custom_Tank_File = 6
 }
 ::TankSettingsTable <-
 {

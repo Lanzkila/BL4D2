@@ -1,13 +1,13 @@
 // ============================================================================
-// KIRIN SUPERTANK BOOTSTRAP v1
+// KIRIN SUPERTANK BOOTSTRAP v2 - CUSTOM20
 // One explicit integration path for Kirin Menu, matching the CnC contract.
 // Status values: ready, core_missing, events_missing, bridge_missing,
 // config_not_ready, exception.
 // ============================================================================
 if ("KirinSuperTankBootstrapVersion" in getroottable())
-    KirinSuperTankBootstrapVersion = 1;
+    KirinSuperTankBootstrapVersion = 2;
 else
-    ::KirinSuperTankBootstrapVersion <- 1;
+    ::KirinSuperTankBootstrapVersion <- 2;
 
 if (!("KirinSuperTankBootstrapStatus" in getroottable()))
     ::KirinSuperTankBootstrapStatus <- "not_run";
@@ -53,7 +53,7 @@ if (!("KirinSuperTankBootstrapStatus" in getroottable()))
     try
     {
         if (!("KirinSuperTankBridgeVersion" in root) ||
-            KirinSuperTankBridgeVersion < 14 ||
+            KirinSuperTankBridgeVersion < 17 ||
             !("KirinST3_RuntimeReady" in root))
         {
             IncludeScript("kirin_supertank_bridge", root);

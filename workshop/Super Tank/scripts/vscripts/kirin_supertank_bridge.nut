@@ -1,13 +1,13 @@
 // ============================================================================
-// KIRIN SUPERTANK BRIDGE v16 STABLE-MENU COMPAT
+// KIRIN SUPERTANK BRIDGE v17 - v16 STABLE CORE + CUSTOM20
 // Unique file so it can still load when another VPK shadows spmainfile.nut.
 // Manual Kirin readiness is based on the real core symbols, not on optional
 // particle/timer initialization.
 // ============================================================================
 if ("KirinSuperTankBridgeVersion" in getroottable())
-    KirinSuperTankBridgeVersion = 16;
+    KirinSuperTankBridgeVersion = 17;
 else
-    ::KirinSuperTankBridgeVersion <- 16;
+    ::KirinSuperTankBridgeVersion <- 17;
 
 if (!("KirinSuperTankRuntimeInitialized" in getroottable()))
     ::KirinSuperTankRuntimeInitialized <- false;
@@ -16,8 +16,45 @@ if (!("KirinManualSuperTankApply" in getroottable()))
 if (!("KirinSuperTankOptionalInitialized" in getroottable()))
     ::KirinSuperTankOptionalInitialized <- false;
 
-::KirinST3_MinCustomFiles <- 5;
+::KirinST3_MinCustomFiles <- 6;
 ::KirinST3_MaxCustomFiles <- 20;
+
+::KirinST17_CustomExpansionIds <- [
+    "Kirin100_081_Harpoon_Tank",
+    "Kirin100_082_Shockwave_Tank",
+    "Kirin100_083_Leech_Tank",
+    "Kirin100_084_Sentinel_Tank",
+    "Kirin100_085_Ruin_Tank",
+    "Kirin100_086_Obsidian_Tank",
+    "Kirin100_087_Hex_Tank",
+    "Kirin100_088_Reaper_Tank",
+    "Kirin100_089_Echo_Tank",
+    "Kirin100_090_Bastion_Tank",
+    "Kirin100_091_Dreadnought_Tank",
+    "Kirin100_092_Sanguine_Tank",
+    "Kirin100_093_Resonance_Tank",
+    "Kirin100_094_Maelstrom_Tank",
+    "Kirin100_095_Eclipse_Tank",
+    "Kirin100_096_Judicator_Tank",
+    "Kirin100_097_Paradox_Tank",
+    "Kirin100_098_Pandemonium_Tank",
+    "Kirin100_099_Abyss_Tank",
+    "Kirin100_100_Lanz_Magick_Tank"
+];
+
+::KirinST17_CustomExpansionReady <- function()
+{
+    if(!("CustomTankTable" in getroottable()))
+        return false;
+
+    foreach(tankId in KirinST17_CustomExpansionIds)
+    {
+        if(!(tankId in CustomTankTable))
+            return false;
+    }
+    return true;
+}
+
 
 ::KirinST3_OverlordCallbacksReady <- function()
 {
@@ -366,7 +403,8 @@ if (!("KirinSuperTankOptionalInitialized" in getroottable()))
            KirinST3_IsReady() &&
            KirinST3_DefaultFilesExist() &&
            CustomTankTable.len() > 0 &&
-           CustomList.len() > 0;
+           CustomList.len() > 0 &&
+           KirinST17_CustomExpansionReady();
 }
 
 ::KirinST3_EnsureReady <- function()
