@@ -593,13 +593,15 @@ float  g_fClimbSpeed;
 float  g_fClimbDistance;
 
 KeyValues g_kvInfected = null;
+KeyValues g_kvMovement = null; // Dedicated Movement command slot; never enters zombie spawn fallback.
 
 // Unified external chat-command database.
 // New configs live below gamedata/kirin_commands/* and are loaded recursively.
 // The old infected_spawner folder remains a compatibility fallback for one-way
 // migration; entries from kirin_commands override legacy aliases with same name.
-#define KIRIN_COMMANDS_ROOT        "gamedata/kirin_commands"
-#define KIRIN_COMMANDS_LEGACY_ROOT "gamedata/infected_spawner"
+#define KIRIN_COMMANDS_ROOT          "gamedata/kirin_commands"
+#define KIRIN_COMMANDS_LEGACY_ROOT   "gamedata/infected_spawner"
+#define KIRIN_MOVEMENT_COMMANDS_FILE "gamedata/kirin_commands/movement/movement.txt"
 
 ArrayList g_hSpawnedObjects;
 bool g_bSecurityAlarm[2048];
@@ -1230,6 +1232,8 @@ public int Handler_L4D1Campaigns(Menu menu, MenuAction action, int client, int i
 // Forward Declaration (Guna public)
 public void LoadAllInfectedConfigs();
 public bool IsValidInfected(const char[] name);
+void KirinCommands_LoadMovementConfig();
+bool KirinCommands_TryMovementAlias(int client, const char[] chatText);
 
 
 // --------------------------------------------------------------------------

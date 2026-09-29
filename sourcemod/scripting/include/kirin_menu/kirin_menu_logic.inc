@@ -1055,6 +1055,15 @@ public Action OnClientSayCommand(int client, const char[] command, const char[] 
     StripQuotes(sChatArgs);
 
     // -----------------------------------------------------------------
+    // MOVEMENT SLOT (DEDICATED)
+    // Resolved before Map/Infected and stored outside g_kvInfected.
+    // -----------------------------------------------------------------
+    if (KirinCommands_TryMovementAlias(client, sChatArgs))
+    {
+        return Plugin_Handled;
+    }
+
+    // -----------------------------------------------------------------
     // CHAT ACTION
     //
     // Contoh:
@@ -1245,6 +1254,11 @@ public Action OnClientSayCommand(int client, const char[] command, const char[] 
             else
                 KirinCommands_RunCnC(client, sTarget);
 
+            return Plugin_Handled;
+        }
+        else if (StrEqual(sMode, "movement", false))
+        {
+            KirinCommands_RunMovementMenu(client, sTarget);
             return Plugin_Handled;
         }
 
@@ -3264,6 +3278,185 @@ void KirinCommands_RunWarp(int client, const char[] warpType, const char[] subje
     CPrintToChat(client, "{olive}[Kirin Commands]{default} Warp mode tidak sah: {red}%s", warpType);
 }
 
+
+// -----------------------------------------------------------------------------
+// KIRIN COMMANDS - Movement / Jump shortcuts
+// External aliases from gamedata/kirin_commands/movement/movement.txt can open
+// menus OR control the real jump systems directly without ! or / prefixes.
+// Jump families kept in sync here: Bhop, Double Jump, Wall Climb and all
+// 10 Air Jump modes from Menu_AirJumpList().
+// -----------------------------------------------------------------------------
+void KirinCommands_SetAirJumpMode(int client, int pickedMode)
+{
+    if (pickedMode < 1 || pickedMode > 10)
+        return;
+
+    int oldMode = g_iAirJumpMode[client];
+    if (oldMode == 3 && pickedMode != 3)
+        KirinAirJump_RestoreMovementGravity(client);
+
+    g_iAirJumpMode[client] = pickedMode;
+    g_bAirJumpEnabled[client] = true;
+    g_iAirJumpCount[client] = 0;
+
+    char modeName[40];
+    KirinAirJump_GetModeName(pickedMode, modeName, sizeof(modeName));
+    CPrintToChat(client, "{olive}[KM]{default} Air Jump Mode: {lightgreen}%s", modeName);
+}
+
+void KirinCommands_RunMovementMenu(int client, const char[] target)
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client))
+        return;
+
+    if (target[0] == '\0' || StrEqual(target, "main", false) || StrEqual(target, "menu", false))
+    {
+        Menu_MovementSettings(client);
+        return;
+    }
+
+    if (StrEqual(target, "speed", false))
+    {
+        Menu_MovementSpeed(client);
+        return;
+    }
+
+    if (StrEqual(target, "gravity", false))
+    {
+        Menu_MovementGravity(client);
+        return;
+    }
+
+    if (StrEqual(target, "noclip", false))
+    {
+        Menu_NoclipSettings(client);
+        return;
+    }
+
+    if (StrEqual(target, "bhopcfg", false))
+    {
+        Menu_BhopConfig(client);
+        return;
+    }
+
+    // Direct jump toggles.
+    if (StrEqual(target, "bhop_toggle", false))
+    {
+        g_bBhopEnabled[client] = !g_bBhopEnabled[client];
+        CPrintToChat(client, "{olive}[KM]{default} Auto Bhop kini: %s", g_bBhopEnabled[client] ? "{olive}HIDUP" : "{red}MATI");
+        return;
+    }
+
+    if (StrEqual(target, "djump_toggle", false))
+    {
+        g_bDJumpEnabled[client] = !g_bDJumpEnabled[client];
+        CPrintToChat(client, "{olive}[KM]{default} Double Jump kini: %s", g_bDJumpEnabled[client] ? "{olive}HIDUP" : "{red}MATI");
+        return;
+    }
+
+    if (StrEqual(target, "wclimb_toggle", false))
+    {
+        g_bClimbEnabled[client] = !g_bClimbEnabled[client];
+        CPrintToChat(client, "{olive}[KM]{default} Wall Climb kini: %s", g_bClimbEnabled[client] ? "{olive}HIDUP" : "{red}MATI");
+        return;
+    }
+
+    // Air Jump direct command support. External kirin_commands intentionally
+    // does not expose a menu/list shortcut: mode aliases select a mode directly.
+    // Keep the legacy menu/toggle targets internally for compatibility.
+    if (StrEqual(target, "airjump", false))
+    {
+        Menu_AirJumpList(client);
+        return;
+    }
+
+    if (StrEqual(target, "airjump_toggle", false))
+    {
+        if (g_bAirJumpEnabled[client] && g_iAirJumpMode[client] > 0)
+        {
+            if (g_iAirJumpMode[client] == 3)
+                KirinAirJump_RestoreMovementGravity(client);
+            g_bAirJumpEnabled[client] = false;
+            g_iAirJumpCount[client] = 0;
+            CPrintToChat(client, "{olive}[KM]{default} Air Jump kini: {red}OFF");
+        }
+        else
+        {
+            if (g_iAirJumpMode[client] <= 0)
+                g_iAirJumpMode[client] = 1;
+            g_bAirJumpEnabled[client] = true;
+            g_iAirJumpCount[client] = 0;
+
+            char modeName[40];
+            KirinAirJump_GetModeName(g_iAirJumpMode[client], modeName, sizeof(modeName));
+            CPrintToChat(client, "{olive}[KM]{default} Air Jump kini: {lightgreen}ON {default}(%s)", modeName);
+        }
+        return;
+    }
+
+    // ajton: enable the selected mode; if none has ever been selected, use mode 1.
+    if (StrEqual(target, "airjump_on", false))
+    {
+        if (g_iAirJumpMode[client] <= 0)
+            g_iAirJumpMode[client] = 1;
+        g_bAirJumpEnabled[client] = true;
+        g_iAirJumpCount[client] = 0;
+
+        char modeName[40];
+        KirinAirJump_GetModeName(g_iAirJumpMode[client], modeName, sizeof(modeName));
+        CPrintToChat(client, "{olive}[KM]{default} Air Jump kini: {lightgreen}ON {default}(%s)", modeName);
+        return;
+    }
+
+    // ajtoff: disable Air Jump but remember the selected mode for ajton.
+    if (StrEqual(target, "airjump_off", false))
+    {
+        if (g_iAirJumpMode[client] == 3)
+            KirinAirJump_RestoreMovementGravity(client);
+        g_bAirJumpEnabled[client] = false;
+        g_iAirJumpCount[client] = 0;
+        CPrintToChat(client, "{olive}[KM]{default} Air Jump kini: {red}OFF");
+        return;
+    }
+
+    // ajr: full reset; clear selected mode and counters as well.
+    if (StrEqual(target, "airjump_reset", false))
+    {
+        KirinAirJump_Reset(client, true);
+        return;
+    }
+
+    int directAirMode = 0;
+    if (StrEqual(target, "airjump_1", false)) directAirMode = 1;
+    else if (StrEqual(target, "airjump_2", false)) directAirMode = 2;
+    else if (StrEqual(target, "airjump_3", false)) directAirMode = 3;
+    else if (StrEqual(target, "airjump_4", false)) directAirMode = 4;
+    else if (StrEqual(target, "airjump_5", false)) directAirMode = 5;
+    else if (StrEqual(target, "airjump_6", false)) directAirMode = 6;
+    else if (StrEqual(target, "airjump_7", false)) directAirMode = 7;
+    else if (StrEqual(target, "airjump_8", false)) directAirMode = 8;
+    else if (StrEqual(target, "airjump_9", false)) directAirMode = 9;
+    else if (StrEqual(target, "airjump_10", false)) directAirMode = 10;
+
+    if (directAirMode > 0)
+    {
+        KirinCommands_SetAirJumpMode(client, directAirMode);
+        return;
+    }
+
+    if (StrEqual(target, "phase", false) || StrEqual(target, "wallphase", false))
+    {
+        Menu_WallPhase(client);
+        return;
+    }
+
+    CPrintToChat(
+        client,
+        "{olive}[Kirin Commands]{default} Movement shortcut tidak sah: {red}%s",
+        target
+    );
+}
+
 void KirinCommands_RunCnC(int client, const char[] target)
 {
     if (client < 1 || client > MaxClients || !IsClientInGame(client))
@@ -3505,6 +3698,61 @@ public Action Timer_KirinCnCBootstrap(Handle timer)
     return Plugin_Stop;
 }
 
+public void KirinCommands_LoadMovementConfig()
+{
+    if (g_kvMovement != null)
+    {
+        delete g_kvMovement;
+        g_kvMovement = null;
+    }
+
+    char movementPath[PLATFORM_MAX_PATH];
+    BuildPath(Path_SM, movementPath, sizeof(movementPath), KIRIN_MOVEMENT_COMMANDS_FILE);
+
+    g_kvMovement = new KeyValues("MovementConfig");
+    if (!FileExists(movementPath) || !g_kvMovement.ImportFromFile(movementPath))
+    {
+        delete g_kvMovement;
+        g_kvMovement = null;
+        return;
+    }
+
+    g_kvMovement.Rewind();
+}
+
+public bool KirinCommands_TryMovementAlias(int client, const char[] chatText)
+{
+    if (g_kvMovement == null)
+        return false;
+
+    char alias[64];
+    strcopy(alias, sizeof(alias), chatText);
+    TrimString(alias);
+
+    if (alias[0] == '\0' || StrContains(alias, " ") != -1)
+        return false;
+
+    g_kvMovement.Rewind();
+    if (!g_kvMovement.JumpToKey(alias, false))
+    {
+        g_kvMovement.Rewind();
+        return false;
+    }
+
+    char target[64];
+    g_kvMovement.GetString("target", target, sizeof(target), "");
+    g_kvMovement.Rewind();
+
+    if (target[0] == '\0')
+    {
+        CPrintToChat(client, "{olive}[Kirin Commands]{default} Movement alias {red}%s{default} tiada target.", alias);
+        return true;
+    }
+
+    KirinCommands_RunMovementMenu(client, target);
+    return true;
+}
+
 public void LoadAllInfectedConfigs()
 {
     if (g_kvInfected != null)
@@ -3514,6 +3762,9 @@ public void LoadAllInfectedConfigs()
     }
 
     g_kvInfected = new KeyValues("InfectedConfig");
+
+    // Dedicated movement slot is loaded before generic commands.
+    KirinCommands_LoadMovementConfig();
 
     char legacyPath[PLATFORM_MAX_PATH];
     char commandPath[PLATFORM_MAX_PATH];
@@ -3566,6 +3817,13 @@ void KirinCommands_LoadFolderRecursive(const char[] folderPath)
 
 void KirinCommands_LoadConfigFile(const char[] filePath)
 {
+    // Movement is intentionally not part of the infected command database.
+    if (StrContains(filePath, "kirin_commands/movement/movement.txt", false) != -1 ||
+        StrContains(filePath, "kirin_commands\\movement\\movement.txt", false) != -1)
+    {
+        return;
+    }
+
     KeyValues kvTemp = new KeyValues("InfectedConfig");
 
     if (!kvTemp.ImportFromFile(filePath))
