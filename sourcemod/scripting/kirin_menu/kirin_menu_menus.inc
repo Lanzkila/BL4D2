@@ -4251,7 +4251,6 @@ void Menu_EvericeConfig(int client)
 
     menu.AddItem("cfg_general", "General Settings");
     menu.AddItem("cfg_tanks", "Tank Enable / Disable");
-    menu.AddItem("cfg_custom", "Custom Tanks");
     menu.AddItem("cfg_abilities", "Ability Guide");
     menu.AddItem("cfg_paths", "Config Paths / Apply Info");
 
@@ -4281,11 +4280,6 @@ public int Handler_EvericeConfig(
         else if (StrEqual(info, "cfg_tanks"))
         {
             Menu_EvericeTankEnableConfig(client);
-            return 0;
-        }
-        else if (StrEqual(info, "cfg_custom"))
-        {
-            Menu_EvericeCustomTanks(client);
             return 0;
         }
         else if (StrEqual(info, "cfg_abilities"))
@@ -4806,7 +4800,8 @@ void Menu_EvericeCustomTanks(int client)
     menu.AddItem("custom_variant", "Variant Customs");
     menu.AddItem("custom_overlord", "Overlord Customs");
     menu.AddItem("custom_legacy", "Legacy / Guide Mixes");
-    menu.AddItem("custom_kirin", "Kirin Specials (15)");
+    menu.AddItem("custom_kirin", "Kirin Specials");
+    menu.AddItem("custom_expansion", "Kirin Custom Expansion");
     menu.AddItem("custom_random", "Random Custom Tank");
 
     menu.ExitBackButton = true;
@@ -4837,6 +4832,11 @@ public int Handler_EvericeCustomTanks(
             g_eEvericeCustomCategory[client] = EvericeCustomCat_LegacyMix;
         else if (StrEqual(info, "custom_kirin"))
             g_eEvericeCustomCategory[client] = EvericeCustomCat_KirinSpecial;
+        else if (StrEqual(info, "custom_expansion"))
+        {
+            Menu_EvericeExpansionGroups(client);
+            return 0;
+        }
         else if (StrEqual(info, "custom_random"))
         {
             Everice_RequestRandomTank(client, 3);
@@ -4878,9 +4878,9 @@ void Menu_EvericeCustomTankBrowser(int client)
     else
         menu.SetTitle("== Custom: Kirin Specials ==");
 
-    int fileCount = Everice_GetGeneralInt("Number_Custom_Tank_File", 5);
-    if (fileCount < 1)
-        fileCount = 1;
+    int fileCount = Everice_GetGeneralInt("Number_Custom_Tank_File", 6);
+    if (fileCount < 6)
+        fileCount = 6;
     else if (fileCount > 20)
         fileCount = 20;
 
@@ -4939,6 +4939,193 @@ public int Handler_EvericeCustomTankBrowser(
     return 0;
 }
 
+
+
+
+// -----------------------------------------------------------------------------
+// KIRIN v17 EXPANSION 81-100
+// Kept under Custom so the v16 main-menu structure and original Hidden trio
+// (Authority / Arcana / Everice via SpecialTank) remain unchanged.
+// -----------------------------------------------------------------------------
+void Menu_EvericeExpansionGroups(int client)
+{
+    Menu menu = new Menu(Handler_EvericeExpansionGroups);
+    menu.SetTitle("== Kirin Custom Expansion ==");
+
+    menu.AddItem("exp_common", "Control / Utility");
+    menu.AddItem("exp_variant", "Assault / Curse");
+    menu.AddItem("exp_overlord", "Heavy / Overlord Mix");
+    menu.AddItem("exp_hidden", "Dark / Special Mix");
+    menu.AddItem("exp_owner", "Lanz Magick");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_EvericeExpansionGroups(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrEqual(info, "exp_common"))
+            g_eEvericeExpansionMenuCategory[client] = EvericeExpansion_Common;
+        else if (StrEqual(info, "exp_variant"))
+            g_eEvericeExpansionMenuCategory[client] = EvericeExpansion_Variant;
+        else if (StrEqual(info, "exp_overlord"))
+            g_eEvericeExpansionMenuCategory[client] = EvericeExpansion_Overlord;
+        else if (StrEqual(info, "exp_hidden"))
+            g_eEvericeExpansionMenuCategory[client] = EvericeExpansion_Hidden;
+        else if (StrEqual(info, "exp_owner"))
+            g_eEvericeExpansionMenuCategory[client] = EvericeExpansion_Owner;
+        else
+        {
+            Menu_EvericeExpansionGroups(client);
+            return 0;
+        }
+
+        Menu_EvericeExpansionBrowser(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_EvericeCustomTanks(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_EvericeExpansionBrowser(int client)
+{
+    Menu menu = new Menu(Handler_EvericeExpansionBrowser);
+    char category[24];
+    Everice_GetExpansionCategoryName(
+        g_eEvericeExpansionMenuCategory[client],
+        category,
+        sizeof(category)
+    );
+
+    char title[96];
+    Format(title, sizeof(title), "== Custom: %s ==", category);
+    menu.SetTitle(title);
+
+    int count = 0;
+    for (int i = 0; i < sizeof(g_sEvericeExpansionIds); i++)
+    {
+        if (g_eEvericeExpansionCategories[i] != g_eEvericeExpansionMenuCategory[client])
+            continue;
+
+        char label[96];
+        Format(label, sizeof(label), "%s", g_sEvericeExpansionNames[i]);
+        menu.AddItem(g_sEvericeExpansionIds[i], label);
+        count++;
+    }
+
+    if (count == 0)
+        menu.AddItem("none", "(No Custom Tanks)", ITEMDRAW_DISABLED);
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_EvericeExpansionBrowser(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char tankId[64];
+        menu.GetItem(item, tankId, sizeof(tankId));
+
+        if (Everice_FindExpansionIndex(tankId) == -1)
+        {
+            Menu_EvericeExpansionBrowser(client);
+            return 0;
+        }
+
+        strcopy(g_sEvericeSelectedTank[client], sizeof(g_sEvericeSelectedTank[]), tankId);
+        Menu_EvericeExpansionActions(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_EvericeExpansionGroups(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
+
+void Menu_EvericeExpansionActions(int client)
+{
+    int index = Everice_FindExpansionIndex(g_sEvericeSelectedTank[client]);
+    if (index == -1)
+    {
+        Menu_EvericeExpansionGroups(client);
+        return;
+    }
+
+    char category[24];
+    Everice_GetExpansionCategoryName(g_eEvericeExpansionCategories[index], category, sizeof(category));
+
+    Menu menu = new Menu(Handler_EvericeExpansionActions);
+    menu.SetTitle("== %s ==\n%s", g_sEvericeExpansionNames[index], category);
+
+    char label[112];
+    Format(label, sizeof(label), "Spawn %s", g_sEvericeExpansionNames[index]);
+    menu.AddItem("spawn_expansion", label);
+    menu.AddItem("ability_info", "Ability / Class Info");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_EvericeExpansionActions(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char actionName[32];
+        menu.GetItem(item, actionName, sizeof(actionName));
+
+        int index = Everice_FindExpansionIndex(g_sEvericeSelectedTank[client]);
+        if (index == -1)
+        {
+            Menu_EvericeExpansionGroups(client);
+            return 0;
+        }
+
+        if (StrEqual(actionName, "spawn_expansion"))
+        {
+            // Spawn through the normal Everice Custom Tank path. The Powers are read
+            // from custom_tank_6.txt exactly like the black-metal custom tanks.
+            Everice_RequestSpawn(client, g_sEvericeExpansionIds[index], Everice_Custom);
+        }
+        else if (StrEqual(actionName, "ability_info"))
+        {
+            char category[24];
+            Everice_GetExpansionCategoryName(g_eEvericeExpansionCategories[index], category, sizeof(category));
+            CPrintToChat(client, "{olive}[Kirin]{default} {lightgreen}%s{default} | %s",
+                g_sEvericeExpansionNames[index], category);
+            CPrintToChat(client, "{olive}[Ability]{default} %s", g_sEvericeExpansionInfo[index]);
+        }
+
+        Menu_EvericeExpansionActions(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    {
+        Menu_EvericeExpansionBrowser(client);
+    }
+    else if (action == MenuAction_End)
+    {
+        delete menu;
+    }
+    return 0;
+}
 
 // -----------------------------------------------------------------------------
 // 03C. EVERICE CnC SUPERWEAPONS - KNOWN CONFIG INTEGRATION

@@ -680,7 +680,7 @@ char g_sKirinCrashEditKey[MAXPLAYERS + 1][32];
 
 // -----------------------------------------------------------------------------
 // EVERICE SUPER TANKS [SCRIPT] v7.1 BRIDGE
-// Kirin v16 stable-compat: Common + Variant + 15 Overlord + Custom retained.
+// Kirin v17 merged: v16 stable manual-spawn contract + v17 expansion 81-100.
 // -----------------------------------------------------------------------------
 // Verified against the Kirin standalone SuperTank VPK:
 //   external filename is not used for runtime detection
@@ -883,7 +883,7 @@ bool g_bEvericeOverlordSupported[] =
 // Names below come from Everice's original GetTankType() logic.
 char g_sEvericeVariantNames[][] =
 {
-    "Fortress", "Shift", "Singularity", "Corrupted", "Delusion",
+    "Fortress", "Shift", "Singularity Tank", "Corrupted", "Delusion",
     "Thunderstorm", "Void", "Hellfire", "General", "Infectious",
     "Nuke", "Disruptive", "Bloodhunger", "Elementalist", "Doomsday",
     "Disarm", "Samsara", "Corrosive", "Hydrofrost", "Shaman",
@@ -926,6 +926,89 @@ char g_sEvericeOverlordInfo[][] =
     "", "", "", "", "", "", "", "", "", ""
 };
 
+// Kirin custom expansion entries.
+// These are REAL Everice custom tanks loaded from custom_tank_6.txt.
+// Each uses up to 3 official Powers from the Workshop guide.
+// The native Hidden trio (Authority / Arcana / Everice) remains untouched.
+enum EvericeExpansionCategory
+{
+    EvericeExpansion_Common = 0,
+    EvericeExpansion_Variant,
+    EvericeExpansion_Overlord,
+    EvericeExpansion_Hidden,
+    EvericeExpansion_Owner
+};
+
+char g_sEvericeExpansionIds[][] =
+{
+    "Kirin100_081_Harpoon_Tank",
+    "Kirin100_082_Shockwave_Tank",
+    "Kirin100_083_Leech_Tank",
+    "Kirin100_084_Sentinel_Tank",
+    "Kirin100_085_Ruin_Tank",
+    "Kirin100_086_Obsidian_Tank",
+    "Kirin100_087_Hex_Tank",
+    "Kirin100_088_Reaper_Tank",
+    "Kirin100_089_Echo_Tank",
+    "Kirin100_090_Bastion_Tank",
+    "Kirin100_091_Dreadnought_Tank",
+    "Kirin100_092_Sanguine_Tank",
+    "Kirin100_093_Resonance_Tank",
+    "Kirin100_094_Maelstrom_Tank",
+    "Kirin100_095_Eclipse_Tank",
+    "Kirin100_096_Judicator_Tank",
+    "Kirin100_097_Paradox_Tank",
+    "Kirin100_098_Pandemonium_Tank",
+    "Kirin100_099_Abyss_Tank",
+    "Kirin100_100_Lanz_Magick_Tank"
+};
+
+char g_sEvericeExpansionNames[][] =
+{
+    "Harpoon Tank", "Shockwave Tank", "Leech Tank", "Sentinel Tank", "Ruin Tank",
+    "Obsidian Tank", "Hex Tank", "Reaper Tank", "Echo Tank", "Bastion Tank",
+    "Dreadnought Tank", "Sanguine Tank", "Resonance Tank", "Maelstrom Tank",
+    "Eclipse Tank", "Judicator Tank", "Paradox Tank", "Pandemonium Tank", "Abyss Tank",
+    "Lanz Magick Tank"
+};
+
+EvericeExpansionCategory g_eEvericeExpansionCategories[] =
+{
+    EvericeExpansion_Common, EvericeExpansion_Common, EvericeExpansion_Common,
+    EvericeExpansion_Common, EvericeExpansion_Common,
+    EvericeExpansion_Variant, EvericeExpansion_Variant, EvericeExpansion_Variant,
+    EvericeExpansion_Variant, EvericeExpansion_Variant,
+    EvericeExpansion_Overlord, EvericeExpansion_Overlord,
+    EvericeExpansion_Overlord, EvericeExpansion_Overlord,
+    EvericeExpansion_Hidden, EvericeExpansion_Hidden, EvericeExpansion_Hidden,
+    EvericeExpansion_Hidden, EvericeExpansion_Hidden,
+    EvericeExpansion_Owner
+};
+
+char g_sEvericeExpansionInfo[][] =
+{
+    "Binder Variant + Thief + Wind Variant.",
+    "Earthquake Variant + Explosive + Wind.",
+    "Bloodlust Variant + Injury + Poison.",
+    "Shield Variant + Police + Spawner.",
+    "Enrage Variant + Earthquake + Explosive.",
+    "Shield Overlord + Reflector Variant + Steelweaver.",
+    "Binder Variant + Phantom + Poison Variant.",
+    "Death Variant + Phantom Variant + Thief.",
+    "Illusion Variant + Trickster + Explosive Variant.",
+    "Shield Variant + Steelweaver Variant + Police.",
+    "Mech Overlord + Explosive Overlord + Steelweaver Variant.",
+    "Bloodlust Variant + Binder + Poison.",
+    "Lightning Overlord + Earthquake Variant + Wind Variant.",
+    "Black Hole Overlord + Wind Variant + Freezing Variant.",
+    "Fire Overlord + Freezing Overlord + Phantom Variant.",
+    "Admin Variant + Binder Variant + Police Variant.",
+    "Illusion Variant + Black Hole Variant + Trickster Variant.",
+    "Alchemist Variant + Spawner Overlord + Explosive Variant.",
+    "Black Hole Overlord + Death Overlord + Phantom Variant.",
+    "Lanz Magick: Alchemist Variant + Lightning Overlord + Necromancer Overlord."
+};
+
 enum EvericeTankMenuCategory
 {
     EvericeTankCat_Common = 0,
@@ -944,7 +1027,8 @@ enum EvericeCustomMenuCategory
 
 EvericeTankMenuCategory g_eEvericeTankCategory[MAXPLAYERS + 1];
 EvericeCustomMenuCategory g_eEvericeCustomCategory[MAXPLAYERS + 1];
-char g_sEvericeSelectedTank[MAXPLAYERS + 1][48];
+char g_sEvericeSelectedTank[MAXPLAYERS + 1][64];
+EvericeExpansionCategory g_eEvericeExpansionMenuCategory[MAXPLAYERS + 1];
 
 bool g_bEvericeSpawnBusy = false;
 bool g_bEvericeIntegrationChecked = false;

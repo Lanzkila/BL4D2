@@ -3755,7 +3755,7 @@ bool Everice_ProbeRuntime()
     // Keep this probe deliberately short. Long RunScriptCode strings may be
     // truncated by the engine input buffer on some servers.
     SetVariantString(
-        "if((\"KirinSuperTankBridgeVersion\" in getroottable())&&(KirinSuperTankBridgeVersion>=16)&&(\"KirinST3_RuntimeReady\" in getroottable())&&KirinST3_RuntimeReady())self.__KeyValueFromString(\"targetname\",\"kirin_everice_ready\");"
+        "if((\"KirinSuperTankBridgeVersion\" in getroottable())&&(KirinSuperTankBridgeVersion>=17)&&(\"KirinST17_CustomExpansionReady\" in getroottable())&&KirinST17_CustomExpansionReady()&&(\"KirinST3_RuntimeReady\" in getroottable())&&KirinST3_RuntimeReady())self.__KeyValueFromString(\"targetname\",\"kirin_everice_ready\");"
     );
     AcceptEntityInput(script, "RunScriptCode");
 
@@ -3827,7 +3827,7 @@ bool Everice_CheckIntegration(int client)
         );
         CPrintToChat(
             client,
-            "{olive}[Everice]{default} Original, Common, Variant, Overlord, Custom dan Random Ability sudah dibuka."
+            "{olive}[Everice]{default} Bridge v17 READY. 20 Custom Tank Workshop Powers loaded."
         );
         return true;
     }
@@ -3851,6 +3851,13 @@ bool Everice_CheckIntegration(int client)
         CPrintToChat(
             client,
             "{olive}[Everice]{default} {red}Bridge Kirin SuperTank tidak dijumpai dalam VPK."
+        );
+    }
+    else if (StrEqual(status, "kirin_st_bootstrap_expansion_missing", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Everice]{default} {red}Custom expansion file belum dimuatkan. Semak custom_tank_6.txt."
         );
     }
     else if (StrEqual(status, "kirin_st_bootstrap_config_not_ready", false))
@@ -3892,7 +3899,7 @@ void Everice_PrintIntegrationStatus(int client)
 
         CPrintToChat(
             client,
-            "{olive}[Everice]{default} Bridge v16: Common/Variant/Overlord/Custom/Hidden/Random tersedia."
+            "{olive}[Everice]{default} Bridge v17: v16 stable + 20 Custom Tank; Hidden Authority/Arcana/Everice asal kekal."
         );
     }
     else
@@ -4131,9 +4138,9 @@ bool Everice_GetRandomCustomTankId(char[] output, int maxlen)
 {
     output[0] = '\0';
 
-    int fileCount = Everice_GetGeneralInt("Number_Custom_Tank_File", 5);
-    if (fileCount < 1)
-        fileCount = 1;
+    int fileCount = Everice_GetGeneralInt("Number_Custom_Tank_File", 6);
+    if (fileCount < 6)
+        fileCount = 6;
     else if (fileCount > 20)
         fileCount = 20;
 
@@ -4279,7 +4286,7 @@ void Everice_RequestSpawn(
     {
         CPrintToChat(
             client,
-            "{olive}[Everice]{default} {red}Everice Super Tanks[Script] belum ready / bridge v16 tidak aktif."
+            "{olive}[Everice]{default} {red}Everice Super Tanks[Script] belum ready / bridge v17 tidak aktif."
         );
         return;
     }

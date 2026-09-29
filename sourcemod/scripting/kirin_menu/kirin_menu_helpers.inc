@@ -1388,6 +1388,37 @@ int Everice_AddCustomFileToMenuFiltered(
 }
 
 
+
+
+int Everice_FindExpansionIndex(const char[] tankId)
+{
+    for (int i = 0; i < sizeof(g_sEvericeExpansionIds); i++)
+    {
+        if (StrEqual(tankId, g_sEvericeExpansionIds[i], false))
+            return i;
+    }
+    return -1;
+}
+
+void Everice_GetExpansionCategoryName(EvericeExpansionCategory category, char[] output, int maxlen)
+{
+    switch (category)
+    {
+        case EvericeExpansion_Common:
+            strcopy(output, maxlen, "Control / Utility");
+        case EvericeExpansion_Variant:
+            strcopy(output, maxlen, "Assault / Curse");
+        case EvericeExpansion_Overlord:
+            strcopy(output, maxlen, "Heavy / Overlord Mix");
+        case EvericeExpansion_Hidden:
+            strcopy(output, maxlen, "Dark / Special Mix");
+        case EvericeExpansion_Owner:
+            strcopy(output, maxlen, "Lanz Magick");
+        default:
+            strcopy(output, maxlen, "Expansion");
+    }
+}
+
 // >>> HELPER GROUP: CnC Config Helpers
 // CnC CONFIG HELPERS
 // -----------------------------------------------------------------------------

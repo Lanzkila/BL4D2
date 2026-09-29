@@ -2,7 +2,7 @@
 #pragma newdecls required
 
 #include <sourcemod>
-// v0.37: Sync standalone SuperTank v16 + Custom99 menus, CrazyJockey cleanup, Kirin metal security sound.
+// v0.38: Sync standalone SuperTank v17 Custom20 + clean Config + Singularity name fix; keep v16 stable spawn contract.
 // v0.36: SuperTank persistent menu + passive probe + one-shot fallback + ALL game modes.
 #include <multicolors>
 #include <sdktools>
@@ -18,5 +18,5 @@ public Plugin myinfo =
     name = "[SPM] Spawn Menu Master",
     author = "Kirin & Gemini AI",
     description = "Modular Kirin Menu + Safezone Special52 + Marks + Builder Bridge",
-    version = "73.68.30.22.5.6.0.37"
+    version = "73.68.30.22.5.6.0.38"
 };
