@@ -379,153 +379,27 @@ bool CrazyJockey_SpawnOriginal(int client)
 }
 
 
+
+// Everice VScript StringToFile() cannot create a missing nested directory chain.
+// Create directories only; the VPK remains responsible for generating defaults.
+void Everice_EnsureEmsDirectories()
+{
+    if (!DirExists("ems"))
+        CreateDirectory("ems", 511);
+
+    if (!DirExists("ems/evericemod"))
+        CreateDirectory("ems/evericemod", 511);
+
+    if (!DirExists("ems/evericemod/super_tanks"))
+        CreateDirectory("ems/evericemod/super_tanks", 511);
+
+    if (!DirExists("ems/evericemod/super_tanks/custom_tanks"))
+        CreateDirectory("ems/evericemod/super_tanks/custom_tanks", 511);
+}
+
 // >>> HELPER GROUP: Super Tank Helpers
 // SUPER TANK HELPERS
 // -----------------------------------------------------------------------------
-
-int Everice_Kirin84GetFileIndex(int packIndex)
-{
-    if (packIndex < 0)
-        return 1;
-
-    return (packIndex / 17) + 1;
-}
-
-void Everice_Kirin84PrettyName(
-    const char[] section,
-    char[] output,
-    int maxlen
-)
-{
-    int start = 0;
-    int underscores = 0;
-
-    for (int i = 0; section[i] != '\0'; i++)
-    {
-        if (section[i] != '_')
-            continue;
-
-        underscores++;
-
-        if (underscores == 2)
-        {
-            start = i + 1;
-            break;
-        }
-    }
-
-    int j = 0;
-
-    for (int i = start; section[i] != '\0' && j < maxlen - 1; i++)
-        output[j++] = section[i];
-
-    output[j] = '\0';
-
-    ReplaceString(output, maxlen, "_", " ");
-}
-
-int Everice_Kirin84CountInstalled()
-{
-    int count = 0;
-
-    for (int fileIndex = 1; fileIndex <= 5; fileIndex++)
-    {
-        char path[PLATFORM_MAX_PATH];
-        Everice_GetCustomConfigPath(fileIndex, path, sizeof(path));
-
-        File file = OpenFile(path, "r");
-
-        if (file == null)
-            continue;
-
-        char line[512];
-
-        while (ReadFileLine(file, line, sizeof(line)))
-        {
-            ReplaceString(line, sizeof(line), "\r", "");
-            ReplaceString(line, sizeof(line), "\n", "");
-            TrimString(line);
-
-            if (
-                StrContains(line, "Kirin84_", false) == 0 &&
-                StrContains(line, " = {", false) != -1
-            )
-            {
-                count++;
-            }
-        }
-
-        delete file;
-    }
-
-    return count;
-}
-
-void Everice_Kirin84GetRange(
-    EvericeKirin84Category category,
-    int &startIndex,
-    int &endIndex
-)
-{
-    switch (category)
-    {
-        case EvericeKirin84_Common:
-        {
-            startIndex = 0;
-            endIndex = 31;
-        }
-
-        case EvericeKirin84_Variant:
-        {
-            startIndex = 31;
-            endIndex = 62;
-        }
-
-        case EvericeKirin84_Overlord:
-        {
-            startIndex = 62;
-            endIndex = 77;
-        }
-
-        case EvericeKirin84_HiddenInspired:
-        {
-            startIndex = 77;
-            endIndex = 79;
-        }
-
-        default:
-        {
-            startIndex = 79;
-            endIndex = 84;
-        }
-    }
-}
-
-void Everice_Kirin84GetCategoryName(
-    EvericeKirin84Category category,
-    char[] output,
-    int maxlen
-)
-{
-    switch (category)
-    {
-        case EvericeKirin84_Common:
-            strcopy(output, maxlen, "Common Guide Tanks");
-
-        case EvericeKirin84_Variant:
-            strcopy(output, maxlen, "Variant Guide Tanks");
-
-        case EvericeKirin84_Overlord:
-            strcopy(output, maxlen, "Overlord Guide Tanks");
-
-        case EvericeKirin84_HiddenInspired:
-            strcopy(output, maxlen, "Hidden-Inspired");
-
-        default:
-            strcopy(output, maxlen, "Custom Suggestions");
-    }
-}
-
 
 int Everice_FindTankIndex(const char[] tankId)
 {
@@ -1084,7 +958,7 @@ bool Everice_GetGeneralNumericMeta(
         maxValue = 20.0;
         smallStep = 1.0;
         largeStep = 5.0;
-        defaultValue = 3.0;
+        defaultValue = 5.0;
         return true;
     }
 
@@ -1131,7 +1005,7 @@ void Everice_GetSpawnModeName(char[] output, int maxlen)
 {
     bool modOnly = Everice_GetGeneralBool(
         "Spawn_Mod_Tanks_Only",
-        true
+        false
     );
 
     bool customOnly = Everice_GetGeneralBool(
@@ -1141,7 +1015,7 @@ void Everice_GetSpawnModeName(char[] output, int maxlen)
 
     bool both = Everice_GetGeneralBool(
         "Spawn_Both_Tanks",
-        false
+        true
     );
 
     if (both || (modOnly && customOnly))
@@ -1156,7 +1030,7 @@ bool Everice_CycleSpawnMode()
 {
     bool modOnly = Everice_GetGeneralBool(
         "Spawn_Mod_Tanks_Only",
-        true
+        false
     );
 
     bool customOnly = Everice_GetGeneralBool(
@@ -1166,7 +1040,7 @@ bool Everice_CycleSpawnMode()
 
     bool both = Everice_GetGeneralBool(
         "Spawn_Both_Tanks",
-        false
+        true
     );
 
     int mode = 0;
@@ -1340,13 +1214,21 @@ void Everice_ToggleTankConfigEnabled(
 
 void Everice_RequestConfigReload(int client)
 {
-    // v73.68.13: intentionally NO forced Everice reload.
-    // Kirin only edits the original EMS config files. Calling the original
-    // ConfigsFilesFunction()/sp_config.nut here can invoke LagacyLoader and
-    // disturb the addon's own script lifecycle. Everice will read the saved
-    // values naturally on its next normal config/script initialization.
-    if (client <= 0)
+    if (client <= 0 || client > MaxClients || !IsClientInGame(client))
         return;
+
+    bool ok = Everice_RunScriptCodeChecked(
+        client,
+        "if((\"KirinST3_ReloadConfigs\" in getroottable())&&KirinST3_ReloadConfigs())self.__KeyValueFromString(\"targetname\",\"kirin_everice_ok\");"
+    );
+
+    if (!ok)
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Everice]{default} {red}Runtime config reload gagal; cuba Reconnect SuperTank VPK."
+        );
+    }
 }
 
 void Everice_PrintConfigPaths(int client)
@@ -1389,13 +1271,17 @@ void Everice_GetCustomConfigPath(
     );
 }
 
-int Everice_AddCustomFileToMenu(Menu menu, int fileIndex)
+
+int Everice_AddCustomFileToMenuFiltered(
+    Menu menu,
+    int fileIndex,
+    EvericeCustomMenuCategory category
+)
 {
     char path[PLATFORM_MAX_PATH];
     Everice_GetCustomConfigPath(fileIndex, path, sizeof(path));
 
     File file = OpenFile(path, "r");
-
     if (file == null)
         return 0;
 
@@ -1403,12 +1289,12 @@ int Everice_AddCustomFileToMenu(Menu menu, int fileIndex)
     char section[64];
     char tankName[96];
     char tankClass[32];
-    char enabled[16];
+    char powers[256];
 
     section[0] = '\0';
     tankName[0] = '\0';
     tankClass[0] = '\0';
-    enabled[0] = '\0';
+    powers[0] = '\0';
 
     int count = 0;
 
@@ -1421,60 +1307,61 @@ int Everice_AddCustomFileToMenu(Menu menu, int fileIndex)
         if (line[0] == '\0' || line[0] == '#')
             continue;
 
-        if (StrContains(line, " = {", false) != -1)
+        int sectionPos = StrContains(line, " = {", false);
+        if (sectionPos != -1)
         {
-            int pos = StrContains(line, " = {", false);
-
             strcopy(section, sizeof(section), line);
-            section[pos] = '\0';
+            section[sectionPos] = '\0';
             TrimString(section);
-
-            // v73.68.25: the 84-tank guide pack has its own compact submenu,
-            // so do not duplicate those entries in the generic custom list.
-            if (StrContains(section, "Kirin84_", false) == 0)
-            {
-                section[0] = '\0';
-                continue;
-            }
 
             tankName[0] = '\0';
             tankClass[0] = '\0';
-            enabled[0] = '\0';
+            powers[0] = '\0';
             continue;
         }
 
         if (section[0] != '\0' && StrEqual(line, "}", false))
         {
-            char display[128];
-            char prettyName[96];
+            bool classCommon = StrEqual(tankClass, "common", false);
+            bool classVariant = StrEqual(tankClass, "variant", false);
+            bool classOverlord = StrEqual(tankClass, "overlord", false);
+            bool knownClass = classCommon || classVariant || classOverlord;
 
-            if (tankName[0] != '\0')
-                strcopy(prettyName, sizeof(prettyName), tankName);
-            else
-                strcopy(prettyName, sizeof(prettyName), section);
+            // Multi-power builds are separated from the single-power lineage.
+            // Kirin's own mixes (85-99) get their own compact submenu so the
+            // Legacy/Guide list does not become several pages long.
+            bool special = StrContains(powers, ",", false) != -1 || !knownClass;
+            bool kirinSpecial =
+                StrContains(section, "Kirin89_", false) == 0 ||
+                StrContains(section, "Kirin99_", false) == 0;
+            bool match = false;
 
-            ReplaceString(prettyName, sizeof(prettyName), "_", " ");
+            if (category == EvericeCustomCat_KirinSpecial)
+                match = special && kirinSpecial;
+            else if (category == EvericeCustomCat_LegacyMix)
+                match = special && !kirinSpecial;
+            else if (!special && category == EvericeCustomCat_Common)
+                match = classCommon;
+            else if (!special && category == EvericeCustomCat_Variant)
+                match = classVariant;
+            else if (!special && category == EvericeCustomCat_Overlord)
+                match = classOverlord;
 
-            Format(
-                display,
-                sizeof(display),
-                "%s [%s | %s]",
-                prettyName,
-                tankClass[0] != '\0' ? tankClass : "common",
-                StrEqual(enabled, "true", false) ? "ON" : "OFF"
-            );
+            if (match && Everice_IsSafeCustomTankId(section))
+            {
+                char prettyName[96];
+                if (tankName[0] != '\0')
+                    strcopy(prettyName, sizeof(prettyName), tankName);
+                else
+                    strcopy(prettyName, sizeof(prettyName), section);
 
-            char info[96];
-            Format(
-                info,
-                sizeof(info),
-                "%d|%s",
-                fileIndex,
-                section
-            );
+                ReplaceString(prettyName, sizeof(prettyName), "_", " ");
 
-            menu.AddItem(info, display);
-            count++;
+                char info[96];
+                Format(info, sizeof(info), "%d|%s", fileIndex, section);
+                menu.AddItem(info, prettyName);
+                count++;
+            }
 
             section[0] = '\0';
             continue;
@@ -1484,26 +1371,15 @@ int Everice_AddCustomFileToMenu(Menu menu, int fileIndex)
         {
             char key[128];
             char value[256];
-
-            if (
-                !Everice_ParseSettingLine(
-                    line,
-                    key,
-                    sizeof(key),
-                    value,
-                    sizeof(value)
-                )
-            )
-            {
+            if (!Everice_ParseSettingLine(line, key, sizeof(key), value, sizeof(value)))
                 continue;
-            }
 
             if (StrEqual(key, "Tank_Name", false))
                 strcopy(tankName, sizeof(tankName), value);
             else if (StrEqual(key, "Tank_Class", false))
                 strcopy(tankClass, sizeof(tankClass), value);
-            else if (StrEqual(key, "Enable", false))
-                strcopy(enabled, sizeof(enabled), value);
+            else if (StrEqual(key, "Powers", false))
+                strcopy(powers, sizeof(powers), value);
         }
     }
 
@@ -1511,112 +1387,37 @@ int Everice_AddCustomFileToMenu(Menu menu, int fileIndex)
     return count;
 }
 
-void Everice_ShowCustomTankInfo(
-    int client,
-    int fileIndex,
-    const char[] section
-)
+
+
+
+int Everice_FindExpansionIndex(const char[] tankId)
 {
-    char path[PLATFORM_MAX_PATH];
-    Everice_GetCustomConfigPath(fileIndex, path, sizeof(path));
-
-    char name[96];
-    char type[32];
-    char powers[256];
-    char health[32];
-    char damage[32];
-    char enabled[16];
-
-    Everice_ReadSectionSetting(path, section, "Tank_Name", name, sizeof(name));
-    Everice_ReadSectionSetting(path, section, "Tank_Class", type, sizeof(type));
-    Everice_ReadSectionSetting(path, section, "Powers", powers, sizeof(powers));
-    Everice_ReadSectionSetting(path, section, "Base_Health", health, sizeof(health));
-    Everice_ReadSectionSetting(path, section, "Base_Damage", damage, sizeof(damage));
-    Everice_ReadSectionSetting(path, section, "Enable", enabled, sizeof(enabled));
-
-    ReplaceString(name, sizeof(name), "_", " ");
-    ReplaceString(powers, sizeof(powers), "_", " ");
-
-    CPrintToChat(
-        client,
-        "{olive}[Everice Custom]{default} {lightgreen}%s",
-        name[0] != '\0' ? name : section
-    );
-
-    CPrintToChat(
-        client,
-        "{olive}[Everice Custom]{default} Class:%s | Enable:%s | HP:%s | Damage:%s%%",
-        type,
-        enabled,
-        health,
-        damage
-    );
-
-    CPrintToChat(
-        client,
-        "{olive}[Everice Custom]{default} Powers: {blue}%s",
-        powers[0] != '\0' ? powers : "-"
-    );
+    for (int i = 0; i < sizeof(g_sEvericeExpansionIds); i++)
+    {
+        if (StrEqual(tankId, g_sEvericeExpansionIds[i], false))
+            return i;
+    }
+    return -1;
 }
 
-void Everice_ToggleCustomTankEnabled(
-    int client,
-    int fileIndex,
-    const char[] section
-)
+void Everice_GetExpansionCategoryName(EvericeExpansionCategory category, char[] output, int maxlen)
 {
-    char path[PLATFORM_MAX_PATH];
-    Everice_GetCustomConfigPath(fileIndex, path, sizeof(path));
-
-    char current[16];
-
-    Everice_ReadSectionSetting(
-        path,
-        section,
-        "Enable",
-        current,
-        sizeof(current)
-    );
-
-    bool enabled = StrEqual(current, "true", false);
-
-    if (
-        Everice_WriteSectionSetting(
-            path,
-            section,
-            "Enable",
-            enabled ? "false" : "true"
-        )
-    )
+    switch (category)
     {
-        Everice_RequestConfigReload(client);
-
-        if (enabled)
-        {
-            CPrintToChat(
-                client,
-                "{olive}[Everice Custom]{default} %s: {red}OFF",
-                section
-            );
-        }
-        else
-        {
-            CPrintToChat(
-                client,
-                "{olive}[Everice Custom]{default} %s: {lightgreen}ON",
-                section
-            );
-        }
-    }
-    else
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Everice Custom]{default} {red}Gagal ubah custom tank config."
-        );
+        case EvericeExpansion_Common:
+            strcopy(output, maxlen, "Control / Utility");
+        case EvericeExpansion_Variant:
+            strcopy(output, maxlen, "Assault / Curse");
+        case EvericeExpansion_Overlord:
+            strcopy(output, maxlen, "Heavy / Overlord Mix");
+        case EvericeExpansion_Hidden:
+            strcopy(output, maxlen, "Dark / Special Mix");
+        case EvericeExpansion_Owner:
+            strcopy(output, maxlen, "Lanz Magick");
+        default:
+            strcopy(output, maxlen, "Expansion");
     }
 }
-
 
 // >>> HELPER GROUP: CnC Config Helpers
 // CnC CONFIG HELPERS
@@ -4764,13 +4565,12 @@ void SecurityCheckpoint_TriggerAlarm(int trigger, int client)
     );
 
     // ==============================
-    // 2. SECURITY ALARM
+    // 2. SECURITY METAL MUSIC
     // ==============================
-    // Sound ini nanti boleh kau tukar
-    // kepada alarm yang kau mahu.
+    // Same custom Kirin metal/noise track as the standalone menu.
 
     EmitSoundToAll(
-        "ambient/alarms/klaxon1.wav",
+        KIRIN_SECURITY_MUSIC,
         trigger,
         SNDCHAN_STATIC,
         SNDLEVEL_RAIDSIREN

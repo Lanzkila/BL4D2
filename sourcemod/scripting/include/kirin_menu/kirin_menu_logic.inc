@@ -75,7 +75,9 @@ public any Native_KirinShowFlareGunMenu(Handle plugin, int numParams)
     if (client < 1 || client > MaxClients || !IsClientInGame(client))
         return false;
 
-    Menu_FlareGunManager(client);
+    // Back from the ORIGINAL Flare Gun menu returns one step only:
+    // Menu Flare Gun -> Flare Gun Type.
+    Menu_FlareGunType(client);
     return true;
 }
 
@@ -762,6 +764,8 @@ public Action Timer_KirinHumanTankAssign(Handle timer, any userid)
 }
 
 public void OnPluginStart() {
+    // SuperTank v16 stable: create EMS path before VScript writes defaults.
+    Everice_EnsureEmsDirectories();
     g_hCvarBhopSpeed     = CreateConVar("l4d2_movement_bhop_speed",     "45.0",  "Kelajuan dorongan ketika melakukan Auto Bhop.", FCVAR_NOTIFY);
     g_hCvarBhopMaxSpeed  = CreateConVar("l4d2_movement_bhop_maxspeed",  "450.0", "Had maksimum kelajuan yang dibenarkan untuk Bhop.", FCVAR_NOTIFY);
     g_hCvarDJumpHeight   = CreateConVar("l4d2_movement_djump_height",   "300.0", "Ketinggian lonjakan lompatan kedua (Double Jump).", FCVAR_NOTIFY);
@@ -851,6 +855,8 @@ public void OnPluginStart() {
 }
 
 public void OnMapStart() {
+    // Self-heal if the Everice folder was deleted between runs/maps.
+    Everice_EnsureEmsDirectories();
     // A new map has a new VScript VM. Never inherit an old integration verdict.
     KirinIntegration_ResetRegistry();
 
@@ -877,7 +883,7 @@ public void OnMapStart() {
     }
 
     g_bEvericeSpawnBusy = false;
-    g_iEvericeBootstrapAttempts = 0;
+    g_bEvericeIntegrationChecked = false;
     g_iEvericeRequesterUserId = 0;
     g_iEvericeSpawnChecks = 0;
     g_sEvericePendingTank[0] = '\0';
@@ -897,6 +903,8 @@ public void OnMapStart() {
     PrecacheModel(SAFEZONE_GUARDIAN_MODEL, true);
     PrecacheSound(SOUND_CLIMB, true);
     PrecacheSound(SOUND_SAFEZONE_ALARM, true);
+    PrecacheSound(KIRIN_SECURITY_MUSIC, true);
+    AddFileToDownloadsTable(KIRIN_SECURITY_MUSIC_DOWNLOAD);
     SafezoneResetForMap();
     KszMarks_OnMapStart();
     MapResume_OnMapStart();
@@ -931,10 +939,6 @@ public void OnMapStart() {
     // IncludeScript/reloads SuperTank while the map establishes its VScript scope.
     CreateTimer(0.85, Timer_KirinIntegrationWarmup, 0, TIMER_FLAG_NO_MAPCHANGE);
     CreateTimer(2.75, Timer_KirinIntegrationWarmup, 0, TIMER_FLAG_NO_MAPCHANGE);
-
-    // One automatic fallback after the map has settled. Because v0.36 allows all
-    // game modes, this also covers Mutation, community and custom mp_gamemode names.
-    CreateTimer(12.0, Timer_EvericeDelayedBootstrap, 0, TIMER_FLAG_NO_MAPCHANGE);
 
     // v73.68.24: CnC config is never forced/reset on map start.
     // Kirin only reads/writes the original known modsetting.txt keys.
@@ -981,11 +985,10 @@ public void OnClientPutInServer(int client)
     g_iMapControlTargetRef[client] = INVALID_ENT_REFERENCE;
     g_iRscpSelectedFlow[client] = 0;
     g_eEvericeTankCategory[client] = EvericeTankCat_Common;
+    g_eEvericeCustomCategory[client] = EvericeCustomCat_Common;
     g_sEvericeSelectedTank[client][0] = '\0';
-    g_sEvericeSelectedCustom[client][0] = '\0';
     g_sEvericeCnCSelectedWeapon[client][0] = '\0';
     g_sEvericeCnCSelectedKey[client][0] = '\0';
-    g_iEvericeSelectedCustomFile[client] = 0;
     g_eKirinCrashSelectedEvent[client] = KirinCrash_Bridge;
     g_eKirinCrashEditEvent[client] = KirinCrash_Bridge;
     g_sKirinCrashEditKey[client][0] = '\0';
@@ -3631,7 +3634,7 @@ public bool IsValidInfected(const char[] name) {
 
 // -----------------------------------------------------------------------------
 // -----------------------------------------------------------------------------
-// 03B. EVERICE SUPER TANKS [SCRIPT] v7.1 BRIDGE LOGIC
+// 03B. EVERICE SUPER TANKS [SCRIPT] v8.0 BRIDGE LOGIC
 // -----------------------------------------------------------------------------
 
 void Everice_GetModeName(
@@ -3662,6 +3665,9 @@ void Everice_GetModeName(
 
         case Everice_NativeRandom:
             strcopy(output, maxlen, "Native Random");
+
+        case Everice_Original:
+            strcopy(output, maxlen, "Original Tank");
 
         default:
             strcopy(output, maxlen, "Unknown");
@@ -3702,6 +3708,35 @@ bool Everice_RunScriptCode(int activator, const char[] code)
     return accepted;
 }
 
+bool Everice_RunScriptCodeChecked(int activator, const char[] code)
+{
+    int script = CreateEntityByName("logic_script");
+
+    if (script == -1)
+        return false;
+
+    DispatchKeyValue(script, "targetname", "kirin_everice_exec");
+    DispatchSpawn(script);
+    ActivateEntity(script);
+
+    SetVariantString(code);
+
+    int caller = -1;
+    if (activator > 0 && activator <= MaxClients && IsClientInGame(activator))
+        caller = activator;
+
+    bool accepted = AcceptEntityInput(script, "RunScriptCode", caller, caller);
+
+    char name[64];
+    name[0] = '\0';
+    if (HasEntProp(script, Prop_Data, "m_iName"))
+        GetEntPropString(script, Prop_Data, "m_iName", name, sizeof(name));
+
+    AcceptEntityInput(script, "Kill");
+
+    return accepted && StrEqual(name, "kirin_everice_ok", false);
+}
+
 bool Everice_ModeAllowsBootstrap()
 {
     // v0.36: SuperTank is intentionally available in every game mode.
@@ -3712,7 +3747,6 @@ bool Everice_ModeAllowsBootstrap()
 bool Everice_ProbeRuntime()
 {
     int script = CreateEntityByName("logic_script");
-
     if (script == -1)
         return false;
 
@@ -3720,44 +3754,39 @@ bool Everice_ProbeRuntime()
     DispatchSpawn(script);
     ActivateEntity(script);
 
+    // Keep this probe deliberately short. Long RunScriptCode strings may be
+    // truncated by the engine input buffer on some servers.
     SetVariantString(
-        "if((\"SuperTankScript\" in getroottable())&&(\"RandomTankSkill\" in getroottable())&&(\"TankSettingsTable\" in getroottable())&&(\"GameEventsRegister\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ready\");"
+        "if((\"KirinSuperTankBridgeVersion\" in getroottable())&&(KirinSuperTankBridgeVersion>=17)&&(\"KirinST17_CustomExpansionReady\" in getroottable())&&KirinST17_CustomExpansionReady()&&(\"KirinST3_RuntimeReady\" in getroottable())&&KirinST3_RuntimeReady())self.__KeyValueFromString(\"targetname\",\"kirin_everice_ready\");"
     );
-
     AcceptEntityInput(script, "RunScriptCode");
 
     char name[64];
     name[0] = '\0';
-
     if (HasEntProp(script, Prop_Data, "m_iName"))
-    {
-        GetEntPropString(
-            script,
-            Prop_Data,
-            "m_iName",
-            name,
-            sizeof(name)
-        );
-    }
+        GetEntPropString(script, Prop_Data, "m_iName", name, sizeof(name));
 
-    bool ready = StrEqual(name, "kirin_everice_ready", false);
     AcceptEntityInput(script, "Kill");
-
-    return ready;
+    return StrEqual(name, "kirin_everice_ready", false);
 }
 
-void Everice_BootstrapOriginalScripts()
+bool Everice_BootstrapRuntime(char[] output, int maxlen)
 {
-    // Short, separate engine inputs avoid truncation of the old combined code.
-    Everice_RunScriptCode(
-        0,
-        "if(!(\"SuperTankScript\" in getroottable())){try{IncludeScript(\"spmainfile\",getroottable());}catch(e){}}"
-    );
+    Everice_EnsureEmsDirectories();
 
-    Everice_RunScriptCode(
-        0,
-        "if((\"SuperTankScript\" in getroottable())&&!(\"GameEventsRegister\" in getroottable())){try{IncludeScript(\"spgameevents\",getroottable());}catch(e){}}"
-    );
+    // Same one-file bootstrap/status contract used by the working CnC bridge.
+    // The unique bootstrap script owns all includes, config generation and the
+    // final status so the menu never guesses from a half-loaded runtime.
+    static const char code[] =
+        "try{IncludeScript(\"kirin_supertank_bootstrap\",getroottable());if((\"KirinSuperTankBootstrapStatus\" in getroottable()))self.__KeyValueFromString(\"targetname\",\"kirin_st_bootstrap_\"+::KirinSuperTankBootstrapStatus);else self.__KeyValueFromString(\"targetname\",\"kirin_st_bootstrap_no_status\");}catch(e){self.__KeyValueFromString(\"targetname\",\"kirin_st_bootstrap_exception\");}";
+
+    if (!RSCP_QueryScript(0, code, output, maxlen))
+    {
+        strcopy(output, maxlen, "kirin_st_bootstrap_query_failed");
+        return false;
+    }
+
+    return StrEqual(output, "kirin_st_bootstrap_ready", false);
 }
 
 bool Everice_IsLoaded()
@@ -3771,29 +3800,6 @@ bool Everice_IsLoaded()
     return KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, ready);
 }
 
-bool Everice_TryDelayedBootstrapOnce()
-{
-    // Official maps / modes that already loaded SuperTank are never touched.
-    if (Everice_IsLoaded())
-        return true;
-
-    // Exactly one automatic fallback per map. Manual Reconnect remains available
-    // from the persistent SuperTank menu when an admin explicitly requests it.
-    if (g_iEvericeBootstrapAttempts >= 1 || !Everice_ModeAllowsBootstrap())
-        return false;
-
-    g_iEvericeBootstrapAttempts = 1;
-
-    Everice_BootstrapOriginalScripts();
-    return Everice_IsLoaded();
-}
-
-public Action Timer_EvericeDelayedBootstrap(Handle timer, any data)
-{
-    Everice_TryDelayedBootstrapOnce();
-    return Plugin_Stop;
-}
-
 bool Everice_ForceReconnect()
 {
     if (Everice_ProbeRuntime())
@@ -3802,12 +3808,87 @@ bool Everice_ForceReconnect()
     if (!Everice_ModeAllowsBootstrap())
         return false;
 
-    g_iEvericeBootstrapAttempts = 0;
-    Everice_BootstrapOriginalScripts();
-
-    bool ready = Everice_ProbeRuntime();
+    char result[64];
+    bool ready = Everice_BootstrapRuntime(result, sizeof(result));
+    g_bEvericeIntegrationChecked = ready;
     return KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, ready);
 }
+
+bool Everice_CheckIntegration(int client)
+{
+    char status[64];
+    bool ready = Everice_BootstrapRuntime(status, sizeof(status));
+    g_bEvericeIntegrationChecked = ready;
+
+    if (ready)
+    {
+        KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, true);
+        CPrintToChat(
+            client,
+            "{olive}[Everice]{default} Integration: {lightgreen}READY"
+        );
+        CPrintToChat(
+            client,
+            "{olive}[Everice]{default} Bridge v17 READY. 20 Custom Tank Workshop Powers loaded."
+        );
+        return true;
+    }
+
+    if (StrEqual(status, "kirin_st_bootstrap_core_missing", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Everice]{default} {red}Core SuperTank tidak dapat dimuatkan daripada VPK."
+        );
+    }
+    else if (StrEqual(status, "kirin_st_bootstrap_events_missing", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Everice]{default} {red}spgameevents SuperTank tidak dapat dimuatkan."
+        );
+    }
+    else if (StrEqual(status, "kirin_st_bootstrap_bridge_missing", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Everice]{default} {red}Bridge Kirin SuperTank tidak dijumpai dalam VPK."
+        );
+    }
+    else if (StrEqual(status, "kirin_st_bootstrap_expansion_missing", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Everice]{default} {red}Custom expansion file belum dimuatkan. Semak custom_tank_6.txt."
+        );
+    }
+    else if (StrEqual(status, "kirin_st_bootstrap_config_not_ready", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Everice]{default} {red}Config EMS belum siap. Semak izin tulis folder left4dead2/ems."
+        );
+    }
+    else if (StrEqual(status, "kirin_st_bootstrap_query_failed", false))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Everice]{default} {red}Mode VScript belum siap. Tunggu sebentar dan tekan Check Integration lagi."
+        );
+    }
+    else
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Everice]{default} {red}Bootstrap gagal: %s",
+            status
+        );
+    }
+
+    LogError("[Everice SuperTank] Bootstrap gagal dengan status: %s", status);
+    return false;
+}
+
 
 void Everice_PrintIntegrationStatus(int client)
 {
@@ -3820,7 +3901,7 @@ void Everice_PrintIntegrationStatus(int client)
 
         CPrintToChat(
             client,
-            "{olive}[Everice]{default} Bridge: RandomTankSkill / OverLordTank / SpecialTank."
+            "{olive}[Everice]{default} Bridge v17: v16 stable + 20 Custom Tank; Hidden Authority/Arcana/Everice asal kekal."
         );
     }
     else
@@ -3832,7 +3913,7 @@ void Everice_PrintIntegrationStatus(int client)
 
         CPrintToChat(
             client,
-            "{olive}[Everice]{default} Pastikan addon Super Tanks aktif dan map sudah selesai load."
+            "{olive}[Everice]{default} Buka menu Super Tanks lalu tekan Check Integration."
         );
     }
 }
@@ -3907,15 +3988,10 @@ int Everice_FindNewTank()
 
 bool Everice_PauseAutomaticPower(int client)
 {
-    char code[512];
-
-    strcopy(
-        code,
-        sizeof(code),
-        "if((\"TankSettingOption\" in getroottable())){if(\"KirinEvericeOldDisable\" in getroottable())KirinEvericeOldDisable=TankSettingOption.Disable_All_Powers;else ::KirinEvericeOldDisable<-TankSettingOption.Disable_All_Powers;TankSettingOption.Disable_All_Powers=1;}"
+    return Everice_RunScriptCodeChecked(
+        client,
+        "if((\"TankSettingOption\" in getroottable())){if(\"KirinEvericeOldDisable\" in getroottable())KirinEvericeOldDisable=TankSettingOption.Disable_All_Powers;else ::KirinEvericeOldDisable<-TankSettingOption.Disable_All_Powers;TankSettingOption.Disable_All_Powers=1;self.__KeyValueFromString(\"targetname\",\"kirin_everice_ok\");}"
     );
-
-    return Everice_RunScriptCode(client, code);
 }
 
 void Everice_RestoreAutomaticPower(int client)
@@ -3938,62 +4014,26 @@ bool Everice_ApplyBaseTank(
     EvericeTankMode mode
 )
 {
-    if (
-        tankClient <= 0 ||
-        tankClient > MaxClients ||
-        !IsClientInGame(tankClient)
-    )
-    {
+    if (tankClient <= 0 || tankClient > MaxClients || !IsClientInGame(tankClient))
         return false;
-    }
 
-    int variantChance = -1;
+    if (!Everice_IsSafeCustomTankId(tankId))
+        return false;
 
+    int bridgeMode = 2;
     if (mode == Everice_Common)
-        variantChance = 0;
+        bridgeMode = 0;
     else if (mode == Everice_Variant)
-        variantChance = 99;
+        bridgeMode = 1;
 
-    char code[2048];
+    char code[384];
+    Format(
+        code, sizeof(code),
+        "if((\"KirinST3_ApplyBase\" in getroottable())){local e=EntIndexToHScript(%d);if(KirinST3_ApplyBase(e,\"%s\",%d))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ok\");}",
+        tankClient, tankId, bridgeMode
+    );
 
-    if (variantChance >= 0)
-    {
-        Format(
-            code,
-            sizeof(code),
-            "if((\"RandomTankSkill\" in getroottable())&&(\"TankSettingsTable\" in getroottable())&&(\"TankList\" in getroottable())&&(\"%s\" in TankSettingsTable)){local e=EntIndexToHScript(%d);if(e&&e.IsValid()){local oldList=clone TankList;local oldH=TankSettingOption.Hidden_Tank_Enable;local oldV=TankSettingsTable[\"%s\"].Variant_Chance;local oldO=TankSettingsTable[\"%s\"].Overlord_Chance;TankSettingOption.Disable_All_Powers=0;TankSettingOption.Hidden_Tank_Enable=0;foreach(k,v in TankList)TankList[k]=1;if(\"%s\" in TankList)TankList[\"%s\"]=0;else TankList[\"%s\"]<-0;TankSettingsTable[\"%s\"].Variant_Chance=%d;TankSettingsTable[\"%s\"].Overlord_Chance=0;RandomTankSkill(e);TankSettingsTable[\"%s\"].Variant_Chance=oldV;TankSettingsTable[\"%s\"].Overlord_Chance=oldO;TankSettingOption.Hidden_Tank_Enable=oldH;TankList=oldList;}}",
-            tankId,
-            tankClient,
-            tankId,
-            tankId,
-            tankId,
-            tankId,
-            tankId,
-            tankId,
-            variantChance,
-            tankId,
-            tankId,
-            tankId
-        );
-    }
-    else
-    {
-        // Everice Rules:
-        // exact base class is forced, but its original Variant_Chance and
-        // Overlord_Chance remain untouched.
-        Format(
-            code,
-            sizeof(code),
-            "if((\"RandomTankSkill\" in getroottable())&&(\"TankSettingsTable\" in getroottable())&&(\"TankList\" in getroottable())&&(\"%s\" in TankSettingsTable)){local e=EntIndexToHScript(%d);if(e&&e.IsValid()){local oldList=clone TankList;local oldH=TankSettingOption.Hidden_Tank_Enable;TankSettingOption.Disable_All_Powers=0;TankSettingOption.Hidden_Tank_Enable=0;foreach(k,v in TankList)TankList[k]=1;if(\"%s\" in TankList)TankList[\"%s\"]=0;else TankList[\"%s\"]<-0;RandomTankSkill(e);TankSettingOption.Hidden_Tank_Enable=oldH;TankList=oldList;}}",
-            tankId,
-            tankClient,
-            tankId,
-            tankId,
-            tankId
-        );
-    }
-
-    return Everice_RunScriptCode(activator, code);
+    return Everice_RunScriptCodeChecked(activator, code);
 }
 
 bool Everice_ApplyOverlord(
@@ -4002,17 +4042,17 @@ bool Everice_ApplyOverlord(
     const char[] tankId
 )
 {
-    char code[1024];
+    if (!Everice_IsSafeCustomTankId(tankId))
+        return false;
 
+    char code[320];
     Format(
-        code,
-        sizeof(code),
-        "if((\"OverLordTank\" in getroottable())&&(\"TankSettingOption\" in getroottable())){local e=EntIndexToHScript(%d);if(e&&e.IsValid()){local oldO=TankSettingOption.Overlord_Tank_Limit;local oldH=TankSettingOption.Hidden_Tank_Limit;TankSettingOption.Disable_All_Powers=0;TankSettingOption.Overlord_Tank_Limit=999;TankSettingOption.Hidden_Tank_Limit=999;OverLordTank(e,\"%s\");TankSettingOption.Overlord_Tank_Limit=oldO;TankSettingOption.Hidden_Tank_Limit=oldH;}}",
-        tankClient,
-        tankId
+        code, sizeof(code),
+        "if((\"KirinST3_ApplyOverlord\" in getroottable())){local e=EntIndexToHScript(%d);if(KirinST3_ApplyOverlord(e,\"%s\"))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ok\");}",
+        tankClient, tankId
     );
 
-    return Everice_RunScriptCode(activator, code);
+    return Everice_RunScriptCodeChecked(activator, code);
 }
 
 bool Everice_IsSafeCustomTankId(const char[] tankId)
@@ -4046,48 +4086,199 @@ bool Everice_ApplyCustomTank(
     if (!Everice_IsSafeCustomTankId(tankId))
         return false;
 
-    char code[1536];
-
+    char code[384];
     Format(
-        code,
-        sizeof(code),
-        "if((\"RandomCustomTankSkill\" in getroottable())&&(\"CustomTankTable\" in getroottable())&&(\"CustomList\" in getroottable())&&(\"%s\" in CustomTankTable)){local e=EntIndexToHScript(%d);if(e&&e.IsValid()){local oldList=clone CustomList;TankSettingOption.Disable_All_Powers=0;foreach(k,v in CustomList)CustomList[k]=1;if(\"%s\" in CustomList)CustomList[\"%s\"]=0;else CustomList[\"%s\"]<-0;RandomCustomTankSkill(e);CustomList=oldList;}}",
-        tankId,
-        tankClient,
-        tankId,
-        tankId,
-        tankId
+        code, sizeof(code),
+        "if((\"KirinST3_ApplyCustom\" in getroottable())){local e=EntIndexToHScript(%d);if(KirinST3_ApplyCustom(e,\"%s\"))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ok\");}",
+        tankClient, tankId
     );
 
-    return Everice_RunScriptCode(activator, code);
+    return Everice_RunScriptCodeChecked(activator, code);
 }
 
-bool Everice_ApplyHidden(int activator, int tankClient)
+bool Everice_ApplyHidden(int activator, int tankClient, const char[] hiddenType)
 {
-    char code[640];
+    int hiddenId = 0;
 
-    Format(
-        code,
-        sizeof(code),
-        "if((\"SpecialTank\" in getroottable())&&(\"TankSettingOption\" in getroottable())){local e=EntIndexToHScript(%d);if(e&&e.IsValid()){TankSettingOption.Disable_All_Powers=0;SpecialTank(e);}}",
-        tankClient
-    );
+    if (StrEqual(hiddenType, "authority", false))
+        hiddenId = 1;
+    else if (StrEqual(hiddenType, "arcana", false))
+        hiddenId = 2;
+    else if (StrEqual(hiddenType, "everice", false))
+        hiddenId = 3;
 
-    return Everice_RunScriptCode(activator, code);
+    char code[320];
+
+    if (hiddenId > 0)
+    {
+        Format(
+            code, sizeof(code),
+            "if((\"KirinST3_ApplyHiddenType\" in getroottable())){local e=EntIndexToHScript(%d);if(KirinST3_ApplyHiddenType(e,%d))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ok\");}",
+            tankClient, hiddenId
+        );
+    }
+    else
+    {
+        Format(
+            code, sizeof(code),
+            "if((\"KirinST3_ApplyHidden\" in getroottable())){local e=EntIndexToHScript(%d);if(KirinST3_ApplyHidden(e))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ok\");}",
+            tankClient
+        );
+    }
+
+    return Everice_RunScriptCodeChecked(activator, code);
 }
 
 bool Everice_ApplyNativeRandom(int activator, int tankClient)
 {
-    char code[640];
-
+    char code[256];
     Format(
-        code,
-        sizeof(code),
-        "if((\"RandomTankSkill\" in getroottable())&&(\"TankSettingOption\" in getroottable())){local e=EntIndexToHScript(%d);if(e&&e.IsValid()){TankSettingOption.Disable_All_Powers=0;RandomTankSkill(e);}}",
+        code, sizeof(code),
+        "if((\"KirinST3_ApplyRandom\" in getroottable())){local e=EntIndexToHScript(%d);if(KirinST3_ApplyRandom(e))self.__KeyValueFromString(\"targetname\",\"kirin_everice_ok\");}",
         tankClient
     );
+    return Everice_RunScriptCodeChecked(activator, code);
+}
 
-    return Everice_RunScriptCode(activator, code);
+bool Everice_GetRandomOverlordTankId(char[] output, int maxlen)
+{
+    output[0] = '\0';
+    int seen = 0;
+
+    for (int i = 0; i < sizeof(g_sEvericeTankIds); i++)
+    {
+        if (!g_bEvericeOverlordSupported[i])
+            continue;
+
+        seen++;
+        if (GetRandomInt(1, seen) == 1)
+            strcopy(output, maxlen, g_sEvericeTankIds[i]);
+    }
+
+    return output[0] != '\0';
+}
+
+bool Everice_GetRandomCustomTankId(char[] output, int maxlen)
+{
+    output[0] = '\0';
+
+    int fileCount = Everice_GetGeneralInt("Number_Custom_Tank_File", 6);
+    if (fileCount < 6)
+        fileCount = 6;
+    else if (fileCount > 20)
+        fileCount = 20;
+
+    int seen = 0;
+
+    for (int fileIndex = 1; fileIndex <= fileCount; fileIndex++)
+    {
+        char path[PLATFORM_MAX_PATH];
+        Everice_GetCustomConfigPath(fileIndex, path, sizeof(path));
+
+        File file = OpenFile(path, "r");
+        if (file == null)
+            continue;
+
+        char line[512];
+        char section[64];
+        section[0] = '\0';
+
+        while (ReadFileLine(file, line, sizeof(line)))
+        {
+            ReplaceString(line, sizeof(line), "\r", "");
+            ReplaceString(line, sizeof(line), "\n", "");
+            TrimString(line);
+
+            if (line[0] == '\0' || line[0] == '#')
+                continue;
+
+            int pos = StrContains(line, " = {", false);
+            if (pos != -1)
+            {
+                strcopy(section, sizeof(section), line);
+                section[pos] = '\0';
+                TrimString(section);
+                continue;
+            }
+
+            if (section[0] != '\0' && StrEqual(line, "}", false))
+            {
+                if (Everice_IsSafeCustomTankId(section))
+                {
+                    seen++;
+                    if (GetRandomInt(1, seen) == 1)
+                        strcopy(output, maxlen, section);
+                }
+
+                section[0] = '\0';
+            }
+        }
+
+        delete file;
+    }
+
+    return output[0] != '\0';
+}
+
+void Everice_RequestRandomTank(int client, int pool)
+{
+    char tankId[64];
+    tankId[0] = '\0';
+
+    // pool: 0 Common, 1 Variant, 2 Overlord, 3 Custom, 4 Any.
+    // "Any" intentionally excludes Custom Tanks. Custom has its own random
+    // action inside the Custom Tank menu so both pools stay completely separate.
+    if (pool == 4)
+    {
+        // Uniform across the 77 built-in manual abilities:
+        // 31 Common + 31 Variant + 15 Overlord. Custom is never included.
+        int roll = GetRandomInt(1, 77);
+        if (roll <= 31)
+            pool = 0;
+        else if (roll <= 62)
+            pool = 1;
+        else
+            pool = 2;
+    }
+
+    if (pool == 0)
+    {
+        int index = GetRandomInt(0, sizeof(g_sEvericeTankIds) - 1);
+        strcopy(tankId, sizeof(tankId), g_sEvericeTankIds[index]);
+        Everice_RequestSpawn(client, tankId, Everice_Common);
+        return;
+    }
+
+    if (pool == 1)
+    {
+        int index = GetRandomInt(0, sizeof(g_sEvericeTankIds) - 1);
+        strcopy(tankId, sizeof(tankId), g_sEvericeTankIds[index]);
+        Everice_RequestSpawn(client, tankId, Everice_Variant);
+        return;
+    }
+
+    if (pool == 2)
+    {
+        if (!Everice_GetRandomOverlordTankId(tankId, sizeof(tankId)))
+        {
+            CPrintToChat(client, "{olive}[Everice]{default} {red}Tiada Overlord yang tersedia.");
+            return;
+        }
+
+        Everice_RequestSpawn(client, tankId, Everice_Overlord);
+        return;
+    }
+
+    if (pool == 3)
+    {
+        if (tankId[0] == '\0' && !Everice_GetRandomCustomTankId(tankId, sizeof(tankId)))
+        {
+            CPrintToChat(client, "{olive}[Everice]{default} {red}Tiada Custom Tank ditemui.");
+            return;
+        }
+
+        Everice_RequestSpawn(client, tankId, Everice_Custom);
+    }
 }
 
 void Everice_RequestSpawn(
@@ -4115,11 +4306,11 @@ void Everice_RequestSpawn(
         return;
     }
 
-    if (!Everice_IsLoaded())
+    if (!Everice_IsLoaded() && !Everice_ForceReconnect())
     {
         CPrintToChat(
             client,
-            "{olive}[Everice]{default} {red}Everice Super Tanks[Script] belum ready."
+            "{olive}[Everice]{default} {red}Everice Super Tanks[Script] belum ready / bridge v17 tidak aktif."
         );
         return;
     }
@@ -4201,7 +4392,14 @@ public Action Timer_EvericeFinishSpawn(Handle timer, any data)
 
     bool applied = false;
 
-    if (
+    // Original/vanilla Tank intentionally receives no Everice ability.
+    // Auto-power was already paused before z_spawn_old, so the VScript
+    // player_spawn hook exits before assigning a SuperTank class.
+    if (g_iEvericePendingMode == Everice_Original)
+    {
+        applied = true;
+    }
+    else if (
         g_iEvericePendingMode == Everice_Common ||
         g_iEvericePendingMode == Everice_Variant ||
         g_iEvericePendingMode == Everice_Rules
@@ -4232,7 +4430,7 @@ public Action Timer_EvericeFinishSpawn(Handle timer, any data)
     }
     else if (g_iEvericePendingMode == Everice_Hidden)
     {
-        applied = Everice_ApplyHidden(requester, tank);
+        applied = Everice_ApplyHidden(requester, tank, g_sEvericePendingTank);
     }
     else if (g_iEvericePendingMode == Everice_NativeRandom)
     {
@@ -12768,7 +12966,7 @@ void MapControl_TriggerSecurityAlarm(int client)
         }
 
         // Reuse the existing Kirin security-checkpoint alarm logic:
-        // beep + klaxon + horde + cooldown.
+        // beep + Kirin metal track + horde + cooldown.
         SecurityCheckpoint_TriggerAlarm(trigger, client);
         return;
     }
@@ -12826,7 +13024,7 @@ void MapControl_ResetSecurityAlarm(int client)
     StopSound(
         trigger,
         SNDCHAN_STATIC,
-        "ambient/alarms/klaxon1.wav"
+        KIRIN_SECURITY_MUSIC
     );
 
     if (trigger >= 0 && trigger < 2048)

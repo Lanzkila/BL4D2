@@ -64,7 +64,6 @@ enum KirinVpkGuardId
 };
 
 bool g_bKirinVpkRuntimeSeen[KirinVpkGuard_Count];
-int g_iEvericeBootstrapAttempts = 0;
 
 
 // Legacy display wrappers routed into the central registry.
