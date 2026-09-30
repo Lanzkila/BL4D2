@@ -1,0 +1,9 @@
+CrazyBoomer 3.0.0 validation
+Squirrel 3.1 syntax: 32/32 PASS
+Source-engine-mock regressions: 36 PASS
+Ability database: 75/75 vomit, aura, death and elite states exercised
+FULL upstream VSLib: 9/9 original modules byte-verified
+Script filenames and literal include paths: PASS, lowercase
+No Tank addon or SourceMod plugin bundled
+VPK tree, CRC32 and source-byte roundtrip: PASS
+Limit: L4D2 game engine/renderer/nav AI not available in this test environment.

@@ -1,0 +1,101 @@
+// CrazyBoomer 3.0: Boomer-only spawn, vomit, death and control-transfer logic.
+if (!("CrazyBoomer" in getroottable()) || !::CrazyBoomer.AbilitiesReady)
+    throw "CrazyBoomer abilities must load before events";
+::CrazyBoomerEventModule <-
+{
+    OnNewLife = function(player,params)
+    {
+        if (player == null) return;
+        local idx = player.GetIndex();
+        ::CrazyBoomer.ClearBoomer(idx);
+        ::CrazyBoomer.ClearVictim(idx);
+        if (idx in ::CrazyBoomer.RecentlyDead) delete ::CrazyBoomer.RecentlyDead[idx];
+    },
+    OnSpawn = function(player,params)
+    {
+        if (!::CrazyBoomer.ENABLED || !::CrazyBoomer.RoundActive || !::CrazyBoomer.IsBoomer(player)) return;
+        local idx = player.GetIndex();
+        if (idx in ::CrazyBoomer.Active && !::CrazyBoomer.SameLife(player,::CrazyBoomer.Active[idx])) ::CrazyBoomer.ClearBoomer(idx);
+        if (!(idx in ::CrazyBoomer.Active)) ::CrazyBoomer.ApplyType(player);
+    },
+    OnPostSpawn = function(player,params)
+    {
+        if (!::CrazyBoomer.RoundActive || !::CrazyBoomer.IsBoomer(player)) return;
+        ::CrazyBoomerEventModule.OnSpawn(player,params);
+        local idx = player.GetIndex();
+        if (idx in ::CrazyBoomer.Active)
+        {
+            local st = ::CrazyBoomer.Active[idx];
+            if (player.GetMaxHealth() != ::CrazyBoomerConfig.GetHealth(player,st.def))
+                ::CrazyBoomer.ApplyStats(player,st.def,true);
+        }
+    },
+    OnPlayerVomited = function(victim,attacker,params) { ::CrazyBoomer.DoVomitAbility(victim,attacker); },
+    OnAbilityUsed = function(player,ability,params)
+    {
+        if (!::CrazyBoomer.IsBoomer(player)) return;
+        local idx = player.GetIndex();
+        if (!(idx in ::CrazyBoomer.Active)) ::CrazyBoomerEventModule.OnSpawn(player,params);
+        if (!(idx in ::CrazyBoomer.Active)) return;
+        local st = ::CrazyBoomer.Active[idx];
+        local kind = (st.def.vomit == "mirror") ? st.mirrorVomit : st.def.vomit;
+        if (kind == "boost" || kind == "combo")
+        {
+            st.boostUntil = Time()+2.0+0.3*st.def.power;
+            ::CrazyBoomer.Hop(player,145.0+20.0*st.def.power,1.08);
+        }
+    },
+    OnDeath = function(victim,attacker,params)
+    {
+        if (victim == null) return;
+        local idx = victim.GetIndex();
+        ::CrazyBoomer.ClearVictim(idx);
+        if (!(idx in ::CrazyBoomer.Active)) return;
+        local st = ::CrazyBoomer.Active[idx];
+        if (!::CrazyBoomer.SameLife(victim,st)) { ::CrazyBoomer.ClearBoomer(idx); return; }
+        try { st.lastPos = victim.GetLocation(); } catch (e) {}
+        ::CrazyBoomer.DoDeathAbility(idx,attacker);
+        st.deadUntil <- Time()+1.5;
+        ::CrazyBoomer.RecentlyDead[idx] <- st;
+        ::CrazyBoomer.ClearBoomer(idx);
+    },
+    OnPlayerLeft = function(player,name,steamID,params)
+    {
+        if (player == null) return; // Next discovery/think pass removes invalid handles.
+        local idx = player.GetIndex();
+        ::CrazyBoomer.ClearBoomer(idx);
+        ::CrazyBoomer.ClearVictim(idx);
+        if (idx in ::CrazyBoomer.RecentlyDead) delete ::CrazyBoomer.RecentlyDead[idx];
+    },
+    OnPlayerReplacedBot = function(player,bot,params) { ::CrazyBoomer.QueueControlTransfer(bot,player); },
+    OnBotReplacedPlayer = function(player,bot,params) { ::CrazyBoomer.QueueControlTransfer(player,bot); },
+    OnRespawning = function(player,params)
+    {
+        if (player == null) return;
+        if (player.GetIndex() in ::CrazyBoomer.Active) ::CrazyBoomer.ClearBoomer(player.GetIndex());
+    },
+    OnRoundStart = function() { ::CrazyBoomer.ResetRound(true); },
+    OnPostNav = function() { ::CrazyBoomer.RoundActive = true; ::CrazyBoomer.Rescan(); },
+    OnRoundEnd = function(winner,reason,message,time,params) { ::CrazyBoomer.ResetRound(false); },
+    OnMapEnd = function() { ::CrazyBoomer.ResetRound(false); }
+};
+::CrazySIEvents.RegisterModule("CrazyBoomer",::CrazyBoomerEventModule);
+::CrazySIDamage.RegisterModule("CrazyBoomer",function(damageTable)
+{
+    if (damageTable == null || !("Victim" in damageTable)) return true;
+    local player = ::CrazySI.SafePlayer(damageTable.Victim);
+    if (!::CrazyBoomer.IsBoomer(player)) return true;
+    local idx = player.GetIndex();
+    if (!(idx in ::CrazyBoomer.Active)) return true;
+    local st = ::CrazyBoomer.Active[idx];
+    if (st.detonating) return true; // Kamikaze uses its own death/explosion path.
+    local mult = ::CrazyBoomerConfig.IsBot(player) ? ::CrazyBoomerConfig.Bot_Damage_Taken_Multiply : ::CrazyBoomerConfig.Human_Damage_Taken_Multiply;
+    if (::CrazyBoomerConfig.Elite_Shield_Enable && st.phase > 1)
+        mult *= (st.phase == 3) ? 0.72 : 0.85;
+    damageTable.DamageDone = damageTable.DamageDone.tofloat()*mult;
+    return damageTable.DamageDone > 0.0;
+});
+::CrazySI.RegisterModule("CrazyBoomer",{Think=function(params) { return ::CrazyBoomer.Think(params); }});
+::CrazyBoomer.EventsReady = true;
+::CrazyBoomer.Ready = ::CrazyBoomer.IsModuleReady();
+printl("[Crazy Boomer] Boomer lifecycle ready");

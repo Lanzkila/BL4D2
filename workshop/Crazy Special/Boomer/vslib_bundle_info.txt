@@ -1,0 +1,9 @@
+CrazyBoomer v3.0.0 - FULL VSLib 5.0
+Upstream: https://github.com/L4D2Scripters/vslib
+Nine complete upstream modules bundled under scripts/vscripts/vslib/:
+easylogic.nut, utils.nut, timer.nut, entity.nut, player.nut, fileio.nut,
+hud.nut, responserules.nut, randomitemspawner.nut.
+Original MIT notices retained. Official module source bytes are unchanged.
+CrazyBoomer adapters/config/lifecycle/abilities are separate lowercase files.
+A complete existing VSLib is reused to preserve shared namespace compatibility.
+An early constants module seeds upstream constants before compiling closures.

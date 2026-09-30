@@ -1,0 +1,9 @@
+"AddonInfo"
+{
+    addonSteamAppID "550"
+    addontitle "CrazyBoomer - Full VSLib v3.0.0"
+    addonversion "3.0.0"
+    addontagline "75 Boomer types: bile, aura and death abilities"
+    addonauthor "Kirin / Lanzkila"
+    addonDescription "CrazyBoomer VScript addon with bundled full VSLib, 75 Boomer types, raw spawn/death lifecycle, ghost-safe discovery, automatic timer recovery, stock glow/particles, persistent death clouds and elite rage phases. Original Boomer base HP and separate human/bot configuration are preserved."
+}
