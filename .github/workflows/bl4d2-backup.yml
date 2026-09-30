@@ -129,7 +129,7 @@ jobs:
             echo
             echo '**Backup / Mirror • Left 4 Dead 2 • SourceMod • VScript • Addon Assets**'
             echo
-            echo "[![Tracker](https://img.shields.io/github/actions/workflow/status/$GITHUB_REPOSITORY/bl4d2.yml?label=ADL4D2%20BACKUP&logo=githubactions)](https://github.com/$GITHUB_REPOSITORY/actions)"
+            echo "[![Tracker](https://img.shields.io/github/actions/workflow/status/$GITHUB_REPOSITORY/bl4d2.yml?label=BL4D2%20BACKUP&logo=githubactions)](https://github.com/$GITHUB_REPOSITORY/actions)"
             echo "![Tracked Files](https://img.shields.io/badge/Tracked%20Files-$TOTAL-informational)"
             echo "![Vault Size](https://img.shields.io/badge/Vault%20Size-${TOTAL_SIZE// /%20}-blueviolet)"
             echo
