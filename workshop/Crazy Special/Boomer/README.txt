@@ -1,11 +1,13 @@
-CRAZYBOOMER - FULL VSLIB v3.0.0
+CRAZYBOOMER - FULL VSLIB v3.1.0
 ================================
 Addon VPK untuk Boomer sahaja. 75 jenis asal dikekalkan.
 Kuasa: muntah/bile, aura, gerakan Boomer dan letupan/cloud selepas mati.
+Semburan membawa ability jenis Boomer; muntah yang jatuh di lantai mempunyai
+sentuhan yang aktif sepanjang tempoh lopak. Particle sedia ada dikekalkan.
 
 PEMASANGAN
 1. Matikan atau keluarkan VPK CrazyBoomer versi lama dari addons.
-2. Letak CrazyBoomer_VSLib_FULL_v3.0.0.vpk dalam left4dead2/addons/.
+2. Letak CrazyBoomer_VSLib_FULL_v3.1.0.vpk dalam left4dead2/addons/.
 3. Mulakan chapter/map baharu supaya VM VScript dimuat semula.
 4. Jika bermain pada dedicated server, pasang VPK pada server yang menjalankan
    permainan; skrip ability berjalan pada host/server.
@@ -21,6 +23,16 @@ Nilai config lama dikekalkan; tetapan baharu ditambah jika belum ada.
 - Tier_Health_<tier>: faktor pilihan selepas HP human/bot. Default semuanya 1.0.
 - Tier_Power_<tier>: faktor pilihan bagi ability. Default semuanya 1.0.
 - Ability_Damage_Multiply: faktor semua damage ability.
+- Vomit_Ability_Range: jarak kuasa semburan (default 300 unit).
+- Vomit_Puddle_Enable: aktifkan sentuhan muntah di lantai (default true).
+- Vomit_Puddle_Duration / Radius / Interval: default 6 saat / 64 unit / 0.75 saat.
+  Asid/racun menyakitkan; api memberi DMG_BURN; elektrik memberi DMG_SHOCK
+  dan tolak; gravity menarik; ais memperlahankan. Boost memberi buff kepada
+  Boomer. Jenis asal dengan muntah 'none' tidak diberi damage unsur tambahan.
+  Particle_Enable hanya mengawal visual; ability tetap aktif jika visual dimatikan.
+- Claw_Ability_Enable: claw biasa Boomer turut mencetuskan kuasa muntah jenisnya.
+- Claw_Ability_Cooldown: jarak antara proc claw (default 0.75 saat).
+  Damage ability/DOT tidak boleh mencetuskan claw proc berulang.
 - Human_Damage_Taken_Multiply / Bot_Damage_Taken_Multiply: damage masuk.
 - Elite_Phases_Enable: fasa mengamuk untuk SSR/SSS/Overload/Hidden.
 - Elite_Rage_Health: threshold 50% HP (default 0.50).
@@ -52,6 +64,40 @@ ForceNextType hanya memilih jenis Boomer yang lahir seterusnya.
 Auto spawn Director dan spawn manual masuk melalui logik yang sama.
 Ghost Boomer menunggu sehingga materialize sebelum mendapat ability.
 
+PERUBAHAN 3.1.0
+- Ability menggunakan entiti native point_hurt seperti aliran damage SuperTank.
+  Sasaran/life disimpan bagi setiap hurt; tidak bergantung pada _hurtIntent global
+  VSLib yang boleh bertindih antara input beberapa player. Tiada rename player.
+- ability_use memulakan sentuhan semburan hadapan: event player_now_it menjadi
+  sokongan, dan tidak wajib untuk ability. Event bile dan sentuhan dari cast
+  yang sama tidak menyebabkan proc damage dua kali.
+- Semburan meletakkan lopak pada lantai yang boleh dicapai. Player yang masuk
+  kemudian mendapat kuasa elemen melalui sentuhan, bukan snapshot player semasa
+  muntah dilepaskan. Tiada hurt bagi player di tingkat atas atau sedang melompat.
+- Lokasi/jenis/tempoh visual lopak datang daripada snapshot ability yang sama.
+  Lopak kekal selepas Boomer mati hingga tamat tempoh; round end membuangnya.
+- Semakan dinding menghalang semburan/lopak menembusi geometri. Had 6 lopak
+  bagi satu cast, 32 lopak keseluruhan dan cooldown sentuhan mengawal beban.
+  Lopak bertindih daripada Boomer/elemen yang sama tidak menggandakan damage.
+- Status membezakan damage queued/confirmed/blocked/failed serta counter
+  sentuhan/cast/lopak. Confirmed ialah callback native yang menerima damage,
+  bukan sekadar fungsi ability dipanggil. Veto mode/addon masih dihormati.
+
+PERUBAHAN 3.0.1
+- Sambung raw player_hurt dan FULL VSLib OnDamage.player; callback SuperTank
+  asal dikekalkan. Faktor damage/shield tidak dilangkau atau dikenakan dua kali.
+- Watchdog membaiki hook damage yang ditukar oleh addon/mode lain; callback
+  mode dan veto damage masih dihormati. Bindings VSLib disegar semula.
+- Claw asli mencetuskan ability mengikut jenis Boomer; cooldown dan penjagaan
+  damage dalaman mencegah loop. Cast muntah dan terkena damage memancarkan efek.
+- Particle kilat/elektrik mempunyai info_particle_target/cpoint1, parenting
+  dan Start selepas target sedia. Spawn menggunakan FULL VSLib Utils.SpawnEntity.
+- Cooldown FX berasingan mengikut event dan mangsa; spawn tidak menyekat
+  muntah serentak terhadap beberapa survivor.
+- Visual cloud kekal sepanjang tempoh medan damage; pembersihan life/round
+  membuang particle serta control point.
+- CrazyBoomer.Status() memaparkan counter hurt/claw/bile/cast, damage dan FX.
+
 PERUBAHAN 3.0.0
 - Betulkan nama pembolehubah `base` dalam config lama: ia kata simpanan
   Squirrel dan menyebabkan file gagal compile, lalu bootstrap berhenti.
@@ -78,7 +124,7 @@ PERUBAHAN 3.0.0
 - Precache sebenar 20 particle stock; burst kematian tidak disekat cooldown
   spawn. Tiada asset ring/beam tambahan.
 
-INTEGRATION API (VERSION 30)
+INTEGRATION API (VERSION 32)
 KirinCB_RuntimeReady(), KirinCB_Status(), KirinCB_ForceNextType(id),
 KirinCB_ApplyType(entity_or_index,id), KirinCB_ClearForcedType(),
 KirinCB_Rescan(), KirinCB_ReloadConfig().
@@ -86,9 +132,15 @@ API ini pilihan; VPK memuat dirinya melalui entry addon.
 
 VALIDATION
 Semua skrip diperiksa dengan compiler Squirrel 3.1; pack/CRC disahkan.
-36 semakan simulasi menggunakan skrip CrazyBoomer dan FULL VSLib sebenar,
+80 semakan simulasi menggunakan skrip CrazyBoomer dan FULL VSLib sebenar,
 dengan API enjin Source dimock: startup, timer hilang, 75 jenis ability,
 ghost, spawn, death/respawn, cloud, class swap dan control transfer.
+Turut diuji: kod sebenar SuperTank OnDamage.player, native player_hurt, proc
+claw/DOT tanpa recursion, mode veto/decorator, control point/parenting particle
+dan cloud visual yang kekal sepanjang tempoh damage.
+Ujian 3.1.0 turut melaksanakan input point_hurt melalui callback damage dan
+player_hurt: cast tanpa event bile, dedupe hit, entrant lopak, 75 profil,
+multiplier, intent VSLib lapuk, wall/airborne/tingkat atas, veto dan cleanup.
 Belum diuji di dalam L4D2 sebenar. Renderer, navmesh/AI dan susunan addon pada
 server sebenar masih perlu disahkan dalam game.
 
@@ -96,3 +148,10 @@ FULL VSLIB
 https://github.com/L4D2Scripters/vslib
 VSLib 5.0 by LuKeM / Neil-119 and Rayman1103, MIT license.
 Notis lesen asal dikekalkan dalam setiap modul rasmi.
+
+RUJUKAN TINGKAH LAKU ABILITY
+Super Tanks - Complete Guide:
+https://steamcommunity.com/sharedfiles/filedetails/?id=3426565363
+Panduan menerangkan kuasa gameplay (asid/api/kilat/ais dan sebagainya).
+Implementasi VScript dirujuk daripada SuperTank VPK yang dibekalkan, dan
+mekanik serangan diterapkan melalui muntah Boomer.

@@ -1,6 +1,6 @@
 // ============================================================================
 // Crazy Boomer - Type Database
-// Version 3.0.0
+// Version 3.1.0
 // 75 Boomer-specific types. Names/abilities belong only to CrazyBoomer.
 // Future CrazySI modules must define their own names and mechanics.
 // ============================================================================

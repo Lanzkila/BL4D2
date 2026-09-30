@@ -1,7 +1,7 @@
-// CrazyBoomer 3.0.0: idempotent bootstrap and native runtime watchdog.
+// CrazyBoomer 3.1.0: idempotent bootstrap and native runtime watchdog.
 if (!("KirinCBLoader" in getroottable()))
-    ::KirinCBLoader <- { Version = 30, Busy = false, Watchdog = null, LastStatus = "not_run", LastAttempt = -999.0 };
-::KirinCrazyBoomerBootstrapVersion <- 30;
+    ::KirinCBLoader <- { Version = 32, Busy = false, Watchdog = null, LastStatus = "not_run", LastAttempt = -999.0 };
+::KirinCrazyBoomerBootstrapVersion <- 32;
 if (!("KirinCrazyBoomerBootstrapStatus" in getroottable()))
     ::KirinCrazyBoomerBootstrapStatus <- "not_run";
 
@@ -18,6 +18,7 @@ if (!("KirinCrazyBoomerBootstrapStatus" in getroottable()))
     {
         if (!("CrazySIFullVSLib" in root)) IncludeScript("vslib/crazy_boomer_vslib", root);
         if (!("CrazySIVSLib" in root)) throw "full VSLib unavailable";
+        ::KirinCB_RefreshVSLibBindings();
         if (!("CrazySI" in root)) IncludeScript("vslib/crazy_si_core", root);
         if (!("CrazyBoomerConfig" in root)) IncludeScript("vslib/crazy_boomer_config", root);
         if (!("CrazySIPrecache" in root)) IncludeScript("vslib/crazy_si_precache", root);
@@ -31,9 +32,10 @@ if (!("KirinCrazyBoomerBootstrapStatus" in getroottable()))
         if (!("EliteReady" in ::CrazyBoomer) || !::CrazyBoomer.EliteReady)
             IncludeScript("vslib/crazy_boomer_elite", root);
         if (!::CrazyBoomer.AbilitiesReady) IncludeScript("vslib/crazy_boomer_abilities", root);
+        if (!("VomitReady" in ::CrazyBoomer) || !::CrazyBoomer.VomitReady) IncludeScript("vslib/crazy_boomer_vomit", root);
         if (!::CrazyBoomer.EventsReady) IncludeScript("crazy_boomer_gameevents", root);
         if (!("CrazyBoomerIntegration" in root)) IncludeScript("crazy_boomer_integration", root);
-        if (!("KirinCrazyBoomerBridgeVersion" in root) || KirinCrazyBoomerBridgeVersion < 30)
+        if (!("KirinCrazyBoomerBridgeVersion" in root) || KirinCrazyBoomerBridgeVersion < 32)
             IncludeScript("kirin_crazyboomer_bridge", root);
         ::CrazySIDamage.InstallHook();
         ::CrazySIPrecache.Run();
@@ -41,6 +43,7 @@ if (!("KirinCrazyBoomerBootstrapStatus" in getroottable()))
         if (!::CrazyBoomer.IsModuleReady()) status = "boomer_missing";
         else if (!::CrazySIEvents.Ready) status = "events_missing";
         else if (!::CrazyBoomerConfig.Loaded) status = "config_not_ready";
+        else if (!::CrazySIDamage.IsHookReady()) status = "damage_hook_missing";
         else if (!::CrazySI.RuntimeReady()) status = "runtime_not_ready";
         else
         {
@@ -67,6 +70,7 @@ if (!("KirinCrazyBoomerBootstrapStatus" in getroottable()))
             else
             {
                 ::CrazySI.EnsureTimerEntity();
+                ::CrazySIDamage.InstallHook();
                 if ((now - ::CrazySI.LastHeartbeat) > 1.5) ::CrazySI.Start();
                 status = ::CrazySI.RuntimeReady() ? "ready" : "runtime_not_ready";
             }

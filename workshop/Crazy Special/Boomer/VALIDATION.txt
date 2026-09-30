@@ -1,9 +1,20 @@
-CrazyBoomer 3.0.0 validation
-Squirrel 3.1 syntax: 32/32 PASS
-Source-engine-mock regressions: 36 PASS
+CrazyBoomer 3.1.0 validation
+Squirrel 3.1 syntax: 33/33 PASS
+Source-engine-mock regressions: 80 PASS
+Includes actual reference SuperTank OnDamage.player source
+Engine damage callback: factors and phase shield apply once, mode veto retained
+Native player_hurt: natural claw proc, cooldown and generated-DOT recursion guard
+Native point_hurt inputs: filtered victim/life, exact configured amount, no global intent race
+Vomit contact: forward hit without player_now_it, actual bile/cast contact dedupe
+Ground contact: 75 resolved profiles, later entrants, airborne/other-floor/wall exclusions
+Ground power: acid/poison/burn/shock/pull/slow/boost, normal-bile types preserved
+Ground particles: pool position and lifetime, expiry, owner death and round cleanup
+Native hurt: mode veto and zero/multiplied damage, next-life cancellation, per-victim targeting
+Particle tests: native VSLib spawn, cpoint1 endpoint, parenting before Start
+FX tests: independent event/victim cooldown, field lifetime and round cleanup
 Ability database: 75/75 vomit, aura, death and elite states exercised
 FULL upstream VSLib: 9/9 original modules byte-verified
 Script filenames and literal include paths: PASS, lowercase
 No Tank addon or SourceMod plugin bundled
 VPK tree, CRC32 and source-byte roundtrip: PASS
-Limit: L4D2 game engine/renderer/nav AI not available in this test environment.
+Limit: Source APIs mocked; actual L4D2 renderer/nav AI not available here.

@@ -1,6 +1,6 @@
 // ============================================================================
 // Crazy Boomer - Main Controller
-// Version 3.0.0
+// Version 3.1.0
 // Keeps only Boomer runtime state and the module registration contract.
 // Types, abilities, logic and game events live in separate files.
 // ============================================================================
@@ -13,7 +13,7 @@ if ("CrazyBoomer" in getroottable())
 
 ::CrazyBoomer <-
 {
-    VERSION = "3.0.0",
+    VERSION = "3.1.0",
     ENABLED = true,
     ANNOUNCE_TYPE = true,
     FORCE_NEXT_TYPE = 0,
@@ -24,6 +24,7 @@ if ("CrazyBoomer" in getroottable())
     RoundSerial = 1,
     DeathFields = [],
     RecentlyDead = {},
+    Triggers = { hurt = 0, claw = 0, bile = 0, casts = 0 },
     Active = {},
     VictimEffects = {},
     Types = {},
@@ -38,7 +39,8 @@ if ("CrazyBoomer" in getroottable())
 {
     return ::CrazyBoomer.TypesReady && ::CrazyBoomer.LogicReady &&
            ::CrazyBoomer.AbilitiesReady && ::CrazyBoomer.EventsReady &&
-           ("EliteReady" in ::CrazyBoomer) && ::CrazyBoomer.EliteReady;
+           ("EliteReady" in ::CrazyBoomer) && ::CrazyBoomer.EliteReady &&
+           ("VomitReady" in ::CrazyBoomer) && ::CrazyBoomer.VomitReady;
 };
 
 ::CrazyBoomer.Shutdown <- function()

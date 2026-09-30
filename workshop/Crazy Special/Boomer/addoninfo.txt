@@ -1,9 +1,9 @@
 "AddonInfo"
 {
     addonSteamAppID "550"
-    addontitle "CrazyBoomer - Full VSLib v3.0.0"
-    addonversion "3.0.0"
-    addontagline "75 Boomer types: bile, aura and death abilities"
+    addontitle "CrazyBoomer - Full VSLib v3.1.0"
+    addonversion "3.1.0"
+    addontagline "75 Boomer types: native hurt, vomit contacts and floor powers"
     addonauthor "Kirin / Lanzkila"
-    addonDescription "CrazyBoomer VScript addon with bundled full VSLib, 75 Boomer types, raw spawn/death lifecycle, ghost-safe discovery, automatic timer recovery, stock glow/particles, persistent death clouds and elite rage phases. Original Boomer base HP and separate human/bot configuration are preserved."
+    addonDescription "CrazyBoomer with full VSLib and 75 Boomer types. Native point_hurt powers work through forward vomit contacts and persistent floor pools, including later entrants, elemental damage, slow and force. Existing stock particles, death clouds, lifecycle recovery and compatible SuperTank damage hooks are retained. Original Boomer HP and human/bot config are preserved."
 }

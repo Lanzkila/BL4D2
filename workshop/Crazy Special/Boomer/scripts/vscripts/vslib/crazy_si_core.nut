@@ -2,7 +2,7 @@
 if (!("CrazySI" in getroottable()))
 ::CrazySI <-
 {
-    VERSION = "3.0", BUILD = "CrazyBoomer-3.0.0", THINK_INTERVAL = 0.25,
+    VERSION = "3.0", BUILD = "CrazyBoomer-3.1.0", THINK_INTERVAL = 0.25,
     Modules = {}, ModuleOrder = [], RuntimeStarted = false,
     LastHeartbeat = -999.0, LastError = "", NextErrorLog = 0.0, Recoveries = 0, FullVSLib = true
 };
@@ -80,6 +80,7 @@ if (!("CrazySI" in getroottable()))
 ::CrazySI.RuntimeReady <- function()
 {
     if (!::CrazySI.RuntimeStarted || !("CrazySIEvents" in getroottable()) || !::CrazySIEvents.Ready || ::CrazySI.Modules.len() == 0) return false;
+    if (!("CrazySIDamage" in getroottable()) || !::CrazySIDamage.IsHookReady()) return false;
     local timers = ::VSLib.Timers;
     if (!("CrazySI_GlobalThink" in timers.TimersID)) return false;
     if (!(timers.TimersID.CrazySI_GlobalThink in timers.TimersList)) return false;

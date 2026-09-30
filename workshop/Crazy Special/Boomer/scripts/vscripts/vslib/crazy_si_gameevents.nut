@@ -16,7 +16,17 @@ if (!("CrazySIEvents" in getroottable()))
 };
 ::CrazySIEvents.Player <- function(params, key)
 {
-    try { if (key in params && params[key].tointeger() > 0) return ::CrazySI.SafePlayer(GetPlayerFromUserID(params[key].tointeger())); } catch (e) {}
+    try
+    {
+        local raw = null;
+        if (key in params && params[key].tointeger() > 0) raw = GetPlayerFromUserID(params[key].tointeger());
+        // Environmental/entity damage events can report attackerentid instead
+        // of a player userid. Match FULL VSLib's event resolution contract.
+        if (raw == null && key == "attacker" && "attackerentid" in params && params.attackerentid.tointeger() > 0)
+            raw = Ent(params.attackerentid.tointeger());
+        if (raw != null && raw.IsPlayer()) return ::CrazySI.SafePlayer(raw);
+    }
+    catch (e) {}
     return null;
 };
 ::CrazySIEvents.NewLife <- function(player)
@@ -56,6 +66,10 @@ if (!("Raw" in ::CrazySIEvents))
     ::CrazySIEvents.Raw <-
     {
         OnGameEvent_player_spawn = function(p) { ::CrazySIEvents.Spawn(p); },
+        OnGameEvent_player_hurt = function(p)
+        {
+            ::CrazySIEvents.Dispatch("OnHurt", [::CrazySIEvents.Player(p, "userid"), ::CrazySIEvents.Player(p, "attacker"), p]);
+        },
         OnGameEvent_player_now_it = function(p)
         {
             ::CrazySIEvents.Dispatch("OnPlayerVomited", [::CrazySIEvents.Player(p, "userid"), ::CrazySIEvents.Player(p, "attacker"), p]);

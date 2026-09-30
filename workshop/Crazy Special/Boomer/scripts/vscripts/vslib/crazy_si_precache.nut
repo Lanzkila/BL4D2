@@ -1,6 +1,6 @@
 // ============================================================================
 // CrazySI Stock FX Registry
-// Version 2.0 / CrazyBoomer 3.0.0
+// Version 2.0 / CrazyBoomer 3.1.0
 // Uses only stock L4D2 particle names observed in the working SuperTank VPK.
 // VSLib is responsible for entity creation. No ring/beam effect is included.
 // ============================================================================

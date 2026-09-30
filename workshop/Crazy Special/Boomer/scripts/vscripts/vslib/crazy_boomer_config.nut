@@ -1,6 +1,6 @@
 // ============================================================================
 // Crazy Boomer - Config / Health Director
-// Version 3.0.0
+// Version 3.1.0
 // Inspired by Everice SuperTank config behaviour, adapted only for Boomer.
 //
 // Human Boomer:
@@ -15,7 +15,7 @@ if ("CrazyBoomerConfig" in getroottable())
 
 ::CrazyBoomerConfig <-
 {
-    VERSION = "3.0.0",
+    VERSION = "3.1.0",
     FILE = "crazy_boomer_config.txt",
     Enable = true,
     Announce_Type = true,
@@ -40,6 +40,9 @@ if ("CrazyBoomerConfig" in getroottable())
     Elite_Phases_Enable = true, Elite_Shield_Enable = true,
     Elite_Rage_Health = 0.50, Elite_Final_Health = 0.20,
     Elite_Cooldown_Multiply = 0.70, Ability_LineOfSight = true,
+    Claw_Ability_Enable = true, Claw_Ability_Cooldown = 0.75,
+    Vomit_Ability_Range = 300.0, Vomit_Puddle_Enable = true,
+    Vomit_Puddle_Duration = 6.0, Vomit_Puddle_Radius = 64.0, Vomit_Puddle_Interval = 0.75,
     Loaded = false
 };
 
@@ -158,6 +161,13 @@ if ("CrazyBoomerConfig" in getroottable())
             case "Elite_Phases_Enable": ::CrazyBoomerConfig.Elite_Phases_Enable = ::CrazyBoomerConfig.ToBool(val,true); break;
             case "Elite_Shield_Enable": ::CrazyBoomerConfig.Elite_Shield_Enable = ::CrazyBoomerConfig.ToBool(val,true); break;
             case "Ability_LineOfSight": ::CrazyBoomerConfig.Ability_LineOfSight = ::CrazyBoomerConfig.ToBool(val,true); break;
+            case "Claw_Ability_Enable": ::CrazyBoomerConfig.Claw_Ability_Enable = ::CrazyBoomerConfig.ToBool(val,true); break;
+            case "Claw_Ability_Cooldown": ::CrazyBoomerConfig.Claw_Ability_Cooldown = ::CrazyBoomerConfig.ToFloat(val,0.75); break;
+            case "Vomit_Ability_Range": ::CrazyBoomerConfig.Vomit_Ability_Range = ::CrazyBoomerConfig.ToFloat(val,300.0); break;
+            case "Vomit_Puddle_Enable": ::CrazyBoomerConfig.Vomit_Puddle_Enable = ::CrazyBoomerConfig.ToBool(val,true); break;
+            case "Vomit_Puddle_Duration": ::CrazyBoomerConfig.Vomit_Puddle_Duration = ::CrazyBoomerConfig.ToFloat(val,6.0); break;
+            case "Vomit_Puddle_Radius": ::CrazyBoomerConfig.Vomit_Puddle_Radius = ::CrazyBoomerConfig.ToFloat(val,64.0); break;
+            case "Vomit_Puddle_Interval": ::CrazyBoomerConfig.Vomit_Puddle_Interval = ::CrazyBoomerConfig.ToFloat(val,0.75); break;
             case "Elite_Rage_Health": ::CrazyBoomerConfig.Elite_Rage_Health = ::CrazyBoomerConfig.ToFloat(val,0.50); break;
             case "Elite_Final_Health": ::CrazyBoomerConfig.Elite_Final_Health = ::CrazyBoomerConfig.ToFloat(val,0.20); break;
             case "Elite_Cooldown_Multiply": ::CrazyBoomerConfig.Elite_Cooldown_Multiply = ::CrazyBoomerConfig.ToFloat(val,0.70); break;
@@ -231,6 +241,7 @@ if ("CrazyBoomerConfig" in getroottable())
     if (::CrazyBoomerConfig.Human_Health_Multiply < 0.05) ::CrazyBoomerConfig.Human_Health_Multiply = 0.05;
     if (::CrazyBoomerConfig.Bot_Health_Multiply < 0.05) ::CrazyBoomerConfig.Bot_Health_Multiply = 0.05;
     if (::CrazyBoomerConfig.FX_Cooldown < 0.10) ::CrazyBoomerConfig.FX_Cooldown = 0.10;
+    if (::CrazyBoomerConfig.Claw_Ability_Cooldown < 0.25) ::CrazyBoomerConfig.Claw_Ability_Cooldown = 0.25;
     if (::CrazyBoomerConfig.Ability_Damage_Multiply < 0.0) ::CrazyBoomerConfig.Ability_Damage_Multiply = 0.0;
     if (::CrazyBoomerConfig.Human_Damage_Taken_Multiply < 0.0) ::CrazyBoomerConfig.Human_Damage_Taken_Multiply = 0.0;
     if (::CrazyBoomerConfig.Bot_Damage_Taken_Multiply < 0.0) ::CrazyBoomerConfig.Bot_Damage_Taken_Multiply = 0.0;
@@ -240,6 +251,12 @@ if ("CrazyBoomerConfig" in getroottable())
     if (::CrazyBoomerConfig.Elite_Final_Health >= ::CrazyBoomerConfig.Elite_Rage_Health) ::CrazyBoomerConfig.Elite_Final_Health = ::CrazyBoomerConfig.Elite_Rage_Health * 0.5;
     if (::CrazyBoomerConfig.Elite_Cooldown_Multiply < 0.35) ::CrazyBoomerConfig.Elite_Cooldown_Multiply = 0.35;
     if (::CrazyBoomerConfig.Elite_Cooldown_Multiply > 1.0) ::CrazyBoomerConfig.Elite_Cooldown_Multiply = 1.0;
+    ::CrazyBoomerConfig.Vomit_Ability_Range = ::CrazyBoomerConfig.ClampInt(::CrazyBoomerConfig.Vomit_Ability_Range,100,600).tofloat();
+    ::CrazyBoomerConfig.Vomit_Puddle_Radius = ::CrazyBoomerConfig.ClampInt(::CrazyBoomerConfig.Vomit_Puddle_Radius,24,100).tofloat();
+    if (::CrazyBoomerConfig.Vomit_Puddle_Duration<1.0) ::CrazyBoomerConfig.Vomit_Puddle_Duration=1.0;
+    if (::CrazyBoomerConfig.Vomit_Puddle_Duration>15.0) ::CrazyBoomerConfig.Vomit_Puddle_Duration=15.0;
+    if (::CrazyBoomerConfig.Vomit_Puddle_Interval<0.4) ::CrazyBoomerConfig.Vomit_Puddle_Interval=0.4;
+    if (::CrazyBoomerConfig.Vomit_Puddle_Interval>3.0) ::CrazyBoomerConfig.Vomit_Puddle_Interval=3.0;
     return true;
 };
 
@@ -254,7 +271,10 @@ if ("CrazyBoomerConfig" in getroottable())
     local extra = {
         Elite_Phases_Enable = "true", Elite_Shield_Enable = "true",
         Elite_Rage_Health = "0.50", Elite_Final_Health = "0.20",
-        Elite_Cooldown_Multiply = "0.70", Ability_LineOfSight = "true"
+        Elite_Cooldown_Multiply = "0.70", Ability_LineOfSight = "true",
+        Claw_Ability_Enable = "true", Claw_Ability_Cooldown = "0.75",
+        Vomit_Ability_Range = "300.0", Vomit_Puddle_Enable = "true",
+        Vomit_Puddle_Duration = "6.0", Vomit_Puddle_Radius = "64.0", Vomit_Puddle_Interval = "0.75"
     };
     foreach (tier, value in ::CrazyBoomerConfig.TierHealth) extra["Tier_Health_" + tier] <- value.tostring();
     foreach (tier, value in ::CrazyBoomerConfig.TierPower) extra["Tier_Power_" + tier] <- value.tostring();
@@ -263,7 +283,7 @@ if ("CrazyBoomerConfig" in getroottable())
 
     local out = contents;
     if (out.len() > 0 && out.slice(out.len()-1) != "\n") out += "\n";
-    out += "\n# ---- Crazy Boomer v3.0.0 auto-added core settings ----\n";
+    out += "\n# ---- Crazy Boomer v3.1.0 auto-added core settings ----\n";
     if (contents.find("Ability_Damage_Multiply") == null) out += "Ability_Damage_Multiply = 1.00\n";
     if (contents.find("Human_Damage_Taken_Multiply") == null) out += "Human_Damage_Taken_Multiply = 1.00\n";
     if (contents.find("Bot_Damage_Taken_Multiply") == null) out += "Bot_Damage_Taken_Multiply = 1.00\n";
@@ -280,11 +300,13 @@ if ("CrazyBoomerConfig" in getroottable())
     out += "# Elite phases: SSR/SSS/Overload/Hidden enrage below Rage_Health, then Final_Health.\n";
     out += "# Shield reduces incoming damage in phase 2/3. Cooldown factor shortens elite aura delay.\n";
     out += "# LineOfSight prevents force/aura damage passing through solid walls.\n";
+    out += "# Claw_Ability: natural Boomer claw applies its type's bile power; generated damage never re-procs.\n";
+    out += "# Vomit powers use forward contact plus ground pools; particle toggles never disable damage.\n";
     foreach (key, value in extra) if (!::CrazyBoomerConfig.HasKey(contents,key)) out += key + " = " + value + "\n";
     try
     {
         ::CrazyBoomerConfig.Saved = StringToFile(::CrazyBoomerConfig.FILE, out);
-        printl("[Crazy Boomer] Config upgraded to 3.0; old values preserved.");
+        printl("[Crazy Boomer] Config upgraded to 3.1.0; old values preserved.");
         return out;
     }
     catch (e) { printl("[Crazy Boomer] Config upgrade skipped: " + e); }
@@ -294,7 +316,7 @@ if ("CrazyBoomerConfig" in getroottable())
 ::CrazyBoomerConfig.SaveDefaults <- function(types)
 {
     local out = "";
-    out += "# Crazy Boomer v3.0.0 configuration\n";
+    out += "# Crazy Boomer v3.1.0 configuration\n";
     out += "# Auto-created in left4dead2/ems/crazy_boomer_config.txt\n";
     out += "# Human Boomers use Human_Health_<type>. Bot Boomers ignore those values\n";
     out += "# and use the embedded VPK type HP multiplied by Bot_Health_Multiply.\n";

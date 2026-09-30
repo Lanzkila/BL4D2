@@ -1,6 +1,6 @@
 // ============================================================================
 // Crazy Boomer - Logic / Stats / State
-// Version 3.0.0
+// Version 3.1.0
 // Human HP uses custom config. Bot HP uses embedded type HP x bot multiplier.
 // On human<->bot control changes the correct side is recalculated.
 // ============================================================================
@@ -259,6 +259,7 @@ catch (e) { printl("[Crazy Boomer] config init error: " + e); }
         mirrorVomit = "none",
         mirrorAura = "none",
         lastFx = -999.0,
+        fxTimes = {}, nextClaw = 0.0,
         detonating = false,
         nextVisualRefresh = Time() + 0.75,
         deathDone = false
@@ -292,6 +293,8 @@ catch (e) { printl("[Crazy Boomer] config init error: " + e); }
         ::CrazyBoomer.ENABLED = ::CrazyBoomerConfig.Enable;
         ::CrazyBoomer.ANNOUNCE_TYPE = ::CrazyBoomerConfig.Announce_Type;
         if (!::CrazyBoomer.ENABLED) ::CrazyBoomer.ResetRound(::CrazyBoomer.RoundActive);
+        if (!::CrazyBoomerConfig.Particle_Enable) ::CrazySIFX.ClearAll();
+        if (!::CrazyBoomerConfig.Vomit_Puddle_Enable) ::CrazyBoomerVomit.Clear();
         foreach (idx, st in ::CrazyBoomer.Active)
         {
             if (!::CrazyBoomerConfig.Elite_Phases_Enable && st.phase > 1)
@@ -356,12 +359,12 @@ catch (e) { printl("[Crazy Boomer] config init error: " + e); }
     printl("===============================================");
 };
 
-::CrazyBoomer.Hurt <- function(victim, damage, damageType, attacker = null, radius = 64.0)
+::CrazyBoomer.Hurt <- function(victim, damage, damageType, attacker = null, radius = 64.0, origin = null)
 {
     local mult = 1.0;
     try { mult = ::CrazyBoomerConfig.Ability_Damage_Multiply; } catch (e) {}
     if ("CrazySIDamage" in getroottable())
-        return ::CrazySIDamage.Hurt(victim, damage, damageType, attacker, radius, mult);
+        return ::CrazySIDamage.Hurt(victim, damage, damageType, attacker, radius, mult, "", origin);
     if (victim == null) return false;
     try { victim.Hurt((damage.tofloat() * mult).tointeger(), damageType, "", attacker, radius.tofloat()); return true; } catch (e2) {}
     return false;
@@ -579,6 +582,8 @@ catch (e) { printl("[Crazy Boomer] config init error: " + e); }
 
 ::CrazyBoomer.Think <- function(params)
 {
+    ::CrazySIFX.Prune();
+    ::CrazySIDamage.Prune();
     if (!::CrazyBoomer.RoundActive || !::CrazyBoomer.ENABLED) return true;
     local now = Time();
     if (now >= ::CrazyBoomer.NextDiscoveryScan)
@@ -624,6 +629,7 @@ catch (e) { printl("[Crazy Boomer] config init error: " + e); }
         }
         catch (e) { st.nextAction = now + 1.0; ::CrazySI.Error("Boomer #"+st.typeId+": "+e); }
     }
+    ::CrazyBoomerVomit.Think(now);
     ::CrazyBoomer.ProcessDeathFields(now);
     foreach (idx,ef in clone ::CrazyBoomer.VictimEffects)
     {
@@ -678,6 +684,7 @@ catch (e) { printl("[Crazy Boomer] config init error: " + e); }
     local st = null;
     if (fromIdx > 0 && fromIdx in ::CrazyBoomer.Active)
     {
+        if (fromIdx in ::CrazyBoomerVomit.Casts) delete ::CrazyBoomerVomit.Casts[fromIdx];
         st = ::CrazyBoomer.Active[fromIdx];
         delete ::CrazyBoomer.Active[fromIdx];
     }

@@ -1,6 +1,6 @@
 // ============================================================================
 // CrazySI Effects Adapter
-// Version 2.0 / CrazyBoomer 3.0.0
+// Version 2.0 / CrazyBoomer 3.1.0
 // FULL VSLib owns entity/glow/particle operations.
 // Particle names below are stock L4D2 effects already used by SuperTank.
 // IMPORTANT: no ring beam / beam circle effect is created here.
@@ -14,6 +14,7 @@ if ("CrazySIFX" in getroottable()) delete ::CrazySIFX;
 ::CrazySIFX <-
 {
     VERSION = "2.0",
+    Owned = {}, Created = 0, Failed = 0,
 
     // Verified stock names harvested from the working SuperTank VPK.
     Stock =
@@ -80,7 +81,7 @@ if ("CrazySIFX" in getroottable()) delete ::CrazySIFX;
 {
     if (def == null) return ::CrazySIFX.Stock.bile;
     local kind = "none";
-    if (reason == "vomit") kind = def.vomit;
+    if (reason == "vomit" || reason == "cast" || reason == "hurt") kind = def.vomit;
     else if (reason == "aura") kind = def.aura;
     else if (reason == "death") kind = def.death;
     else kind = def.aura;
@@ -130,29 +131,76 @@ if ("CrazySIFX" in getroottable()) delete ::CrazySIFX;
     return ::CrazySIFX.Stock.bile;
 };
 
-::CrazySIFX.SpawnAt <- function(origin, effectName, life = 1.2)
+::CrazySIFX.Remove <- function(idx)
+{
+    if (!(idx in ::CrazySIFX.Owned)) return;
+    local item = ::CrazySIFX.Owned[idx];
+    try { if (item.fx.IsEntityValid()) item.fx.Kill(); } catch (e) {}
+    foreach (target in item.targets) try { if (target.IsEntityValid()) target.Kill(); } catch (e) {}
+    delete ::CrazySIFX.Owned[idx];
+};
+::CrazySIFX.Prune <- function()
+{
+    foreach (idx, item in clone ::CrazySIFX.Owned)
+        if (Time() >= item.until || !item.fx.IsEntityValid()) ::CrazySIFX.Remove(idx);
+};
+::CrazySIFX.ClearOwner <- function(player)
+{
+    if (player == null) return;
+    local raw = player.GetBaseEntity();
+    foreach (idx, item in clone ::CrazySIFX.Owned)
+        if (item.owner == raw) ::CrazySIFX.Remove(idx);
+};
+::CrazySIFX.ClearAll <- function()
+{
+    foreach (idx, item in clone ::CrazySIFX.Owned) ::CrazySIFX.Remove(idx);
+};
+
+::CrazySIFX.SpawnAt <- function(origin, effectName, life = 1.2, owner = null)
 {
     if (origin == null || effectName == null || effectName == "") return null;
+    local targets = [];
+    local fx = null;
     try
     {
-        local fx = ::VSLib.Utils.CreateEntity(
-            "info_particle_system",
-            origin,
-            QAngle(0,0,0),
-            {
-                targetname = "crazy_si_fx_" + UniqueString(),
-                effect_name = effectName,
-                start_active = true
-            }
-        );
-        if (fx == null) return null;
-        fx.Input("Start");
+        local kvs = { effect_name = effectName, start_active = 0 };
+        local pos = origin;
+        local bolt = effectName == ::CrazySIFX.Stock.lightning1 || effectName == ::CrazySIFX.Stock.lightning2;
+        if (bolt || effectName == ::CrazySIFX.Stock.electric)
+        {
+            // Lightning's endpoint is a separate entity, as in SuperTank.
+            // An unbound storm_lightning particle can have no visible segment.
+            local name = "crazy_si_cp_" + UniqueString();
+            local endpos = bolt ? origin : origin+Vector(65,0,20);
+            local target = ::VSLib.Utils.SpawnEntity("info_particle_target",name,endpos,QAngle(0,0,0),{ spawnflags = 0 });
+            if (target == null) throw "particle control point unavailable";
+            targets.append(target);
+            kvs.cpoint1 <- name;
+            if (bolt) pos = origin+Vector(0,0,240);
+        }
+        // Use FULL VSLib's native spawn path. This also works if another addon
+        // does not expose the scripted-mode CreateSingleSimpleEntity helper.
+        fx = ::VSLib.Utils.SpawnEntity("info_particle_system","crazy_si_fx_"+UniqueString(),pos,QAngle(0,0,0),kvs);
+        if (fx == null) throw "info_particle_system unavailable";
+        if (owner != null)
+        {
+            owner.AttachOther(fx,false);
+            foreach (target in targets) owner.AttachOther(target,false);
+        }
+        // Parent/control-point entities settle before the Start input fires.
+        fx.Input("Start","",0.05);
         fx.KillDelayed(life.tofloat());
+        foreach (target in targets) target.KillDelayed(life.tofloat());
+        ::CrazySIFX.Owned[fx.GetIndex()] <- { fx=fx, targets=targets, owner=owner==null?null:owner.GetBaseEntity(), until=Time()+life };
+        ::CrazySIFX.Created++;
         return fx;
     }
     catch (e)
     {
-        printl("[CrazySI FX] VSLib particle spawn failed (" + effectName + "): " + e);
+        if (fx != null) try { fx.Kill(); } catch (ignore) {}
+        foreach (target in targets) try { target.Kill(); } catch (ignore) {}
+        ::CrazySIFX.Failed++;
+        ::CrazySI.Error("particle " + effectName + ": " + e);
         return null;
     }
 };
@@ -160,26 +208,27 @@ if ("CrazySIFX" in getroottable()) delete ::CrazySIFX;
 ::CrazySIFX.Attach <- function(player, effectName, life = 1.2)
 {
     if (player == null || effectName == null || effectName == "") return null;
-    try { return player.AttachParticle(effectName, life.tofloat()); }
+    try { return ::CrazySIFX.SpawnAt(player.GetLocation()+Vector(0,0,24),effectName,life,player); }
     catch (e)
     {
-        printl("[CrazySI FX] VSLib AttachParticle failed (" + effectName + "): " + e);
+        ::CrazySI.Error("attached particle " + effectName + ": " + e);
         return null;
     }
 };
 
-::CrazySIFX.Emit <- function(player, def, reason, origin, state, cfg)
+::CrazySIFX.Emit <- function(player, def, reason, origin, state, cfg, target = null)
 {
     if (cfg == null || !cfg.Particle_Enable || def == null) return;
     local level = cfg.GetFXLevel(def.tier);
     if (level <= 0) return;
 
     local now = Time();
+    local key = reason;
+    if (target != null) key += ":"+target.GetIndex();
     if (state != null)
     {
-        if (!("lastFx" in state)) state.lastFx <- 0.0;
-        if (reason != "death" && (now - state.lastFx) < cfg.FX_Cooldown) return;
-        state.lastFx = now;
+        if (!("fxTimes" in state)) state.fxTimes <- {};
+        if (reason != "death" && key in state.fxTimes && now-state.fxTimes[key] < cfg.FX_Cooldown) return false;
     }
 
     if (origin == null && player != null)
@@ -192,10 +241,12 @@ if ("CrazySIFX" in getroottable()) delete ::CrazySIFX;
     local life = (reason == "death") ? 1.65 : 1.05;
 
     // Aura stays attached to the infected; bile/death bursts stay at the event point.
-    if (reason == "aura" && player != null)
-        ::CrazySIFX.Attach(player, primary, life);
-    else
-        ::CrazySIFX.SpawnAt(origin, primary, life);
+    local created = null;
+    if ((reason == "aura" || reason == "hurt" || reason == "cast" || reason == "spawn") && player != null)
+        created = ::CrazySIFX.Attach(player, primary, life);
+    else created = ::CrazySIFX.SpawnAt(origin, primary, life);
+    if (created == null) return false;
+    if (state != null) { state.fxTimes[key] <- now; state.lastFx = now; }
 
     if (level >= 2)
     {
@@ -213,18 +264,19 @@ if ("CrazySIFX" in getroottable()) delete ::CrazySIFX;
 
     if (level >= 3 && reason == "death")
         ::CrazySIFX.SpawnAt(origin, ::CrazySIFX.Stock.boomer, 1.2);
+    return true;
 };
 
 if ("CrazyBoomerFX" in getroottable()) delete ::CrazyBoomerFX;
 ::CrazyBoomerFX <-
 {
-    VERSION = "3.0.0",
+    VERSION = "3.1.0",
     ApplyGlow = function(player, def) { return ::CrazySIFX.ApplyGlow(player, def, ::CrazyBoomerConfig); },
     ClearGlow = function(player) { return ::CrazySIFX.ClearGlow(player); },
     PickEffect = ::CrazySIFX.PickEffect,
     SpawnBurst = ::CrazySIFX.SpawnAt,
-    Emit = function(player, def, reason, origin = null, state = null)
+    Emit = function(player, def, reason, origin = null, state = null, target = null)
     {
-        return ::CrazySIFX.Emit(player, def, reason, origin, state, ::CrazyBoomerConfig);
+        return ::CrazySIFX.Emit(player, def, reason, origin, state, ::CrazyBoomerConfig, target);
     }
 };

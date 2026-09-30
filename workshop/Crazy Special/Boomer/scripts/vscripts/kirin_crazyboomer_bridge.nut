@@ -1,13 +1,13 @@
 // ============================================================================
-// KIRIN CRAZY BOOMER BRIDGE v30
+// KIRIN CRAZY BOOMER BRIDGE v32
 // Adapted from the Kirin SuperTank integration contract.
 // Console/menu can probe this file without knowing internal ability code.
 // ============================================================================
 
 if ("KirinCrazyBoomerBridgeVersion" in getroottable())
-    KirinCrazyBoomerBridgeVersion = 30;
+    KirinCrazyBoomerBridgeVersion = 32;
 else
-    ::KirinCrazyBoomerBridgeVersion <- 30;
+    ::KirinCrazyBoomerBridgeVersion <- 32;
 
 if (!("KirinCrazyBoomerRuntimeInitialized" in getroottable()))
     ::KirinCrazyBoomerRuntimeInitialized <- false;
@@ -19,7 +19,7 @@ if (!("KirinCrazyBoomerRuntimeInitialized" in getroottable()))
            ("CrazyBoomerConfig" in getroottable()) &&
            ("CrazySIEvents" in getroottable()) &&
            ::CrazyBoomer.TypesReady && ::CrazyBoomer.LogicReady &&
-           ::CrazyBoomer.AbilitiesReady && ::CrazyBoomer.EventsReady;
+           ::CrazyBoomer.IsModuleReady();
 };
 
 ::KirinCB_LateInit <- function()

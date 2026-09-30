@@ -23,7 +23,9 @@
 {
     if (!(idx in ::CrazyBoomer.Active)) return;
     local st = ::CrazyBoomer.Active[idx];
+    if ("CrazyBoomerVomit" in getroottable() && idx in ::CrazyBoomerVomit.Casts) delete ::CrazyBoomerVomit.Casts[idx];
     local player = ::CrazySI.SafePlayer(st.entity);
+    ::CrazySIFX.ClearOwner(player);
     try
     {
         if (player != null && player.IsEntityValid())
@@ -43,6 +45,9 @@
     foreach (idx, st in clone ::CrazyBoomer.Active) ::CrazyBoomer.ClearBoomer(idx);
     foreach (idx, ef in clone ::CrazyBoomer.VictimEffects) ::CrazyBoomer.ClearVictim(idx);
     ::CrazyBoomer.DeathFields.clear();
+    if ("CrazyBoomerVomit" in getroottable()) ::CrazyBoomerVomit.Clear();
+    ::CrazySIDamage.Prune(true);
+    ::CrazySIFX.ClearAll();
     ::CrazyBoomer.RecentlyDead.clear();
     ::CrazyBoomer.RoundSerial++;
     ::CrazyBoomer.RoundActive = active;
@@ -66,9 +71,21 @@
 {
     if (!::CrazyBoomer.RoundActive) return;
     // Bound retained fields during unusually dense manual-spawn tests.
-    if (::CrazyBoomer.DeathFields.len() >= 24) ::CrazyBoomer.DeathFields.remove(0);
+    if (::CrazyBoomer.DeathFields.len() >= 24)
+    {
+        local old = ::CrazyBoomer.DeathFields[0];
+        if (old.fx != null) ::CrazySIFX.Remove(old.fx.GetIndex());
+        ::CrazyBoomer.DeathFields.remove(0);
+    }
+    local fx = null;
+    if (::CrazyBoomerConfig.Particle_Enable)
+    {
+        local effect = (damageType & DMG_BURN) != 0 ? ::CrazySIFX.Stock.fireSmall : ::CrazySIFX.Stock.acid;
+        if (damage <= 0 && slow < 1.0) effect = ::CrazySIFX.Stock.steam;
+        fx = ::CrazySIFX.SpawnAt(origin,effect,duration);
+    }
     ::CrazyBoomer.DeathFields.append({ origin=origin, radius=radius, until=Time()+duration,
-        nextTick=Time(), damage=damage, slow=slow, damageType=damageType, epoch=::CrazyBoomer.RoundSerial });
+        nextTick=Time(), damage=damage, slow=slow, damageType=damageType, epoch=::CrazyBoomer.RoundSerial, fx=fx });
 };
 ::CrazyBoomer.ProcessDeathFields <- function(now)
 {
@@ -77,6 +94,7 @@
         local field = ::CrazyBoomer.DeathFields[i];
         if (field.until <= now || field.epoch != ::CrazyBoomer.RoundSerial)
         {
+            if (field.fx != null) ::CrazySIFX.Remove(field.fx.GetIndex());
             ::CrazyBoomer.DeathFields.remove(i);
             continue;
         }

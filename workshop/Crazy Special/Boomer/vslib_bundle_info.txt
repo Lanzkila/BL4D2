@@ -1,4 +1,4 @@
-CrazyBoomer v3.0.0 - FULL VSLib 5.0
+CrazyBoomer v3.1.0 - FULL VSLib 5.0
 Upstream: https://github.com/L4D2Scripters/vslib
 Nine complete upstream modules bundled under scripts/vscripts/vslib/:
 easylogic.nut, utils.nut, timer.nut, entity.nut, player.nut, fileio.nut,

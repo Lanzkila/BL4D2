@@ -1,6 +1,6 @@
 // ============================================================================
 // Crazy Boomer - Ability Engine
-// Version 3.0.0
+// Version 3.1.0
 // Boomer-only vomit/aura/death mechanics. Future SI modules use their own file.
 // ============================================================================
 
@@ -9,7 +9,7 @@ if (!("CrazyBoomer" in getroottable()) || !::CrazyBoomer.LogicReady)
 
 ::CrazyBoomer.DoVomitAbility <- function(victim, boomer, kindOverride = null)
 {
-    if (!::CrazyBoomer.IsSurvivor(victim) || boomer == null) return;
+    if (!::CrazyBoomer.ENABLED || !::CrazyBoomer.IsSurvivor(victim) || boomer == null) return;
     local bidx = -1;
     try { bidx = boomer.GetIndex(); } catch (e) { return; }
     local st = (bidx in ::CrazyBoomer.Active) ? ::CrazyBoomer.Active[bidx] : null;
@@ -26,7 +26,7 @@ if (!("CrazyBoomer" in getroottable()) || !::CrazyBoomer.LogicReady)
         local fxPos = null;
         try { fxPos = victim.GetLocation() + Vector(0,0,22); } catch (e) { fxPos = origin; }
         local fxdef = clone d; fxdef.vomit = kind;
-        ::CrazyBoomerFX.Emit(boomer, fxdef, "vomit", fxPos, st);
+        ::CrazyBoomerFX.Emit(boomer, fxdef, "vomit", fxPos, st, victim);
     }
 
     switch (kind)

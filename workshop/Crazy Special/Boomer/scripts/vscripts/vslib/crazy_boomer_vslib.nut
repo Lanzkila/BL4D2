@@ -15,6 +15,8 @@ foreach (row in modules)
 }
 if (!("Notifications" in ::VSLib.EasyLogic)) throw "VSLib Notifications missing";
 ::__VSLIB_VERSION__ <- 5.0;
+::KirinCB_RefreshVSLibBindings <- function()
+{
 ::CrazyBoomerVSLib <- ::VSLib;
 ::CrazyBoomerTimers <- ::VSLib.Timers;
 ::CrazyBoomerNotifications <- ::VSLib.EasyLogic.Notifications;
@@ -24,5 +26,8 @@ if (!("Notifications" in ::VSLib.EasyLogic)) throw "VSLib Notifications missing"
 ::CrazySINotifications <- ::VSLib.EasyLogic.Notifications;
 ::CrazySIPlayers <- ::VSLib.EasyLogic.Players;
 ::CrazySIUtils <- ::VSLib.Utils;
+return true;
+};
+::KirinCB_RefreshVSLibBindings();
 ::CrazySIFullVSLib <- true;
 printl("[Crazy Boomer] full VSLib: 9/9 modules available");
