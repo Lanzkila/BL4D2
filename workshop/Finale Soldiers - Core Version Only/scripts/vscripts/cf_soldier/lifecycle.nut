@@ -699,7 +699,8 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 	if ( ( "followOwner" in spawnData ) && spawnData.followOwner != null
 		&& spawnData.followOwner.IsValid() )
 	{
-		cf_soldier_spawner.ToggleSoldierFollow( player, spawnData.followOwner );
+		cf_soldier_spawner.ToggleSoldierFollow( player, spawnData.followOwner,
+			!( "carryoverReport" in spawnData ) || spawnData.carryoverReport == null );
 	}
 
 	// Carried health, applied last of all - after the team writes, the model
@@ -727,6 +728,8 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 		delete cf_soldier_spawner.spawn_snapshots[ spawnKey ];
 
 	cf_soldier_spawner.spawn_busy = false;
+	if ( ( "carryoverReport" in spawnData ) && spawnData.carryoverReport != null )
+		spawnData.carryoverReport.soldiers.append( player );
 	printl( "[CF Finale Soldiers] Spawned soldier bot: " + displayName + " (" + config.name + ")." );
 }
 
@@ -767,7 +770,7 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 // forcedHealth: null (default) leaves the fresh body's own full health alone.
 // The cross-map carryover path passes the health the soldier ended the last
 // map on, and only for a genuine transition - see RestoreCarriedFollowers.
-cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, owner = null, source = "manual", postOrigin = null, crouch = false, patientWalkIn = false, deferThink = false, forcedWeapon = null, suppressSpawnVoice = false, bypassSlotBudget = false, followOwner = null, forcedDisplayName = null, forcedHealth = null, forcedLaser = false )
+cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, owner = null, source = "manual", postOrigin = null, crouch = false, patientWalkIn = false, deferThink = false, forcedWeapon = null, suppressSpawnVoice = false, bypassSlotBudget = false, followOwner = null, forcedDisplayName = null, forcedHealth = null, forcedLaser = false, carryoverReport = null )
 {
 	if ( cf_soldier_spawner.spawn_busy )
 	{
@@ -833,7 +836,8 @@ cf_soldier_spawner.SpawnAtPosition <- function( soldierType, origin, angles, own
 		followOwner = followOwner,
 		displayName = forcedDisplayName,
 		health = forcedHealth,
-		laser = forcedLaser
+		laser = forcedLaser,
+		carryoverReport = carryoverReport
 	};
 
 	cf_soldier_spawner.pending_spawns.append( spawnData );
@@ -1522,6 +1526,9 @@ cf_soldier_spawner.RetireSquadAtRoundEnd <- function()
 // round_start_post_nav hook).
 cf_soldier_spawner.ResetSpawnState <- function()
 {
+	// Invalidate delayed restoration callbacks across a same-map reset.
+	cf_soldier_spawner.carryover_chain++;
+	cf_soldier_spawner.carryover_report = null;
 	cf_soldier_spawner.ResetTemporarySurvivorCharacters();
 	cf_soldier_spawner.ResetPassingSurvivorCharacters();
 	cf_soldier_spawner.allow_npc_spawn = false;
@@ -2432,7 +2439,8 @@ cf_soldier_spawner.AdoptCarriedFollower <- function( record, owner )
 		forceMortal = holdingOnly ? true : null,
 		displayName = wanted,
 		health = ( "health" in record ) ? record.health : null,
-		laser = ( "laser" in record ) ? record.laser : false
+		laser = ( "laser" in record ) ? record.laser : false,
+		carryoverReport = cf_soldier_spawner.carryover_report
 	};
 
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: adopting the "
@@ -2746,23 +2754,47 @@ cf_soldier_spawner.EnsureAdoptedSoldierLoadout <- function( userid, attempt = 0 
 			+ userid + "," + ( attempt + 1 ) + ")", 0.5 );
 }
 
-// v1.6.10-exp8. One line per soldier as the squad comes back, so the wait reads
-// as progress rather than as nothing happening.
-//
-// Deliberately not a countdown on a timer. How long a restore takes is not
-// knowable in advance - it depends on the roster settling, on free player slots,
-// and on how many spawns get refused and retried - so a ticking number would be
-// a guess presented as a fact. What IS known exactly is how many records are
-// still in the queue, and that is what gets reported.
-//
-// Silent on the last one: the soldier arriving in front of the player is its own
-// announcement, and "0 remaining" after four lines is noise.
-cf_soldier_spawner.AnnounceCarryoverProgress <- function( remaining )
+// One completion note, after asynchronous setup has had time to finish.
+// Count only successfully configured, still-living bodies from this restore.
+cf_soldier_spawner.AnnounceCarryoverSummary <- function( reportId, attempts = 60 )
 {
-	if ( remaining <= 0 )
+	local report = cf_soldier_spawner.carryover_report;
+	if ( report == null || report.id != reportId || !cf_soldier_spawner.round_active )
 		return;
+	if ( cf_soldier_spawner.spawn_busy && attempts > 0 )
+	{
+		EntFire( "worldspawn", "RunScriptCode",
+			"cf_soldier_spawner.AnnounceCarryoverSummary(" + reportId + "," + ( attempts - 1 ) + ")", 0.05 );
+		return;
+	}
+	local restored = 0;
+	local following = 0;
+	foreach ( soldier in report.soldiers )
+	{
+		if ( soldier == null || !soldier.IsValid() || soldier.IsDead()
+			|| !cf_soldier_spawner.IsSpawnedSoldier( soldier ) || !soldier.ValidateScriptScope() )
+			continue;
+		restored++;
+		local scope = soldier.GetScriptScope();
+		if ( ( "cf_soldier_following" in scope ) && scope.cf_soldier_following )
+			following++;
+	}
+	cf_soldier_spawner.carryover_report = null;
+	if ( restored == report.total && following == restored )
+		cf_soldier_spawner.Print( following == 1 ? "1 soldier is now following you."
+			: "All " + following + " soldiers are now following you." );
+	else if ( restored == report.total )
+		cf_soldier_spawner.Print( "Squad restored: " + restored + " total, " + following + " following you." );
+	else
+		cf_soldier_spawner.Print( "Squad restoration incomplete: " + restored + " of " + report.total + " restored; " + following + " following you." );
+}
 
-	cf_soldier_spawner.Print( remaining + " more soldier(s) still returning to you..." );
+cf_soldier_spawner.FinishCarryoverRestore <- function()
+{
+	cf_soldier_spawner.carryover_pending = null;
+	if ( cf_soldier_spawner.carryover_report != null )
+		EntFire( "worldspawn", "RunScriptCode",
+			"cf_soldier_spawner.AnnounceCarryoverSummary(" + cf_soldier_spawner.carryover_report.id + ")", 0.05 );
 }
 
 // chainToken (v1.6.10-exp7): null from a real caller - round_start_post_nav and
@@ -2792,6 +2824,62 @@ cf_soldier_spawner.AnnounceCarryoverProgress <- function( remaining )
 // So: exactly one chain lives at a time, and the budget limits FUTILE waiting
 // rather than total work - a pass that actually placed a soldier hands the next
 // one a full allowance, because the queue demonstrably moved.
+// Resume promptly once setup and roster settling finish. Keep one token-owned
+// chain and a wall-clock deadline: faster polling must not shorten retries.
+cf_soldier_spawner.CarryoverSpawnIsBusy <- function()
+{
+	return cf_soldier_spawner.spawn_busy
+		|| cf_soldier_spawner.pending_spawns.len() > 0
+		|| cf_soldier_spawner.setup_queue.len() > 0
+		|| cf_soldier_spawner.extra_bills.len() > 0
+		|| cf_soldier_spawner.direct_hidden_survivors.len() > 0
+		|| cf_soldier_spawner.CountPendingSoldierOrphans( true ) > 0;
+}
+
+cf_soldier_spawner.ContinueCarryoverRestore <- function( chainToken, deadline = null )
+{
+	if ( chainToken != cf_soldier_spawner.carryover_chain
+		|| !cf_soldier_spawner.round_active || !cf_soldier_spawner.carryover_round_ready
+		|| cf_soldier_spawner.carryover_pending == null )
+		return;
+
+	if ( deadline == null )
+		deadline = Time() + 10.0;
+	local settle = cf_soldier_spawner.carryover_placed_any
+		? cf_soldier_spawner.carryover_roster_settle_after_first
+		: cf_soldier_spawner.carryover_roster_settle;
+	if ( cf_soldier_spawner.CarryoverSpawnIsBusy()
+		|| Time() - cf_soldier_spawner.carryover_roster_activity < settle )
+	{
+		if ( Time() >= deadline )
+		{
+			cf_soldier_spawner.Print( "Squad restoration stopped while the survivor roster was busy." );
+			cf_soldier_spawner.FinishCarryoverRestore();
+			return;
+		}
+		EntFire( "worldspawn", "RunScriptCode",
+			"cf_soldier_spawner.ContinueCarryoverRestore(" + chainToken + "," + deadline + ")", 0.05 );
+		return;
+	}
+	cf_soldier_spawner.RestoreCarriedFollowers( 20, chainToken );
+}
+
+// Setup marks each adopted body before the next lookup. Bound work per pass
+// and yield before another batch so large squads cannot monopolize a frame.
+cf_soldier_spawner.AdoptCarryoverBatch <- function( pending, owner )
+{
+	local count = 0;
+	while ( pending.len() > 0 && count < 4 )
+	{
+		if ( !cf_soldier_spawner.AdoptCarriedFollower( pending[0], owner ) )
+			break;
+		pending.remove( 0 );
+		cf_soldier_spawner.carryover_placed_any = true;
+		count++;
+	}
+	return count;
+}
+
 cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20, chainToken = null )
 {
 	if ( chainToken == null )
@@ -2807,6 +2895,9 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20, chain
 		// Superseded. Silent - this fires several times per restore by design.
 		return;
 	}
+
+	if ( !cf_soldier_spawner.round_active )
+		return;
 
 	local pending = cf_soldier_spawner.carryover_pending;
 	if ( pending == null )
@@ -2905,20 +2996,23 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20, chain
 		cf_soldier_spawner.carryover_restored = true;
 		cf_soldier_spawner.carryover_pending = pending;
 
-		// v1.6.10-exp8: say so. A restore takes a few seconds by design - the
-		// roster has to settle before the first soldier can be placed safely -
-		// and until now that was silent, so an empty saferoom looked like the
-		// squad had been lost rather than like it was on its way. Announced once,
-		// here at claim time, because this block runs exactly once per map load.
 		cf_soldier_spawner.carryover_placed_any = false;
-		if ( pending.len() > 0 )
-			cf_soldier_spawner.Print( "Bringing back " + pending.len() + " soldier(s) from your squad - stand by..." );
 	}
 
 	if ( pending.len() == 0 )
 	{
-		cf_soldier_spawner.carryover_pending = null;
+		cf_soldier_spawner.FinishCarryoverRestore();
 		return;
+	}
+
+	if ( cf_soldier_spawner.carryover_report == null )
+	{
+		cf_soldier_spawner.carryover_report_id++;
+		cf_soldier_spawner.carryover_report = {
+			id = cf_soldier_spawner.carryover_report_id,
+			total = pending.len(),
+			soldiers = []
+		};
 	}
 
 	// Same waits SpawnSavedWhenReady performs, for the same reasons: a spawn
@@ -2978,27 +3072,27 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20, chain
 	// no-owner drop, which on a versus chapter change threw away four records
 	// while the four bodies they described were standing in the saferoom - see
 	// the drop below.
-	if ( cf_soldier_spawner.AdoptCarriedFollower( record, owner ) )
+	// Adoption also calls SetupSoldier, which releases spawn_busy. Never let
+	// it run over another request's temporary survivor-character state.
+	if ( cf_soldier_spawner.CarryoverSpawnIsBusy() )
 	{
-		pending.remove( 0 );
-		cf_soldier_spawner.carryover_placed_any = true;
-		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: adopted a " + record.soldier_type
-			+ " soldier on " + Director.GetMapName() + ", " + pending.len() + " left to place." );
-		cf_soldier_spawner.AnnounceCarryoverProgress( pending.len() );
+		cf_soldier_spawner.ContinueCarryoverRestore( chainToken );
+		return;
+	}
 
+	if ( cf_soldier_spawner.AdoptCarryoverBatch( pending, owner ) > 0 )
+	{
 		if ( pending.len() > 0 )
 			EntFire( "worldspawn", "RunScriptCode",
-				"cf_soldier_spawner.RestoreCarriedFollowers(20," + chainToken + ")", 0.6 );
+				"cf_soldier_spawner.ContinueCarryoverRestore(" + chainToken + ")", 0.05 );
 		else
-			cf_soldier_spawner.carryover_pending = null;
+			cf_soldier_spawner.FinishCarryoverRestore();
 		return;
 	}
 
 	if ( attemptsLeft > 0 )
 	{
-		if ( owner == null || cf_soldier_spawner.GetSpawnOwner() == null
-			|| cf_soldier_spawner.CountPendingSoldierOrphans() > 0
-			|| cf_soldier_spawner.spawn_busy )
+		if ( owner == null || cf_soldier_spawner.GetSpawnOwner() == null )
 		{
 			EntFire( "worldspawn", "RunScriptCode",
 				"cf_soldier_spawner.RestoreCarriedFollowers(" + ( attemptsLeft - 1 ) + "," + chainToken + ")", 0.5 );
@@ -3014,7 +3108,7 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20, chain
 	{
 		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][DEBUG] carryover: no live human survivor to follow and"
 			+ " nothing carried across to adopt - dropping " + pending.len() + " record(s)." );
-		cf_soldier_spawner.carryover_pending = null;
+		cf_soldier_spawner.FinishCarryoverRestore();
 		return;
 	}
 
@@ -3032,7 +3126,8 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20, chain
 		owner,
 		( "display_name" in record ) ? record.display_name : null,
 		( "health" in record ) ? record.health : null,
-		( "laser" in record ) ? record.laser : false );
+		( "laser" in record ) ? record.laser : false,
+		cf_soldier_spawner.carryover_report );
 
 	// Refused, not failed. The roster-not-built refusal is expected on the
 	// first pass after a transition and clears itself within a second or two,
@@ -3057,7 +3152,7 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20, chain
 		// it read as random rather than as something giving up.
 		cf_soldier_spawner.Print( pending.len() + " soldier(s) could not be brought back - no free player slot."
 			+ " Use !cfslots to see what is using them." );
-		cf_soldier_spawner.carryover_pending = null;
+		cf_soldier_spawner.FinishCarryoverRestore();
 		return;
 	}
 
@@ -3068,15 +3163,14 @@ cf_soldier_spawner.RestoreCarriedFollowers <- function( attemptsLeft = 20, chain
 		+ " follower on " + Director.GetMapName() + " at "
 		+ ( ( ( "health" in record ) && record.health != null ) ? record.health + " HP" : "full health" )
 		+ ", " + pending.len() + " left to place." );
-	cf_soldier_spawner.AnnounceCarryoverProgress( pending.len() );
 
 	if ( pending.len() > 0 )
 	{
 		EntFire( "worldspawn", "RunScriptCode",
-			"cf_soldier_spawner.RestoreCarriedFollowers(20," + chainToken + ")", 0.6 );
+			"cf_soldier_spawner.ContinueCarryoverRestore(" + chainToken + ")", 0.05 );
 	}
 	else
 	{
-		cf_soldier_spawner.carryover_pending = null;
+		cf_soldier_spawner.FinishCarryoverRestore();
 	}
 }

@@ -144,7 +144,10 @@ cf_soldier_spawner.PrivatePrint <- function( player, message )
 // leaves the cf_soldier_bot scope flag in place, so a soldier that has been
 // cleaned up but not yet destroyed still shows up here - which is exactly
 // what callers that need to wait for slots to actually free up want to see.
-cf_soldier_spawner.CountPendingSoldierOrphans <- function()
+// untrackedOnly is for carryover after its first restoration: live tracked
+// soldiers occupy slots but are not cleanup work to wait for. Keep the default
+// full count for AutoSpawn's initial round-cleanup barrier.
+cf_soldier_spawner.CountPendingSoldierOrphans <- function( untrackedOnly = false )
 {
 	local count = 0;
 	for ( local player; player = Entities.FindByClassname( player, "player" ); )
@@ -152,6 +155,8 @@ cf_soldier_spawner.CountPendingSoldierOrphans <- function()
 		if ( player == null || !player.IsValid() )
 			continue;
 
+		if ( untrackedOnly && cf_soldier_spawner.spawned.find( player ) != null )
+			continue;
 		if ( cf_soldier_spawner.IsSpawnedSoldier( player ) )
 			count++;
 	}
