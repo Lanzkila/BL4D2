@@ -432,6 +432,9 @@ public void OnClientDisconnect(int client)
 
 public void OnPluginEnd()
 {
+    GascanFire_ResetRuntime(true);
+    SmokerSmoke_ResetRuntime(true);
+    SpitterAcid_ResetRuntime(true);
     SafezoneRemoveGuardianTotem();
     SafezoneRestoreAllTransientEffects();
     SafezoneResetCoreRuntime();
@@ -766,6 +769,16 @@ public Action Timer_KirinHumanTankAssign(Handle timer, any userid)
 public void OnPluginStart() {
     // SuperTank v16 stable: create EMS path before VScript writes defaults.
     Everice_EnsureEmsDirectories();
+
+    // Gascan Fire event runtime. Preset 0 is the original orange gascan style.
+    GascanFire_ApplyPresetDefaults(0);
+    GascanFire_ResetRuntime(false);
+    SmokerSmoke_ResetRuntime(false);
+    SpitterAcid_ResetRuntime(false);
+    EventEffectsData_LoadCurrentMap();
+    CreateTimer(0.25, Timer_GascanFireTick, 0, TIMER_REPEAT);
+    CreateTimer(0.25, Timer_SmokerSmokeTick, 0, TIMER_REPEAT);
+    CreateTimer(0.25, Timer_SpitterAcidTick, 0, TIMER_REPEAT);
     g_hCvarBhopSpeed     = CreateConVar("l4d2_movement_bhop_speed",     "45.0",  "Kelajuan dorongan ketika melakukan Auto Bhop.", FCVAR_NOTIFY);
     g_hCvarBhopMaxSpeed  = CreateConVar("l4d2_movement_bhop_maxspeed",  "450.0", "Had maksimum kelajuan yang dibenarkan untuk Bhop.", FCVAR_NOTIFY);
     g_hCvarDJumpHeight   = CreateConVar("l4d2_movement_djump_height",   "300.0", "Ketinggian lonjakan lompatan kedua (Double Jump).", FCVAR_NOTIFY);
@@ -857,6 +870,15 @@ public void OnPluginStart() {
 public void OnMapStart() {
     // Self-heal if the Everice folder was deleted between runs/maps.
     Everice_EnsureEmsDirectories();
+
+    // Saved XYZ is map-local. Keep selected color/config, clear old map fires.
+    GascanFire_ResetRuntime(false);
+    g_bGasFireHasSavedPos = false;
+    SmokerSmoke_ResetRuntime(false);
+    g_bSmokerSmokeHasSavedPos = false;
+    SpitterAcid_ResetRuntime(false);
+    g_bSpitterAcidHasSavedPos = false;
+    EventEffectsData_LoadCurrentMap();
     // A new map has a new VScript VM. Never inherit an old integration verdict.
     KirinIntegration_ResetRegistry();
 
@@ -946,6 +968,12 @@ public void OnMapStart() {
 
 public void OnMapEnd()
 {
+    GascanFire_ResetRuntime(false);
+    g_bGasFireHasSavedPos = false;
+    SmokerSmoke_ResetRuntime(false);
+    g_bSmokerSmokeHasSavedPos = false;
+    SpitterAcid_ResetRuntime(false);
+    g_bSpitterAcidHasSavedPos = false;
     KszMarks_OnMapEnd();
 }
 

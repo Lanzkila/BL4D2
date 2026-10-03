@@ -8,6 +8,10 @@
 
 #include <kirin_menu/kirin_menu_state>
 #include <kirin_menu/kirin_menu_types>
+#include <kirin_menu/kirin_menu_gascan_fire>
+#include <kirin_menu/kirin_menu_smoker_smoke>
+#include <kirin_menu/kirin_menu_spitter_acid>
+#include <kirin_menu/kirin_menu_event_effects_data>
 // Dedicated protected bridge detector. Keep before menu/logic/helper modules.
 #include <kirin_menu/kirin_menu_integrations>
 // Safezone modules compile into the same Kirin Menu runtime plugin.

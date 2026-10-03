@@ -11002,10 +11002,14 @@ public void Menu_EventSettings(int client)
     Menu menu = new Menu(Handler_EventSettings);
     menu.SetTitle("== Event Settings ==");
 
+    // Event order: campaign controls first, then fire/environment tools.
     menu.AddItem("event_finale", "Finale");
+    menu.AddItem("event_rescue", "Rescue");
+    menu.AddItem("event_gascanfire", "Gascan Fire");
+    menu.AddItem("event_smokersmoke", "Smoker Smoke");
+    menu.AddItem("event_spitteracid", "Spitter Acid");
     menu.AddItem("event_dropfire", "Drop Fire");
     menu.AddItem("event_spit", "Drop Spit");
-    menu.AddItem("event_rescue", "Rescue");
     menu.AddItem("event_timescale", "Timescale / Motion");
     menu.AddItem("event_fog", "Fog Presets");
 
@@ -11025,6 +11029,21 @@ public int Handler_EventSettings(Menu menu, MenuAction action, int client, int i
         if (StrEqual(info, "event_finale"))
         {
             EventAction_StartFinale(client);
+        }
+        else if (StrEqual(info, "event_gascanfire"))
+        {
+            Menu_GascanFire(client);
+            return 0;
+        }
+        else if (StrEqual(info, "event_smokersmoke"))
+        {
+            Menu_SmokerSmoke(client);
+            return 0;
+        }
+        else if (StrEqual(info, "event_spitteracid"))
+        {
+            Menu_SpitterAcid(client);
+            return 0;
         }
         else if (StrEqual(info, "event_dropfire"))
         {
