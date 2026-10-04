@@ -1820,21 +1820,95 @@ void Admin_ClearWitches(int client)
 
 bool Admin_IsLooseItemClass(const char[] classname)
 {
-    if (StrContains(classname, "weapon_", false) != 0)
+    // Weapons, melee, health items, throwables/bombs, carryables and their
+    // weapon_*_spawn/item-spawn variants are all candidates. Do NOT blanket
+    // exclude *_spawn here: a runtime plugin/VScript can create those too.
+    // Admin_IsOriginalMapItem() is the authority that protects BSP/VMF items
+    // from official maps AND custom maps by HammerID.
+    if (StrContains(classname, "weapon_", false) == 0)
+    {
+        // Live thrown projectiles belong to Clear Temporary Effects. This menu
+        // cleans loose inventory/pickup entities, not a bomb already in flight.
+        if (StrContains(classname, "_projectile", false) != -1)
+            return false;
+
+        return true;
+    }
+
+    // Non-weapon pickup/support entities that can also be created dynamically.
+    // Map-authored copies are still protected later by Admin_IsOriginalMapItem().
+    return
+        StrEqual(classname, "ammo_spawn", false) ||
+        StrEqual(classname, "upgrade_spawn", false) ||
+        StrEqual(classname, "upgrade_laser_sight", false) ||
+        StrEqual(classname, "upgrade_ammo_incendiary", false) ||
+        StrEqual(classname, "upgrade_ammo_explosive", false);
+}
+
+int Admin_GetLooseItemCarrier(int entity)
+{
+    // Base-entity owner path. Some pickup/support entities expose this directly.
+    if (HasEntProp(entity, Prop_Send, "m_hOwnerEntity"))
+    {
+        int owner = GetEntPropEnt(entity, Prop_Send, "m_hOwnerEntity");
+        if (owner > 0)
+            return owner;
+    }
+
+    // Weapon-specific owner path. This protects weapons already carried in a
+    // survivor/infected inventory when m_hOwnerEntity is empty.
+    if (HasEntProp(entity, Prop_Send, "m_hOwner"))
+    {
+        int owner = GetEntPropEnt(entity, Prop_Send, "m_hOwner");
+        if (owner > 0)
+            return owner;
+    }
+
+    // Fallen Survivor loot can be parented to the infected model instead of
+    // exposing either owner property.
+    if (HasEntProp(entity, Prop_Data, "m_hMoveParent"))
+    {
+        int parent = GetEntPropEnt(entity, Prop_Data, "m_hMoveParent");
+        if (parent > 0)
+            return parent;
+    }
+
+    return -1;
+}
+
+bool Admin_IsFallenCarrier(int entity)
+{
+    if (entity <= MaxClients || !IsValidEntity(entity))
         return false;
 
-    if (StrContains(classname, "_spawn", false) != -1)
+    char classname[64];
+    GetEntityClassname(entity, classname, sizeof(classname));
+    if (!StrEqual(classname, "infected", false))
         return false;
 
-    if (StrContains(classname, "_projectile", false) != -1)
-        return false;
+    char model[PLATFORM_MAX_PATH];
+    model[0] = '\0';
+    if (HasEntProp(entity, Prop_Data, "m_ModelName"))
+        GetEntPropString(entity, Prop_Data, "m_ModelName", model, sizeof(model));
 
-    return true;
+    return StrContains(model, "fallen_survivor", false) != -1;
+}
+
+bool Admin_IsOriginalMapItem(int entity)
+{
+    // HammerID > 0 means the pickup/spawner was authored by the BSP/VMF.
+    // This protects official maps and custom maps, even after a player drops
+    // that same map-authored weapon/item again.
+    if (HasEntProp(entity, Prop_Data, "m_iHammerID"))
+        return GetEntProp(entity, Prop_Data, "m_iHammerID") > 0;
+
+    return false;
 }
 
 void Admin_ClearLooseDroppedItems(int client)
 {
     int removed = 0;
+    int fallenRemoved = 0;
     int maxEntities = GetMaxEntities();
     char classname[64];
 
@@ -1847,27 +1921,38 @@ void Admin_ClearLooseDroppedItems(int client)
         if (!Admin_IsLooseItemClass(classname))
             continue;
 
-        if (HasEntProp(entity, Prop_Send, "m_hOwnerEntity"))
-        {
-            int owner = GetEntPropEnt(entity, Prop_Send, "m_hOwnerEntity");
-            if (owner > 0)
-                continue;
-        }
+        int carrier = Admin_GetLooseItemCarrier(entity);
 
-        // Preserve map-authored item entities. Dynamic/dropped entities normally
-        // have HammerID 0, while BSP-authored entities carry a positive ID.
-        if (HasEntProp(entity, Prop_Data, "m_iHammerID"))
-        {
-            int hammerId = GetEntProp(entity, Prop_Data, "m_iHammerID");
-            if (hammerId > 0)
-                continue;
-        }
+        // Anything in a real player's/bot's inventory is protected.
+        if (carrier >= 1 && carrier <= MaxClients && IsClientInGame(carrier))
+            continue;
+
+        bool fallenOwned = Admin_IsFallenCarrier(carrier);
+
+        // Script-owned/parented entities are left alone. Fallen Survivor loot is
+        // the deliberate exception because this cleanup is meant to remove it.
+        if (carrier > MaxClients && IsValidEntity(carrier) && !fallenOwned)
+            continue;
+
+        // Original map pickups/spawners survive on official and custom maps.
+        // Fallen loot is still removable even if a script/template copied a
+        // HammerID onto the carried entity.
+        if (!fallenOwned && Admin_IsOriginalMapItem(entity))
+            continue;
 
         AcceptEntityInput(entity, "Kill");
         removed++;
+
+        if (fallenOwned)
+            fallenRemoved++;
     }
 
-    CPrintToChat(client, "{olive}[Admin Cleanup]{default} Loose dropped items dibersihkan: {lightgreen}%d{default}.", removed);
+    CPrintToChat(
+        client,
+        "{olive}[Admin Cleanup]{default} Loose item/weapon/bomb dibersihkan: {lightgreen}%d{default} | Fallen loot: {lightgreen}%d{default}.",
+        removed,
+        fallenRemoved
+    );
 }
 
 bool Admin_IsTemporaryEffectClass(const char[] classname)

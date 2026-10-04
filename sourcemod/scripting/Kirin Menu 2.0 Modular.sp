@@ -2,6 +2,7 @@
 #pragma newdecls required
 
 #include <sourcemod>
+// v0.47: Cleanup removes dynamic item/weapon/bomb + Fallen loot while preserving player-held and official/custom-map authored items.
 // v0.45: Spitter Acid submenu added; Drop Spit remains separate original projectile action.
 // v0.44: Compact Smoker Smoke parent setting label; 5 settings remain separate inside submenu.
 // v0.43: Smoker Smoke keeps the stock smoker_smokecloud visual and adds configurable damage/radius/height/duration/tick for T2/T3/Both.
@@ -23,5 +24,5 @@ public Plugin myinfo =
     name = "[SPM] Spawn Menu Master",
     author = "Kirin & Gemini AI",
     description = "Modular Kirin Menu + Safezone Special52 + Marks + Builder Bridge",
-    version = "73.68.30.22.5.6.0.46"
+    version = "73.68.30.22.5.6.0.47"
 };
