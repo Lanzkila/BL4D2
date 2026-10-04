@@ -509,6 +509,7 @@ cf_soldier_spawner.LoadSettings <- function()
 {
 	local result = { mortal = false, ammo = "unlimited", debug = false, order_all = false,
 		mortal_post_heal_cap = null, mortal_post_revive_delay = null, mortal_post_heal_delay = null,
+		mortal_post_heal_rate = null,
 		no_revive = false, follower_ammo_errand = null, reinforcement_ammo_errand = null,
 		grenade_launcher_resupply = null,
 		ammo_errand_defaults_version = null,
@@ -555,6 +556,12 @@ cf_soldier_spawner.LoadSettings <- function()
 			result.mortal_post_revive_delay = cf_soldier_spawner.ParsePostRecoverySetting( value, 3600 );
 		else if ( key == "stationaryselfhealdelay" )
 			result.mortal_post_heal_delay = cf_soldier_spawner.ParsePostRecoverySetting( value, 3600 );
+		else if ( key == "stationaryselfhealrate" )
+		{
+			// 0 would silently stop healing; the cap setting is the off switch.
+			local rate = cf_soldier_spawner.ParsePostRecoverySetting( value, 100 );
+			result.mortal_post_heal_rate = ( rate == null || rate < 1 ) ? null : rate;
+		}
 		else if ( key == "stationaryselfheal" )
 			result.mortal_post_heal_cap = cf_soldier_spawner.ParsePostRecoverySetting( value, 100 );
 		else if ( key == "norevive" )
@@ -689,6 +696,13 @@ cf_soldier_spawner.LoadSettings <- function()
 		migratedContents += "stationaryselfhealdelay=" + result.mortal_post_heal_delay.tointeger() + "\n";
 		settingsMigrated = true;
 	}
+	if ( result.mortal_post_heal_rate == null )
+	{
+		result.mortal_post_heal_rate = cf_soldier_spawner.mortal_post_heal_rate;
+		migratedContents += "\n// stationaryselfhealrate: 1-100 HP restored per second once healing starts (default 1).\n";
+		migratedContents += "stationaryselfhealrate=" + result.mortal_post_heal_rate + "\n";
+		settingsMigrated = true;
+	}
 	if ( settingsMigrated )
 	{
 		try
@@ -722,6 +736,8 @@ cf_soldier_spawner.SaveSettings <- function()
 	text += "stationaryselfreviveseconds=" + cf_soldier_spawner.mortal_post_revive_delay.tointeger() + "\n";
 	text += "// stationaryselfhealdelay: 0-3600 damage-free seconds before healing (default 10); 0 removes the wait, healing stays 1 HP/sec.\n";
 	text += "stationaryselfhealdelay=" + cf_soldier_spawner.mortal_post_heal_delay.tointeger() + "\n";
+	text += "// stationaryselfhealrate: 1-100 HP restored per second once healing starts (default 1).\n";
+	text += "stationaryselfhealrate=" + cf_soldier_spawner.mortal_post_heal_rate + "\n";
 	text += "// unlimitedammo off means a following soldier or a help! reinforcement runs out of ammunition and\n";
 	text += "// fights on with a pistol until it finds an ammo pile or a weapon of its class; a soldier holding\n";
 	text += "// a post keeps an unlimited supply either way, because it can never walk to a resupply\n";

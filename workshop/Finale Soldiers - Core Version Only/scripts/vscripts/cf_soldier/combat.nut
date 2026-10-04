@@ -160,7 +160,8 @@ cf_soldier_spawner.UpdateMortalPostHeal <- function( soldier, scope, now )
 		|| ( ( "cf_soldier_heal_next_tick" in scope ) && now < scope.cf_soldier_heal_next_tick ) )
 		return;
 
-	// No catch-up burst after a slow frame or pause: at most one HP per second.
+	// No catch-up burst after a slow frame or pause: one tick per second,
+	// each tick restoring mortal_post_heal_rate HP.
 	scope.cf_soldier_heal_next_tick <- now + 1.0;
 	local thirdStrike = NetProps.GetPropInt( soldier, "m_bIsOnThirdStrike" ) != 0;
 	local cap = thirdStrike ? 100 : cf_soldier_spawner.mortal_post_heal_cap;
@@ -169,7 +170,9 @@ cf_soldier_spawner.UpdateMortalPostHeal <- function( soldier, scope, now )
 		cap = maxHealth;
 	if ( health < cap )
 	{
-		health++;
+		health += cf_soldier_spawner.mortal_post_heal_rate;
+		if ( health > cap )
+			health = cap;
 		soldier.SetHealth( health );
 		// Keep pills/adrenaline plus permanent health within the engine maximum.
 		if ( soldier.GetHealthBuffer() > maxHealth - health )

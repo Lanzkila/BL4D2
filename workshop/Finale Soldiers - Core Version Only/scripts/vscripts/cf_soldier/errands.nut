@@ -1,7 +1,7 @@
 //-----------------------------------------------------
 // Cold Front Soldier Spawner - follower errands
 //-----------------------------------------------------
-// Two things a FOLLOWER needs that nothing else on this server will do for it:
+// Three things a FOLLOWER needs that nothing else on this server will do for it:
 //
 //   1. Walk the last few steps to a first aid kit or defibrillator and take
 //      it. Native survivor bot AI only picks an item up when it happens to
@@ -10,6 +10,35 @@
 //
 //   2. Use a carried defibrillator on a dead survivor's body - a real
 //      player's, a survivor bot's, or another soldier's.
+//
+//   3. Pick up pain pills / adrenaline and throwables (molotov, pipe bomb, bile
+//      jar) lying beside it. Each is its own category with its own slot: a
+//      follower goes for pills only while its pills slot is empty, and for a
+//      throwable only while its throwable slot is empty, and only when no
+//      medkit/defibrillator errand started. Live-reported 2026-10-03 as
+//      "sometimes ignores pills and throwables right next to it".
+//
+//   4. Walk to a nearby laser sight upgrade box. The laser is granted by
+//      proximity (UpdateSoldierLaserSight, within laser_pickup_radius), so a
+//      follower that never happened to pass one never got it. Live-reported
+//      2026-10-03: "I have to get them near it to let them pick it up".
+//
+// Every pickup the soldier SELECTS (medkit, defibrillator, pills, throwables,
+// laser box, ammo) must also be reachable, not merely near. Live-reported 2026-10-03: a
+// follower ran far for a kit down in a basement, because geometric distance is
+// not nav reachability. FindErrandPickup therefore skips an item that is more
+// than errand_pickup_max_altitude above or below the soldier, that the soldier
+// has no line of sight to (IsErrandPickupVisible, Left 4 Bots 2's
+// CanTraceToPickup), or that recently failed on this soldier (a per-item ignore
+// list, not a blanket pause, so a second item next to the failed one is still
+// taken at once). Line of sight is a SELECTION filter only - an errand already
+// under way does not cancel because the item drifts out of view.
+//
+// A closed, unlocked ordinary door does not count as blocking: the soldier walks
+// to it, opens it with a Use, and carries on. A door that will not open (locked,
+// button-operated, saferoom) is given up on after errand_door_max_uses presses
+// and its item ignored for errand_door_ignore_time, so a soldier never stands
+// pressing a door that is not going to move.
 //
 // Why this is not just left to Left 4 Bots 2, which already implements both:
 // L4D2 allows exactly ONE think function per entity. L4B2 registers our
@@ -23,6 +52,11 @@
 // reimplemented here, so they work identically with L4B2 installed or absent.
 // Mechanisms below follow L4B2's own proven implementation where noted.
 //
+// help! reinforcements run the item errands too (v2.7.1): kits, defibrillator,
+// pills, throwables and the laser box. They hand every picked-up item back onto
+// the map when they withdraw (ReturnHelpSoldierItems), so nothing leaves with
+// them. They do not scavenge weapons - they have their own weapon recovery.
+//
 // Deliberately FOLLOWERS ONLY. A stationary soldier is guarding a marked post,
 // and its entire movement model is the walk-back state machine in
 // CFSoldierGuardThink - stall detection, progress margin, teleport fallback.
@@ -35,14 +69,20 @@
 // Inventory / world queries
 //-----------------------------------------------------
 
-// The medkit-slot item this survivor is carrying, or null. Scans every
-// m_hMyWeapons slot instead of indexing the medkit slot directly - the same
-// index-free pattern DestroySoldierInventoryWeapons and FindCarriedDefibrillator
-// already use, so no inventory slot constant has to be assumed anywhere.
-cf_soldier_spawner.GetCarriedErrandItem <- function( survivor )
+// The item this survivor is carrying from `slotClassnames`, or null. null
+// means errand_slot_classnames (the medkit slot), so every pre-v2.7.0 caller is
+// unchanged; the pills and throwable errands pass their own lists. Scans every
+// m_hMyWeapons slot instead of indexing a slot directly - the same index-free
+// pattern DestroySoldierInventoryWeapons and FindCarriedDefibrillator already
+// use, and mandatory here because slot 0 is empty for our soldiers (see
+// FindSoldierWeapon), so no inventory slot constant can be assumed anywhere.
+cf_soldier_spawner.GetCarriedErrandItem <- function( survivor, slotClassnames = null )
 {
 	if ( survivor == null || !survivor.IsValid() )
 		return null;
+
+	if ( slotClassnames == null )
+		slotClassnames = cf_soldier_spawner.errand_slot_classnames;
 
 	for ( local slot = 0; slot < 5; slot++ )
 	{
@@ -51,7 +91,7 @@ cf_soldier_spawner.GetCarriedErrandItem <- function( survivor )
 			continue;
 
 		local classname = held.GetClassname();
-		foreach ( wanted in cf_soldier_spawner.errand_slot_classnames )
+		foreach ( wanted in slotClassnames )
 		{
 			if ( classname == wanted )
 				return classname;
@@ -103,6 +143,410 @@ cf_soldier_spawner.IsValidErrandPickup <- function( item )
 	return item.GetMoveParent() == null;
 }
 
+// The player_use_radius convar, which is the engine's real use distance and may
+// have been changed by a server. 96 when it cannot be read.
+cf_soldier_spawner.GetErrandUseRadius <- function()
+{
+	local useRadius = 96.0;
+	try
+	{
+		local configured = Convars.GetFloat( "player_use_radius" );
+		if ( configured != null && configured > 0 )
+			useRadius = configured;
+	}
+	catch ( error ) {}
+	return useRadius;
+}
+
+// Per-item ignore list: entity -> expiry time. A pickup that timed out or ran
+// out of Use presses is added here instead of pausing every scan, so the
+// soldier can still take another item standing right beside the one that
+// failed. Expired and deleted entries are pruned on every read, which is the
+// only place the table can grow.
+cf_soldier_spawner.GetErrandIgnoredItems <- function( scope, now )
+{
+	if ( scope == null )
+		return null;
+	if ( !( "cf_soldier_errand_ignored" in scope ) || scope["cf_soldier_errand_ignored"] == null )
+		scope["cf_soldier_errand_ignored"] <- {};
+
+	local ignored = scope["cf_soldier_errand_ignored"];
+	local stale = [];
+	foreach ( item, expiry in ignored )
+	{
+		if ( item == null || !item.IsValid() || now >= expiry )
+			stale.append( item );
+	}
+	foreach ( item in stale )
+		delete ignored[item];
+	return ignored;
+}
+
+cf_soldier_spawner.IgnoreErrandItem <- function( scope, item, now, duration = null )
+{
+	local ignored = cf_soldier_spawner.GetErrandIgnoredItems( scope, now );
+	if ( ignored == null || item == null || !item.IsValid() )
+		return;
+	if ( duration == null )
+		duration = cf_soldier_spawner.errand_item_ignore_time;
+	ignored[item] <- now + duration;
+}
+
+// Can a soldier be expected to get through this door? Only an ordinary
+// prop_door_rotating, and only when it is not locked. Saferoom doors
+// (prop_door_rotating_checkpoint), func_door, and anything opened by a button or
+// a script are deliberately NOT passable here: a soldier cannot tell what opens
+// them, and walking up to one that will not open is exactly the bug-out this is
+// meant to avoid. Such an item is simply skipped until the door is open, at
+// which point the line of sight is clear and it is selected normally.
+//
+// m_bLocked is a datamap field and is not guaranteed readable through NetProps on
+// every build, so an unreadable lock is treated as unlocked and the errand's own
+// door handling (UpdateErrandDoor) catches a door that will not open instead.
+cf_soldier_spawner.IsErrandDoorPassable <- function( door )
+{
+	if ( door == null || !door.IsValid() || door.GetClassname() != "prop_door_rotating" )
+		return false;
+
+	try
+	{
+		if ( NetProps.GetPropInt( door, "m_bLocked" ) != 0 )
+			return false;
+	}
+	catch ( error ) {}
+	return true;
+}
+
+// Does the line from the soldier's eyes to `point` reach the item? Port of Left 4
+// Bots 2's CanTraceToPickup: clear if it gets (nearly) all the way, hits nothing,
+// hits the item itself, or hits a health cabinet - a kit inside a cabinet is still
+// takeable, and the cabinet would otherwise always block the line.
+//
+// Added in v2.7.0: a closed, unlocked ordinary door does not end the line.
+// The same line is traced again with that door ignored, and the item counts as
+// reachable only if the way beyond it is clear (so a door and then a wall still
+// blocks). Requested 2026-10-03: followers should open doors for an item on the
+// same floor.
+cf_soldier_spawner.ErrandLineReachesItem <- function( soldier, point, item, report )
+{
+	local eye = soldier.EyePosition();
+	local trace =
+	{
+		start = eye,
+		end = point,
+		mask = cf_soldier_spawner.errand_pickup_trace_mask,
+		ignore = soldier
+	};
+	TraceLine( trace );
+
+	if ( !( "fraction" in trace ) || trace.fraction > 0.98 )
+		return true;
+	if ( !( "hit" in trace ) || !trace.hit )
+		return true;
+	if ( !( "enthit" in trace ) || trace.enthit == null )
+		return true;
+	if ( trace.enthit == item )
+		return true;
+	if ( trace.enthit.GetClassname() == "prop_health_cabinet" )
+		return true;
+
+	local blockerClass = trace.enthit.GetClassname();
+	if ( blockerClass == "prop_door_rotating" && cf_soldier_spawner.IsErrandDoorPassable( trace.enthit ) )
+	{
+		local beyond =
+		{
+			start = eye,
+			end = point,
+			mask = cf_soldier_spawner.errand_pickup_trace_mask,
+			ignore = trace.enthit
+		};
+		TraceLine( beyond );
+
+		if ( !( "fraction" in beyond ) || beyond.fraction > 0.98 )
+			return true;
+		if ( !( "hit" in beyond ) || !beyond.hit || !( "enthit" in beyond ) || beyond.enthit == null )
+			return true;
+		if ( beyond.enthit == item || beyond.enthit.GetClassname() == "prop_health_cabinet" )
+			return true;
+		blockerClass = beyond.enthit.GetClassname();
+	}
+	else if ( blockerClass == "prop_door_rotating" )
+		blockerClass = "a locked door";
+
+	// Only filled in when a caller asks, for the debug report in
+	// FindErrandPickup: "not visible" alone does not say what is in the way.
+	if ( report != null )
+		report["blocker"] <- blockerClass;
+	return false;
+}
+
+// Can the soldier see this item? Tries the item's centre and then a point just
+// above its origin: a throwable or pills lying on a shelf or counter often have a
+// centre the eye line grazes into the surface they sit on (live log 2026-10-03: a
+// pipe bomb skipped as "blocked by worldspawn" at 114 units, then taken a moment
+// later). Used to SELECT only; see the file header.
+cf_soldier_spawner.IsErrandPickupVisible <- function( soldier, item, report = null )
+{
+	if ( cf_soldier_spawner.ErrandLineReachesItem( soldier, item.GetCenter(), item, report ) )
+		return true;
+
+	local raised = item.GetOrigin() + Vector( 0, 0, 12 );
+	return cf_soldier_spawner.ErrandLineReachesItem( soldier, raised, item, null );
+}
+
+// A closed door on the soldier's way to its item, handled while the errand runs.
+// Left 4 Bots 2 opens doors for bots it commands; ours are only told to MOVE, and
+// whether native AI opens a door for a move order is not something this addon can
+// rely on - so the errand opens it itself, the same way it takes an item: a Use
+// from the soldier, once it is within the engine's use reach of the door.
+//
+// "Use closes an open door", so a Use is only ever sent to a CLOSED one
+// (m_eDoorState 0). A door that is still closed after errand_door_max_uses presses
+// is locked or needs something we cannot do (a button, a key, a script): the item
+// is put on the ignore list for errand_door_ignore_time and the errand is dropped.
+// That is the whole safety net - it needs no lock detection to work.
+//
+// Returns true when the errand was abandoned, so the caller must stop.
+cf_soldier_spawner.UpdateErrandDoor <- function( soldier, scope, now, item )
+{
+	local nextCheck = ( "cf_soldier_errand_door_check" in scope ) ? scope["cf_soldier_errand_door_check"] : 0.0;
+	if ( now < nextCheck )
+		return false;
+	scope["cf_soldier_errand_door_check"] <- now + cf_soldier_spawner.errand_door_check_interval;
+
+	local trace =
+	{
+		start = soldier.EyePosition(),
+		end = item.GetCenter(),
+		mask = cf_soldier_spawner.errand_pickup_trace_mask,
+		ignore = soldier
+	};
+	TraceLine( trace );
+	if ( !( "hit" in trace ) || !trace.hit || !( "enthit" in trace ) || trace.enthit == null )
+		return false;
+
+	local door = trace.enthit;
+	if ( door.GetClassname() != "prop_door_rotating" )
+		return false;
+
+	// Opening, open or closing: leave it alone, a second Use would close it.
+	local state = 0;
+	try { state = NetProps.GetPropInt( door, "m_eDoorState" ); }
+	catch ( error ) {}
+	if ( state != 0 )
+		return false;
+
+	// Not at the door yet: keep walking.
+	if ( !cf_soldier_spawner.CanErrandUseItem( soldier, door ) )
+		return false;
+
+	local uses = ( "cf_soldier_errand_door_uses" in scope ) ? scope["cf_soldier_errand_door_uses"] : 0;
+	if ( uses >= cf_soldier_spawner.errand_door_max_uses )
+	{
+		cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][ERRAND] entIndex=" + soldier.GetEntityIndex()
+			+ " gave up on " + item.GetClassname() + ": the door in the way will not open." );
+		cf_soldier_spawner.IgnoreErrandItem( scope, item, now, cf_soldier_spawner.errand_door_ignore_time );
+		cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+		scope["cf_soldier_errand_next_scan"] <- now + cf_soldier_spawner.errand_pickup_retry_delay;
+		return true;
+	}
+
+	local nextUse = ( "cf_soldier_errand_door_next_use" in scope ) ? scope["cf_soldier_errand_door_next_use"] : 0.0;
+	if ( now < nextUse )
+		return false;
+
+	scope["cf_soldier_errand_door_uses"] <- uses + 1;
+	scope["cf_soldier_errand_door_next_use"] <- now + cf_soldier_spawner.errand_use_cooldown;
+	DoEntFire( "!self", "Use", "", 0, soldier, door );
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][ERRAND] entIndex=" + soldier.GetEntityIndex()
+		+ " used a closed door on the way to " + item.GetClassname() + " (attempt " + ( uses + 1 ) + ")." );
+	return false;
+}
+
+// Distance from a world point to an entity's bounding box. Port of Left 4 Bots
+// 2's GetDistanceToEntityAABB, with the box built from the entity's origin and
+// its collision mins/maxs. The point is rotated into the entity's own frame
+// first, because a dropped weapon is rarely axis-aligned.
+//
+// The box comes from NetProps m_Collision.m_vecMins / m_vecMaxs, exactly as
+// L4B2 reads it. exp1 and exp2 called ent.GetBoundingMins() instead, which does
+// not exist on L4D2's entity class: it threw the first time a soldier was more
+// than errand_use_range from its item, and the error handler then disabled
+// follower errands for the rest of the session. Live-reported 2026-10-03 as "I
+// have to go near it so that they will pick it up".
+cf_soldier_spawner.GetDistanceToEntityAABB <- function( worldPoint, ent )
+{
+	local entOrigin = ent.GetOrigin();
+	local angles = ent.GetAngles();
+	local mins = NetProps.GetPropVector( ent, "m_Collision.m_vecMins" );
+	local maxs = NetProps.GetPropVector( ent, "m_Collision.m_vecMaxs" );
+	local pivot = Vector( 0, 0, 0 );
+
+	local point = worldPoint - entOrigin;
+	if ( angles.y != 0 )
+		point = RotatePosition( pivot, QAngle( 0, angles.y * -1.0, 0 ), point );
+	if ( angles.x != 0 )
+		point = RotatePosition( pivot, QAngle( angles.x * -1.0, 0, 0 ), point );
+	if ( angles.z != 0 )
+		point = RotatePosition( pivot, QAngle( 0, 0, angles.z * -1.0 ), point );
+
+	local closest = Vector(
+		point.x < mins.x ? mins.x : ( point.x > maxs.x ? maxs.x : point.x ),
+		point.y < mins.y ? mins.y : ( point.y > maxs.y ? maxs.y : point.y ),
+		point.z < mins.z ? mins.z : ( point.z > maxs.z ? maxs.z : point.z ) );
+
+	return ( closest - point ).Length();
+}
+
+// Can the soldier actually Use this item from where it stands? Port of Left 4
+// Bots 2's CanUseTo: the eye is within player_use_radius of the item's box, and
+// a trace from the eye reaches the item. Reaches further than the origin-to-
+// origin test, which is what lets a soldier take a kit off a counter it cannot
+// stand next to.
+cf_soldier_spawner.CanErrandUseItem <- function( soldier, item )
+{
+	local eyePos = soldier.EyePosition();
+	if ( cf_soldier_spawner.GetDistanceToEntityAABB( eyePos, item ) > cf_soldier_spawner.GetErrandUseRadius() )
+		return false;
+
+	// CONTENTS_SOLID | MOVEABLE | MONSTER | WINDOW | GRATE
+	local trace =
+	{
+		start = eyePos,
+		end = item.GetCenter(),
+		mask = 33570827,
+		ignore = soldier
+	};
+	TraceLine( trace );
+
+	if ( ( "fraction" in trace ) && trace.fraction == 1 )
+		return true;
+	return ( "enthit" in trace ) && trace.enthit == item;
+}
+
+// Samples whether this soldier is IN a fight right now, every guard-think tick
+// (UpdateFollowerErrands calls it before anything else can return). A fight is
+// the soldier firing or shoving, or losing health; the sample is held for
+// errand_fight_hold_time so a shot between two ticks is not missed.
+//
+// Live-reported 2026-10-03 after exp1: a follower would not take an item while
+// a common stood nearby doing nothing. exp1 vetoed on ANY live common within
+// 300 units, which is "a zombie is near", not "the soldier is fighting". An
+// infected that is not attacking and is not being shot at is no reason to leave
+// a first aid kit on the floor.
+cf_soldier_spawner.UpdateErrandFightState <- function( soldier, scope, now )
+{
+	local health = soldier.GetHealth();
+	local lastHealth = ( "cf_soldier_errand_last_health" in scope ) ? scope["cf_soldier_errand_last_health"] : health;
+	scope["cf_soldier_errand_last_health"] <- health;
+
+	local fighting = health < lastHealth;
+	if ( !fighting )
+	{
+		try
+		{
+			local buttons = NetProps.GetPropInt( soldier, "m_nButtons" );
+			fighting = ( buttons & ( cf_soldier_spawner.IN_ATTACK | cf_soldier_spawner.IN_ATTACK2 ) ) != 0;
+		}
+		catch ( error ) {}
+	}
+
+	if ( fighting )
+		scope["cf_soldier_errand_fight_until"] <- now + cf_soldier_spawner.errand_fight_hold_time;
+}
+
+// Should an item errand yield right now? Yes while the soldier is fighting (see
+// UpdateErrandFightState), or while a witch or a live non-ghost special infected
+// is within errand_threat_radius - those are not "idle zombies": a special is
+// hunting and a witch is a hazard to walk past. Replaces the m_hasVisibleThreats
+// test for item errands (not weapon or ammo ones), which is true for a common
+// anywhere in sight.
+cf_soldier_spawner.HasCloseErrandThreat <- function( soldier, scope, now )
+{
+	if ( ( "cf_soldier_errand_fight_until" in scope ) && now < scope["cf_soldier_errand_fight_until"] )
+		return true;
+
+	local origin = soldier.GetOrigin();
+	local radius = cf_soldier_spawner.errand_threat_radius;
+
+	if ( Entities.FindByClassnameWithin( null, "witch", origin, radius ) != null )
+		return true;
+
+	local radiusSqr = radius * radius;
+	for ( local player; player = Entities.FindByClassname( player, "player" ); )
+	{
+		if ( !player.IsValid() || player.GetHealth() <= 0 )
+			continue;
+		if ( NetProps.GetPropInt( player, "m_iTeamNum" ) != 3 )
+			continue;
+
+		local ghost = false;
+		try { ghost = NetProps.GetPropInt( player, "m_isGhost" ) != 0; }
+		catch ( error ) {}
+		if ( ghost )
+			continue;
+
+		if ( ( player.GetOrigin() - origin ).LengthSqr() <= radiusSqr )
+			return true;
+	}
+	return false;
+}
+
+// Debug only: why FindErrandPickup came back empty. exp1's first live report was
+// "they only pick it up when very near" and the log could not say which gate was
+// refusing, because a rejected item leaves no trace. Reports the nearest
+// candidate that was refused and the reason, or - when nothing within the scan
+// radius was even considered - the nearest one beyond it. Throttled per soldier
+// and per category so it never floods.
+cf_soldier_spawner.ReportErrandPickupRejects <- function( soldier, scope, classnames, radius, reject, now )
+{
+	if ( !( "cf_soldier_errand_reject_reports" in scope ) )
+		scope["cf_soldier_errand_reject_reports"] <- {};
+	local reports = scope["cf_soldier_errand_reject_reports"];
+	local key = classnames[0];
+	if ( ( key in reports ) && now < reports[key] )
+		return;
+
+	local origin = soldier.GetOrigin();
+	local line = null;
+	if ( reject.item != null )
+	{
+		line = " skipped " + reject.item.GetClassname() + " at "
+			+ sqrt( reject.distSqr ).tointeger() + " units: " + reject.why + ".";
+	}
+	else
+	{
+		// Nothing was refused inside the radius, so look wider for the reason
+		// "in range" did not mean what it looked like.
+		local wide = radius * 3.0;
+		local nearest = null;
+		local nearestSqr = wide * wide;
+		foreach ( classname in classnames )
+		{
+			for ( local item; item = Entities.FindByClassnameWithin( item, classname, origin, wide ); )
+			{
+				if ( !cf_soldier_spawner.IsValidErrandPickup( item ) )
+					continue;
+				local distSqr = ( item.GetOrigin() - origin ).LengthSqr();
+				if ( distSqr < nearestSqr )
+				{
+					nearestSqr = distSqr;
+					nearest = item;
+				}
+			}
+		}
+		if ( nearest != null )
+			line = " sees " + nearest.GetClassname() + " at " + sqrt( nearestSqr ).tointeger()
+				+ " units but its search radius is " + radius.tointeger() + ".";
+	}
+
+	if ( line == null )
+		return;
+
+	reports[key] <- now + cf_soldier_spawner.errand_reject_report_interval;
+	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][ERRAND] entIndex=" + soldier.GetEntityIndex() + line );
+}
+
 // Nearest takeable item within `radius` from `classnames`, or null. The list is
 // passed in rather than fixed because what a soldier is shopping for depends on
 // what it is already carrying - see UpdateFollowerErrands.
@@ -114,10 +558,16 @@ cf_soldier_spawner.IsValidErrandPickup <- function( item )
 cf_soldier_spawner.FindErrandPickup <- function( soldier, classnames, radius = null )
 {
 	local origin = soldier.GetOrigin();
+	local now = Time();
+	local scope = soldier.ValidateScriptScope() ? soldier.GetScriptScope() : null;
+	local ignored = cf_soldier_spawner.GetErrandIgnoredItems( scope, now );
 	if ( radius == null )
 		radius = cf_soldier_spawner.errand_scan_radius;
 	local best = null;
 	local bestDistSqr = radius * radius;
+
+	// Nearest REFUSED candidate, for the debug report only.
+	local reject = { item = null, distSqr = 0.0, why = "" };
 
 	foreach ( classname in classnames )
 	{
@@ -126,14 +576,50 @@ cf_soldier_spawner.FindErrandPickup <- function( soldier, classnames, radius = n
 			if ( !cf_soldier_spawner.IsValidErrandPickup( item ) )
 				continue;
 
-			local distSqr = ( item.GetOrigin() - origin ).LengthSqr();
+			local itemOrigin = item.GetOrigin();
+			local distSqr = ( itemOrigin - origin ).LengthSqr();
 			if ( distSqr > bestDistSqr )
 				continue;
+
+			// Reachability, before the trace. Geometric distance is not nav
+			// reachability: an item on the floor below is a short straight
+			// line away and cannot be walked to - live-reported 2026-10-03
+			// as a follower running into a basement for a kit.
+			local altitude = itemOrigin.z - origin.z;
+			if ( altitude < 0 )
+				altitude = -altitude;
+			local why = null;
+			if ( altitude > cf_soldier_spawner.errand_pickup_max_altitude )
+				why = "altitude " + altitude.tointeger() + " (limit "
+					+ cf_soldier_spawner.errand_pickup_max_altitude.tointeger() + ")";
+			else if ( ignored != null && ( item in ignored ) )
+				why = "on its ignore list after a failed attempt";
+			else
+			{
+				local visibility = {};
+				if ( !cf_soldier_spawner.IsErrandPickupVisible( soldier, item, visibility ) )
+					why = "no line of sight (blocked by "
+						+ ( ( "blocker" in visibility ) ? visibility["blocker"] : "something" ) + ")";
+			}
+
+			if ( why != null )
+			{
+				if ( reject.item == null || distSqr < reject.distSqr )
+				{
+					reject.item = item;
+					reject.distSqr = distSqr;
+					reject.why = why;
+				}
+				continue;
+			}
 
 			bestDistSqr = distSqr;
 			best = item;
 		}
 	}
+
+	if ( best == null && scope != null && cf_soldier_spawner.debug_enabled )
+		cf_soldier_spawner.ReportErrandPickupRejects( soldier, scope, classnames, radius, reject, now );
 	return best;
 }
 
@@ -627,6 +1113,12 @@ cf_soldier_spawner.CancelSoldierErrand <- function( soldier, scope )
 	// item will do, which is what makes a medkit-for-defibrillator swap
 	// finish on the defibrillator rather than on the medkit it already had.
 	scope["cf_soldier_errand_goal"] <- null;
+	// Which pickup category this was: "medkit", "pills" or "throwable". Decides
+	// what counts as done.
+	scope["cf_soldier_errand_slot"] <- null;
+	scope["cf_soldier_errand_door_uses"] <- 0;
+	scope["cf_soldier_errand_door_next_use"] <- 0.0;
+	scope["cf_soldier_errand_door_check"] <- 0.0;
 	scope["cf_soldier_errand_until"] <- 0.0;
 	scope["cf_soldier_errand_next_use"] <- 0.0;
 	scope["cf_soldier_errand_use_attempts"] <- 0;
@@ -678,8 +1170,19 @@ cf_soldier_spawner.RunErrandPickup <- function( soldier, scope, now, item )
 	local distSqr = ( item.GetOrigin() - soldier.GetOrigin() ).LengthSqr();
 	local useRange = cf_soldier_spawner.errand_use_range;
 
-	if ( distSqr > useRange * useRange )
+	// In range if EITHER the origin test passes OR the engine's own use test
+	// would (eye to the item's box, with a clear line). The second is what lets
+	// a soldier take a kit off a counter or shelf its origin cannot get close to.
+	// Live-reported 2026-10-03.
+	if ( distSqr > useRange * useRange && !cf_soldier_spawner.CanErrandUseItem( soldier, item ) )
 	{
+		// Pickup errands only: a closed door on the way is opened, or the item is
+		// given up on if the door will not open. Weapon and ammo errands have no
+		// line-of-sight rule at selection, so they are left as they were.
+		if ( ( "cf_soldier_errand_type" in scope ) && scope["cf_soldier_errand_type"] == "pickup"
+			&& cf_soldier_spawner.UpdateErrandDoor( soldier, scope, now, item ) )
+			return;
+
 		cf_soldier_spawner.IssueErrandMove( soldier, scope, now, item.GetOrigin() );
 		return;
 	}
@@ -717,14 +1220,7 @@ cf_soldier_spawner.RunErrandDefib <- function( soldier, scope, now, body )
 {
 	// Convar rather than a constant of our own: this is the engine's real use
 	// distance and a server may have changed it.
-	local useRadius = 96.0;
-	try
-	{
-		local configured = Convars.GetFloat( "player_use_radius" );
-		if ( configured != null && configured > 0 )
-			useRadius = configured;
-	}
-	catch ( error ) {}
+	local useRadius = cf_soldier_spawner.GetErrandUseRadius();
 
 	local bodyOrigin = body.GetOrigin();
 	if ( ( bodyOrigin - soldier.GetOrigin() ).LengthSqr() > useRadius * useRadius )
@@ -801,7 +1297,8 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 	// Everything else stays gated here at the single entry point, so an
 	// ordinary follower's behaviour is untouched.
 	local temporaryHelp = ( "cf_soldier_help_temp" in scope ) && scope.cf_soldier_help_temp;
-	if ( temporaryHelp && !cf_soldier_spawner.reinforcement_ammo_errand )
+	if ( temporaryHelp && !cf_soldier_spawner.reinforcement_ammo_errand
+		&& !cf_soldier_spawner.reinforcement_item_errand )
 	{
 		cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
 		return;
@@ -843,6 +1340,10 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 		return;
 	}
 
+	// Sampled here, ahead of every branch that can return, so the fight latch
+	// sees every tick and not only the ones that reach a pickup decision.
+	cf_soldier_spawner.UpdateErrandFightState( soldier, scope, now );
+
 	if ( !( "cf_soldier_errand_type" in scope ) )
 		cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
 
@@ -862,9 +1363,19 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 			cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
 			// Same reasoning as the weapon branch's own give-up below: an
 			// unarmed follower must not stop looking for ten seconds.
-			scope["cf_soldier_errand_next_scan"] <- now + ( ( errandType == "weapon" || errandType == "ammo" )
-				? cf_soldier_spawner.errand_weapon_retry_delay
-				: cf_soldier_spawner.errand_retry_delay );
+			//
+			// A timed-out PICKUP puts only that item on the ignore list and looks
+			// again after a short delay, so the one unreachable item is skipped
+			// without blinding the soldier to a second one beside it.
+			if ( errandType == "pickup" )
+			{
+				cf_soldier_spawner.IgnoreErrandItem( scope, target, now );
+				scope["cf_soldier_errand_next_scan"] <- now + cf_soldier_spawner.errand_pickup_retry_delay;
+			}
+			else
+				scope["cf_soldier_errand_next_scan"] <- now + ( ( errandType == "weapon" || errandType == "ammo" )
+					? cf_soldier_spawner.errand_weapon_retry_delay
+					: cf_soldier_spawner.errand_retry_delay );
 			return;
 		}
 
@@ -924,9 +1435,26 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 			// finishing on "the slot is not empty" would be true before it even
 			// set off. Also ends if somebody else took the item, the dispenser
 			// ran out, or the presses are used up.
+			//
+			// Pills and throwables are done when THEIR slot holds anything from
+			// its list; only the medkit slot keeps the goal logic.
 			local goal = scope["cf_soldier_errand_goal"];
-			local carriedNow = cf_soldier_spawner.GetCarriedErrandItem( soldier );
-			local acquired = ( goal == null ) ? ( carriedNow != null ) : ( carriedNow == goal );
+			local pickupSlot = ( ( "cf_soldier_errand_slot" in scope ) && scope["cf_soldier_errand_slot"] != null )
+				? scope["cf_soldier_errand_slot"] : "medkit";
+			local acquired = false;
+			if ( pickupSlot == "pills" )
+				acquired = cf_soldier_spawner.GetCarriedErrandItem( soldier,
+					cf_soldier_spawner.errand_pills_slot_classnames ) != null;
+			else if ( pickupSlot == "throwable" )
+				acquired = cf_soldier_spawner.GetCarriedErrandItem( soldier,
+					cf_soldier_spawner.errand_throwable_slot_classnames ) != null;
+			else if ( pickupSlot == "laser" )
+				acquired = ( "cf_soldier_has_laser" in scope ) && scope["cf_soldier_has_laser"];
+			else
+			{
+				local carriedNow = cf_soldier_spawner.GetCarriedErrandItem( soldier );
+				acquired = ( goal == null ) ? ( carriedNow != null ) : ( carriedNow == goal );
+			}
 
 			if ( acquired )
 			{
@@ -946,19 +1474,27 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 			}
 
 			// Gave up: somebody else took it, the dispenser ran out, or the
-			// presses are used up. THIS is what the retry delay is for - it
-			// stops a permanently unreachable item being re-selected on every
-			// single scan, forever.
-			if ( !cf_soldier_spawner.IsValidErrandPickup( target )
-				|| scope["cf_soldier_errand_use_attempts"] >= cf_soldier_spawner.errand_max_use_attempts )
+			// presses are used up. A spent-presses item goes on the per-item
+			// ignore list so an unreachable one is not re-selected on every scan,
+			// while the soldier still takes another item beside it after only
+			// errand_pickup_retry_delay.
+			if ( !cf_soldier_spawner.IsValidErrandPickup( target ) )
 			{
 				cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
-				scope["cf_soldier_errand_next_scan"] <- now + cf_soldier_spawner.errand_retry_delay;
+				scope["cf_soldier_errand_next_scan"] <- now + cf_soldier_spawner.errand_pickup_retry_delay;
+				return;
+			}
+			if ( scope["cf_soldier_errand_use_attempts"] >= cf_soldier_spawner.errand_max_use_attempts )
+			{
+				cf_soldier_spawner.IgnoreErrandItem( scope, target, now );
+				cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
+				scope["cf_soldier_errand_next_scan"] <- now + cf_soldier_spawner.errand_pickup_retry_delay;
 				return;
 			}
 
-			// A fight outranks shopping. Native AI has to be free to react.
-			if ( NetProps.GetPropInt( soldier, "m_hasVisibleThreats" )
+			// A fight outranks shopping, but an infected merely standing nearby is
+			// not a fight - that used to cancel this through m_hasVisibleThreats.
+			if ( cf_soldier_spawner.HasCloseErrandThreat( soldier, scope, now )
 				|| cf_soldier_spawner.SurvivorsNeedHelp() )
 			{
 				cf_soldier_spawner.CancelSoldierErrand( soldier, scope );
@@ -1132,8 +1668,17 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 	// because the ammo carve-out above let it past the gate at the top of this
 	// function; it must not go on to collect a weapon, a kit or paddles it
 	// would destroy on withdrawal.
+	// v2.7.1: a reinforcement also runs the ITEM errands below (kits, defibrillator,
+	// pills, throwables, laser box), because whatever it picks up is put back on the
+	// map when it withdraws - see ReturnHelpSoldierItems in help.nut, which is the
+	// reason this used to be closed to it. Weapon scavenging stays follower-only:
+	// a reinforcement has its own weapon recovery, and a weapon it scavenged is not
+	// the one it was issued.
 	if ( temporaryHelp )
-		return;
+	{
+		if ( !cf_soldier_spawner.reinforcement_item_errand )
+			return;
+	}
 
 	// Being armed outranks everything else a follower can be doing. A soldier
 	// with only the stopgap pistol has lost the thing it exists for, and a
@@ -1143,7 +1688,7 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 	// leaves a follower disarmed in the first place - with it off,
 	// RecoverMissingSoldierWeapon hands the weapon straight back and this
 	// branch never sees an unarmed follower to begin with.
-	if ( cf_soldier_spawner.follower_weapon_scavenge )
+	if ( !temporaryHelp && cf_soldier_spawner.follower_weapon_scavenge )
 	{
 		// Three states, not two:
 		//
@@ -1353,14 +1898,34 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 		preference.append( [ cf_soldier_spawner.errand_defib_pickup_classnames, "weapon_defibrillator" ] );
 	}
 
-	if ( preference.len() == 0 )
+	// Pills and throwables are their own categories with their own slots, so an
+	// empty or settled medkit slot no longer ends the scan. They are only
+	// considered when their toggle is on and their slot is empty.
+	local wantsPills = cf_soldier_spawner.follower_errand_pills
+		&& cf_soldier_spawner.GetCarriedErrandItem( soldier,
+			cf_soldier_spawner.errand_pills_slot_classnames ) == null;
+	local wantsThrowable = cf_soldier_spawner.follower_errand_throwables
+		&& cf_soldier_spawner.GetCarriedErrandItem( soldier,
+			cf_soldier_spawner.errand_throwable_slot_classnames ) == null;
+
+	// A laser box is only worth a walk to a soldier that has not earned the
+	// upgrade yet. The grant itself is UpdateSoldierLaserSight's, by proximity;
+	// this only brings the follower within its reach (and presses Use on the box,
+	// which does the same thing natively).
+	local wantsLaser = cf_soldier_spawner.follower_errand_laser
+		&& !( ( "cf_soldier_has_laser" in scope ) && scope["cf_soldier_has_laser"] );
+
+	if ( preference.len() == 0 && !wantsPills && !wantsThrowable && !wantsLaser )
 		return;
 
-	if ( NetProps.GetPropInt( soldier, "m_hasVisibleThreats" )
+	// Only a fight (or a close special / witch) blocks - see HasCloseErrandThreat.
+	// Rescue stays a hard block for every category.
+	if ( cf_soldier_spawner.HasCloseErrandThreat( soldier, scope, now )
 		|| cf_soldier_spawner.SurvivorsNeedHelp() )
 		return;
 
 	local item = null;
+	local slot = "medkit";
 	foreach ( entry in preference )
 	{
 		item = cf_soldier_spawner.FindErrandPickup( soldier, entry[0] );
@@ -1370,14 +1935,41 @@ cf_soldier_spawner.UpdateFollowerErrands <- function( soldier, scope, now, owner
 			break;
 		}
 	}
+
+	// Only when no medkit/defibrillator errand started.
+	if ( item == null && wantsPills )
+	{
+		item = cf_soldier_spawner.FindErrandPickup( soldier, cf_soldier_spawner.errand_pills_classnames );
+		if ( item != null )
+			slot = "pills";
+	}
+	if ( item == null && wantsThrowable )
+	{
+		item = cf_soldier_spawner.FindErrandPickup( soldier, cf_soldier_spawner.errand_throwable_classnames );
+		if ( item != null )
+			slot = "throwable";
+	}
+	if ( item == null && wantsLaser )
+	{
+		item = cf_soldier_spawner.FindErrandPickup( soldier, cf_soldier_spawner.errand_laser_classnames,
+			cf_soldier_spawner.errand_laser_search_radius );
+		if ( item != null )
+		{
+			slot = "laser";
+			// The grant scan is throttled to laser_check_interval; ask for one the
+			// moment the soldier arrives rather than up to two seconds later.
+			scope["cf_soldier_next_laser_check"] <- 0.0;
+		}
+	}
 	if ( item == null )
 		return;
 
 	scope["cf_soldier_errand_type"] <- "pickup";
 	scope["cf_soldier_errand_target"] <- item;
 	scope["cf_soldier_errand_goal"] <- goal;
+	scope["cf_soldier_errand_slot"] <- slot;
 	scope["cf_soldier_errand_until"] <- now + cf_soldier_spawner.errand_move_timeout;
 	cf_soldier_spawner.DebugLog( "[CF Finale Soldiers][ERRAND] entIndex=" + soldier.GetEntityIndex()
-		+ " is going for " + item.GetClassname()
-		+ ( ( carried != null ) ? " (swapping out its " + carried + ")" : "" ) + "." );
+		+ " is going for " + item.GetClassname() + " (" + slot + ")"
+		+ ( ( slot == "medkit" && carried != null ) ? ", swapping out its " + carried : "" ) + "." );
 }
