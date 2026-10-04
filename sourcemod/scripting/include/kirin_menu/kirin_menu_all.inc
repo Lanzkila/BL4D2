@@ -1,22 +1,21 @@
-#if defined _kirin_menu_all_included
-    #endinput
-#endif
-#define _kirin_menu_all_included
+// Kirin Menu v0.40.12.4 - rebuilt modular aggregator
+// Generated directly from authoritative Single source.
+// Include order preserves the Single source exactly.
 
-#pragma semicolon 1
-#pragma newdecls required
-
-#include <kirin_menu/kirin_menu_state>
-#include <kirin_menu/kirin_menu_types>
-#include <kirin_menu/kirin_menu_gascan_fire>
-#include <kirin_menu/kirin_menu_smoker_smoke>
-#include <kirin_menu/kirin_menu_spitter_acid>
-#include <kirin_menu/kirin_menu_event_effects_data>
-// Dedicated protected bridge detector. Keep before menu/logic/helper modules.
-#include <kirin_menu/kirin_menu_integrations>
-// Safezone modules compile into the same Kirin Menu runtime plugin.
-#include <kirin_menu/kirin_menu_safezone_marks>
-#include <kirin_menu/kirin_menu_safezone_special52>
-#include <kirin_menu/kirin_menu_menus>
-#include <kirin_menu/kirin_menu_logic>
-#include <kirin_menu/kirin_menu_helpers>
+#include "header_state.inc"
+#include "safezone_marks.inc"
+#include "special_safezones.inc"
+#include "map_resume_state.inc"
+#include "types_tables.inc"
+#include "menus_admin_infected.inc"
+#include "menus_weapons_maps.inc"
+#include "menus_survivor_events.inc"
+#include "menus_safezone_world.inc"
+#include "menus_display_movement_props.inc"
+#include "logic_core_lifecycle.inc"
+#include "logic_admin_infected.inc"
+#include "logic_weapons_survivor.inc"
+#include "logic_safezone_world_display.inc"
+#include "logic_movement_props_map.inc"
+#include "helpers_integrations.inc"
+#include "helpers_legacy_speak.inc"
