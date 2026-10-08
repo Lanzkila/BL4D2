@@ -1,4 +1,4 @@
-// Kirin Menu v0.40.12.4 - rebuilt modular aggregator
+// Kirin Menu v0.40.12.7 - rebuilt modular aggregator
 // Generated directly from authoritative Single source.
 // Include order preserves the Single source exactly.
 

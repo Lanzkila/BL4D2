@@ -515,6 +515,7 @@ void Menu_FlashlightClientColors(int client, int userid)
         return;
     }
 
+    g_iKirinFlashlightColorUserid[client] = userid;
     Menu menu = new Menu(Handler_FlashlightClientColors);
     char title[128], info[48];
     Format(title, sizeof(title), "== Client Light Color ==\nTarget: %N", target);
@@ -564,7 +565,11 @@ public int Handler_FlashlightClientColors(Menu menu, MenuAction action, int clie
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Menu_FlashlightClients(client);
+        int userid = g_iKirinFlashlightColorUserid[client];
+        if (userid > 0 && GetClientOfUserId(userid) > 0)
+            Menu_FlashlightClientActions(client, userid);
+        else
+            Menu_FlashlightClients(client);
     }
     else if (action == MenuAction_End)
     {
@@ -3915,6 +3920,7 @@ public int Handler_MapControlBrowser(Menu menu, MenuAction action, int client, i
 
 void Menu_MapControlBrowserEntities(int client, MapControlType filter)
 {
+    g_iKirinMapBrowserFilter[client] = view_as<int>(filter);
     Menu menu = new Menu(Handler_MapControlBrowserEntities);
 
     char filterName[40];
@@ -4247,7 +4253,7 @@ public int Handler_MapControlContext(Menu menu, MenuAction action, int client, i
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
     {
-        Menu_MapControl(client);
+        Menu_MapControlBrowserEntities(client, view_as<MapControlType>(g_iKirinMapBrowserFilter[client]));
     }
     else if (action == MenuAction_End)
     {

@@ -391,6 +391,10 @@ public void OnClientDisconnect(int client)
     if (client >= 1 && client <= MaxClients)
     {
         SafezoneRestoreCoreClient(client);
+        g_iKirinCampaignMenuParent[client] = 0;
+        g_iKirinBotTargetMenuParent[client] = 0;
+        g_iKirinFlashlightColorUserid[client] = 0;
+        g_iKirinMapBrowserFilter[client] = 0;
         g_bThirdPerson[client] = false;
         g_bShowRadar[client] = false;
         g_bShowStats[client] = false;

@@ -237,7 +237,7 @@ public int Handler_InfectedWarpSettings(Menu menu, MenuAction action, int client
         Menu_InfectedWarpSettings(client); // Refresh menu
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
-        // Kembali ke menu utama jika perlu
+        Menu_WarpSettings(client);
     }
     else if (action == MenuAction_End) delete menu;
     return 0;

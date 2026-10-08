@@ -3382,42 +3382,24 @@ bool SafezoneCoreUpdateCommonPurge(int entity, bool common, bool inside, float n
     return true;
 }
 
-bool SafezoneCoreTryExecute(int entity, bool boss, bool common)
+// Core 3 keeps the original pre-Multi-Core instant Kill semantics.
+// Filtering, geometry, active state and the protected Moria path are checked
+// by SafezoneProcessThreat/SafezoneProcessCoreThreat before calling this.
+bool SafezoneCoreKillInstant(int entity)
 {
-    int health = 0;
-    int maximum = 0;
-
     if (entity >= 1 && entity <= MaxClients)
     {
         if (!IsClientInGame(entity) || !IsPlayerAlive(entity))
-            return true;
-        health = GetClientHealth(entity);
-        if (HasEntProp(entity, Prop_Send, "m_iMaxHealth"))
-            maximum = GetEntProp(entity, Prop_Send, "m_iMaxHealth");
-    }
-    else if (entity > MaxClients && IsValidEntity(entity))
-    {
-        if (HasEntProp(entity, Prop_Data, "m_iHealth"))
-            health = GetEntProp(entity, Prop_Data, "m_iHealth");
-        if (HasEntProp(entity, Prop_Data, "m_iMaxHealth"))
-            maximum = GetEntProp(entity, Prop_Data, "m_iMaxHealth");
-    }
-    else
-        return true;
-
-    if (maximum <= 0)
-        maximum = health > 0 ? health : 1;
-
-    float ratio = float(health) / float(maximum);
-    float threshold = boss ? 0.12 : (common ? 0.45 : 0.30);
-    if (ratio > threshold)
-        return false;
-
-    if (entity <= MaxClients)
+            return false;
         ForcePlayerSuicide(entity);
-    else
+        return true;
+    }
+    if (entity > MaxClients && IsValidEntity(entity))
+    {
         AcceptEntityInput(entity, "Kill");
-    return true;
+        return true;
+    }
+    return false;
 }
 
 bool SafezoneProcessCoreThreat(int entity, const float position[3], bool inside, bool effectReady, float now)
@@ -3438,6 +3420,10 @@ bool SafezoneProcessCoreThreat(int entity, const float position[3], bool inside,
         SafezoneCoreResetTransientThreatState(entity);
         return false;
     }
+
+    // Legacy Core 3: kill immediately on entry, before other damage/status cores.
+    if (SafezoneCoreEnabled(3) && SafezoneCoreKillInstant(entity))
+        return true;
 
     if (SafezoneCoreEnabled(17) && entity <= MaxClients && SafezoneMoriaIsGhost(entity))
     {
@@ -3507,11 +3493,6 @@ bool SafezoneProcessCoreThreat(int entity, const float position[3], bool inside,
 
     if (SafezoneCoreEnabled(8))
         ApplySafezoneFreeze(entity);
-
-    // Eliminate is now an execution core rather than an unconditional early kill.
-    // This lets damage/status cores contribute before the execute threshold fires.
-    if (SafezoneCoreEnabled(3) && SafezoneCoreTryExecute(entity, boss, common))
-        return true;
 
     if (SafezoneCoreEnabled(16))
     {

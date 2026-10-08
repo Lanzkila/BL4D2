@@ -2678,6 +2678,7 @@ public int Handler_MapFavorites(Menu menu, MenuAction action, int client, int it
 
 
 void Menu_SubL4D2(int client) {
+    g_iKirinCampaignMenuParent[client] = 2;
     Menu menu = new Menu(Handler_L4D2Campaigns); 
     menu.SetTitle("== Select Maps (L4D2) ==");
 
@@ -2694,6 +2695,7 @@ void Menu_SubL4D2(int client) {
 }
 
 void Menu_SubL4D1(int client) {
+    g_iKirinCampaignMenuParent[client] = 1;
     Menu menu = new Menu(Handler_L4D1Campaigns); 
     menu.SetTitle("== Select Maps (L4D1) ==");
 
@@ -2919,7 +2921,12 @@ public int Handler_MapsAction(Menu menu, MenuAction action, int client, int item
     } 
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
         // Patah balik ke menu kategori map (L4D1/L4D2)
-        Menu_Maps(client); 
+        if (g_iKirinCampaignMenuParent[client] == 1)
+            Menu_SubL4D1(client);
+        else if (g_iKirinCampaignMenuParent[client] == 2)
+            Menu_SubL4D2(client);
+        else
+            Menu_MapCampaignCategories(client); 
     } 
     else if (action == MenuAction_End) {
         delete menu;

@@ -1,5 +1,8 @@
 // v0.40.1: Multi Core menu grouped into six compact categories; every category fits on one menu page.
 // v0.40.0: Safezone Core Effect is now multi-select (max 5), with per-map mark persistence and legacy API compatibility.
+// v0.40.12.7: Audit nested Back routes globally; fix campaign, Left4Bots, Safezone Actions, flashlight and map browser return paths.
+// v0.40.12.6: Fix every Zone Settings Back path, including Builder-origin nested menus.
+// v0.40.12.5: Restore old instant Kill (Core 3) and fix Presentation Back to Zone Settings.
 // v0.40.12.4: Core menus use the same compact white status style as Marks; modular audited/synced to Single.
 // v0.40.12.2: removes the Invisible Special Safezone completely.
 // Obelisk / Phantom / Rift remain; Invisible remains only as a visual style.
@@ -73,6 +76,12 @@ char g_sAdminVoteMapName[96];
 #define KIRIN_SPECIAL_WITCH 9
 #define KIRIN_SPECIAL_WITCH_BRIDE 10
 
+
+// Menu navigation breadcrumbs. Reset on client leave; only used to restore the actual parent.
+int g_iKirinCampaignMenuParent[MAXPLAYERS + 1]; // 1=L4D1, 2=L4D2
+int g_iKirinBotTargetMenuParent[MAXPLAYERS + 1]; // Movement/Items/Combat/Kirin groups
+int g_iKirinFlashlightColorUserid[MAXPLAYERS + 1];
+int g_iKirinMapBrowserFilter[MAXPLAYERS + 1];
 
 char g_sCategory[32], g_sTargetCode[64], g_sTargetName[64];
 float g_fLastMenuTime[MAXPLAYERS + 1];
@@ -234,6 +243,10 @@ bool  g_bSafezoneHasStoredCenter = false;
 // g_iSafezoneMode remains the legacy/primary core ID exposed through the
 // v2 public API. The two masks below are the authoritative multi-core state.
 int   g_iSafezoneMode = 0;
+// Per-player parent path for shared Safezone menus:
+// 0 = Safezone main, 1 = Zone Settings, 2 = Custom Safezone Builder.
+int   g_iSafezoneBackOrigin[MAXPLAYERS + 1];
+bool  g_bSafezoneBuilderFromSettings[MAXPLAYERS + 1];
 int   g_iSafezoneCoreMaskA = 0; // modes 1-16 -> bits 0-15
 int   g_iSafezoneCoreMaskB = 0; // modes 17-35 -> bits 0-18 (26 remains reserved)
 float g_fSafezoneEffectCooldown[MAXPLAYERS + 1];
