@@ -234,6 +234,146 @@ void Admin_ClearWitches(int client)
     CPrintToChat(client, "{olive}[Admin Cleanup]{default} Witch/Witch Bride dibersihkan: {lightgreen}%d{default}.", removed);
 }
 
+// Kirin Fallen Survivor loot mode filter.
+// One ConVar controls every mode through the current mp_gamemode string.
+// Default is survival; custom/mutation names are accepted as comma-separated
+// exact tokens, "*" matches every mode and "off" disables automatic cleanup.
+ConVar g_cvKirinFallenLootModes = null;
+ConVar g_cvKirinCurrentGameMode = null;
+Handle g_hKirinFallenLootTimer = null;
+bool g_bKirinFallenLootEnabled = false;
+
+void KirinFallenLoot_Init()
+{
+    g_cvKirinFallenLootModes = CreateConVar(
+        "kirin_fallen_loot_modes", "survival",
+        "Auto-remove Fallen Survivor carried loot only in these mp_gamemode modes (comma-separated, *=all, off=disabled).",
+        FCVAR_NOTIFY);
+    g_cvKirinCurrentGameMode = FindConVar("mp_gamemode");
+
+    g_cvKirinFallenLootModes.AddChangeHook(KirinFallenLoot_ModeChanged);
+    if (g_cvKirinCurrentGameMode != null)
+        g_cvKirinCurrentGameMode.AddChangeHook(KirinFallenLoot_ModeChanged);
+
+    HookEvent("infected_death", KirinFallenLoot_OnInfectedDeath, EventHookMode_Pre);
+    KirinFallenLoot_RefreshMode();
+}
+
+public void KirinFallenLoot_ModeChanged(ConVar convar, const char[] oldValue, const char[] newValue)
+{
+    KirinFallenLoot_RefreshMode();
+}
+
+void KirinFallenLoot_RefreshMode()
+{
+    char currentMode[64], allowedModes[256];
+    currentMode[0] = '\0';
+    allowedModes[0] = '\0';
+
+    if (g_cvKirinCurrentGameMode != null)
+        g_cvKirinCurrentGameMode.GetString(currentMode, sizeof(currentMode));
+    if (g_cvKirinFallenLootModes != null)
+        g_cvKirinFallenLootModes.GetString(allowedModes, sizeof(allowedModes));
+
+    TrimString(currentMode);
+    char parts[32][64];
+    int count = ExplodeString(allowedModes, ",", parts, sizeof(parts), sizeof(parts[]));
+    bool enabled = false;
+    for (int i = 0; i < count; i++)
+    {
+        TrimString(parts[i]);
+        if (parts[i][0] == '\0' || StrEqual(parts[i], "off", false))
+            continue;
+        if (StrEqual(parts[i], "*", false) ||
+            (currentMode[0] != '\0' && StrEqual(parts[i], currentMode, false)))
+        {
+            enabled = true;
+            break;
+        }
+    }
+
+    g_bKirinFallenLootEnabled = enabled;
+    if (!enabled)
+    {
+        KirinFallenLoot_StopTimer();
+    }
+    else if (g_hKirinFallenLootTimer == null)
+    {
+        // Only the enabled mode has a repeating worker; other gamemodes sleep.
+        g_hKirinFallenLootTimer = CreateTimer(0.75, KirinFallenLoot_Timer,
+            _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    }
+}
+
+void KirinFallenLoot_StopTimer()
+{
+    g_bKirinFallenLootEnabled = false;
+    if (g_hKirinFallenLootTimer != null)
+    {
+        delete g_hKirinFallenLootTimer;
+        g_hKirinFallenLootTimer = null;
+    }
+}
+
+void KirinFallenLoot_OnMapStart()
+{
+    // OnMapEnd normally stops the worker; also cover late-load map restarts.
+    KirinFallenLoot_StopTimer();
+    KirinFallenLoot_RefreshMode();
+}
+
+public void KirinFallenLoot_OnInfectedDeath(Event event, const char[] name, bool dontBroadcast)
+{
+    if (!g_bKirinFallenLootEnabled)
+        return;
+
+    int fallen = event.GetInt("infected_id", 0);
+    if (Admin_IsFallenCarrier(fallen))
+        KirinFallenLoot_CleanAttached(fallen);
+}
+
+public Action KirinFallenLoot_Timer(Handle timer)
+{
+    if (!g_bKirinFallenLootEnabled)
+    {
+        g_hKirinFallenLootTimer = null;
+        return Plugin_Stop;
+    }
+    KirinFallenLoot_CleanAttached(-1);
+    return Plugin_Continue;
+}
+
+void KirinFallenLoot_CleanAttached(int fallen)
+{
+    // Mirrors the carrier check from Clear Loose Dropped Items, but does not
+    // delete unrelated loose items, map pickups or a survivor's inventory.
+    int maxEntities = GetMaxEntities();
+    char classname[64];
+    for (int entity = MaxClients + 1; entity < maxEntities; entity++)
+    {
+        if (!IsValidEntity(entity))
+            continue;
+
+        GetEntityClassname(entity, classname, sizeof(classname));
+        if (StrContains(classname, "weapon_", false) != 0 ||
+            !Admin_IsLooseItemClass(classname) ||
+            StrEqual(classname, "weapon_gascan", false) ||
+            Admin_IsOriginalMapItem(entity))
+            continue;
+
+        int carrier = Admin_GetLooseItemCarrier(entity);
+        int parent = -1;
+        if (HasEntProp(entity, Prop_Data, "m_hMoveParent"))
+            parent = GetEntPropEnt(entity, Prop_Data, "m_hMoveParent");
+
+        bool isFallenLoot = (fallen > MaxClients)
+            ? (carrier == fallen || parent == fallen)
+            : (Admin_IsFallenCarrier(carrier) || Admin_IsFallenCarrier(parent));
+        if (isFallenLoot)
+            AcceptEntityInput(entity, "Kill");
+    }
+}
+
 bool Admin_IsLooseItemClass(const char[] classname)
 {
     // Normal weapons, melee, health items, throwables/bombs, carryables and

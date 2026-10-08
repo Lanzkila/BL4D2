@@ -429,6 +429,7 @@ public void OnClientDisconnect(int client)
 
 public void OnPluginEnd()
 {
+    KirinFallenLoot_StopTimer();
     SafezoneForceStopRuntimeTimers();
     SafezoneRemoveDamageHooks();
     KirinDisplay_ForceSleep();
@@ -1093,6 +1094,8 @@ public void OnPluginStart() {
     // are created here. Safezone activation and Display toggles wake them.
     // Safezone damage hooks are also attached only while a zone is active.
 
+    KirinFallenLoot_Init();
+
     // Damage Stats hurt-events are attached lazily only while Stats is ON.
     HookEvent("round_start", Event_Reset);
     HookEvent("weapon_fire", Event_InfiniteUpgradeWeaponFire, EventHookMode_Post);
@@ -1129,6 +1132,7 @@ public void OnPluginStart() {
 }
 
 public void OnMapStart() {
+    KirinFallenLoot_OnMapStart();
     // Self-heal if the Everice folder was deleted between runs/maps.
     Everice_EnsureEmsDirectories();
 
@@ -1226,6 +1230,7 @@ public void OnMapStart() {
 
 public void OnMapEnd()
 {
+    KirinFallenLoot_StopTimer();
     SafezoneForceStopRuntimeTimers();
     SafezoneRemoveDamageHooks();
     KirinDisplay_ForceSleep();
