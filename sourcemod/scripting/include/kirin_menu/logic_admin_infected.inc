@@ -339,11 +339,11 @@ void KirinFallenLoot_StopTimer()
 void KirinLooseCleanup_EnsureConfig()
 {
     char configDir[PLATFORM_MAX_PATH], configPath[PLATFORM_MAX_PATH];
-    BuildPath(Path_Game, configDir, sizeof(configDir), "cfg/sourcemod");
+    BuildPath(Path_SM, configDir, sizeof(configDir), "../../cfg/sourcemod");
     if (!DirExists(configDir))
         CreateDirectory(configDir, 511);
 
-    BuildPath(Path_Game, configPath, sizeof(configPath), "cfg/sourcemod/KirinMenuCleanup.cfg");
+    BuildPath(Path_SM, configPath, sizeof(configPath), "../../cfg/sourcemod/KirinMenuCleanup.cfg");
     if (!FileExists(configPath))
     {
         File config = OpenFile(configPath, "w");
