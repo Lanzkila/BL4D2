@@ -242,6 +242,9 @@ ConVar g_cvKirinFallenLootModes = null;
 ConVar g_cvKirinCurrentGameMode = null;
 Handle g_hKirinFallenLootTimer = null;
 bool g_bKirinFallenLootEnabled = false;
+ConVar g_cvKirinLooseCleanupAuto = null;
+ConVar g_cvKirinLooseCleanupMinutes = null;
+Handle g_hKirinLooseCleanupTimer = null;
 
 void KirinFallenLoot_Init()
 {
@@ -251,11 +254,25 @@ void KirinFallenLoot_Init()
         FCVAR_NOTIFY);
     g_cvKirinCurrentGameMode = FindConVar("mp_gamemode");
 
+    // Method 1: Auto Clean. Method 2: existing Admin Cleanup menu.
+    // Both use the same safe loose-item filter; manual works even when auto is OFF.
+    g_cvKirinLooseCleanupAuto = CreateConVar(
+        "kirin_loose_cleanup_auto", "1",
+        "Auto clean loose dynamic items/weapons/bombs; manual cleanup stays available.",
+        FCVAR_NOTIFY, true, 0.0, true, 1.0);
+    g_cvKirinLooseCleanupMinutes = CreateConVar(
+        "kirin_loose_cleanup_minutes", "5",
+        "Minutes between automatic loose-item cleanups (1-60).",
+        FCVAR_NOTIFY, true, 1.0, true, 60.0);
+
     g_cvKirinFallenLootModes.AddChangeHook(KirinFallenLoot_ModeChanged);
+    g_cvKirinLooseCleanupAuto.AddChangeHook(KirinLooseCleanup_Changed);
+    g_cvKirinLooseCleanupMinutes.AddChangeHook(KirinLooseCleanup_Changed);
     if (g_cvKirinCurrentGameMode != null)
         g_cvKirinCurrentGameMode.AddChangeHook(KirinFallenLoot_ModeChanged);
 
     HookEvent("infected_death", KirinFallenLoot_OnInfectedDeath, EventHookMode_Pre);
+    KirinLooseCleanup_EnsureConfig();
     KirinFallenLoot_RefreshMode();
 }
 
@@ -303,6 +320,9 @@ void KirinFallenLoot_RefreshMode()
         g_hKirinFallenLootTimer = CreateTimer(0.75, KirinFallenLoot_Timer,
             _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
     }
+
+    // Auto floor cleanup follows the gamemode filter but has its own enable/interval.
+    KirinLooseCleanup_RefreshTimer();
 }
 
 void KirinFallenLoot_StopTimer()
@@ -315,10 +335,80 @@ void KirinFallenLoot_StopTimer()
     }
 }
 
+// Create a dedicated, persistent CFG rather than storing cleanup settings in KirinBhop.cfg.
+void KirinLooseCleanup_EnsureConfig()
+{
+    char configDir[PLATFORM_MAX_PATH], configPath[PLATFORM_MAX_PATH];
+    BuildPath(Path_Game, configDir, sizeof(configDir), "cfg/sourcemod");
+    if (!DirExists(configDir))
+        CreateDirectory(configDir, 511);
+
+    BuildPath(Path_Game, configPath, sizeof(configPath), "cfg/sourcemod/KirinMenuCleanup.cfg");
+    if (!FileExists(configPath))
+    {
+        File config = OpenFile(configPath, "w");
+        if (config != null)
+        {
+            config.WriteLine("// Kirin Menu - tetapan Auto Clean Fallen dan item di lantai");
+            config.WriteLine("// Gamemode: survival (default), coop,survival, * (semua), off (tiada auto).");
+            config.WriteLine("kirin_fallen_loot_modes \"survival\"");
+            config.WriteLine("// Auto bersihkan item/senjata/bom yang jatuh: 1=ON, 0=OFF.");
+            config.WriteLine("kirin_loose_cleanup_auto \"1\"");
+            config.WriteLine("// Jarak masa Auto Clean dalam MINIT (1-60). Default: 5 minit.");
+            config.WriteLine("kirin_loose_cleanup_minutes \"5\"");
+            config.WriteLine("// Item asal map dan inventori survivor tidak dipadam.");
+            delete config;
+        }
+    }
+
+    // Read existing custom values as well; never overwrite an edited CFG.
+    ServerCommand("exec sourcemod/KirinMenuCleanup.cfg");
+}
+
+public void KirinLooseCleanup_Changed(ConVar convar, const char[] oldValue, const char[] newValue)
+{
+    KirinLooseCleanup_RefreshTimer();
+}
+
+void KirinLooseCleanup_StopTimer()
+{
+    if (g_hKirinLooseCleanupTimer != null)
+    {
+        delete g_hKirinLooseCleanupTimer;
+        g_hKirinLooseCleanupTimer = null;
+    }
+}
+
+void KirinLooseCleanup_RefreshTimer()
+{
+    KirinLooseCleanup_StopTimer();
+    if (!g_bKirinFallenLootEnabled || g_cvKirinLooseCleanupAuto == null ||
+        !g_cvKirinLooseCleanupAuto.BoolValue || g_cvKirinLooseCleanupMinutes == null)
+        return;
+
+    float seconds = g_cvKirinLooseCleanupMinutes.FloatValue * 60.0;
+    g_hKirinLooseCleanupTimer = CreateTimer(seconds, KirinLooseCleanup_Timer,
+        _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+}
+
+public Action KirinLooseCleanup_Timer(Handle timer)
+{
+    if (!g_bKirinFallenLootEnabled || !g_cvKirinLooseCleanupAuto.BoolValue)
+    {
+        g_hKirinLooseCleanupTimer = null;
+        return Plugin_Stop;
+    }
+
+    // The same protected filter used by Admin Cleanup manual mode.
+    Admin_ClearLooseDroppedItems(0);
+    return Plugin_Continue;
+}
+
 void KirinFallenLoot_OnMapStart()
 {
-    // OnMapEnd normally stops the worker; also cover late-load map restarts.
+    // OnMapEnd normally stops the workers; also cover late-load map restarts.
     KirinFallenLoot_StopTimer();
+    KirinLooseCleanup_StopTimer();
     KirinFallenLoot_RefreshMode();
 }
 
@@ -492,12 +582,20 @@ void Admin_ClearLooseDroppedItems(int client)
             fallenRemoved++;
     }
 
-    CPrintToChat(
-        client,
-        "{olive}[Admin Cleanup]{default} Loose item/weapon/bomb dibersihkan: {lightgreen}%d{default} | Fallen loot: {lightgreen}%d{default}.",
-        removed,
-        fallenRemoved
-    );
+    if (client > 0 && client <= MaxClients && IsClientInGame(client))
+    {
+        CPrintToChat(
+            client,
+            "{olive}[Admin Cleanup]{default} Loose item/weapon/bomb dibersihkan: {lightgreen}%d{default} | Fallen loot: {lightgreen}%d{default}.",
+            removed,
+            fallenRemoved
+        );
+    }
+    else if (removed > 0)
+    {
+        PrintToServer("[Kirin Auto Clean] Item/senjata/bom dipadam: %d | Fallen loot: %d.",
+            removed, fallenRemoved);
+    }
 }
 
 bool Admin_IsTemporaryEffectClass(const char[] classname)

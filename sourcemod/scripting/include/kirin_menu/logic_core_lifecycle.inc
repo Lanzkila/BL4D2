@@ -430,6 +430,7 @@ public void OnClientDisconnect(int client)
 public void OnPluginEnd()
 {
     KirinFallenLoot_StopTimer();
+    KirinLooseCleanup_StopTimer();
     SafezoneForceStopRuntimeTimers();
     SafezoneRemoveDamageHooks();
     KirinDisplay_ForceSleep();
@@ -1231,6 +1232,7 @@ public void OnMapStart() {
 public void OnMapEnd()
 {
     KirinFallenLoot_StopTimer();
+    KirinLooseCleanup_StopTimer();
     SafezoneForceStopRuntimeTimers();
     SafezoneRemoveDamageHooks();
     KirinDisplay_ForceSleep();
