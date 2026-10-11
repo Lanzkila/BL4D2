@@ -1084,7 +1084,7 @@ public void OnPluginStart() {
     // Ambil nilai permulaan awal cvar
     GetMovementCvars();
 
-    AutoExecConfig(true, "KirinBhop");
+    // Semua CVar Kirin Menu sekarang dimuat melalui KirinMenu.cfg sahaja.
 
     RegAdminCmd("sm_spm", Command_SPMMain, ADMFLAG_SLAY);
     RegAdminCmd("sm_menu", Command_SPMMain, 0);

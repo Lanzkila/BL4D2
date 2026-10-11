@@ -25,17 +25,8 @@ void Movement_SetGravity(int client, float gravity)
 
 void Movement_SaveBhopConfig()
 {
-    File file = OpenFile("cfg/sourcemod/KirinBhop.cfg", "w");
-    if (file == null)
-        return;
-
-    WriteFileLine(file, "// Auto-generated/updated by Kirin Menu Movement > Bhop Config");
-    WriteFileLine(file, "l4d2_movement_bhop_speed %.1f", g_hCvarBhopSpeed.FloatValue);
-    WriteFileLine(file, "l4d2_movement_bhop_maxspeed %.1f", g_hCvarBhopMaxSpeed.FloatValue);
-    WriteFileLine(file, "l4d2_movement_djump_height %.1f", g_hCvarDJumpHeight.FloatValue);
-    WriteFileLine(file, "l4d2_movement_climb_speed %.1f", g_hCvarClimbSpeed.FloatValue);
-    WriteFileLine(file, "l4d2_movement_climb_distance %.1f", g_hCvarClimbDistance.FloatValue);
-    delete file;
+    // Simpan satu fail tanpa membuang tetapan Fallen dan Auto Clean.
+    KirinMenuConfig_SaveAll();
 }
 
 void Movement_SetBhopConfigValue(int client, const char[] key, float value)

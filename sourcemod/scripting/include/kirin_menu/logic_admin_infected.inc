@@ -336,33 +336,125 @@ void KirinFallenLoot_StopTimer()
 }
 
 // Create a dedicated, persistent CFG rather than storing cleanup settings in KirinBhop.cfg.
-void KirinLooseCleanup_EnsureConfig()
+void KirinMenuConfig_SaveAll()
 {
     char configDir[PLATFORM_MAX_PATH], configPath[PLATFORM_MAX_PATH];
     BuildPath(Path_SM, configDir, sizeof(configDir), "../../cfg/sourcemod");
-    if (!DirExists(configDir))
-        CreateDirectory(configDir, 511);
+    if (!DirExists(configDir)) CreateDirectory(configDir, 511);
+    BuildPath(Path_SM, configPath, sizeof(configPath), "../../cfg/sourcemod/KirinMenu.cfg");
+    File config = OpenFile(configPath, "w");
+    if (config == null) { LogError("[Kirin Menu] Gagal menulis KirinMenu.cfg."); return; }
+    char modes[256];
+    g_cvKirinFallenLootModes.GetString(modes, sizeof(modes));
+    config.WriteLine("// KIRIN MENU 2.0 - SATU CFG UNTUK SEMUA CVAR PLUGIN");
+    config.WriteLine("// Lokasi: left4dead2/cfg/sourcemod/KirinMenu.cfg");
+    config.WriteLine("// Setiap CVar ditanda dengan pemilik fungsi dan kegunaannya.");
+    config.WriteLine("// Fail baharu dijana sekali sahaja; edit CFG ini untuk tetapan sendiri.");
+    config.WriteLine("// CFG lama KirinBhop.cfg dan KirinMenuCleanup.cfg diimport jika ada.");
+    config.WriteLine("");
+    config.WriteLine("// =======================================================");
+    config.WriteLine("// [AUTO BHOP]");
+    config.WriteLine("// Pergerakan lompat automatik.");
+    config.WriteLine("// =======================================================");
+    config.WriteLine("// Pemilik: Auto Bhop. Kekuatan dorongan semasa melompat.");
+    config.WriteLine("// Default: 45.0");
+    config.WriteLine("l4d2_movement_bhop_speed \"%.1f\"", g_hCvarBhopSpeed.FloatValue);
+    config.WriteLine("");
+    config.WriteLine("// Pemilik: Auto Bhop. Had kelajuan maksimum.");
+    config.WriteLine("// Default: 450.0");
+    config.WriteLine("l4d2_movement_bhop_maxspeed \"%.1f\"", g_hCvarBhopMaxSpeed.FloatValue);
+    config.WriteLine("");
+    config.WriteLine("// =======================================================");
+    config.WriteLine("// [DOUBLE JUMP]");
+    config.WriteLine("// Tetapan lompat dua kali.");
+    config.WriteLine("// =======================================================");
+    config.WriteLine("// Pemilik: Double Jump. Tinggi lompatan kedua.");
+    config.WriteLine("// Default: 300.0");
+    config.WriteLine("l4d2_movement_djump_height \"%.1f\"", g_hCvarDJumpHeight.FloatValue);
+    config.WriteLine("");
+    config.WriteLine("// =======================================================");
+    config.WriteLine("// [WALL CLIMB]");
+    config.WriteLine("// Tetapan memanjat dinding.");
+    config.WriteLine("// =======================================================");
+    config.WriteLine("// Pemilik: Wall Climb. Kelajuan memanjat.");
+    config.WriteLine("// Default: 250.0");
+    config.WriteLine("l4d2_movement_climb_speed \"%.1f\"", g_hCvarClimbSpeed.FloatValue);
+    config.WriteLine("");
+    config.WriteLine("// Pemilik: Wall Climb. Jarak mula memanjat.");
+    config.WriteLine("// Default: 40.0");
+    config.WriteLine("l4d2_movement_climb_distance \"%.1f\"", g_hCvarClimbDistance.FloatValue);
+    config.WriteLine("");
+    config.WriteLine("// =======================================================");
+    config.WriteLine("// [FALLEN SURVIVOR]");
+    config.WriteLine("// Auto buang loot melekat pada Fallen; timer 0.75 saat.");
+    config.WriteLine("// =======================================================");
+    config.WriteLine("// Pemilik: Fallen Survivor. Gamemode: survival, coop,survival, * (semua), off (mati).");
+    config.WriteLine("// Default: survival");
+    config.WriteLine("kirin_fallen_loot_modes \"%s\"", modes);
+    config.WriteLine("");
+    config.WriteLine("// =======================================================");
+    config.WriteLine("// [CLEAN DROPPED ITEMS]");
+    config.WriteLine("// Auto setiap 5 minit; manual sentiasa tersedia di Admin Cleanup.");
+    config.WriteLine("// =======================================================");
+    config.WriteLine("// Pemilik: Auto Clean item lantai. 1 hidup; 0 mati. Manual tidak terjejas.");
+    config.WriteLine("// Default: 1");
+    config.WriteLine("kirin_loose_cleanup_auto \"%d\"", g_cvKirinLooseCleanupAuto.IntValue);
+    config.WriteLine("");
+    config.WriteLine("// Pemilik: Auto Clean item lantai. Selang minit (1-60), default 5.");
+    config.WriteLine("// Default: 5");
+    config.WriteLine("kirin_loose_cleanup_minutes \"%d\"", g_cvKirinLooseCleanupMinutes.IntValue);
+    config.WriteLine("");
+    delete config;
+}
 
-    BuildPath(Path_SM, configPath, sizeof(configPath), "../../cfg/sourcemod/KirinMenuCleanup.cfg");
+void KirinMenuConfig_ImportLegacy(const char[] oldName)
+{
+    char oldPath[PLATFORM_MAX_PATH];
+    BuildPath(Path_SM, oldPath, sizeof(oldPath), "../../cfg/sourcemod/%s", oldName);
+    if (!FileExists(oldPath)) return;
+
+    File oldFile = OpenFile(oldPath, "r");
+    if (oldFile == null) return;
+    char line[512], key[96], value[256];
+    while (oldFile.ReadLine(line, sizeof(line)))
+    {
+        TrimString(line);
+        if (line[0] == '\0' || line[0] == '/' || line[0] == ';' || line[0] == '#')
+            continue;
+        int offset = BreakString(line, key, sizeof(key));
+        if (offset < 0) continue;
+        strcopy(value, sizeof(value), line[offset]);
+        TrimString(value);
+        StripQuotes(value);
+        if (value[0] == '\0') continue;
+
+        bool owned =
+            StrEqual(key, "l4d2_movement_bhop_speed") ||
+            StrEqual(key, "l4d2_movement_bhop_maxspeed") ||
+            StrEqual(key, "l4d2_movement_djump_height") ||
+            StrEqual(key, "l4d2_movement_climb_speed") ||
+            StrEqual(key, "l4d2_movement_climb_distance") ||
+            StrEqual(key, "kirin_fallen_loot_modes") ||
+            StrEqual(key, "kirin_loose_cleanup_auto") ||
+            StrEqual(key, "kirin_loose_cleanup_minutes");
+        if (!owned) continue;
+        ConVar cvar = FindConVar(key);
+        if (cvar != null) cvar.SetString(value);
+    }
+    delete oldFile;
+}
+
+void KirinLooseCleanup_EnsureConfig()
+{
+    char configPath[PLATFORM_MAX_PATH];
+    BuildPath(Path_SM, configPath, sizeof(configPath), "../../cfg/sourcemod/KirinMenu.cfg");
     if (!FileExists(configPath))
     {
-        File config = OpenFile(configPath, "w");
-        if (config != null)
-        {
-            config.WriteLine("// Kirin Menu - tetapan Auto Clean Fallen dan item di lantai");
-            config.WriteLine("// Gamemode: survival (default), coop,survival, * (semua), off (tiada auto).");
-            config.WriteLine("kirin_fallen_loot_modes \"survival\"");
-            config.WriteLine("// Auto bersihkan item/senjata/bom yang jatuh: 1=ON, 0=OFF.");
-            config.WriteLine("kirin_loose_cleanup_auto \"1\"");
-            config.WriteLine("// Jarak masa Auto Clean dalam MINIT (1-60). Default: 5 minit.");
-            config.WriteLine("kirin_loose_cleanup_minutes \"5\"");
-            config.WriteLine("// Item asal map dan inventori survivor tidak dipadam.");
-            delete config;
-        }
+        KirinMenuConfig_ImportLegacy("KirinBhop.cfg");
+        KirinMenuConfig_ImportLegacy("KirinMenuCleanup.cfg");
+        KirinMenuConfig_SaveAll();
     }
-
-    // Read existing custom values as well; never overwrite an edited CFG.
-    ServerCommand("exec sourcemod/KirinMenuCleanup.cfg");
+    ServerCommand("exec sourcemod/KirinMenu.cfg");
 }
 
 public void KirinLooseCleanup_Changed(ConVar convar, const char[] oldValue, const char[] newValue)

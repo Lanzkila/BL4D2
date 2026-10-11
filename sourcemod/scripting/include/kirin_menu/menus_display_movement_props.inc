@@ -3291,7 +3291,7 @@ public int Handler_MovementGravity(Menu menu, MenuAction action, int client, int
 void Menu_BhopConfig(int client)
 {
     Menu menu = new Menu(Handler_BhopConfig);
-    menu.SetTitle("== cfg/sourcemod/KirinBhop.cfg ==");
+    menu.SetTitle("== cfg/sourcemod/KirinMenu.cfg ==");
 
     char text[96];
     Format(text, sizeof(text), "Bhop Boost: %.0f", g_hCvarBhopSpeed.FloatValue);
