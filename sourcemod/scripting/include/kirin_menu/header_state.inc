@@ -1,4 +1,4 @@
-// v0.40.12.13: One total for dropped items; automatic cleanup runs without chat notices.
+// v0.40.12.14: Restore automatic chat notices using one dropped-item total.
 // v0.40.1: Multi Core menu grouped into six compact categories; every category fits on one menu page.
 // v0.40.0: Safezone Core Effect is now multi-select (max 5), with per-map mark persistence and legacy API compatibility.
 // v0.40.12.7: Audit nested Back routes globally; fix campaign, Left4Bots, Safezone Actions, flashlight and map browser return paths.

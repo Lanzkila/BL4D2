@@ -381,7 +381,7 @@ void KirinMenuConfig_SaveAll()
     config.WriteLine("// =======================================================");
     config.WriteLine("// [AUTO CLEAN DROPPED ITEMS]");
     config.WriteLine("// Bila jumlah item cukup, tunggu tempoh ditetapkan lalu padam item tambahan itu.");
-    config.WriteLine("// Countdown batal jika jumlah turun bawah ambang; auto berjalan tanpa notis chat.");
+    config.WriteLine("// Countdown batal jika jumlah turun bawah ambang; notis item drop keluar di chat.");
     config.WriteLine("// =======================================================");
     config.WriteLine("// Pemilik: Auto Clean item tambahan. 1 hidup; 0 mati. Manual tidak terjejas.");
     config.WriteLine("// Default: 1");
@@ -601,6 +601,8 @@ public Action KirinLooseCleanup_Timer(Handle timer)
     int threshold = g_cvKirinLooseCleanupCount.IntValue;
     if (count < threshold)
     {
+        if (g_bKirinLooseCleanupPending)
+            CPrintToChatAll("{olive}[Auto Clean]{default} Countdown dibatalkan: item drop tinggal {lightgreen}%d{default}, bawah ambang {lightgreen}%d{default}.", count, threshold);
         KirinLooseCleanup_ResetPending();
         return Plugin_Continue;
     }
@@ -611,6 +613,7 @@ public Action KirinLooseCleanup_Timer(Handle timer)
         g_bKirinLooseCleanupPending = true;
         float delay = g_cvKirinLooseCleanupDelay.FloatValue;
         g_fKirinLooseCleanupAt = now + delay;
+        CPrintToChatAll("{olive}[Auto Clean]{default} Ada {lightgreen}%d{default} item drop. Pembersihan dalam {lightgreen}%d saat{default}.", count, RoundToCeil(delay));
     }
     if (now >= g_fKirinLooseCleanupAt)
     {
@@ -759,6 +762,7 @@ void Admin_ClearLooseDroppedItems(int client)
         CPrintToChat(client, "{olive}[Admin Cleanup]{default} Item drop dibersihkan: {lightgreen}%d{default}.", removed);
     else if (removed > 0)
     {
+        CPrintToChatAll("{olive}[Auto Clean]{default} Selesai: {lightgreen}%d{default} item drop dipadam.", removed);
         PrintToServer("[Kirin Auto Clean] Item drop dipadam: %d.", removed);
     }
 }
