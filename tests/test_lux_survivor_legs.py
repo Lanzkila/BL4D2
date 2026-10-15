@@ -30,6 +30,8 @@ def test_conservative_offsets():
     assert "ownerModel[29] == 'w'" in code
     assert "ownerModel[29] == 'n'" in code
     assert "GetViewSafeLegsOffset" not in code
+    assert "tData.CoachCameraSafeZ == -36.0" in code
+    assert "tData.FemaleTorsoOffsetZ == -15.0" in code
     assert "function OffsetLegs(target)" in code
 
 
