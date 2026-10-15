@@ -68,10 +68,13 @@ jobs:
           print("Verified restored Lux VPK, files:",len(entries))
           PY
 
-      - name: Upload original Workshop VPK as Actions artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Lux-Survivor-Legs-Workshop-2865107042-Rebuilt
-          path: dist/Lux_Survivor_Legs_Workshop_2865107042_Rebuilt.vpk
-          retention-days: 90
-          if-no-files-found: error
+      - name: Publish rebuilt Workshop VPK to existing GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: lux-workshop-original-restored-2026-10-15
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" \
+            dist/Lux_Survivor_Legs_Workshop_2865107042_Rebuilt.vpk --clobber
+          echo "Original Workshop VPK release updated and verified."
