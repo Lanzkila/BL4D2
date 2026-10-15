@@ -22,8 +22,7 @@ survivorlegs <-
 		LegsOffsetX = 0.0,
 		LegsOffsetY = 0.0,
 		LegsOffsetZ = -20.0,
-		CoachCameraSafeZ = -32.0,
-		FemaleTorsoOffsetZ = -20.0,
+		CoachCameraSafeZ = -30.0,
 		LegsRotationPitch = -89.0,
 		LegsRotationYaw = 0.0,
 		LegsRotationRoll = 0.0,
@@ -73,29 +72,19 @@ survivorlegs <-
 				{
 					if (key in tData)
 					{
-						Settings[key] = tData[key];
+						// Restore the pre-Kirin Coach offset in existing EMS configs.
+						// -32/-36 were introduced by later patches; do not keep them.
+						if (key == "CoachCameraSafeZ" &&
+							(tData[key] == -32.0 || tData[key] == -36.0))
+						{
+							Settings[key] = -30.0;
+							hasMissingKey = true;
+						}
+						else
+							Settings[key] = tData[key];
 					}
 					else if (!hasMissingKey && key != "BreakLegsBecauseImAnIdiot")
 					{ hasMissingKey = true; }
-				}
-				// Auto-fix old addon defaults that pushed the fake torso
-				// too far away or too close and made first-person body vanish.
-				// Any other player-customised offsets are preserved.
-				if ("CoachCameraSafeZ" in tData &&
-					(tData.CoachCameraSafeZ == -36.0 ||
-					 tData.CoachCameraSafeZ == -30.0))
-				{
-					Settings.CoachCameraSafeZ = -32.0;
-					hasMissingKey = true;
-				}
-				// Earlier patches had -15/-18; restore Lux's original -20
-				// where the female torso was actually visible.
-				if ("FemaleTorsoOffsetZ" in tData &&
-					(tData.FemaleTorsoOffsetZ == -15.0 ||
-					 tData.FemaleTorsoOffsetZ == -18.0))
-				{
-					Settings.FemaleTorsoOffsetZ = -20.0;
-					hasMissingKey = true;
 				}
 				if (hasMissingKey)
 				{ SerializeSettings(); }
@@ -135,7 +124,7 @@ survivorlegs <-
 			if (legHack != null && legHack.IsValid())
 			{
 				DoEntFire("!self", "Kill", "", 0.0, null, legHack);
-				clScope.SLegsHack <- null;
+				clScope.legHack <- null;
 			}
 		}
 	}
@@ -193,7 +182,7 @@ survivorlegs <-
 			if (legHack != null && legHack.IsValid())
 			{
 				DoEntFire("!self", "Kill", "", 0.0, null, legHack);
-				clScope.SLegsHack <- null;
+				clScope.legHack <- null;
 			}
 		}
 	}
@@ -337,13 +326,6 @@ survivorlegs <-
 			if (ownerModel.len() > 29 && ownerModel[29] == 'c')
 			{
 				offsetZ = Settings.CoachCameraSafeZ;
-			}
-			else if (ownerModel.len() > 29 &&
-				(ownerModel[29] == 'd' || ownerModel[29] == 'w' || ownerModel[29] == 'n'))
-			{
-				// Rochelle / Ada / Zoey: move duplicate body only two units
-				// toward the camera; original 1P fade/visibility logic stays untouched.
-				offsetZ = Settings.FemaleTorsoOffsetZ;
 			}
 		}
 
