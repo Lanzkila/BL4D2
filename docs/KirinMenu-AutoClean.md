@@ -1,4 +1,4 @@
-# Kirin Menu Auto Clean — v0.40.12.12
+# Kirin Menu Auto Clean — v0.40.12.13
 
 Auto Clean ialah versi automatik cleanup item lantai dalam menu. Ia mengira
 semua item tambahan yang layak di seluruh map, termasuk item admin/plugin,
@@ -24,8 +24,9 @@ kirin_loose_cleanup_delay "30.00"
 Scan berjalan setiap satu saat. Bila jumlah mencapai 10 atau lebih, countdown
 bermula. Jika jumlah turun bawah ambang, countdown batal; bila cukup semula,
 countdown baharu bermula. Pertukaran map/mode/CVar membuang countdown lama.
-Chat menunjukkan countdown, pembatalan dan jumlah item dipadam, termasuk
-pecahan loot Fallen yang masih dapat dikenal pasti.
+Auto berjalan tanpa notis countdown, pembatalan atau hasil di chatbox.
+Semua item drop menggunakan satu jumlah; tiada kiraan/label Fallen berasingan.
+Cleanup manual hanya menunjukkan satu jumlah item drop kepada admin.
 
 Auto dan manual berkongsi filter item: `weapon_*` yang bukan titik `_spawn`
 atau projectile, ammo dan upgrade pickup. Pickup asal official/custom map

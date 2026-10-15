@@ -210,22 +210,22 @@ void tick(float t) { now=t; KirinLooseCleanup_Timer(nullptr); }
 int main(int argc,char** argv) {
     assert(argc==2);
     reset(9); tick(100); assert(!g_bKirinLooseCleanupPending && chat.empty() && KirinLooseCleanup_CountItems()==9);
-    addFallenLoot(14); tick(101); assert(g_bKirinLooseCleanupPending && g_fKirinLooseCleanupAt==131 && chat.size()==1 && chat.back().find("item lantai")!=string::npos);
-    tick(130); assert(KirinLooseCleanup_CountItems()==10 && chat.size()==1);
-    tick(131); assert(KirinLooseCleanup_CountItems()==0 && chat.size()==2 && chat.back().find("10")!=string::npos);
-    tick(132); assert(chat.size()==2);
-    std::cout<<"PASS threshold, deadline, chat count, and no repeated notices\n";
+    addFallenLoot(14); tick(101); assert(g_bKirinLooseCleanupPending && g_fKirinLooseCleanupAt==131 && chat.empty() && privateChat.empty());
+    tick(130); assert(KirinLooseCleanup_CountItems()==10 && chat.empty());
+    tick(131); assert(KirinLooseCleanup_CountItems()==0 && chat.empty() && server.size()==1 && server.back().find("10")!=string::npos);
+    tick(132); assert(chat.empty());
+    std::cout<<"PASS threshold, deadline and silent automatic cleanup\n";
 
     reset(10); tick(100); entities[14].owner=1; tick(110);
-    assert(!g_bKirinLooseCleanupPending && KirinLooseCleanup_CountItems()==9 && chat.size()==2);
+    assert(!g_bKirinLooseCleanupPending && KirinLooseCleanup_CountItems()==9 && chat.empty());
     entities[14].owner=-1; tick(120); assert(g_fKirinLooseCleanupAt==150); tick(149); assert(KirinLooseCleanup_CountItems()==10); tick(150); assert(KirinLooseCleanup_CountItems()==0);
     std::cout<<"PASS pickup cancels countdown and fresh threshold restarts it\n";
 
     reset(10); tick(100); pickupBetweenCountAndDelete=true; tick(130);
-    assert(entities[14].valid && entities[14].owner==1 && chat.back().find("9")!=string::npos);
+    assert(entities[14].valid && entities[14].owner==1 && server.back().find("9")!=string::npos && chat.empty());
     std::cout<<"PASS deletion rechecks inventory after counting\n";
 
-    reset(10); delay.FloatValue=0; tick(100); assert(KirinLooseCleanup_CountItems()==0 && chat.size()==2);
+    reset(10); delay.FloatValue=0; tick(100); assert(KirinLooseCleanup_CountItems()==0 && chat.empty());
     reset(10); tick(100); enabled.BoolValue=false; assert(KirinLooseCleanup_Timer(nullptr)==Plugin_Stop && !g_bKirinLooseCleanupPending && KirinLooseCleanup_CountItems()==10);
     reset(10); tick(100); g_bKirinFallenLootEnabled=false; assert(KirinLooseCleanup_Timer(nullptr)==Plugin_Stop && !g_bKirinLooseCleanupPending);
     std::cout<<"PASS immediate delay and auto/mode disable\n";
@@ -244,7 +244,7 @@ int main(int argc,char** argv) {
     for(int id=25;id<=30;id++)assert(entities[id].valid);
     assert((entities[30].origin==std::array<float,3>({950,425,72})) && entities[30].health==250);
     assert(spawnOrder.empty() && createCalls==0 && activateCalls==0);
-    assert(chat.size()==2 && chat.back().find("10")!=string::npos && chat.back().find("loot Fallen:")!=string::npos);
+    assert(chat.empty() && privateChat.empty() && server.size()==1 && server.back().find("10")!=string::npos && server.back().find("Fallen")==string::npos);
     std::cout<<"PASS nine extra items plus one Fallen loot trigger cleanup; original map items, NPCs and inventory survive\n";
 
     reset();
@@ -285,7 +285,7 @@ int main(int argc,char** argv) {
     reset(9); entities[30].valid=true; entities[30].cls="infected"; entities[30].model="models/infected/common_male_fallen_survivor_l4d1.mdl";
     entities[14].valid=true; entities[14].parent=30; entities[30].health=0;
     tick(100); assert(g_bKirinLooseCleanupPending); tick(130);
-    assert(!entities[14].valid && entities[30].valid && chat.back().find("loot Fallen")!=string::npos);
+    assert(!entities[14].valid && entities[30].valid && chat.empty() && server.back().find("10")!=string::npos);
     std::cout<<"PASS dead-attached L4D1 Fallen loot triggers threshold and is cleaned without killing carrier\n";
 
     reset(); SpawnInfectedByModel(1,"common_male_fallen_survivor");
@@ -297,7 +297,7 @@ int main(int argc,char** argv) {
     std::cout<<"PASS original menu spawn sequence, selected position, model and creation-failure behavior\n";
 
     reset(10); tick(100); enabled.BoolValue=false; entities[20].valid=true; entities[20].owner=1; entities[21].valid=true; entities[21].hammer=1; entities[22].valid=true;
-    Admin_ClearLooseDroppedItems(1); assert(KirinLooseCleanup_CountItems()==0 && entities[20].valid && entities[21].valid && !entities[22].valid && !g_bKirinLooseCleanupPending && privateChat.size()==1);
+    Admin_ClearLooseDroppedItems(1); assert(KirinLooseCleanup_CountItems()==0 && entities[20].valid && entities[21].valid && !entities[22].valid && !g_bKirinLooseCleanupPending && privateChat.size()==1 && privateChat.back().find("Fallen")==string::npos && privateChat.back().find("11")!=string::npos);
     std::cout<<"PASS manual cleanup remains available with auto OFF\n";
 
     reset(10); tick(100); now=110; delay.FloatValue=60; KirinLooseCleanup_Changed(&delay,"30","60");

@@ -1,4 +1,4 @@
-// Kirin Menu v0.40.12.12 - modular aggregator, extra-item Auto Clean synced
+// Kirin Menu v0.40.12.13 - modular aggregator, extra-item Auto Clean synced
 // Generated directly from authoritative Single source.
 // Include order preserves the Single source exactly.
 

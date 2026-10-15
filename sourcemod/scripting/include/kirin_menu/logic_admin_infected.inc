@@ -381,7 +381,7 @@ void KirinMenuConfig_SaveAll()
     config.WriteLine("// =======================================================");
     config.WriteLine("// [AUTO CLEAN DROPPED ITEMS]");
     config.WriteLine("// Bila jumlah item cukup, tunggu tempoh ditetapkan lalu padam item tambahan itu.");
-    config.WriteLine("// Countdown batal jika jumlah turun bawah ambang; notis keluar di chat.");
+    config.WriteLine("// Countdown batal jika jumlah turun bawah ambang; auto berjalan tanpa notis chat.");
     config.WriteLine("// =======================================================");
     config.WriteLine("// Pemilik: Auto Clean item tambahan. 1 hidup; 0 mati. Manual tidak terjejas.");
     config.WriteLine("// Default: 1");
@@ -601,8 +601,6 @@ public Action KirinLooseCleanup_Timer(Handle timer)
     int threshold = g_cvKirinLooseCleanupCount.IntValue;
     if (count < threshold)
     {
-        if (g_bKirinLooseCleanupPending)
-            CPrintToChatAll("{olive}[Auto Clean]{default} Countdown dibatalkan: item tinggal {lightgreen}%d{default}, bawah ambang {lightgreen}%d{default}.", count, threshold);
         KirinLooseCleanup_ResetPending();
         return Plugin_Continue;
     }
@@ -613,7 +611,6 @@ public Action KirinLooseCleanup_Timer(Handle timer)
         g_bKirinLooseCleanupPending = true;
         float delay = g_cvKirinLooseCleanupDelay.FloatValue;
         g_fKirinLooseCleanupAt = now + delay;
-        CPrintToChatAll("{olive}[Auto Clean]{default} Ada {lightgreen}%d{default} item lantai. Pembersihan dalam {lightgreen}%d saat{default}.", count, RoundToCeil(delay));
     }
     if (now >= g_fKirinLooseCleanupAt)
     {
@@ -742,7 +739,7 @@ bool Admin_CanAutoCleanLooseItem(int entity)
 
 void Admin_ClearLooseDroppedItems(int client)
 {
-    int removed = 0, fallenRemoved = 0;
+    int removed = 0;
     int maxEntities = GetMaxEntities();
     bool manual = client > 0;
     for (int entity = MaxClients + 1; entity < maxEntities; entity++)
@@ -752,22 +749,17 @@ void Admin_ClearLooseDroppedItems(int client)
             if (!Admin_CanCleanLooseItem(entity, true)) continue;
         }
         else if (!Admin_CanAutoCleanLooseItem(entity)) continue;
-        bool fallenOwned = KirinLooseCleanup_IsTrackedFallenLoot(entity) ||
-            Admin_IsFallenCarrier(Admin_GetLooseItemCarrier(entity)) ||
-            Admin_IsFallenCarrier(Admin_GetLooseItemParent(entity));
         if (AcceptEntityInput(entity, "Kill"))
         {
             removed++;
-            if (fallenOwned) fallenRemoved++;
         }
     }
     KirinLooseCleanup_ResetPending();
     if (client > 0 && client <= MaxClients && IsClientInGame(client))
-        CPrintToChat(client, "{olive}[Admin Cleanup]{default} Loose item/weapon/bomb dibersihkan: {lightgreen}%d{default} | Fallen loot: {lightgreen}%d{default}.", removed, fallenRemoved);
+        CPrintToChat(client, "{olive}[Admin Cleanup]{default} Item drop dibersihkan: {lightgreen}%d{default}.", removed);
     else if (removed > 0)
     {
-        CPrintToChatAll("{olive}[Auto Clean]{default} Selesai: {lightgreen}%d{default} item dipadam | loot Fallen: {lightgreen}%d{default}.", removed, fallenRemoved);
-        PrintToServer("[Kirin Auto Clean] Item dipadam: %d | loot Fallen: %d.", removed, fallenRemoved);
+        PrintToServer("[Kirin Auto Clean] Item drop dipadam: %d.", removed);
     }
 }
 
