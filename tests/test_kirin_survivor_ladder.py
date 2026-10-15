@@ -29,6 +29,7 @@ def test_wall_health_is_safe_in_standard_coop():
     assert "ksl_wall_mutation 1" in config
     assert "ksl_wall_coop = 0" in ems
     assert "ksl_wall_realism = 0" in ems
+    assert "Migrated v1.2 defaults" in ems
     assert 'if (team == 2 || team == 3)' in ems
     assert '"SetHealth", hp.tostring()' in ems
 
