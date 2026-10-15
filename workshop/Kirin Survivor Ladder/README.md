@@ -5,7 +5,7 @@ Addon private L4D2 untuk **Co-op / Realism** dan Custom Mutation `kirin_nowalls`
 ## Fungsi
 
 - Survivor Team 2 boleh guna infected ladders Team 3 dalam Co-op, Realism dan `kirin_nowalls`.
-- Lokasi tangga ditunjukkan menggunakan marker cyan pilihan. Material dan `maps/*.lmp` asal dikekalkan.
+- Lokasi tangga infected ditandakan menggunakan **laser cyan menegak** (`env_beam`, tidak menyebabkan damage), berdasarkan koordinat netprop sebenar, termasuk dalam custom map yang mempunyai `func_simpleladder`. Material dan `maps/*.lmp` asal dikekalkan.
 - Dalam mod penerokaan, `env_player_blocker` / `env_physics_blocker` boleh dibuang, dikawal CFG.
 - **HP dinding breakable asli:** semua `func_breakable` menerima health daripada CFG (default 1000) melalui input engine `SetHealth`.
 - **Team damage:** `0` Both (survivor + infected), `2` Team 2 sahaja atau `3` Team 3 sahaja; mod team khusus menggunakan `filter_activator_team` + `SetDamageFilter`.
@@ -66,7 +66,7 @@ Konfigurasi dibaca setiap kali round bermula. HP dinding tidak akan ditambah sem
 - `func_breakable_surf` dan `prop_physics` bukan sebahagian daripada sistem HP ini.
 - Entiti map yang **Only Break on Trigger** mungkin tetap tidak menerima damage daripada pemain; sistem tidak mengubah spawnflags asal supaya map tidak rosak.
 - Mengubah `BreakableType` selepas map spawn tidak semestinya mengemas kini `MOB_ONLY` dalam navigation mesh. Sesetengah laluan bot perlu LMP/map patch khusus. Jangan padam semua dinding dengan `Kill` kerana itu memintas `OnBreak` asal.
-- Paparan tangga asal ada had render BSP: marker cyan hanya menunjukkan lokasi, bukan menggantikan geometri tangga.
+- Paparan tangga asal ada had render BSP: laser cyan hanya menunjukkan lokasi, bukan menggantikan geometri tangga.
 - Hati-hati dengan addon lain yang overwrite `director_base_addon.nut`, `climb_versus.vmt` atau map `.lmp` sama.
 
 ## Struktur berkaitan
@@ -106,3 +106,23 @@ Kirin Survivor Ladder/
 - Setiap addon menggunakan `director_base_addon.nut` sendiri; jalankan permainan sebagai Local Server atau Single Player.
 - CFG EMS lama yang masih sama dengan default v1.2 dinaik taraf automatik kepada Co-op/Realism OFF. Jika CFG lama sudah diubah suai, ia tidak ditimpa—periksa `ksl_wall_coop 0` dan `ksl_wall_realism 0` sendiri dalam `left4dead2/ems/kirin_survivor_ladder.cfg`.
 - Untuk mendiagnosis, buka console dan cari `[Kirin Ladder] Script loaded` serta `Enabled ... ladders`.
+
+
+## Laser tangga infected — v1.4
+Laser dicipta pada setiap `func_simpleladder` yang ditemui dalam Co-op, Realism dan mutation `kirin_nowalls`; marker diambil daripada `m_vecSpecifiedSurroundingMaxs` kerana origin kebanyakan ladder di `(0,0,0)`. Jika min/max brush sah, laser dari bahagian bawah ke atas; jika tidak, fallback 160 unit sekitar lokasi tangga. Tiada laser palsu pada origin map.
+
+Tetapan EMS (luaran: `left4dead2/ems/kirin_survivor_ladder.cfg`):
+
+```cfg
+ksl_ladder_show 1
+ksl_laser_width 8
+ksl_laser_height 160
+ksl_laser_offset 8
+ksl_laser_red 0
+ksl_laser_green 255
+ksl_laser_blue 255
+```
+
+`ksl_ladder_show 0` matikan laser; ubah warna RGB / lebar / tinggi fallback dan restart map. Laser **hanya penanda lokasi**, bukan tangga baharu; naik ke bumbung juga memerlukan collider dan laluan map membenarkan akses. Pada custom map tanpa `func_simpleladder`, tiada laser dipaparkan.
+
+**Keserasian:** Kedua-dua addon Ladder dan Lux membawa `director_base_addon.nut` yang **sama**, jadi fail loader yang diutamakan L4D2 tetap cuba memuat dua skrip jika kedua-dua VPK dipasang. Jika salah satu tiada, yang satu lagi terus berfungsi.
