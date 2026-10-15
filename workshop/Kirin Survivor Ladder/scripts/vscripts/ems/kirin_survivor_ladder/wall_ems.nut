@@ -23,8 +23,6 @@ if (!("KirinWallEMS" in getroottable()))
         },
         Settings = null,
         Loaded = false,
-        FilterTeam = -1,
-        FilterName = "",
 
         function ParseNumber(raw)
         {
@@ -88,7 +86,7 @@ if (!("KirinWallEMS" in getroottable()))
             return "// KIRIN SURVIVOR LADDER - KONFIG EMS\n" +
                 "// Fail automatik: left4dead2/ems/kirin_survivor_ladder.cfg\n" +
                 "// Edit fail luaran ini, kemudian tukar map / restart round untuk muat semula.\n" +
-                "// Nilai ialah integer sahaja (jangan guna tanda petik).\n" +
+                "// Nilai: nombor bulat atau nilai k/m untuk HP (jangan guna tanda petik).\n" +
                 "\n" +
                 "// MASTER: 1=aktif, 0=matikan sistem HP dinding\n" +
                 "ksl_wall_enabled 1\n" +
