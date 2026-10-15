@@ -1,6 +1,9 @@
 // Kirin Survivor Ladder: Co-op + custom No Invisible Walls mutation.
 // LMP map clip patches remain in maps/. Only mutate existing map entities here.
 // This file is loaded via director_base_addon.nut in regular campaigns.
+// EMS handles adjustable HP, attack permissions and addon settings.
+if (!("KirinWallEMS" in getroottable()))
+    IncludeScript("ems/kirin_survivor_ladder/wall_ems");
 if (!("KirinSurvivorLadders" in getroottable()))
 {
     ::KirinSurvivorLadders <-
@@ -26,6 +29,9 @@ if (!("KirinSurvivorLadders" in getroottable()))
             // Campaign BSPs do not always render infected-only climb brushes.
             // Add one small visible cyan marker per ladder as the Co-op fallback.
             if (!this.IsExplorationMode())
+                return;
+
+            if (::KirinWallEMS.Value("ksl_ladder_show") == 0)
                 return;
 
             if (ladder.GetContext("kirin_ladder_marker") != null)
@@ -86,6 +92,9 @@ if (!("KirinSurvivorLadders" in getroottable()))
             if (!this.IsExplorationMode())
                 return;
 
+            if (::KirinWallEMS.Value("ksl_remove_blockers") == 0)
+                return;
+
             // Limit the global blocker changes to exploration modes; don't
             // silently break Versus, Scavenge, or unrelated mutations.
             foreach (classname in ["env_player_blocker", "env_physics_blocker"])
@@ -97,23 +106,9 @@ if (!("KirinSurvivorLadders" in getroottable()))
             printl("[Kirin Ladders] Exploration blockers removed.");
         },
 
-        function ApplyBreakableWalls()
+        function ApplyBreakableWalls(force = false)
         {
-            if (!this.IsNoWallsMutation())
-                return;
-
-            // 0 = Everyone, 1 = All Infected, 2 = Tanks only.
-            // KeyValue updates existing func_breakable rather than destroying
-            // brush entities, which would break OnBreak map logic.
-            local wall = null;
-            local count = 0;
-            while ((wall = Entities.FindByClassname(wall, "func_breakable")) != null)
-            {
-                if (wall.IsValid() && wall.__KeyValueFromInt("BreakableType", 0))
-                    count++;
-            }
-
-            printl("[Kirin Ladders] No Walls mutation: " + count + " breakable walls enabled for everyone.");
+            ::KirinWallEMS.Apply(this.Mode(), force);
         },
 
         function RemoveNoWallsExtras()
@@ -121,6 +116,9 @@ if (!("KirinSurvivorLadders" in getroottable()))
             // Full original mutation effect is intentionally NOT applied to
             // regular Co-op: trigger_hurt/push are often needed by map events.
             if (!this.IsNoWallsMutation())
+                return;
+
+            if (::KirinWallEMS.Value("ksl_nowalls_remove_triggers") == 0)
                 return;
 
             foreach (classname in
@@ -138,11 +136,12 @@ if (!("KirinSurvivorLadders" in getroottable()))
             printl("[Kirin Ladders] No Walls mutation: hurt/push triggers removed.");
         },
 
-        function Apply()
+        function Apply(force = false)
         {
+            ::KirinWallEMS.Load(force);
             this.ApplyLadders();
             this.RemoveRuntimeBlockers();
-            this.ApplyBreakableWalls();
+            this.ApplyBreakableWalls(force);
             this.RemoveNoWallsExtras();
         }
     };
@@ -154,7 +153,7 @@ if (!("KirinSurvivorLadderEvents" in getroottable()))
     {
         OnGameEvent_round_start = function(params)
         {
-            ::KirinSurvivorLadders.Apply();
+            ::KirinSurvivorLadders.Apply(true);
         },
 
         OnGameEvent_player_spawn = function(params)
