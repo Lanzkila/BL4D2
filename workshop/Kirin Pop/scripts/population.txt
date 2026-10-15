@@ -87,14 +87,14 @@ deepswamp
 
 deepswamp_parachutist
 {
-	// Tema kawasan: parachSwamp | jumlah 100 | Fallen Survivor dikekalkan
+	// Tema kawasan: parachSwamp | jumlah 100
+	// Parachutist menggantikan Fallen Survivor: varian watak yang sama.
 	common_male_mud 30
 	common_female_tshirt_skirt_swamp 20
-	common_male_parachutist 15
+	common_male_parachutist 29
 	common_male_tshirt_cargos 9
 	common_male_rural01 6
 	common_female_rural01 6
-	common_male_fallen_survivor 14
 }
 
 gatorpark
