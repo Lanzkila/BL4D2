@@ -1,21 +1,27 @@
-# Lux Survivor Legs — Original View Restored (v1.4)
+# Lux Survivor Legs — Body View from 2865107042.vpk
 
-Versi ini mengembalikan paparan **Survivor Legs asal** sebelum semua perubahan posisi kamera/dada Kirin. Badan/dada perempuan kembali mengikut logik Lux/Shadowysn lama, bukan lagi logik khas perempuan yang dibuat dalam patch v1.1–v1.3.
+This folder now uses the original body position logic from the user-provided VPK.
+In that version all survivors use LegsOffsetZ = -20.0; there is NO
+CoachCameraSafeZ and NO FemaleTorsoOffsetZ.
 
-- `vscript_survivor_legs.nut` dipulihkan daripada versi sebelum modifikasi kamera. Hanya migrasi CFG lama ditambah agar nilai Coach -32/-36 daripada patch kemudian kembali ke **-30**.
-- `entlegs_scr.nut` menggunakan loop asal tanpa kawalan offset setiap frame.
-- `LegsOffsetZ = -20.0` dan `CoachCameraSafeZ = -30.0`, seperti kod lama. Tiada lagi `FemaleTorsoOffsetZ` khas.
-- Item, animasi dan sistem auto-hide asal dikekalkan.
-- `director_base_addon.nut` dikekalkan sebagai *shared bootstrap* yang sama dengan VPK Ladder, supaya kedua-dua addon boleh dipasang bersama.
+Previous Coach-specific camera offsets and female torso offsets have been reverted.
+The OffsetLegs function uses the single original LegsOffsetZ value.
 
-## CFG lama
+The direct user-provided VPK contains SIX files including addonimage.jpg,
+addoninfo.txt, legacy_lux_anims.txt, two main VScript sources and
+director_base_addon.nut. The generated compatibility VPK retains all six
+of these with the EXACT user-provided survivor legs and entity think source,
+and replaces ONLY the bootstrap with the shared loader required for the
+Kirin Survivor Ladder addon to run alongside Lux Legs.
 
-Lokasi: `left4dead2/ems/survivor_legs/settings.cfg`.
+The repository retains its shared bootstrap and uses the same original camera
+offset logic, although it is not claimed to be a byte-for-byte repository copy
+of the entire source archive.
 
-Jika CFG masih menyimpan `CoachCameraSafeZ=-32` atau `-36`, skrip akan ubah balik kepada `-30` secara automatik. Pilihan `FemaleTorsoOffsetZ` lama tidak lagi digunakan dan akan dikeluarkan apabila config disimpan semula. Tetapan lain dikekalkan.
+Older EMS settings for CoachCameraSafeZ or FemaleTorsoOffsetZ are now ignored.
+If needed, set LegsOffsetZ = -20.0 in
+left4dead2/ems/survivor_legs/settings.cfg.
 
-**Cara pasang:** buang VPK Lux versi lama (v1.1, v1.2 atau v1.3) dan gunakan **Lux Survivor Legs v1.4 Original Restored** sahaja. Restart permainan selepas mengganti VPK.
-
-Nota: Semakan sintaks Squirrel dan ujian VPK ialah ujian statik. Paparan badan perlu disahkan melalui Local Server/Single Player dalam L4D2.
-
-Kredit asal: Lux (plugin), Shadowysn (VScript port).
+The compatibility VPK was checked for valid VPK v1 structure and CRC32;
+actual L4D2 gameplay rendering has not been verified.
+Original credits: Lux and Shadowysn.
