@@ -16,6 +16,12 @@ if (!("KirinWallEMS" in getroottable()))
             ksl_wall_mutation = 1,
             ksl_wall_team_both = 1,
             ksl_ladder_show = 1,
+            ksl_laser_width = 8,
+            ksl_laser_height = 160,
+            ksl_laser_offset = 8,
+            ksl_laser_red = 0,
+            ksl_laser_green = 255,
+            ksl_laser_blue = 255,
             ksl_remove_blockers = 1,
             ksl_nowalls_remove_triggers = 1,
             ksl_nowalls_block_fall_damage = 1,
@@ -76,13 +82,23 @@ if (!("KirinWallEMS" in getroottable()))
                 return 0;
             }
 
+            // Render-only laser settings; never change team/damage behavior.
+            if (key == "ksl_laser_width")
+                return value < 1 ? 1 : (value > 32 ? 32 : value);
+            if (key == "ksl_laser_height")
+                return value < 48 ? 48 : (value > 1024 ? 1024 : value);
+            if (key == "ksl_laser_offset")
+                return value < 0 ? 0 : (value > 64 ? 64 : value);
+            if (key == "ksl_laser_red" || key == "ksl_laser_green" || key == "ksl_laser_blue")
+                return value < 0 ? 0 : (value > 255 ? 255 : value);
+
             // All other settings are on/off toggles.
             return value == 0 ? 0 : 1;
         },
 
         function DefaultText()
         {
-            // Teks ini sama dengan template ems/kirin_survivor_ladder.cfg.
+            // Sama dengan template ems/kirin_survivor_ladder.cfg.
             return "// KIRIN SURVIVOR LADDER - KONFIG EMS\n" +
                 "// Fail automatik: left4dead2/ems/kirin_survivor_ladder.cfg\n" +
                 "// Edit fail luaran ini, kemudian tukar map / restart round untuk muat semula.\n" +
@@ -102,10 +118,10 @@ if (!("KirinWallEMS" in getroottable()))
                 "ksl_wall_damage_team 0\n" +
                 "\n" +
                 "// Terap HP pada func_breakable mengikut mode (1=ya, 0=tidak).\n" +
-                "// PERHATIAN: melibatkan SEMUA func_breakable map, termasuk kaca/pintu,\n" +
+                "// Untuk elak pintu/kaca map tersangkut: Co-op/Realism default OFF.\\n// PERHATIAN: melibatkan SEMUA func_breakable map, termasuk kaca/pintu,\n" +
                 "// bukan hanya dinding infected. Matikan pada mode tertentu jika mengganggu map.\n" +
-                "ksl_wall_coop 1\n" +
-                "ksl_wall_realism 1\n" +
+                "ksl_wall_coop 0\n" +
+                "ksl_wall_realism 0\n" +
                 "ksl_wall_mutation 1\n" +
                 "\n" +
                 "// Benarkan wall dibuka oleh semua pasukan (BreakableType 0).\n" +
@@ -113,8 +129,18 @@ if (!("KirinWallEMS" in getroottable()))
                 "// Sesetengah NAV_MOB_ONLY masih memerlukan patch map berasingan.\n" +
                 "ksl_wall_team_both 1\n" +
                 "\n" +
-                "// TUNJUK PENANDA tangga infected (cyan) pada Coop/Realism/Mutation.\n" +
+                "// TUNJUK LASER pada tangga infected (Team 3) dalam Co-op/Realism/Mutation.\n" +
                 "ksl_ladder_show 1\n" +
+                "\n" +
+                "// Laser kekal bercahaya menegak pada setiap tangga, termasuk custom map.\n" +
+                "// Lebar beam 1..32; tinggi fallback 48..1024 jika sempadan tangga tidak sah.\n" +
+                "// Jarak laser dari dinding 0..64. Default cyan (0 255 255).\n" +
+                "ksl_laser_width 8\n" +
+                "ksl_laser_height 160\n" +
+                "ksl_laser_offset 8\n" +
+                "ksl_laser_red 0\n" +
+                "ksl_laser_green 255\n" +
+                "ksl_laser_blue 255\n" +
                 "\n" +
                 "// Buka pengadang fizikal dan player dalam mode penerokaan (1=ya).\n" +
                 "ksl_remove_blockers 1\n" +
@@ -192,6 +218,12 @@ if (!("KirinWallEMS" in getroottable()))
                 this.Settings.ksl_wall_mutation == 1 &&
                 this.Settings.ksl_wall_team_both == 1 &&
                 this.Settings.ksl_ladder_show == 1 &&
+                this.Settings.ksl_laser_width == 8 &&
+                this.Settings.ksl_laser_height == 160 &&
+                this.Settings.ksl_laser_offset == 8 &&
+                this.Settings.ksl_laser_red == 0 &&
+                this.Settings.ksl_laser_green == 255 &&
+                this.Settings.ksl_laser_blue == 255 &&
                 this.Settings.ksl_remove_blockers == 1 &&
                 this.Settings.ksl_nowalls_remove_triggers == 1 &&
                 this.Settings.ksl_nowalls_block_fall_damage == 1 &&
