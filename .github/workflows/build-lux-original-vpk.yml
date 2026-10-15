@@ -1,0 +1,84 @@
+name: Build Lux Survivor Legs Original VPK
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-lux-original-vpk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restore-lux-original:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Lux original code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Compile L4D2 Squirrel scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/albertodemichelis/squirrel.git /tmp/squirrel
+          cmake -S /tmp/squirrel -B /tmp/squirrel/build -DCMAKE_BUILD_TYPE=Release -DDISABLE_DYNAMIC=ON
+          cmake --build /tmp/squirrel/build -j 4 >/dev/null
+          SQ=$(find /tmp/squirrel/build/bin -maxdepth 1 \( -name sq -o -name sq_static \) -type f | head -1)
+          test -n "$SQ"
+          while IFS= read -r -d '' file; do
+            echo "Checking Squirrel syntax: $file"
+            "$SQ" -c -o /tmp/lux_syntax.cnut "$file"
+          done < <(find "workshop/Lux's Survivor Legs script/scripts/vscripts" -type f -name '*.nut' -print0)
+
+      - name: Test original first-person body regression
+        shell: bash
+        run: |
+          python3 -m pip install -q pytest
+          python3 -m pytest -q tests/test_lux_survivor_legs.py
+
+      - name: Pack restored addon as standalone Source 1 VPK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/build_l4d2_vpk.py "workshop/Lux's Survivor Legs script" "dist/Lux_Survivor_Legs_Original_v1.4.vpk"
+
+      - name: Verify VPK from independent parser
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install -q vpk
+          python3 - <<'PY'
+          import vpk
+          name="dist/Lux_Survivor_Legs_Original_v1.4.vpk"
+          archive=vpk.open(name)
+          entries=list(archive)
+          assert "addoninfo.txt" in entries
+          for path in [
+              "scripts/vscripts/vscript_survivor_legs.nut",
+              "scripts/vscripts/entlegs_scr.nut",
+              "scripts/vscripts/director_base_addon.nut",
+          ]:
+              assert path in entries,path
+          assert all(archive[n].verify() for n in entries), "VPK CRC verification failed"
+          print("Verified restored Lux VPK, files:",len(entries))
+          PY
+
+      - name: Publish original Lux VPK release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: lux-survivor-legs-original-v1.4
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/Lux_Survivor_Legs_Original_v1.4.vpk --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/Lux_Survivor_Legs_Original_v1.4.vpk \
+              --target "$GITHUB_SHA" \
+              --title "Lux Survivor Legs v1.4 — Original Body View Restored" \
+              --notes "Memulihkan kod visual asal Lux/Shadowysn seperti sebelum patch kamera Kirin: LegsOffsetZ -20, Coach -30, tanpa offset perempuan tambahan. CFG Coach lama -32/-36 ditukar ke -30; loader serasi dengan Kirin Ladder. Disahkan Squirrel syntax, static tests dan VPK CRC. Belum diuji gameplay dalam L4D2." \
+              --latest=false
+          fi
