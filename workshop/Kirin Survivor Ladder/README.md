@@ -36,8 +36,8 @@ ksl_wall_damage_team 0
 | `ksl_wall_enabled` | 1 | Sistem HP dinding ON/OFF |
 | `ksl_wall_health` | 1000 | HP pada setiap `func_breakable` (1–1,000,000) |
 | `ksl_wall_damage_team` | 0 | 0 = Both, 2 = survivor, 3 = infected |
-| `ksl_wall_coop` | 1 | Pasang HP dinding dalam Co-op |
-| `ksl_wall_realism` | 1 | Pasang HP dalam Realism |
+| `ksl_wall_coop` | 0 | Pasang HP dinding dalam Co-op |
+| `ksl_wall_realism` | 0 | Pasang HP dalam Realism |
 | `ksl_wall_mutation` | 1 | Pasang HP dalam `kirin_nowalls` |
 | `ksl_wall_team_both` | 1 | Set `BreakableType 0` untuk dinding yang dikonfigurasi |
 | `ksl_ladder_show` | 1 | Tunjukkan penanda cyan tangga |
@@ -96,3 +96,13 @@ Kirin Survivor Ladder/
 4. Sahkan wall yang pecah masih melaksanakan `OnBreak` asal, laluan bot dan event map tidak terjejas.
 5. Pastikan Co-op tiada trigger_hurt/push dipadam; test mutation secara berasingan.
 6. Matikan CFG, tukar map/round dan pastikan kesan opsyen itu hilang.
+
+
+## Hotfix v1.3
+- Unlock ladder diutamakan sebelum membaca EMS, dan kegagalan marker/dinding tidak lagi menggagalkan semua tangga.
+- HP untuk semua `func_breakable` dimatikan secara default pada Co-op/Realism, untuk mengelakkan pintu atau kaca map terhalang.
+- Dalam `Both=0`, skrip tidak lagi memasang damage filter kosong.
+- LMP map rasmi sedia ada ialah patch brush lump 18 (clip), bukan hanya visual.
+- Setiap addon menggunakan `director_base_addon.nut` sendiri; jalankan permainan sebagai Local Server atau Single Player.
+- Jika ada CFG EMS lama, tetapan lama masih digunakan. Untuk ujian bersih, ubah `ksl_wall_coop 0` dan `ksl_wall_realism 0` dalam `left4dead2/ems/kirin_survivor_ladder.cfg`.
+- Untuk mendiagnosis, buka console dan cari `[Kirin Ladder] Script loaded` serta `Enabled ... ladders`.
