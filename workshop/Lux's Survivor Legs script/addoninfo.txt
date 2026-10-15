@@ -1,8 +1,8 @@
 "AddonInfo"
 {
 addontitle "Survivor Legs Script"
-addonversion "1.3"
-addontagline "Survivor legs with Coach clip fix and original female torso visibility."
+addonversion "1.4"
+addontagline "Restored original survivor body visibility and animations."
 addonauthor "Lux (original plugin used as base), Shadowysn"
 addonSteamGroupName ""
 addonauthorSteamID ""
