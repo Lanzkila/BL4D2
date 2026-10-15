@@ -234,44 +234,50 @@ void Admin_ClearWitches(int client)
     CPrintToChat(client, "{olive}[Admin Cleanup]{default} Witch/Witch Bride dibersihkan: {lightgreen}%d{default}.", removed);
 }
 
-// Kirin Fallen Survivor loot mode filter.
-// One ConVar controls every mode through the current mp_gamemode string.
-// Default is survival; custom/mutation names are accepted as comma-separated
-// exact tokens, "*" matches every mode and "off" disables automatic cleanup.
+// Loose-item cleanup mode filter. "*" includes every L4D2 mode and mutation.
+// The legacy CVar name remains compatible with existing server commands.
 ConVar g_cvKirinFallenLootModes = null;
 ConVar g_cvKirinCurrentGameMode = null;
-Handle g_hKirinFallenLootTimer = null;
 bool g_bKirinFallenLootEnabled = false;
 ConVar g_cvKirinLooseCleanupAuto = null;
-ConVar g_cvKirinLooseCleanupMinutes = null;
+ConVar g_cvKirinLooseCleanupCount = null;
+ConVar g_cvKirinLooseCleanupDelay = null;
 Handle g_hKirinLooseCleanupTimer = null;
+bool g_bKirinLooseCleanupPending = false;
+float g_fKirinLooseCleanupAt = 0.0;
+#define KIRIN_LOOSE_ENTITY_LIMIT 8192
+int g_iKirinFallenLootRefs[KIRIN_LOOSE_ENTITY_LIMIT];
 
 void KirinFallenLoot_Init()
 {
     g_cvKirinFallenLootModes = CreateConVar(
-        "kirin_fallen_loot_modes", "survival",
-        "Auto-remove Fallen Survivor carried loot only in these mp_gamemode modes (comma-separated, *=all, off=disabled).",
+        "kirin_fallen_loot_modes", "*",
+        "Loose-item auto cleanup modes (comma-separated, *=all L4D2 modes/mutations, off=disabled).",
         FCVAR_NOTIFY);
     g_cvKirinCurrentGameMode = FindConVar("mp_gamemode");
 
-    // Method 1: Auto Clean. Method 2: existing Admin Cleanup menu.
-    // Both use the same safe loose-item filter; manual works even when auto is OFF.
     g_cvKirinLooseCleanupAuto = CreateConVar(
         "kirin_loose_cleanup_auto", "1",
-        "Auto clean loose dynamic items/weapons/bombs; manual cleanup stays available.",
+        "Enable count-triggered automatic loose-item cleanup; manual cleanup stays available.",
         FCVAR_NOTIFY, true, 0.0, true, 1.0);
-    g_cvKirinLooseCleanupMinutes = CreateConVar(
-        "kirin_loose_cleanup_minutes", "5",
-        "Minutes between automatic loose-item cleanups (1-60).",
-        FCVAR_NOTIFY, true, 1.0, true, 60.0);
+    g_cvKirinLooseCleanupCount = CreateConVar(
+        "kirin_loose_cleanup_count", "10",
+        "Minimum eligible loose items before the automatic cleanup countdown starts (1-8192).",
+        FCVAR_NOTIFY, true, 1.0, true, 8192.0);
+    g_cvKirinLooseCleanupDelay = CreateConVar(
+        "kirin_loose_cleanup_delay", "30",
+        "Seconds to wait after reaching the loose-item count before cleanup (0=immediate, max 3600).",
+        FCVAR_NOTIFY, true, 0.0, true, 3600.0);
 
     g_cvKirinFallenLootModes.AddChangeHook(KirinFallenLoot_ModeChanged);
     g_cvKirinLooseCleanupAuto.AddChangeHook(KirinLooseCleanup_Changed);
-    g_cvKirinLooseCleanupMinutes.AddChangeHook(KirinLooseCleanup_Changed);
+    g_cvKirinLooseCleanupCount.AddChangeHook(KirinLooseCleanup_Changed);
+    g_cvKirinLooseCleanupDelay.AddChangeHook(KirinLooseCleanup_Changed);
     if (g_cvKirinCurrentGameMode != null)
         g_cvKirinCurrentGameMode.AddChangeHook(KirinFallenLoot_ModeChanged);
 
-    HookEvent("infected_death", KirinFallenLoot_OnInfectedDeath, EventHookMode_Pre);
+    // Retain loot identity across the carrier's death/detachment/removal.
+    KirinLooseCleanup_ResetLootTracking();
     KirinLooseCleanup_EnsureConfig();
     KirinFallenLoot_RefreshMode();
 }
@@ -286,7 +292,6 @@ void KirinFallenLoot_RefreshMode()
     char currentMode[64], allowedModes[256];
     currentMode[0] = '\0';
     allowedModes[0] = '\0';
-
     if (g_cvKirinCurrentGameMode != null)
         g_cvKirinCurrentGameMode.GetString(currentMode, sizeof(currentMode));
     if (g_cvKirinFallenLootModes != null)
@@ -310,32 +315,14 @@ void KirinFallenLoot_RefreshMode()
     }
 
     g_bKirinFallenLootEnabled = enabled;
-    if (!enabled)
-    {
-        KirinFallenLoot_StopTimer();
-    }
-    else if (g_hKirinFallenLootTimer == null)
-    {
-        // Only the enabled mode has a repeating worker; other gamemodes sleep.
-        g_hKirinFallenLootTimer = CreateTimer(0.75, KirinFallenLoot_Timer,
-            _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
-    }
-
-    // Auto floor cleanup follows the gamemode filter but has its own enable/interval.
     KirinLooseCleanup_RefreshTimer();
 }
 
 void KirinFallenLoot_StopTimer()
 {
     g_bKirinFallenLootEnabled = false;
-    if (g_hKirinFallenLootTimer != null)
-    {
-        delete g_hKirinFallenLootTimer;
-        g_hKirinFallenLootTimer = null;
-    }
 }
 
-// Create a dedicated, persistent CFG rather than storing cleanup settings in KirinBhop.cfg.
 void KirinMenuConfig_SaveAll()
 {
     char configDir[PLATFORM_MAX_PATH], configPath[PLATFORM_MAX_PATH];
@@ -349,8 +336,7 @@ void KirinMenuConfig_SaveAll()
     config.WriteLine("// KIRIN MENU 2.0 - SATU CFG UNTUK SEMUA CVAR PLUGIN");
     config.WriteLine("// Lokasi: left4dead2/cfg/sourcemod/KirinMenu.cfg");
     config.WriteLine("// Setiap CVar ditanda dengan pemilik fungsi dan kegunaannya.");
-    config.WriteLine("// Fail baharu dijana sekali sahaja; edit CFG ini untuk tetapan sendiri.");
-    config.WriteLine("// CFG lama KirinBhop.cfg dan KirinMenuCleanup.cfg diimport jika ada.");
+    config.WriteLine("// CFG lama diimport; backup sebelum migrasi: KirinMenu.cfg.pre-item-count.bak.");
     config.WriteLine("");
     config.WriteLine("// =======================================================");
     config.WriteLine("// [AUTO BHOP]");
@@ -385,24 +371,29 @@ void KirinMenuConfig_SaveAll()
     config.WriteLine("l4d2_movement_climb_distance \"%.1f\"", g_hCvarClimbDistance.FloatValue);
     config.WriteLine("");
     config.WriteLine("// =======================================================");
-    config.WriteLine("// [FALLEN SURVIVOR]");
-    config.WriteLine("// Auto buang loot melekat pada Fallen; timer 0.75 saat.");
+    config.WriteLine("// [FALLEN SURVIVOR / CLEANUP MODE]");
+    config.WriteLine("// Auto Clean mengira item tambahan, termasuk loot Fallen; item asal map dilindungi.");
     config.WriteLine("// =======================================================");
-    config.WriteLine("// Pemilik: Fallen Survivor. Gamemode: survival, coop,survival, * (semua), off (mati).");
-    config.WriteLine("// Default: survival");
+    config.WriteLine("// Pemilik: Auto Clean. * = semua mode L4D2 termasuk mutation/custom; off = mati.");
+    config.WriteLine("// Default: *");
     config.WriteLine("kirin_fallen_loot_modes \"%s\"", modes);
     config.WriteLine("");
     config.WriteLine("// =======================================================");
-    config.WriteLine("// [CLEAN DROPPED ITEMS]");
-    config.WriteLine("// Auto setiap 5 minit; manual sentiasa tersedia di Admin Cleanup.");
+    config.WriteLine("// [AUTO CLEAN DROPPED ITEMS]");
+    config.WriteLine("// Bila jumlah item cukup, tunggu tempoh ditetapkan lalu padam item tambahan itu.");
+    config.WriteLine("// Countdown batal jika jumlah turun bawah ambang; notis keluar di chat.");
     config.WriteLine("// =======================================================");
-    config.WriteLine("// Pemilik: Auto Clean item lantai. 1 hidup; 0 mati. Manual tidak terjejas.");
+    config.WriteLine("// Pemilik: Auto Clean item tambahan. 1 hidup; 0 mati. Manual tidak terjejas.");
     config.WriteLine("// Default: 1");
     config.WriteLine("kirin_loose_cleanup_auto \"%d\"", g_cvKirinLooseCleanupAuto.IntValue);
     config.WriteLine("");
-    config.WriteLine("// Pemilik: Auto Clean item lantai. Selang minit (1-60), default 5.");
-    config.WriteLine("// Default: 5");
-    config.WriteLine("kirin_loose_cleanup_minutes \"%d\"", g_cvKirinLooseCleanupMinutes.IntValue);
+    config.WriteLine("// Pemilik: Auto Clean. Jumlah minimum item tambahan untuk mula countdown (1-8192).");
+    config.WriteLine("// Default: 10");
+    config.WriteLine("kirin_loose_cleanup_count \"%d\"", g_cvKirinLooseCleanupCount.IntValue);
+    config.WriteLine("");
+    config.WriteLine("// Pemilik: Auto Clean. Tempoh menunggu dalam saat (0-3600); 0 = terus padam.");
+    config.WriteLine("// Default: 30");
+    config.WriteLine("kirin_loose_cleanup_delay \"%.2f\"", g_cvKirinLooseCleanupDelay.FloatValue);
     config.WriteLine("");
     delete config;
 }
@@ -412,7 +403,6 @@ void KirinMenuConfig_ImportLegacy(const char[] oldName)
     char oldPath[PLATFORM_MAX_PATH];
     BuildPath(Path_SM, oldPath, sizeof(oldPath), "../../cfg/sourcemod/%s", oldName);
     if (!FileExists(oldPath)) return;
-
     File oldFile = OpenFile(oldPath, "r");
     if (oldFile == null) return;
     char line[512], key[96], value[256];
@@ -427,7 +417,6 @@ void KirinMenuConfig_ImportLegacy(const char[] oldName)
         TrimString(value);
         StripQuotes(value);
         if (value[0] == '\0') continue;
-
         bool owned =
             StrEqual(key, "l4d2_movement_bhop_speed") ||
             StrEqual(key, "l4d2_movement_bhop_maxspeed") ||
@@ -436,12 +425,54 @@ void KirinMenuConfig_ImportLegacy(const char[] oldName)
             StrEqual(key, "l4d2_movement_climb_distance") ||
             StrEqual(key, "kirin_fallen_loot_modes") ||
             StrEqual(key, "kirin_loose_cleanup_auto") ||
-            StrEqual(key, "kirin_loose_cleanup_minutes");
+            StrEqual(key, "kirin_loose_cleanup_count") ||
+            StrEqual(key, "kirin_loose_cleanup_delay");
         if (!owned) continue;
         ConVar cvar = FindConVar(key);
         if (cvar != null) cvar.SetString(value);
     }
     delete oldFile;
+}
+
+bool KirinMenuConfig_NeedsCleanupUpgrade(const char[] configPath)
+{
+    File config = OpenFile(configPath, "r");
+    if (config == null) return false;
+    char line[512], key[96];
+    bool hasCount = false, hasDelay = false, hasMinutes = false;
+    while (config.ReadLine(line, sizeof(line)))
+    {
+        TrimString(line);
+        if (line[0] == '\0' || line[0] == '/' || line[0] == ';' || line[0] == '#')
+            continue;
+        if (BreakString(line, key, sizeof(key)) < 0) continue;
+        if (StrEqual(key, "kirin_loose_cleanup_count")) hasCount = true;
+        if (StrEqual(key, "kirin_loose_cleanup_delay")) hasDelay = true;
+        if (StrEqual(key, "kirin_loose_cleanup_minutes")) hasMinutes = true;
+    }
+    delete config;
+    return !hasCount || !hasDelay || hasMinutes;
+}
+
+bool KirinMenuConfig_BackupLegacy(const char[] configPath)
+{
+    char backupPath[PLATFORM_MAX_PATH];
+    Format(backupPath, sizeof(backupPath), "%s.pre-item-count.bak", configPath);
+    if (FileExists(backupPath)) return true;
+    File source = OpenFile(configPath, "r");
+    if (source == null) return false;
+    File backup = OpenFile(backupPath, "w");
+    if (backup == null) { delete source; return false; }
+    char line[1024];
+    bool success = true;
+    while (source.ReadLine(line, sizeof(line)))
+    {
+        if (!backup.WriteString(line, false)) { success = false; break; }
+    }
+    delete source;
+    delete backup;
+    if (!success) DeleteFile(backupPath);
+    return success;
 }
 
 void KirinLooseCleanup_EnsureConfig()
@@ -452,7 +483,19 @@ void KirinLooseCleanup_EnsureConfig()
     {
         KirinMenuConfig_ImportLegacy("KirinBhop.cfg");
         KirinMenuConfig_ImportLegacy("KirinMenuCleanup.cfg");
+        g_cvKirinFallenLootModes.SetString("*");
         KirinMenuConfig_SaveAll();
+    }
+    else if (KirinMenuConfig_NeedsCleanupUpgrade(configPath))
+    {
+        // Retain movement/on-off values and any already-added count/delay.
+        // The old minutes-based schema switches to all modes once, as requested.
+        KirinMenuConfig_ImportLegacy("KirinMenu.cfg");
+        g_cvKirinFallenLootModes.SetString("*");
+        if (KirinMenuConfig_BackupLegacy(configPath))
+            KirinMenuConfig_SaveAll();
+        else
+            LogError("[Kirin Auto Clean] Gagal backup CFG lama; fail asal dikekalkan.");
     }
     ServerCommand("exec sourcemod/KirinMenu.cfg");
 }
@@ -462,6 +505,57 @@ public void KirinLooseCleanup_Changed(ConVar convar, const char[] oldValue, cons
     KirinLooseCleanup_RefreshTimer();
 }
 
+void KirinLooseCleanup_ResetLootTracking()
+{
+    for (int entity = 0; entity < KIRIN_LOOSE_ENTITY_LIMIT; entity++)
+        g_iKirinFallenLootRefs[entity] = INVALID_ENT_REFERENCE;
+}
+
+void KirinLooseCleanup_RememberFallenLoot(int entity, int carrier, int parent)
+{
+    if (entity <= MaxClients || entity >= KIRIN_LOOSE_ENTITY_LIMIT || !IsValidEntity(entity))
+        return;
+    if (Admin_IsFallenCarrier(carrier) || Admin_IsFallenCarrier(parent))
+        g_iKirinFallenLootRefs[entity] = EntIndexToEntRef(entity);
+}
+
+bool KirinLooseCleanup_IsTrackedFallenLoot(int entity)
+{
+    return entity > MaxClients && entity < KIRIN_LOOSE_ENTITY_LIMIT &&
+        IsValidEntity(entity) && g_iKirinFallenLootRefs[entity] == EntIndexToEntRef(entity);
+}
+
+void KirinLooseCleanup_OnEntityCreated(int entity, const char[] classname)
+{
+    if (g_cvKirinLooseCleanupCount != null && entity > MaxClients &&
+        entity < KIRIN_LOOSE_ENTITY_LIMIT && Admin_IsLooseItemClass(classname))
+        SDKHook(entity, SDKHook_SpawnPost, KirinLooseCleanup_OnItemSpawnPost);
+}
+
+public void KirinLooseCleanup_OnItemSpawnPost(int entity)
+{
+    // The engine assigns a carried item's parent after its Spawn call.
+    if (IsValidEntity(entity))
+        RequestFrame(KirinLooseCleanup_TrackItemFrame, EntIndexToEntRef(entity));
+}
+
+public void KirinLooseCleanup_TrackItemFrame(any itemRef)
+{
+    int entity = EntRefToEntIndex(itemRef);
+    if (entity <= MaxClients || !IsValidEntity(entity)) return;
+    char classname[64];
+    GetEntityClassname(entity, classname, sizeof(classname));
+    if (Admin_IsLooseItemClass(classname))
+        KirinLooseCleanup_RememberFallenLoot(entity,
+            Admin_GetLooseItemCarrier(entity), Admin_GetLooseItemParent(entity));
+}
+
+void KirinLooseCleanup_ResetPending()
+{
+    g_bKirinLooseCleanupPending = false;
+    g_fKirinLooseCleanupAt = 0.0;
+}
+
 void KirinLooseCleanup_StopTimer()
 {
     if (g_hKirinLooseCleanupTimer != null)
@@ -469,18 +563,29 @@ void KirinLooseCleanup_StopTimer()
         delete g_hKirinLooseCleanupTimer;
         g_hKirinLooseCleanupTimer = null;
     }
+    KirinLooseCleanup_ResetPending();
 }
 
 void KirinLooseCleanup_RefreshTimer()
 {
     KirinLooseCleanup_StopTimer();
     if (!g_bKirinFallenLootEnabled || g_cvKirinLooseCleanupAuto == null ||
-        !g_cvKirinLooseCleanupAuto.BoolValue || g_cvKirinLooseCleanupMinutes == null)
+        !g_cvKirinLooseCleanupAuto.BoolValue || g_cvKirinLooseCleanupCount == null ||
+        g_cvKirinLooseCleanupDelay == null)
         return;
-
-    float seconds = g_cvKirinLooseCleanupMinutes.FloatValue * 60.0;
-    g_hKirinLooseCleanupTimer = CreateTimer(seconds, KirinLooseCleanup_Timer,
+    g_hKirinLooseCleanupTimer = CreateTimer(1.0, KirinLooseCleanup_Timer,
         _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+}
+
+int KirinLooseCleanup_CountItems()
+{
+    int count = 0;
+    int maxEntities = GetMaxEntities();
+    for (int entity = MaxClients + 1; entity < maxEntities; entity++)
+    {
+        if (Admin_CanAutoCleanLooseItem(entity)) count++;
+    }
+    return count;
 }
 
 public Action KirinLooseCleanup_Timer(Handle timer)
@@ -488,212 +593,187 @@ public Action KirinLooseCleanup_Timer(Handle timer)
     if (!g_bKirinFallenLootEnabled || !g_cvKirinLooseCleanupAuto.BoolValue)
     {
         g_hKirinLooseCleanupTimer = null;
+        KirinLooseCleanup_ResetPending();
         return Plugin_Stop;
     }
 
-    // The same protected filter used by Admin Cleanup manual mode.
-    Admin_ClearLooseDroppedItems(0);
+    int count = KirinLooseCleanup_CountItems();
+    int threshold = g_cvKirinLooseCleanupCount.IntValue;
+    if (count < threshold)
+    {
+        if (g_bKirinLooseCleanupPending)
+            CPrintToChatAll("{olive}[Auto Clean]{default} Countdown dibatalkan: item tinggal {lightgreen}%d{default}, bawah ambang {lightgreen}%d{default}.", count, threshold);
+        KirinLooseCleanup_ResetPending();
+        return Plugin_Continue;
+    }
+
+    float now = GetGameTime();
+    if (!g_bKirinLooseCleanupPending)
+    {
+        g_bKirinLooseCleanupPending = true;
+        float delay = g_cvKirinLooseCleanupDelay.FloatValue;
+        g_fKirinLooseCleanupAt = now + delay;
+        CPrintToChatAll("{olive}[Auto Clean]{default} Ada {lightgreen}%d{default} item lantai. Pembersihan dalam {lightgreen}%d saat{default}.", count, RoundToCeil(delay));
+    }
+    if (now >= g_fKirinLooseCleanupAt)
+    {
+        // Recheck each entity at deletion time; pickups/inventory remain safe.
+        Admin_ClearLooseDroppedItems(0);
+        KirinLooseCleanup_ResetPending();
+    }
     return Plugin_Continue;
 }
 
 void KirinFallenLoot_OnMapStart()
 {
-    // OnMapEnd normally stops the workers; also cover late-load map restarts.
+    KirinLooseCleanup_ResetLootTracking();
     KirinFallenLoot_StopTimer();
     KirinLooseCleanup_StopTimer();
     KirinFallenLoot_RefreshMode();
 }
 
-public void KirinFallenLoot_OnInfectedDeath(Event event, const char[] name, bool dontBroadcast)
-{
-    if (!g_bKirinFallenLootEnabled)
-        return;
-
-    int fallen = event.GetInt("infected_id", 0);
-    if (Admin_IsFallenCarrier(fallen))
-        KirinFallenLoot_CleanAttached(fallen);
-}
-
-public Action KirinFallenLoot_Timer(Handle timer)
-{
-    if (!g_bKirinFallenLootEnabled)
-    {
-        g_hKirinFallenLootTimer = null;
-        return Plugin_Stop;
-    }
-    KirinFallenLoot_CleanAttached(-1);
-    return Plugin_Continue;
-}
-
-void KirinFallenLoot_CleanAttached(int fallen)
-{
-    // Mirrors the carrier check from Clear Loose Dropped Items, but does not
-    // delete unrelated loose items, map pickups or a survivor's inventory.
-    int maxEntities = GetMaxEntities();
-    char classname[64];
-    for (int entity = MaxClients + 1; entity < maxEntities; entity++)
-    {
-        if (!IsValidEntity(entity))
-            continue;
-
-        GetEntityClassname(entity, classname, sizeof(classname));
-        if (StrContains(classname, "weapon_", false) != 0 ||
-            !Admin_IsLooseItemClass(classname) ||
-            StrEqual(classname, "weapon_gascan", false) ||
-            Admin_IsOriginalMapItem(entity))
-            continue;
-
-        int carrier = Admin_GetLooseItemCarrier(entity);
-        int parent = -1;
-        if (HasEntProp(entity, Prop_Data, "m_hMoveParent"))
-            parent = GetEntPropEnt(entity, Prop_Data, "m_hMoveParent");
-
-        bool isFallenLoot = (fallen > MaxClients)
-            ? (carrier == fallen || parent == fallen)
-            : (Admin_IsFallenCarrier(carrier) || Admin_IsFallenCarrier(parent));
-        if (isFallenLoot)
-            AcceptEntityInput(entity, "Kill");
-    }
-}
-
 bool Admin_IsLooseItemClass(const char[] classname)
 {
-    // Normal weapons, melee, health items, throwables/bombs, carryables and
-    // upgrade packs all use weapon_* when they are actual pickup entities.
     if (StrContains(classname, "weapon_", false) == 0)
     {
-        // *_spawn is a map/director spawn point, not a dropped pickup.
-        if (StrContains(classname, "_spawn", false) != -1)
+        // Map/director spawn points and live thrown projectiles are protected.
+        if (StrContains(classname, "_spawn", false) != -1 ||
+            StrContains(classname, "_projectile", false) != -1)
             return false;
-
-        // Live thrown projectiles belong to Clear Temporary Effects. Do not
-        // delete a pipe/molotov/vomit projectile while it is in flight here.
-        if (StrContains(classname, "_projectile", false) != -1)
-            return false;
-
         return true;
     }
-
-    // Non-weapon pickup/support entities that can also be created dynamically.
-    return
-        StrEqual(classname, "ammo_spawn", false) ||
+    return StrEqual(classname, "ammo_spawn", false) ||
         StrEqual(classname, "upgrade_laser_sight", false) ||
         StrEqual(classname, "upgrade_ammo_incendiary", false) ||
         StrEqual(classname, "upgrade_ammo_explosive", false);
 }
 
+int Admin_GetLooseItemParent(int entity)
+{
+    if (HasEntProp(entity, Prop_Data, "m_hMoveParent"))
+        return GetEntPropEnt(entity, Prop_Data, "m_hMoveParent");
+    if (HasEntProp(entity, Prop_Send, "m_hMoveParent"))
+        return GetEntPropEnt(entity, Prop_Send, "m_hMoveParent");
+    return -1;
+}
+
 int Admin_GetLooseItemCarrier(int entity)
 {
-    if (HasEntProp(entity, Prop_Send, "m_hOwnerEntity"))
+    PropType ownerType = HasEntProp(entity, Prop_Send, "m_hOwnerEntity") ? Prop_Send : Prop_Data;
+    if (HasEntProp(entity, ownerType, "m_hOwnerEntity"))
     {
-        int owner = GetEntPropEnt(entity, Prop_Send, "m_hOwnerEntity");
-        if (owner > 0)
-            return owner;
+        int owner = GetEntPropEnt(entity, ownerType, "m_hOwnerEntity");
+        if (owner > 0) return owner;
     }
-
-    // Fallen Survivor loot may be parented to the infected model instead of
-    // exposing m_hOwnerEntity. Check the move parent as a second carrier path.
-    if (HasEntProp(entity, Prop_Data, "m_hMoveParent"))
-    {
-        int parent = GetEntPropEnt(entity, Prop_Data, "m_hMoveParent");
-        if (parent > 0)
-            return parent;
-    }
-
-    return -1;
+    return Admin_GetLooseItemParent(entity);
 }
 
 bool Admin_IsFallenCarrier(int entity)
 {
-    if (entity <= MaxClients || !IsValidEntity(entity))
-        return false;
-
+    if (entity <= MaxClients || !IsValidEntity(entity)) return false;
     char classname[64];
     GetEntityClassname(entity, classname, sizeof(classname));
-    if (!StrEqual(classname, "infected", false))
-        return false;
-
+    if (!StrEqual(classname, "infected", false)) return false;
     char model[PLATFORM_MAX_PATH];
     model[0] = '\0';
     if (HasEntProp(entity, Prop_Data, "m_ModelName"))
         GetEntPropString(entity, Prop_Data, "m_ModelName", model, sizeof(model));
-
     return StrContains(model, "fallen_survivor", false) != -1;
+}
+
+bool Admin_IsDeadFallenCarrier(int entity)
+{
+    if (!Admin_IsFallenCarrier(entity)) return false;
+    PropType healthType = HasEntProp(entity, Prop_Data, "m_iHealth") ? Prop_Data : Prop_Send;
+    if (HasEntProp(entity, healthType, "m_iHealth") &&
+        GetEntProp(entity, healthType, "m_iHealth") <= 0)
+        return true;
+    PropType lifeType = HasEntProp(entity, Prop_Data, "m_lifeState") ? Prop_Data : Prop_Send;
+    return HasEntProp(entity, lifeType, "m_lifeState") &&
+        GetEntProp(entity, lifeType, "m_lifeState") != 0;
 }
 
 bool Admin_IsOriginalMapItem(int entity)
 {
-    // HammerID > 0 means the pickup was authored by the BSP/VMF. This works
-    // for official maps and custom maps alike. Those entities must never be
-    // removed by the loose-item cleaner, even after a player drops them again.
     if (HasEntProp(entity, Prop_Data, "m_iHammerID"))
         return GetEntProp(entity, Prop_Data, "m_iHammerID") > 0;
-
     return false;
+}
+
+bool Admin_CanCleanLooseItem(int entity, bool includeFallenCarried = false)
+{
+    if (entity <= MaxClients || !IsValidEntity(entity)) return false;
+    char classname[64];
+    GetEntityClassname(entity, classname, sizeof(classname));
+    if (!Admin_IsLooseItemClass(classname)) return false;
+    int carrier = Admin_GetLooseItemCarrier(entity);
+    int parent = Admin_GetLooseItemParent(entity);
+
+    KirinLooseCleanup_RememberFallenLoot(entity, carrier, parent);
+    // Check both handles: an owner must never hide a player move-parent.
+    if ((carrier >= 1 && carrier <= MaxClients) ||
+        (parent >= 1 && parent <= MaxClients))
+        return false;
+    bool fallenOwned = Admin_IsFallenCarrier(carrier) || Admin_IsFallenCarrier(parent);
+    if (carrier > MaxClients && IsValidEntity(carrier) &&
+        (!Admin_IsFallenCarrier(carrier) ||
+            (!includeFallenCarried && !Admin_IsDeadFallenCarrier(carrier))))
+        return false;
+    if (parent > MaxClients && IsValidEntity(parent) &&
+        (!Admin_IsFallenCarrier(parent) ||
+            (!includeFallenCarried && !Admin_IsDeadFallenCarrier(parent))))
+        return false;
+
+    // A dead Fallen may retain its loot handles: those items count immediately.
+    // Reference tracking preserves their identity when the corpse is removed,
+    // including a copied HammerID, without marking a reused map-item slot.
+    if (!fallenOwned && !KirinLooseCleanup_IsTrackedFallenLoot(entity) &&
+        Admin_IsOriginalMapItem(entity))
+        return false;
+    return true;
+}
+
+bool Admin_CanAutoCleanLooseItem(int entity)
+{
+    // Match the manual floor-item filter while preserving live carriers.
+    // Include all eligible extra items, whether or not their origin was Fallen loot.
+    return Admin_CanCleanLooseItem(entity);
 }
 
 void Admin_ClearLooseDroppedItems(int client)
 {
-    int removed = 0;
-    int fallenRemoved = 0;
+    int removed = 0, fallenRemoved = 0;
     int maxEntities = GetMaxEntities();
-    char classname[64];
-
+    bool manual = client > 0;
     for (int entity = MaxClients + 1; entity < maxEntities; entity++)
     {
-        if (!IsValidEntity(entity))
-            continue;
-
-        GetEntityClassname(entity, classname, sizeof(classname));
-        if (!Admin_IsLooseItemClass(classname))
-            continue;
-
-        int carrier = Admin_GetLooseItemCarrier(entity);
-
-        // Anything actually held/in a player inventory is protected. This also
-        // prevents deleting the active item/weapon in a survivor's hand.
-        if (carrier >= 1 && carrier <= MaxClients && IsClientInGame(carrier))
-            continue;
-
-        bool fallenOwned = Admin_IsFallenCarrier(carrier);
-
-        // Do not touch items owned/parented by other scripted entities. Fallen
-        // Survivor loot is the deliberate exception and is cleaned as requested.
-        if (carrier > MaxClients && IsValidEntity(carrier) && !fallenOwned)
-            continue;
-
-        // Preserve every map-authored pickup from official AND custom maps.
-        // Fallen-carried loot is dynamic and is allowed through even if a map
-        // script/template copied a HammerID onto the carried entity.
-        if (!fallenOwned && Admin_IsOriginalMapItem(entity))
-            continue;
-
-        AcceptEntityInput(entity, "Kill");
-        removed++;
-        if (fallenOwned)
-            fallenRemoved++;
+        if (manual)
+        {
+            if (!Admin_CanCleanLooseItem(entity, true)) continue;
+        }
+        else if (!Admin_CanAutoCleanLooseItem(entity)) continue;
+        bool fallenOwned = KirinLooseCleanup_IsTrackedFallenLoot(entity) ||
+            Admin_IsFallenCarrier(Admin_GetLooseItemCarrier(entity)) ||
+            Admin_IsFallenCarrier(Admin_GetLooseItemParent(entity));
+        if (AcceptEntityInput(entity, "Kill"))
+        {
+            removed++;
+            if (fallenOwned) fallenRemoved++;
+        }
     }
-
+    KirinLooseCleanup_ResetPending();
     if (client > 0 && client <= MaxClients && IsClientInGame(client))
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Admin Cleanup]{default} Loose item/weapon/bomb dibersihkan: {lightgreen}%d{default} | Fallen loot: {lightgreen}%d{default}.",
-            removed,
-            fallenRemoved
-        );
-    }
+        CPrintToChat(client, "{olive}[Admin Cleanup]{default} Loose item/weapon/bomb dibersihkan: {lightgreen}%d{default} | Fallen loot: {lightgreen}%d{default}.", removed, fallenRemoved);
     else if (removed > 0)
     {
-        PrintToServer("[Kirin Auto Clean] Item/senjata/bom dipadam: %d | Fallen loot: %d.",
-            removed, fallenRemoved);
+        CPrintToChatAll("{olive}[Auto Clean]{default} Selesai: {lightgreen}%d{default} item dipadam | loot Fallen: {lightgreen}%d{default}.", removed, fallenRemoved);
+        PrintToServer("[Kirin Auto Clean] Item dipadam: %d | loot Fallen: %d.", removed, fallenRemoved);
     }
 }
 
 bool Admin_IsTemporaryEffectClass(const char[] classname)
 {
-    return
-        StrEqual(classname, "inferno", false) ||
+    return StrEqual(classname, "inferno", false) ||
         StrEqual(classname, "insect_swarm", false) ||
         StrEqual(classname, "spitter_projectile", false) ||
         StrEqual(classname, "molotov_projectile", false) ||
@@ -1157,8 +1237,7 @@ bool KuroDisplay_SetRuntimeInt(const char[] key, int value)
         value
     );
 
-    return
-        RSCP_QueryScript(0, code, result, sizeof(result)) &&
+    return RSCP_QueryScript(0, code, result, sizeof(result)) &&
         StrEqual(result, "kirin_display_vscript_applied", false);
 }
 
@@ -1537,8 +1616,7 @@ int StrongUncommon_GetDefaultValue(const char[] key)
 
 bool StrongUncommon_IsKnownSetting(const char[] key)
 {
-    return
-        StrEqual(key, "IncreasedHP") ||
+    return StrEqual(key, "IncreasedHP") ||
         StrEqual(key, "CedaHP") ||
         StrEqual(key, "MudManHP") ||
         StrEqual(key, "WorkerHP") ||

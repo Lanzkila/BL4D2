@@ -474,8 +474,7 @@ bool Integration_InternalFilePresent(const char[] internalPath)
 
 bool Integration_KirinBetterFilePresent()
 {
-    return
-        Integration_InternalFilePresent("scripts/vscripts/director_base_addon.nut") &&
+    return Integration_InternalFilePresent("scripts/vscripts/director_base_addon.nut") &&
         Integration_InternalFilePresent("scripts/vscripts/cvar/tank.nut") &&
         Integration_InternalFilePresent("scripts/vscripts/restore_checkpoint/restore_checkpoint.nut");
 }
@@ -520,8 +519,7 @@ public Action Timer_AutoOpen(Handle timer, any userid) {
 
 bool CrazyJockey_FilePresent()
 {
-    return
-        FileExists("scripts/vscripts/crazyjockeys.nut", true) ||
+    return FileExists("scripts/vscripts/crazyjockeys.nut", true) ||
         FileExists("scripts/vscripts/crazyjockeys_v.nut", true);
 }
 

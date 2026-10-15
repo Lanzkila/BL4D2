@@ -8,7 +8,7 @@
 #include <float>
 #include <left4dhooks>
 
-// 17 modules rebuilt directly from Single; synced to v0.40.12.7.
+// 17 modules rebuilt directly from Single; cleanup synced to v0.40.12.12.
 #include <kirin_menu/kirin_menu_all>
 
 public Plugin myinfo =
@@ -16,5 +16,5 @@ public Plugin myinfo =
     name = "[SPM] Spawn Menu Master",
     author = "Kirin & Gemini AI",
     description = "Script Khas Untuk Menu - v16 Stable + v17 SuperTank100 Merge",
-    version = "73.68.30.22.5.7.0.40.12.7"
+    version = "73.68.30.22.5.7.0.40.12.12"
 };

@@ -924,16 +924,16 @@ char g_sKirinSpawnThemeRain[][] = {
 };
 
 
-public int Handler_MapsAction(Menu menu, MenuAction action, int client, int item);
-public int Handler_MapsMain(Menu menu, MenuAction action, int client, int item);
-public int Handler_L4D2Campaigns(Menu menu, MenuAction action, int client, int item);
-public int Handler_L4D1Campaigns(Menu menu, MenuAction action, int client, int item);
+// public int Handler_MapsAction(Menu menu, MenuAction action, int client, int item);
+// public int Handler_MapsMain(Menu menu, MenuAction action, int client, int item);
+// public int Handler_L4D2Campaigns(Menu menu, MenuAction action, int client, int item);
+// public int Handler_L4D1Campaigns(Menu menu, MenuAction action, int client, int item);
 
 // Forward Declaration (Guna public)
-public void LoadAllInfectedConfigs();
-public bool IsValidInfected(const char[] name);
-void KirinCommands_LoadMovementConfig();
-bool KirinCommands_TryMovementAlias(int client, const char[] chatText);
+// public void LoadAllInfectedConfigs();
+// public bool IsValidInfected(const char[] name);
+// void KirinCommands_LoadMovementConfig();
+// bool KirinCommands_TryMovementAlias(int client, const char[] chatText);
 
 
 // --------------------------------------------------------------------------

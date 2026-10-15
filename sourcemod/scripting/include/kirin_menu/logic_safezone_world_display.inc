@@ -2371,6 +2371,7 @@ bool SafezoneIsCommon(int entity)
 
 public void OnEntityCreated(int entity, const char[] classname)
 {
+    KirinLooseCleanup_OnEntityCreated(entity, classname);
     if (!g_bSafeZoneActive)
         return;
     if (entity <= MaxClients || entity >= SAFEZONE_ENTITY_LIMIT)
