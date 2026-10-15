@@ -22,15 +22,8 @@ survivorlegs <-
 		LegsOffsetX = 0.0,
 		LegsOffsetY = 0.0,
 		LegsOffsetZ = -20.0,
-		// Fake body offset relative to the camera; the player's real camera is unchanged.
-		// Coach's chest needs more clearance after cinematics, crouch and looking down.
-		CoachCameraSafeZ = -36.0,
-		CoachCrouchSafeZ = -40.0,
-		CoachLookDownSafeZ = -42.0,
-		CoachLookDownPitch = 45.0,
-		// Lift female character torso 5 units to show more of the chest.
-		FemaleTorsoOffsetZ = -15.0,
-		FemaleCrouchSafeZ = -22.0,
+		CoachCameraSafeZ = -32.0,
+		FemaleTorsoOffsetZ = -18.0,
 		LegsRotationPitch = -89.0,
 		LegsRotationYaw = 0.0,
 		LegsRotationRoll = 0.0,
@@ -84,12 +77,6 @@ survivorlegs <-
 					}
 					else if (!hasMissingKey && key != "BreakLegsBecauseImAnIdiot")
 					{ hasMissingKey = true; }
-				}
-				// Upgrade only the legacy Coach default; preserve customised offsets.
-				if (("CoachCameraSafeZ" in tData) && tData.CoachCameraSafeZ == -30.0)
-				{
-					Settings.CoachCameraSafeZ = -36.0;
-					hasMissingKey = true;
 				}
 				if (hasMissingKey)
 				{ SerializeSettings(); }
@@ -148,14 +135,7 @@ survivorlegs <-
 		if (("SLegs" in clScope))
 		{
 			local legs = clScope.SLegs;
-			if (legs != null && legs.IsValid())
-			{
-				// Restore model offset after an intro skip / camera transition.
-				local parentTarget = legs.GetMoveParent();
-				if (parentTarget != null && parentTarget.IsValid())
-					OffsetLegs(parentTarget);
-				return;
-			}
+			if (legs != null && legs.IsValid()) return;
 		}
 		
 		local clScope = client.GetScriptScope();
@@ -212,10 +192,6 @@ survivorlegs <-
 			if (legs != null && legs.IsValid())
 			{
 				legs.SetModel(model);
-				// Correct the clearance when an existing player swaps model/skin.
-				local parentTarget = legs.GetMoveParent();
-				if (parentTarget != null && parentTarget.IsValid())
-					OffsetLegs(parentTarget);
 				if (legs.ValidateScriptScope())
 				{
 					local sLegsScope = legs.GetScriptScope();
@@ -329,72 +305,36 @@ survivorlegs <-
 		// ^ big rip, but next best thing is fademindist and fademaxdist + info_target parenting
 	}
 	
-	function GetViewSafeLegsOffset(owner)
-	{
-		local offsetZ = Settings.LegsOffsetZ;
-		if (owner == null || !owner.IsValid() || !owner.IsPlayer())
-			return offsetZ;
-
-		// Character slots work with third-party skins that rename their model.
-		// L4D2: Coach=2, Rochelle=1, Zoey=5.
-		local character = -1;
-		if (NetProps.HasProp(owner, "m_survivorCharacter"))
-			character = NetProps.GetPropInt(owner, "m_survivorCharacter");
-
-		local model = NetProps.GetPropString(owner, "m_ModelName").tolower();
-		local isCoach = character == 2 || model.find("survivor_coach.mdl") != null;
-		local isFemale = !isCoach &&
-			(character == 1 || character == 5 ||
-			 model.find("survivor_producer.mdl") != null ||
-			 model.find("survivor_teenangst.mdl") != null ||
-			 model.find("survivor_adawong.mdl") != null);
-
-		// Duck netprops react faster than delayed animation sequences.
-		local crouched = false;
-		if (NetProps.HasProp(owner, "m_Local.m_bDucked"))
-			crouched = NetProps.GetPropInt(owner, "m_Local.m_bDucked") != 0;
-		if (NetProps.HasProp(owner, "m_Local.m_bDucking"))
-			crouched = crouched || NetProps.GetPropInt(owner, "m_Local.m_bDucking") != 0;
-
-		if (isCoach)
-		{
-			offsetZ = Settings.CoachCameraSafeZ;
-			if (crouched)
-				offsetZ = Settings.CoachCrouchSafeZ;
-
-			// Keep Coach's large chest out of the actual player's first-person eye.
-			if (owner.EyeAngles().x >= Settings.CoachLookDownPitch &&
-				offsetZ > Settings.CoachLookDownSafeZ)
-				offsetZ = Settings.CoachLookDownSafeZ;
-		}
-		else if (isFemale)
-		{
-			offsetZ = crouched ? Settings.FemaleCrouchSafeZ : Settings.FemaleTorsoOffsetZ;
-		}
-
-		// Defensive clamp for edited EMS settings.
-		if (offsetZ > -10.0)
-			offsetZ = -10.0;
-		if (offsetZ < -64.0)
-			offsetZ = -64.0;
-		return offsetZ;
-	}
-
 	function OffsetLegs(target)
 	{
-		if (target == null || !target.IsValid())
-			return;
-
+		// Keep the rendered body below the real first-person camera. Coach's
+		// torso is larger than the other survivors, so the shared -20 offset
+		// can put the camera inside his chest during several animations.
+		local offsetZ = Settings.LegsOffsetZ;
 		local owner = target.GetMoveParent();
-		local offsetZ = GetViewSafeLegsOffset(owner);
-		// Only change the duplicated model, never the player's real EyePosition.
-		DoEntFire("!self", "RunScriptCode",
-			"self.SetLocalOrigin(Vector("+Settings.LegsOffsetX+","+Settings.LegsOffsetY+","+offsetZ+"))", 0.0, null, target);
-		DoEntFire("!self", "RunScriptCode",
-			"self.SetLocalAngles(QAngle("+Settings.LegsRotationPitch+","+Settings.LegsRotationYaw+","+Settings.LegsRotationRoll+"))", 0.0, null, target);
-	}
+		if (owner != null && owner.IsValid() && owner.IsPlayer())
+		{
+			local ownerModel = NetProps.GetPropString(owner, "m_ModelName");
+			if (ownerModel.len() > 29 && ownerModel[29] == 'c')
+			{
+				offsetZ = Settings.CoachCameraSafeZ;
+			}
+			else if (ownerModel.len() > 29 &&
+				(ownerModel[29] == 'd' || ownerModel[29] == 'w' || ownerModel[29] == 'n'))
+			{
+				// Rochelle / Ada / Zoey: move duplicate body only two units
+				// toward the camera; original 1P fade/visibility logic stays untouched.
+				offsetZ = Settings.FemaleTorsoOffsetZ;
+			}
+		}
 
-		/*function PerformTeleport(target, origin)
+		DoEntFire("!self", "RunScriptCode", 
+		"self.SetLocalOrigin(Vector("+Settings.LegsOffsetX+","+Settings.LegsOffsetY+","+offsetZ+"))", 0.0, null, target);
+		DoEntFire("!self", "RunScriptCode", 
+		"self.SetLocalAngles(QAngle("+Settings.LegsRotationPitch+","+Settings.LegsRotationYaw+","+Settings.LegsRotationRoll+"))", 0.0, null, target);
+	}
+	
+	/*function PerformTeleport(target, origin)
 	{
 		local keyValues = { target = "!activator", origin = origin.ToKVString() }
 		
@@ -1152,7 +1092,7 @@ if (!FileToString(info_path))
 	- BreakLegsBecauseImAnIdiot (Hidden setting for testing purposes. Replicates the super-lazy edits of my legs addons.)\n
 	\n
 	Remove this info file and load a map with the mod updated and enabled, to get the latest info about settings.\n");*/
-	StringToFile(info_path,"THIS IS ONLY AN INFO FILE IN CASE YOU DON'T KNOW WHAT THE SETTINGS DO.\nDon't edit this to change the settings.\n- LegsOffset[X/Y/Z] (Generic fake body offset; too high can clip.)\n- CoachCameraSafeZ / CoachCrouchSafeZ / CoachLookDownSafeZ (Coach anti-clipping while standing, crouching and looking down.)\n- CoachLookDownPitch (Angle in degrees for the Coach anti-clipping offset.)\n- FemaleTorsoOffsetZ / FemaleCrouchSafeZ (Raise female character torso to see more of the upper body, with a safer crouch offset.)\n- LegsRotation[Pitch/Yaw/Roll] (The legs' rotation on your body will be offset by the amount you set. Due to some tricks being used it is recommended to not touch Pitch.)\n- ShowItemsOnLegs (Show your pistols, health items and throwables on your legs. This spawns duplicate unusuable items on your legs to simulate this.)\n- RenderLegsOnLowDetail (Allow legs to render on low detail, simulate behavior from L4D1.)\n- ILikeMyLegsCalm (Make legs not use calm animations and stand straighter.)\n- BreakLegsBecauseImAnIdiot (Hidden setting for testing purposes. Replicates the super-lazy edits of my legs addons.)\n\nRemove this info file and load a map with the mod updated and enabled, to get the latest info about settings.\n");
+	StringToFile(info_path,"THIS IS ONLY AN INFO FILE IN CASE YOU DON'T KNOW WHAT THE SETTINGS DO.\nDon't edit this to change the settings.\n- LegsOffset[X/Y/Z] (The legs' position on your body will be offset by the amount you set. Big enough values may cause the legs to disappear or flicker.)\n- LegsRotation[Pitch/Yaw/Roll] (The legs' rotation on your body will be offset by the amount you set. Due to some tricks being used it is recommended to not touch Pitch.)\n- ShowItemsOnLegs (Show your pistols, health items and throwables on your legs. This spawns duplicate unusuable items on your legs to simulate this.)\n- RenderLegsOnLowDetail (Allow legs to render on low detail, simulate behavior from L4D1.)\n- ILikeMyLegsCalm (Make legs not use calm animations and stand straighter.)\n- BreakLegsBecauseImAnIdiot (Hidden setting for testing purposes. Replicates the super-lazy edits of my legs addons.)\n\nRemove this info file and load a map with the mod updated and enabled, to get the latest info about settings.\n");
 }
 
 __CollectEventCallbacks(survivorlegs, "OnGameEvent_", "GameEventCallbacks", RegisterScriptGameEventListener)
