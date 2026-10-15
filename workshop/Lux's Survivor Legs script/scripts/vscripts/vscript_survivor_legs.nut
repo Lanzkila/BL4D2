@@ -23,7 +23,7 @@ survivorlegs <-
 		LegsOffsetY = 0.0,
 		LegsOffsetZ = -20.0,
 		CoachCameraSafeZ = -32.0,
-		FemaleTorsoOffsetZ = -18.0,
+		FemaleTorsoOffsetZ = -20.0,
 		LegsRotationPitch = -89.0,
 		LegsRotationYaw = 0.0,
 		LegsRotationRoll = 0.0,
@@ -88,10 +88,13 @@ survivorlegs <-
 					Settings.CoachCameraSafeZ = -32.0;
 					hasMissingKey = true;
 				}
+				// Earlier patches had -15/-18; restore Lux's original -20
+				// where the female torso was actually visible.
 				if ("FemaleTorsoOffsetZ" in tData &&
-					tData.FemaleTorsoOffsetZ == -15.0)
+					(tData.FemaleTorsoOffsetZ == -15.0 ||
+					 tData.FemaleTorsoOffsetZ == -18.0))
 				{
-					Settings.FemaleTorsoOffsetZ = -18.0;
+					Settings.FemaleTorsoOffsetZ = -20.0;
 					hasMissingKey = true;
 				}
 				if (hasMissingKey)
