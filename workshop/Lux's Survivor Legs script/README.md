@@ -6,7 +6,7 @@
 - Rochelle / Zoey / Ada: `FemaleTorsoOffsetZ = -18.0` (asas `LegsOffsetZ = -20.0`) supaya bahagian dada lebih nampak secara sederhana.
 - Animasi, item di pinggang, mod hide/show dan `entlegs_scr.nut` kembali kepada versi asal; tiada recalculation pada setiap frame.
 - Loader berdiri sendiri: `director_base_addon.nut` memuat `vscript_survivor_legs.nut` tanpa bergantung pada VPK ladder.
-- Nilai boleh diubah dalam `left4dead2/ems/survivor_legs/settings.cfg` selepas game menjana fail itu. CFG sedia ada mungkin masih menyimpan `CoachCameraSafeZ` lama, jadi tukar ke `-32.0` dan tambah `FemaleTorsoOffsetZ = -18.0` jika belum ada.
+- Nilai boleh diubah dalam `left4dead2/ems/survivor_legs/settings.cfg` selepas game menjana fail itu. CFG lama yang menggunakan default versi bermasalah (`CoachCameraSafeZ=-36`, `FemaleTorsoOffsetZ=-15`) kini ditukar automatik kepada `-32` dan `-18`; tetapan custom lain kekal.
 
 **Nota:** Patch ini lulus compile Squirrel tetapi masih memerlukan ujian gameplay L4D2 sebenar. Jika badan tidak nampak, uji dengan hanya VPK ini aktif, kemudian semak console untuk `[Lux Legs] director_base_addon loaded` dan `Activating Survivor Legs script`.
 
