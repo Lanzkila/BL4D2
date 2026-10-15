@@ -30,6 +30,8 @@ def test_coach_has_safe_stand_crouch_and_look_down_offsets():
         assert setting in code
 
     assert 'character == 2' in code
+    assert "tData.CoachCameraSafeZ == -30.0" in code
+    assert "Settings.CoachCameraSafeZ = -36.0;" in code
     assert "owner.EyeAngles().x >= Settings.CoachLookDownPitch" in code
     assert 'm_Local.m_bDucked' in code
     assert 'm_Local.m_bDucking' in code
