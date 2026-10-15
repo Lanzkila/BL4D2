@@ -1,8 +1,8 @@
 "AddonInfo"
 {
 addontitle "Survivor Legs Script"
-addonversion "1"
-addontagline "Survivor legs as a server-side script."
+addonversion "1.1"
+addontagline "Survivor legs with Coach clip fix and female torso camera clearance."
 addonauthor "Lux (original plugin used as base), Shadowysn"
 addonSteamGroupName ""
 addonauthorSteamID ""
