@@ -42,7 +42,7 @@ Contoh tetapan:
 }
 ```
 
-**Jangan ganti seluruh CFG dengan contoh ini**: ia hanya menunjukkan pilihan baharu. Biarkan pilihan lama yang lain kekal. Skrip sedia ada akan menambah pilihan yang belum ada ke CFG apabila addon dilancarkan. Restart game/map selepas edit.
+**Jangan ganti seluruh CFG dengan contoh ini**: ia hanya menunjukkan pilihan baharu. Biarkan pilihan lama yang lain kekal. Skrip sedia ada akan menambah pilihan yang belum ada ke CFG apabila addon dilancarkan. Nilai Coach lama `-30.0` dinaik taraf automatik ke `-36.0`; nilai custom lain kekal. Restart game/map selepas edit.
 
 ## Cara uji
 
