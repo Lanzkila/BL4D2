@@ -97,6 +97,25 @@ if (!("KirinSurvivorLadders" in getroottable()))
             printl("[Kirin Ladders] Exploration blockers removed.");
         },
 
+        function ApplyBreakableWalls()
+        {
+            if (!this.IsNoWallsMutation())
+                return;
+
+            // 0 = Everyone, 1 = All Infected, 2 = Tanks only.
+            // KeyValue updates existing func_breakable rather than destroying
+            // brush entities, which would break OnBreak map logic.
+            local wall = null;
+            local count = 0;
+            while ((wall = Entities.FindByClassname(wall, "func_breakable")) != null)
+            {
+                if (wall.IsValid() && wall.__KeyValueFromInt("BreakableType", 0))
+                    count++;
+            }
+
+            printl("[Kirin Ladders] No Walls mutation: " + count + " breakable walls enabled for everyone.");
+        },
+
         function RemoveNoWallsExtras()
         {
             // Full original mutation effect is intentionally NOT applied to
@@ -123,6 +142,7 @@ if (!("KirinSurvivorLadders" in getroottable()))
         {
             this.ApplyLadders();
             this.RemoveRuntimeBlockers();
+            this.ApplyBreakableWalls();
             this.RemoveNoWallsExtras();
         }
     };
