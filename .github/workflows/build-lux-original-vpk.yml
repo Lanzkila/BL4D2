@@ -1,4 +1,4 @@
-name: Build Lux Survivor Legs Original VPK
+name: Rebuild Lux Workshop Original VPK
 
 on:
   push:
@@ -43,7 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 tools/build_l4d2_vpk.py "workshop/Lux's Survivor Legs script" "dist/Lux_Survivor_Legs_Original_v1.4.vpk"
+          python3 tools/build_l4d2_vpk.py "workshop/Lux's Survivor Legs script" "dist/Lux_Survivor_Legs_Workshop_2865107042_Rebuilt.vpk"
 
       - name: Verify VPK from independent parser
         shell: bash
@@ -52,17 +52,17 @@ jobs:
           python3 -m pip install -q vpk
           python3 - <<'PY'
           import vpk
-          name="dist/Lux_Survivor_Legs_Original_v1.4.vpk"
+          name="dist/Lux_Survivor_Legs_Workshop_2865107042_Rebuilt.vpk"
           archive=vpk.open(name)
           entries=list(archive)
-          assert "addoninfo.txt" in entries
-          for path in [
-              "scripts/vscripts/vscript_survivor_legs.nut",
-              "scripts/vscripts/entlegs_scr.nut",
-              "scripts/vscripts/director_base_addon.nut",
-          ]:
-              assert path in entries,path
-          assert all(archive[n].verify() for n in entries), "VPK CRC verification failed"
+          from hashlib import sha256
+          from pathlib import Path
+          from tests.test_lux_survivor_legs import ORIGINAL
+          assert set(entries) == set(ORIGINAL), ("extra/missing VPK files", entries)
+          for path, digest in ORIGINAL.items():
+              assert path in entries, path
+              assert archive[path].verify(), "VPK CRC verification failed: " + path
+              assert sha256(archive[path].read()).hexdigest() == digest, path
           print("Verified restored Lux VPK, files:",len(entries))
           PY
 
@@ -70,15 +70,15 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: lux-survivor-legs-original-v1.4
+          RELEASE_TAG: lux-workshop-original-restored-2026-10-15
         run: |
           set -euo pipefail
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" dist/Lux_Survivor_Legs_Original_v1.4.vpk --clobber
+            gh release upload "$RELEASE_TAG" dist/Lux_Survivor_Legs_Workshop_2865107042_Rebuilt.vpk --clobber
           else
-            gh release create "$RELEASE_TAG" dist/Lux_Survivor_Legs_Original_v1.4.vpk \
+            gh release create "$RELEASE_TAG" dist/Lux_Survivor_Legs_Workshop_2865107042_Rebuilt.vpk \
               --target "$GITHUB_SHA" \
-              --title "Lux Survivor Legs v1.4 — Original Body View Restored" \
-              --notes "Memulihkan kod visual asal Lux/Shadowysn seperti sebelum patch kamera Kirin: LegsOffsetZ -20, Coach -30, tanpa offset perempuan tambahan. CFG Coach lama -32/-36 ditukar ke -30; loader serasi dengan Kirin Ladder. Disahkan Squirrel syntax, static tests dan VPK CRC. Belum diuji gameplay dalam L4D2." \
+              --title "Lux Survivor Legs — Original Steam Workshop 2865107042 Restored" \
+              --notes "Binaan semula daripada enam fail yang sama tepat dengan muat naik 2865107042(3).vpk, termasuk addonimage.jpg, addoninfo.txt, tiga fail VScript dan legacy_lux_anims.txt. Semua script dan loader asal dikekalkan byte-for-byte; bukan versi patch Coach atau loader gabungan. Source diperiksa SHA256, sintaks Squirrel dan CRC VPK. Jangan pasang VPK manual serentak dengan subscription Workshop yang sama. Belum diuji dalam L4D2 sebenar." \
               --latest=false
           fi
