@@ -765,6 +765,18 @@ function NotifySpawnVariant(player, variant)
     }
     
     ClientPrint(player, 3, "\x04[CRAZY JOCKEYS] \x01You spawned as a " + variantColor + variantName + "\x01. " + message);
+    // Global announcement for actual spawned variants only (not ghost preview).
+    // Called from the existing one-time registration in OnGameEvent_player_spawn.
+    if (variant != ::CrazyJokVIS.JOCKEY_VARIANT_DEFAULT)
+    {
+        local announceName = (variant == ::CrazyJokVIS.JOCKEY_VARIANT_BLACK)
+            ? "Dark Jockey (Black)" : variantName;
+        local warning = (variant == ::CrazyJokVIS.JOCKEY_VARIANT_BLACK)
+            ? " \x05[AWAS: teleport mangsa + muzik!]" : "";
+        ::CrazyJokVIS.ClientPrintAll(3,
+            "\x04[CRAZY JOCKEYS] \x01" + variantColor + announceName +
+            "\x01 muncul!" + warning);
+    }
 }
 
 // Retrieves the base health value for a specific variant
