@@ -78,6 +78,6 @@ jobs:
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" dist/Kirin_Lux_Female_Chest_View_v1.0.vpk --clobber
           else
-            gh release create "$RELEASE_TAG" dist/Kirin_Lux_Female_Chest_View_v1.0.vpk               --target "$GITHUB_SHA"               --title "Lux Survivor Legs Female Chest View v1.0"               --notes "Varian Lux Workshop: paparan dada perempuan dinaikkan menggunakan model badan first-person pendua (bukan camera/aim pemain). Rochelle dan Zoey auto-dikesan, tetapan EMS FemaleChestMode=1 dan FemaleChestOffsetZ=-12.0. Original Workshop enam fail tidak diubah; bukan untuk dipasang serentak dengan addon Lux lain. Sintaks Squirrel, ujian SHA Workshop dan CRC VPK disahkan. Visual L4D2 belum diuji."
+            gh release create "$RELEASE_TAG" dist/Kirin_Lux_Female_Chest_View_v1.0.vpk               --target "$GITHUB_SHA"               --title "Lux Survivor Legs Female Chest View v1.0"               --notes "Varian Lux Workshop: paparan dada perempuan dinaikkan menggunakan model badan first-person pendua (bukan camera/aim pemain). Rochelle dan Zoey auto-dikesan, tetapan EMS FemaleChestMode=1 dan FemaleChestOffsetZ=-12.0. Original Workshop enam fail tidak diubah; bukan untuk dipasang serentak dengan addon Lux lain. Sintaks Squirrel, ujian SHA Workshop dan CRC VPK disahkan. Visual L4D2 belum diuji." \
               --latest=false
           fi
