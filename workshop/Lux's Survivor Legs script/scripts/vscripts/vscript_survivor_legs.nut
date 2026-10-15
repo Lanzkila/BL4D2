@@ -311,7 +311,7 @@ survivorlegs <-
 		"self.SetLocalAngles(QAngle("+Settings.LegsRotationPitch+","+Settings.LegsRotationYaw+","+Settings.LegsRotationRoll+"))", 0.0, null, target);
 	}
 	
-		/*function PerformTeleport(target, origin)
+	/*function PerformTeleport(target, origin)
 	{
 		local keyValues = { target = "!activator", origin = origin.ToKVString() }
 		
