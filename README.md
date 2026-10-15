@@ -4,10 +4,10 @@
 
 **Backup / Mirror • Left 4 Dead 2 • SourceMod • VScript • Addon Assets**
 
-[![File Tracker](https://img.shields.io/static/v1?label=File%20Tracker&message=passing&color=brightgreen&logo=githubactions)](https://github.com/Lanzkila/BL4D2/actions/workflows/bl4d2-backup.yml)
+[![File Tracker](https://img.shields.io/static/v1?label=File%20Tracker&message=failing&color=red&logo=githubactions)](https://github.com/Lanzkila/BL4D2/actions/workflows/bl4d2-backup.yml)
 [![Discord Tracker](https://img.shields.io/static/v1?label=Discord%20Tracker&message=passing&color=brightgreen&logo=discord)](https://github.com/Lanzkila/BL4D2/actions/workflows/discord-adl4d2-backup.yml)
 [![Latest Release](https://img.shields.io/static/v1?label=Latest%20Release&message=v2.1-crashsafe&color=0969da&logo=github)](https://github.com/Lanzkila/BL4D2/releases)
-[![Last Commit](https://img.shields.io/static/v1?label=Last%20Commit&message=e9f4e36&color=0969da&logo=git)](https://github.com/Lanzkila/BL4D2/commit/e9f4e36f26b427551d8955d23b5af2db493b3ef2)
+[![Last Commit](https://img.shields.io/static/v1?label=Last%20Commit&message=16d94ef&color=0969da&logo=git)](https://github.com/Lanzkila/BL4D2/commit/16d94ef301bfcf4305f6fd6b55e75de07f025e5a)
 
 [![SourceMod Plugins](https://img.shields.io/static/v1?label=SourceMod%20Plugins&message=82&color=1f883d&logo=github)](https://github.com/Lanzkila/BL4D2/tree/main/sourcemod/plugins)
 [![Addons](https://img.shields.io/static/v1?label=Addons&message=28&color=7950f2&logo=github)](https://github.com/Lanzkila/BL4D2/tree/main/workshop)
@@ -23,10 +23,10 @@
 | Status | Details |
 | :-- | :-- |
 | 🟢 Engine | **Active** |
-| 🕒 Last Update | `15 Oct 2026 • 22:51 MYT` |
+| 🕒 Last Update | `15 Oct 2026 • 22:52 MYT` |
 | 📦 Tracked Files | **2195** |
 | 💾 Tracked Size | **808MiB** |
-| 🔖 Latest Commit | [`e9f4e36`](https://github.com/Lanzkila/BL4D2/commit/e9f4e36f26b427551d8955d23b5af2db493b3ef2) — feat(ladder): adjustable cyan laser marker width, height, color, and wall offset in EMS CFG |
+| 🔖 Latest Commit | [`16d94ef`](https://github.com/Lanzkila/BL4D2/commit/16d94ef301bfcf4305f6fd6b55e75de07f025e5a) — fix(legs): restore original female torso -20 visible view and migrate older -15/-18 EMS defaults |
 | 👤 Commit Author | **Lanz Magick** |
 
 ## 🧩 Component Inventory
@@ -62,37 +62,37 @@
 
 ## 📦 Latest Package
 
-> 📦 **[workshop/Crazy Special/Charger/myl4d2addons_cchar.vpk](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Crazy%20Special/Charger/myl4d2addons_cchar.vpk)** • 431KiB  
+> 📦 **[workshop/Crazy Special/Charger/myl4d2addons_cchar.vpk](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Crazy%20Special/Charger/myl4d2addons_cchar.vpk)** • 431KiB  
 > 🕒 Updated: **06 Sep 2026 • 01:34 MYT**
 
 ## 🧾 Latest Source Update
 
-> 🔩 **[workshop/Kirin Survivor Ladder/scripts/vscripts/kirin_survivor_infected_ladders.nut](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Kirin%20Survivor%20Ladder/scripts/vscripts/kirin_survivor_infected_ladders.nut)** • 11KiB  
-> 🕒 Updated: **15 Oct 2026 • 22:49 MYT**
+> 🔩 **[workshop/Lux's Survivor Legs script/scripts/vscripts/vscript_survivor_legs.nut](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Lux's%20Survivor%20Legs%20script/scripts/vscripts/vscript_survivor_legs.nut)** • 40KiB  
+> 🕒 Updated: **15 Oct 2026 • 22:51 MYT**
 
 ## 🕒 Recent Updates
 
 | Type | File | Size | Updated |
 | :--: | :-- | --: | :-- |
-| ⚙️ | [`workshop/Kirin Survivor Ladder/ems/kirin_survivor_ladder.cfg`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Kirin%20Survivor%20Ladder/ems/kirin_survivor_ladder.cfg) | 2.1KiB | _just now_ |
-| 🔩 | [`workshop/Kirin Survivor Ladder/scripts/vscripts/kirin_survivor_infected_ladders.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Kirin%20Survivor%20Ladder/scripts/vscripts/kirin_survivor_infected_ladders.nut) | 11KiB | _1 mins ago_ |
-| 🔩 | [`workshop/Kirin Survivor Ladder/scripts/vscripts/ems/kirin_survivor_ladder/wall_ems.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Kirin%20Survivor%20Ladder/scripts/vscripts/ems/kirin_survivor_ladder/wall_ems.nut) | 12KiB | _17 mins ago_ |
-| 🔩 | [`workshop/Lux's Survivor Legs script/scripts/vscripts/vscript_survivor_legs.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Lux's%20Survivor%20Legs%20script/scripts/vscripts/vscript_survivor_legs.nut) | 40KiB | _18 mins ago_ |
-| 📝 | [`workshop/Lux's Survivor Legs script/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Lux's%20Survivor%20Legs%20script/addoninfo.txt) | 1.5KiB | _23 mins ago_ |
-| 📝 | [`workshop/Kirin Survivor Ladder/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Kirin%20Survivor%20Ladder/addoninfo.txt) | 583B | _23 mins ago_ |
-| 🔩 | [`workshop/Lux's Survivor Legs script/scripts/vscripts/director_base_addon.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Lux's%20Survivor%20Legs%20script/scripts/vscripts/director_base_addon.nut) | 184B | _25 mins ago_ |
+| 🔩 | [`workshop/Lux's Survivor Legs script/scripts/vscripts/vscript_survivor_legs.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Lux's%20Survivor%20Legs%20script/scripts/vscripts/vscript_survivor_legs.nut) | 40KiB | _just now_ |
+| 🔩 | [`workshop/Lux's Survivor Legs script/scripts/vscripts/director_base_addon.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Lux's%20Survivor%20Legs%20script/scripts/vscripts/director_base_addon.nut) | 626B | _1 mins ago_ |
+| 🔩 | [`workshop/Kirin Survivor Ladder/scripts/vscripts/director_base_addon.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Kirin%20Survivor%20Ladder/scripts/vscripts/director_base_addon.nut) | 626B | _1 mins ago_ |
+| 🔩 | [`workshop/Kirin Survivor Ladder/scripts/vscripts/ems/kirin_survivor_ladder/wall_ems.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Kirin%20Survivor%20Ladder/scripts/vscripts/ems/kirin_survivor_ladder/wall_ems.nut) | 14KiB | _1 mins ago_ |
+| ⚙️ | [`workshop/Kirin Survivor Ladder/ems/kirin_survivor_ladder.cfg`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Kirin%20Survivor%20Ladder/ems/kirin_survivor_ladder.cfg) | 2.1KiB | _1 mins ago_ |
+| 🔩 | [`workshop/Kirin Survivor Ladder/scripts/vscripts/kirin_survivor_infected_ladders.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Kirin%20Survivor%20Ladder/scripts/vscripts/kirin_survivor_infected_ladders.nut) | 11KiB | _2 mins ago_ |
+| 📝 | [`workshop/Lux's Survivor Legs script/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Lux's%20Survivor%20Legs%20script/addoninfo.txt) | 1.5KiB | _24 mins ago_ |
 
 ## ⬆️ Recent Uploads
 
 | Type | File | Size | Added |
 | :--: | :-- | --: | :-- |
-| 🚀 | [`workshop/Kirin Survivor Ladder/scripts/vscripts/ems/kirin_survivor_ladder/wall_ems.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Kirin%20Survivor%20Ladder/scripts/vscripts/ems/kirin_survivor_ladder/wall_ems.nut) | 12KiB | _5 hours ago_ |
-| 🚀 | [`workshop/Kirin Survivor Ladder/ems/kirin_survivor_ladder.cfg`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Kirin%20Survivor%20Ladder/ems/kirin_survivor_ladder.cfg) | 2.1KiB | _5 hours ago_ |
-| 🚀 | [`workshop/Kirin Survivor Ladder/scripts/vscripts/kirin_nowalls.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Kirin%20Survivor%20Ladder/scripts/vscripts/kirin_nowalls.nut) | 1.2KiB | _5 hours ago_ |
-| 🚀 | [`workshop/Kirin Survivor Ladder/modes/kirin_nowalls.txt`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Kirin%20Survivor%20Ladder/modes/kirin_nowalls.txt) | 565B | _5 hours ago_ |
-| 🚀 | [`workshop/Crazy Special/Jockey/scripts/vscripts/crazy_jockey_toggle.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Crazy%20Special/Jockey/scripts/vscripts/crazy_jockey_toggle.nut) | 6.9KiB | _5 hours ago_ |
-| 🚀 | [`workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/veteran.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/veteran.nut) | 16KiB | _13 hours ago_ |
-| 🚀 | [`workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/veteran_combat.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/veteran_combat.nut) | 26KiB | _13 hours ago_ |
+| 🚀 | [`workshop/Kirin Survivor Ladder/scripts/vscripts/ems/kirin_survivor_ladder/wall_ems.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Kirin%20Survivor%20Ladder/scripts/vscripts/ems/kirin_survivor_ladder/wall_ems.nut) | 14KiB | _5 hours ago_ |
+| 🚀 | [`workshop/Kirin Survivor Ladder/ems/kirin_survivor_ladder.cfg`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Kirin%20Survivor%20Ladder/ems/kirin_survivor_ladder.cfg) | 2.1KiB | _5 hours ago_ |
+| 🚀 | [`workshop/Kirin Survivor Ladder/scripts/vscripts/kirin_nowalls.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Kirin%20Survivor%20Ladder/scripts/vscripts/kirin_nowalls.nut) | 1.2KiB | _5 hours ago_ |
+| 🚀 | [`workshop/Kirin Survivor Ladder/modes/kirin_nowalls.txt`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Kirin%20Survivor%20Ladder/modes/kirin_nowalls.txt) | 565B | _5 hours ago_ |
+| 🚀 | [`workshop/Crazy Special/Jockey/scripts/vscripts/crazy_jockey_toggle.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Crazy%20Special/Jockey/scripts/vscripts/crazy_jockey_toggle.nut) | 6.9KiB | _5 hours ago_ |
+| 🚀 | [`workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/veteran.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/veteran.nut) | 16KiB | _13 hours ago_ |
+| 🚀 | [`workshop/Finale Soldiers - Core Version Only/scripts/vscripts/cf_soldier/veteran_combat.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/scripts/vscripts/cf_soldier/veteran_combat.nut) | 26KiB | _13 hours ago_ |
 
 ## 🗑️ Recent Deleted Files
 
@@ -110,22 +110,22 @@
 
 | Type | From | To | Changed |
 | :--: | :-- | :-- | :-- |
-| 📝 | `workshop/Super Tank/addoninfo.txt` | [`workshop/Crazy Special/Super Tank/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Crazy%20Special/Super%20Tank/addoninfo.txt) | _5 hours ago_ |
-| 🔩 | `workshop/Super Tank/scripts/vscripts/director_base_addon.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/director_base_addon.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/director_base_addon.nut) | _5 hours ago_ |
-| 🔩 | `workshop/Super Tank/scripts/vscripts/kirin_supertank_bootstrap.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/kirin_supertank_bootstrap.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/kirin_supertank_bootstrap.nut) | _5 hours ago_ |
-| 🔩 | `workshop/Super Tank/scripts/vscripts/kirin_supertank_bridge.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/kirin_supertank_bridge.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/kirin_supertank_bridge.nut) | _5 hours ago_ |
-| 🔩 | `workshop/Super Tank/scripts/vscripts/kirin_supertank_custom_defaults.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/kirin_supertank_custom_defaults.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/kirin_supertank_custom_defaults.nut) | _5 hours ago_ |
-| 🔩 | `workshop/Super Tank/scripts/vscripts/scriptedmode_addon.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/scriptedmode_addon.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/scriptedmode_addon.nut) | _5 hours ago_ |
-| 🔩 | `workshop/Super Tank/scripts/vscripts/spgameevents.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/spgameevents.nut`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/spgameevents.nut) | _5 hours ago_ |
+| 📝 | `workshop/Super Tank/addoninfo.txt` | [`workshop/Crazy Special/Super Tank/addoninfo.txt`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Crazy%20Special/Super%20Tank/addoninfo.txt) | _5 hours ago_ |
+| 🔩 | `workshop/Super Tank/scripts/vscripts/director_base_addon.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/director_base_addon.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/director_base_addon.nut) | _5 hours ago_ |
+| 🔩 | `workshop/Super Tank/scripts/vscripts/kirin_supertank_bootstrap.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/kirin_supertank_bootstrap.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/kirin_supertank_bootstrap.nut) | _5 hours ago_ |
+| 🔩 | `workshop/Super Tank/scripts/vscripts/kirin_supertank_bridge.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/kirin_supertank_bridge.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/kirin_supertank_bridge.nut) | _5 hours ago_ |
+| 🔩 | `workshop/Super Tank/scripts/vscripts/kirin_supertank_custom_defaults.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/kirin_supertank_custom_defaults.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/kirin_supertank_custom_defaults.nut) | _5 hours ago_ |
+| 🔩 | `workshop/Super Tank/scripts/vscripts/scriptedmode_addon.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/scriptedmode_addon.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/scriptedmode_addon.nut) | _5 hours ago_ |
+| 🔩 | `workshop/Super Tank/scripts/vscripts/spgameevents.nut` | [`workshop/Crazy Special/Super Tank/scripts/vscripts/spgameevents.nut`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Crazy%20Special/Super%20Tank/scripts/vscripts/spgameevents.nut) | _5 hours ago_ |
 ## ⚖️ Largest Tracked Files
 
 | File | Size |
 | :-- | --: |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf) | **22MiB** |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf) | **22MiB** |
-| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/iba_vest_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/iba_vest_nml.vtf) | **22MiB** |
-| 📦 [`workshop/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
-| 📦 [`workshop/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/e9f4e36f26b427551d8955d23b5af2db493b3ef2/workshop/Crazy%20Special/Jockey/cjockeycustom.vpk) | **19MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman3/iba_vest2_nml.vtf) | **22MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman2/iba_vest2_nml.vtf) | **22MiB** |
+| 🖼️ [`workshop/Finale Soldiers - Core Version Only/materials/models/npc/rifleman/iba_vest_nml.vtf`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Finale%20Soldiers%20-%20Core%20Version%20Only/materials/models/npc/rifleman/iba_vest_nml.vtf) | **22MiB** |
+| 📦 [`workshop/Crazy Special/Jockey/cjockeys.vpk`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Crazy%20Special/Jockey/cjockeys.vpk) | **19MiB** |
+| 📦 [`workshop/Crazy Special/Jockey/cjockeycustom.vpk`](https://github.com/Lanzkila/BL4D2/blob/16d94ef301bfcf4305f6fd6b55e75de07f025e5a/workshop/Crazy%20Special/Jockey/cjockeycustom.vpk) | **19MiB** |
 
 ## 📋 Auto Changelog
 
