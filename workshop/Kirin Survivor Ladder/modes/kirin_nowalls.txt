@@ -1,0 +1,11 @@
+"kirin_nowalls"
+{
+    "base"               "coop"
+    "maxplayers"         "4"
+    "playercontrolledzombies" "0"
+    "DisplayTitle"       "Kirin - No Invisible Walls"
+    "ShortDescription"   "Explore beyond the usual map limits; survivors can climb infected ladders."
+    "Description"        "Co-op style mutation: removes runtime blockers, hurt/push triggers and allows survivors to use infected ladders. Map clip patches and ladder markers are included in the addon."
+    "Image"              "maps/any"
+    "Author"             "Kirin (inspired by Nescius)"
+}
