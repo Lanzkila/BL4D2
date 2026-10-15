@@ -1,13 +1,21 @@
-# Lux Survivor Legs — Kirin hotfix v1.3
+# Lux Survivor Legs — Original View Restored (v1.4)
 
-**Patch terkini memulihkan think loop dan body visibility Lux/Shadowysn asal**, kerana logik offset dinamik sebelum ini berisiko menyebabkan badan first-person hilang.
+Versi ini mengembalikan paparan **Survivor Legs asal** sebelum semua perubahan posisi kamera/dada Kirin. Badan/dada perempuan kembali mengikut logik Lux/Shadowysn lama, bukan lagi logik khas perempuan yang dibuat dalam patch v1.1–v1.3.
 
-- Coach: `CoachCameraSafeZ = -32.0` (asal sebelum hotfix besar: -30.0). Nilai lebih rendah sedikit untuk mengurangkan clipping, tanpa mengubah kamera sebenar.
-- Rochelle / Zoey / Ada: `FemaleTorsoOffsetZ = -20.0`, sama dengan `LegsOffsetZ = -20.0` daripada Lux asal. Ini memulihkan kedudukan badan/dada perempuan sebelum perubahan offset dibuat.
-- Animasi, item di pinggang, mod hide/show dan `entlegs_scr.nut` kembali kepada versi asal; tiada recalculation pada setiap frame.
-- Loader sama dalam kedua-dua VPK cuba memuat Lux Legs dan Kirin Ladder, supaya kedua-duanya boleh aktif serentak tanpa konflik prioriti fail.
-- Nilai boleh diubah dalam `left4dead2/ems/survivor_legs/settings.cfg` selepas game menjana fail itu. CFG lama yang menggunakan nilai sebelumnya (`CoachCameraSafeZ=-36`, `FemaleTorsoOffsetZ=-15/-18`) kini ditukar automatik kepada `-32` dan `-20`; tetapan custom lain kekal.
+- `vscript_survivor_legs.nut` dipulihkan daripada versi sebelum modifikasi kamera. Hanya migrasi CFG lama ditambah agar nilai Coach -32/-36 daripada patch kemudian kembali ke **-30**.
+- `entlegs_scr.nut` menggunakan loop asal tanpa kawalan offset setiap frame.
+- `LegsOffsetZ = -20.0` dan `CoachCameraSafeZ = -30.0`, seperti kod lama. Tiada lagi `FemaleTorsoOffsetZ` khas.
+- Item, animasi dan sistem auto-hide asal dikekalkan.
+- `director_base_addon.nut` dikekalkan sebagai *shared bootstrap* yang sama dengan VPK Ladder, supaya kedua-dua addon boleh dipasang bersama.
 
-**Nota:** Patch ini lulus compile Squirrel tetapi masih memerlukan ujian gameplay L4D2 sebenar. Jika badan tidak nampak, uji dengan hanya VPK ini aktif, kemudian semak console untuk `[Lux Legs] director_base_addon loaded` dan `Activating Survivor Legs script`.
+## CFG lama
 
-Kredit: Lux dan Shadowysn.
+Lokasi: `left4dead2/ems/survivor_legs/settings.cfg`.
+
+Jika CFG masih menyimpan `CoachCameraSafeZ=-32` atau `-36`, skrip akan ubah balik kepada `-30` secara automatik. Pilihan `FemaleTorsoOffsetZ` lama tidak lagi digunakan dan akan dikeluarkan apabila config disimpan semula. Tetapan lain dikekalkan.
+
+**Cara pasang:** buang VPK Lux versi lama (v1.1, v1.2 atau v1.3) dan gunakan **Lux Survivor Legs v1.4 Original Restored** sahaja. Restart permainan selepas mengganti VPK.
+
+Nota: Semakan sintaks Squirrel dan ujian VPK ialah ujian statik. Paparan badan perlu disahkan melalui Local Server/Single Player dalam L4D2.
+
+Kredit asal: Lux (plugin), Shadowysn (VScript port).
