@@ -18,12 +18,47 @@ if (!("KirinWallEMS" in getroottable()))
             ksl_ladder_show = 1,
             ksl_remove_blockers = 1,
             ksl_nowalls_remove_triggers = 1,
+            ksl_nowalls_block_fall_damage = 1,
             ksl_wall_debug = 0
         },
         Settings = null,
         Loaded = false,
         FilterTeam = -1,
         FilterName = "",
+
+        function ParseNumber(raw)
+        {
+            local value = raw.tolower();
+            local length = value.len();
+            if (length == 0)
+                throw "empty value";
+
+            local multiplier = 1;
+            local end = length;
+            local suffix = value.slice(length - 1);
+            if (suffix == "k")
+            {
+                multiplier = 1000;
+                end = length - 1;
+            }
+            else if (suffix == "m")
+            {
+                multiplier = 1000000;
+                end = length - 1;
+            }
+
+            if (end == 0)
+                throw "missing digits";
+
+            local digits = value.slice(0, end);
+            foreach (ch in digits)
+            {
+                if (ch < 48 || ch > 57)
+                    throw "only positive integers";
+            }
+
+            return digits.tointeger() * multiplier;
+        },
 
         function ClampSetting(key, value)
         {
@@ -62,6 +97,7 @@ if (!("KirinWallEMS" in getroottable()))
                 "ksl_ladder_show 1\n" +
                 "ksl_remove_blockers 1\n" +
                 "ksl_nowalls_remove_triggers 1\n" +
+                "ksl_nowalls_block_fall_damage 1\n" +
                 "ksl_wall_debug 0\n";
         },
 
@@ -107,7 +143,7 @@ if (!("KirinWallEMS" in getroottable()))
 
                 try
                 {
-                    local number = tokens[1].tointeger();
+                    local number = this.ParseNumber(tokens[1]);
                     this.Settings[key] = this.ClampSetting(key, number);
                 }
                 catch (err)
