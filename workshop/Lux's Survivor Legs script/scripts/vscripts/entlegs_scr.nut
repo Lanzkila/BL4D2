@@ -56,6 +56,8 @@ function RemoveSelf()
 local timeCheckVis = 0.0;
 local timeCheckArmPose = 0.0;
 local timeCheckArmRePing = false;
+// Cache the view-safe dummy-body Z, not the real camera position.
+local lastViewOffsetZ = null;
 function LegsThink()
 {
 	if (startingToKill) return;
@@ -106,6 +108,7 @@ function LegsThink()
 	else if (LegsOwner.GetMoveParent() == null && isInvalidated)
 	{
 		isInvalidated = false;
+		lastViewOffsetZ = null; // Parent changed: force updated placement.
 		local parentTarg = self.GetMoveParent();
 		DoEntFire("!self", "ClearParent", "", 0.0, null, parentTarg);
 		DoEntFire("!self", "SetParent", "!activator", 0.01, LegsOwner, parentTarg);
@@ -114,7 +117,20 @@ function LegsThink()
 	}
 	
 	if (!isActiveLegs) return 0.01;
-	
+
+	// Track crouch/stand and looking-down transitions without a delayed anim.
+	// One update only when offset changes; never reposition the player's camera.
+	local parentForOffset = self.GetMoveParent();
+	if (parentForOffset != null && parentForOffset.IsValid() && !parentForOffset.IsPlayer())
+	{
+		local safeZ = survivorlegs.GetViewSafeLegsOffset(LegsOwner);
+		if (lastViewOffsetZ == null || lastViewOffsetZ != safeZ)
+		{
+			survivorlegs.OffsetLegs(parentForOffset);
+			lastViewOffsetZ = safeZ;
+		}
+	}
+
 	local playbackRate = NetProps.GetPropFloat(LegsOwner, "m_flPlaybackRate");
 	NetProps.SetPropFloat(self, "m_flPlaybackRate", playbackRate);
 	//local sequence = survivorlegs.CheckAnimation(LegsOwner);
