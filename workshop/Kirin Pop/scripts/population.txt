@@ -11,502 +11,970 @@ Population
 //------------------------------------------------------------------------
 default
 {
-	// Tema kawasan: general | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tshirt_cargos 12
-	common_male_tankTop_jeans 11
-	common_male_dressShirt_jeans 9
-	common_female_tankTop_jeans 13
-	common_female_tshirt_skirt 11
-	common_male_polo_jeans 9
-	common_male_biker 7
-	common_female_formal 5
-	common_male_formal 5
-	common_police_male01 6
-	common_male_fallen_survivor 12
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 // Adding CEDA guys to Campaign 1 - Dead Center
 //------------------------------------------------------------------------
 c1streets
 {
-	// Tema kawasan: deadcenter | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tshirt_cargos 8
-	common_male_tankTop_jeans 10
-	common_female_tankTop_jeans 11
-	common_female_tshirt_skirt 12
-	common_male_dressShirt_jeans 7
-	common_male_ceda 19
-	common_male_roadcrew 5
-	common_female_formal 5
-	common_police_male01 6
-	common_male_fallen_survivor 14
-	// Jimmy Gibbs Jr. - Dead Center sahaja (3%).
-	common_male_jimmy 3
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 // Adding Clown guys to Campaign 2 - Dark Carnival
 //------------------------------------------------------------------------
 whisperingoaks
 {
-	// Tema kawasan: carnival | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tshirt_cargos 12
-	common_female_tankTop_jeans 12
-	common_female_tshirt_skirt 13
-	common_male_tankTop_jeans 11
-	common_male_polo_jeans 9
-	common_male_biker 8
-	common_male_clown 23
-	common_male_roadcrew 3
-	common_male_fallen_survivor 9
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 // Adding Parachutist at Campaign 3 - Swamp Fever
 //------------------------------------------------------------------------
 defaultswamp
 {
-	// Tema kawasan: swamp | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_mud 35
-	common_female_tshirt_skirt_swamp 18
-	common_male_tshirt_cargos 11
-	common_male_tankTop_jeans 9
-	common_female_tshirt_skirt 7
-	common_male_rural01 5
-	common_female_rural01 4
-	common_male_fallen_survivor 11
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 deepswamp
 {
-	// Tema kawasan: deepSwamp | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_mud 42
-	common_female_tshirt_skirt_swamp 22
-	common_male_tshirt_cargos 9
-	common_male_tankTop_jeans 7
-	common_male_rural01 4
-	common_female_rural01 4
-	common_male_fallen_survivor 12
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 deepswamp_parachutist
 {
-	// Tema kawasan: parachSwamp | jumlah 100
-	// Parachutist 15%; Fallen Survivor tidak dimasukkan untuk elak pertindihan dan item drop berlebihan.
-	common_male_mud 37
-	common_female_tshirt_skirt_swamp 27
-	common_male_parachutist 15
-	common_male_tshirt_cargos 9
-	common_male_rural01 6
-	common_female_rural01 6
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_parachutist 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 gatorpark
 {
-	// Tema kawasan: gator | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tshirt_cargos 25
-	common_female_tankTop_jeans 20
-	common_female_tshirt_skirt 19
-	common_male_mud 22
-	common_male_fallen_survivor 14
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 // Add Roadcrew in Campaign 4 - Hard Rain
 //------------------------------------------------------------------------
 defaultmilltown
 {
-	// Tema kawasan: town | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tshirt_cargos 17
-	common_male_tankTop_jeans 12
-	common_female_tankTop_jeans 13
-	common_female_tshirt_skirt 13
-	common_male_dressShirt_jeans 12
-	common_male_polo_jeans 9
-	common_worker_male01 9
-	common_police_male01 5
-	common_male_fallen_survivor 10
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 defaultmilltown_mob
 {
-	// Tema kawasan: town | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tshirt_cargos 17
-	common_male_tankTop_jeans 12
-	common_female_tankTop_jeans 13
-	common_female_tshirt_skirt 13
-	common_male_dressShirt_jeans 12
-	common_male_polo_jeans 9
-	common_worker_male01 9
-	common_police_male01 5
-	common_male_fallen_survivor 10
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 defaultsugarmill
 {
-	// Tema kawasan: mill | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_roadcrew 25
-	common_male_tankTop_overalls 20
-	common_worker_male01 15
-	common_male_tshirt_cargos 10
-	common_male_tankTop_jeans 9
-	common_female_tankTop_jeans 8
-	common_female_tshirt_skirt 5
-	common_male_fallen_survivor 8
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 defaultsugarmill_mob
 {
-	// Tema kawasan: mill | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_roadcrew 25
-	common_male_tankTop_overalls 20
-	common_worker_male01 15
-	common_male_tshirt_cargos 10
-	common_male_tankTop_jeans 9
-	common_female_tankTop_jeans 8
-	common_female_tshirt_skirt 5
-	common_male_fallen_survivor 8
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 defaultmilltown_rain
 {
-	// Tema kawasan: rainTown | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tankTop_jeans_rain 30
-	common_female_tankTop_jeans_rain 26
-	common_male_tshirt_cargos 8
-	common_female_tshirt_skirt 7
-	common_male_roadcrew 8
-	common_worker_male01 9
-	common_male_fallen_survivor 12
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 defaultmilltown_rain_mob
 {
-	// Tema kawasan: rainTown | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tankTop_jeans_rain 30
-	common_female_tankTop_jeans_rain 26
-	common_male_tshirt_cargos 8
-	common_female_tshirt_skirt 7
-	common_male_roadcrew 8
-	common_worker_male01 9
-	common_male_fallen_survivor 12
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 defaultsugarmill_rain
 {
-	// Tema kawasan: rainMill | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tankTop_jeans_rain 23
-	common_female_tankTop_jeans_rain 19
-	common_male_roadcrew 22
-	common_worker_male01 13
-	common_male_tankTop_overalls 12
-	common_male_fallen_survivor 11
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 defaultsugarmill_rain_mob
 {
-	// Tema kawasan: rainMill | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tankTop_jeans_rain 23
-	common_female_tankTop_jeans_rain 19
-	common_male_roadcrew 22
-	common_worker_male01 13
-	common_male_tankTop_overalls 12
-	common_male_fallen_survivor 11
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 // Adding CEDA and Riot for Campaign 5 - The Parish
 //------------------------------------------------------------------------
 crescentcity
 {
-	// Tema kawasan: parish | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tshirt_cargos 15
-	common_female_tshirt_skirt 15
-	common_female_tankTop_jeans 15
-	common_male_dressShirt_jeans 12
-	common_male_tankTop_jeans 12
-	common_police_male01 8
-	common_male_riot 8
-	common_male_formal 5
-	common_male_fallen_survivor 10
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 busstation
 {
-	// Tema kawasan: bus | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tshirt_cargos 12
-	common_female_tankTop_jeans 13
-	common_male_dressShirt_jeans 8
-	common_female_tshirt_skirt 15
-	common_male_polo_jeans 8
-	common_police_male01 7
-	common_worker_male01 10
-	common_male_biker 12
-	common_male_fallen_survivor 15
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 defaultcemetery
 {
-	// Tema kawasan: cemetery | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_formal 18
-	common_female_formal 18
-	common_male_suit 8
-	common_male_tshirt_cargos 14
-	common_female_tankTop_jeans 11
-	common_female_tshirt_skirt 8
-	common_police_male01 8
-	common_male_fallen_survivor 15
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 frenchquarter
 {
-	// Tema kawasan: french | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_formal 11
-	common_female_formal 11
-	common_male_polo_jeans 11
-	common_male_dressShirt_jeans 12
-	common_male_tshirt_cargos 11
-	common_female_tankTop_jeans 12
-	common_female_tshirt_skirt 13
-	common_male_biker 8
-	common_male_fallen_survivor 11
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 		
 ceda
 {
-	// Tema kawasan: cedaZone | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_ceda 33
-	common_male_riot 12
-	common_police_male01 11
-	common_male_tshirt_cargos 9
-	common_male_tankTop_jeans 9
-	common_female_tankTop_jeans 8
-	common_female_tshirt_skirt 8
-	common_male_fallen_survivor 10
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 // Urban Populations and sub-populations
 //------------------------------------------------------------------------
 defaulturban
 {
-	// Tema kawasan: urban1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_male01 12
-	common_male02 8
-	common_female01 11
-	common_male_suit 12
-	common_female_nurse01 6
-	common_police_male01 9
-	common_worker_male01 8
-	common_male_dressShirt_jeans 10
-	common_female_tshirt_skirt 10
-	common_male_fallen_survivor_l4d1 14
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 
 police
 {
-	// Tema kawasan: police1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_police_male01 24
-	common_male_riot_l4d1 26
-	common_male01 10
-	common_female01 10
-	common_male_suit 8
-	common_military_male01 7
-	common_male_fallen_survivor_l4d1 15
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 
 maintenance
 {
-	// Tema kawasan: maintenance1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_worker_male01 32
-	common_male_roadcrew_l4d1 21
-	common_male01 11
-	common_male02 7
-	common_female01 7
-	common_police_male01 6
-	common_male_fallen_survivor_l4d1 16
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 
 //C8 - No Mercy L4D1 Maps
 //------------------------------------------------------------------------
 hospitalgrounds
 {
-	// Tema kawasan: hospitalGround | jumlah 100 | Fallen Survivor dikekalkan
-	common_patient_male01 12
-	common_female_nurse01 16
-	common_surgeon_male01 15
-	common_male01 11
-	common_female01 7
-	common_police_male01 10
-	common_male_fallen_survivor_l4d1 17
-	// CEDA L4D1 - kawasan luar hospital / kawalan wabak.
-	common_male_ceda_l4d1 12
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 
 hospital
 {
-	// Tema kawasan: hospital | jumlah 100 | Fallen Survivor dikekalkan
-	common_patient_male01 33
-	common_female_nurse01 24
-	common_surgeon_male01 15
-	common_male01 5
-	common_female01 3
-	common_male_fallen_survivor_l4d1 14
-	// CEDA L4D1 - kawasan dalam hospital.
-	common_male_ceda_l4d1 6
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 
 hospitalconstruction
 {
-	// Tema kawasan: hospitalConstruction | jumlah 100 | Fallen Survivor dikekalkan
-	common_worker_male01 18
-	common_male_roadcrew_l4d1 20
-	common_patient_male01 12
-	common_female_nurse01 10
-	common_male01 12
-	common_male_fallen_survivor_l4d1 18
-	// CEDA L4D1 - tapak pembinaan berdekatan hospital.
-	common_male_ceda_l4d1 10
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 
 // Campaign 11 - Dead Air L4D1 Maps
 //------------------------------------------------------------------------
 airport
 {
-	// Tema kawasan: airport | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_baggagehandler_01 16
-	common_tsaagent_male01 22
-	common_male_pilot 12
-	common_male_suit 9
-	common_male01 9
-	common_female01 10
-	common_male_fallen_survivor_l4d1 14
-	// CEDA L4D1 - pemeriksaan dan kawalan wabak lapangan terbang.
-	common_male_ceda_l4d1 8
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 
 airportfinale
 {
-	// Tema kawasan: airportFinale | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_baggagehandler_01 15
-	common_tsaagent_male01 18
-	common_male_pilot 10
-	common_military_male01 14
-	common_police_male01 9
-	common_male01 8
-	common_male_fallen_survivor_l4d1 18
-	// CEDA L4D1 - zon pemindahan lapangan terbang.
-	common_male_ceda_l4d1 8
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_fallen_survivor_l4d1 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }	
 
 // Rural Populations and sub-populations
 //------------------------------------------------------------------------
 defaultrural
 {
-	// Tema kawasan: rural | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_rural01 30
-	common_female_rural01 26
-	common_male01 8
-	common_female01 9
-	common_worker_male01 9
-	common_male_fallen_survivor_l4d1 18
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_roadcrew_l4d1 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 ruralsewer_l4d1
 {
-	// Tema kawasan: ruralSewer | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_rural01 16
-	common_female_rural01 12
-	common_male_mud_l4d1 32
-	common_male01 8
-	common_worker_male01 12
-	common_male_fallen_survivor_l4d1 20
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_roadcrew_l4d1 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 Ruralstreet_l4d1
 {
-	// Tema kawasan: ruralStreet | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_rural01 24
-	common_female_rural01 20
-	common_male01 11
-	common_female01 10
-	common_police_male01 13
-	common_male_fallen_survivor_l4d1 22
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_roadcrew_l4d1 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 Police_l4d1
 {
-	// Tema kawasan: police1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_police_male01 24
-	common_male_riot_l4d1 20
-	common_male01 10
-	common_female01 10
-	common_male_suit 8
-	common_military_male01 7
-	common_male_fallen_survivor_l4d1 15
-	// CEDA L4D1 - sekatan keselamatan bandar.
-	common_male_ceda_l4d1 6
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_roadcrew_l4d1 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 Riotpolice_l4d1
 {
-	// Tema kawasan: riot1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_riot_l4d1 29
-	common_police_male01 27
-	common_male01 10
-	common_female01 7
-	common_male_fallen_survivor_l4d1 21
-	// CEDA L4D1 - zon kawalan rusuhan / kuarantin.
-	common_male_ceda_l4d1 6
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_roadcrew_l4d1 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 Constructionzone_l4d1
 {
-	// Tema kawasan: construction1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_roadcrew_l4d1 32
-	common_worker_male01 27
-	common_male_rural01 10
-	common_male01 10
-	common_male_fallen_survivor_l4d1 21
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_roadcrew_l4d1 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 Military_l4d1
 {
-	// Tema kawasan: military1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_military_male01 40
-	common_male_riot_l4d1 17
-	common_police_male01 14
-	common_worker_male01 7
-	common_male_fallen_survivor_l4d1 22
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_roadcrew_l4d1 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 Maintenance_l4d1
 {
-	// Tema kawasan: maintenance1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_worker_male01 32
-	common_male_roadcrew_l4d1 21
-	common_male01 11
-	common_male02 7
-	common_female01 7
-	common_police_male01 6
-	common_male_fallen_survivor_l4d1 16
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_roadcrew_l4d1 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 Maintenancesewer_l4d1
 {
-	// Tema kawasan: sewer1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_mud_l4d1 34
-	common_worker_male01 18
-	common_male_roadcrew_l4d1 17
-	common_male_rural01 11
-	common_male_fallen_survivor_l4d1 20
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_roadcrew_l4d1 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 Maintenancestreet_l4d1
 {
-	// Tema kawasan: maintenance1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_worker_male01 32
-	common_male_roadcrew_l4d1 21
-	common_male01 11
-	common_male02 7
-	common_female01 7
-	common_police_male01 6
-	common_male_fallen_survivor_l4d1 16
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_roadcrew_l4d1 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 //------------------------------------------------------------------------
@@ -532,78 +1000,159 @@ church
 
 riverbank
 {
-	// Tema kawasan: riverbank | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_tshirt_cargos 16
-	common_male_tankTop_jeans 12
-	common_female_tankTop_jeans 13
-	common_female_tshirt_skirt 11
-	common_male_dressShirt_jeans 13
-	common_police_male01 9
-	common_male_roadcrew 10
-	common_male_fallen_survivor 16
-	survivor_biker_light	0
-	survivor_teenangst_light	0
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
+
+  survivor_biker_light	0
+  survivor_teenangst_light	0
 }
 
 riverbank_police
 {
-	// Tema kawasan: riverPolice | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_riot 28
-	common_police_male01 24
-	common_male_tshirt_cargos 12
-	common_female_tankTop_jeans 10
-	common_female_tshirt_skirt 10
-	common_male_fallen_survivor 16
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 riverbank_wedding
 {
-	// Tema kawasan: wedding | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_formal 33
-	common_female_formal 34
-	common_male_dressShirt_jeans 13
-	common_male_polo_jeans 10
-	common_male_fallen_survivor 10
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 redlight
 {
-	// Tema kawasan: redlight | jumlah 100 | Fallen Survivor dikekalkan
-	common_female_formal 16
-	common_male_biker 18
-	common_male_tshirt_cargos 14
-	common_male_tankTop_jeans 11
-	common_female_tankTop_jeans 12
-	common_female_tshirt_skirt 11
-	common_male_fallen_survivor 18
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
 }
 
 redlight_bikers
 {
-	// Tema kawasan: bikers | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_biker 28
-	common_male_tshirt_cargos 16
-	common_male_polo_jeans 10
-	common_female_tshirt_skirt 9
-	common_female_tankTop_jeans 9
-	common_male_fallen_survivor 18
-	// Female Biker (The Passing) - hanya di redlight_bikers.
-	common_female_biker 10
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
+    common_female_biker 1
 }
 
 port
 {
-	// Tema kawasan: port | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_roadcrew 26
-	common_worker_male01 23
-	common_male_tankTop_overalls 12
-	common_male_tshirt_cargos 9
-	common_male_tankTop_jeans 9
-	common_police_male01 9
-	common_male_fallen_survivor 12
-	survivor_teenangst 0
-	survivor_biker 0
-	survivor_manager 0
+	common_male_tshirt_cargos 1
+	common_female_formal 1
+	common_male_formal 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt	1 
+    common_male_roadcrew 1
+    common_female_nurse01 1
+    common_male_tankTop_jeans_rain 1
+	common_female_tankTop_jeans_rain 1
+	common_military_male01 1
+    common_male_mud 1
+    common_worker_male01 1
+	common_police_male01 1
+	common_female_tshirt_skirt_swamp 1
+    common_male_ceda 1
+    common_male_pilot 1
+    common_male_biker 1
+	common_male_fallen_survivor 1
+    common_male_clown 1
+	common_male_jimmy 1
+	common_male_riot 1
+
+  survivor_teenangst 0
+  survivor_biker 0
+  survivor_manager 0
 }
 
 // Special populations
@@ -611,16 +1160,27 @@ port
 
 zoo
 {
-	// Tema kawasan: zoo | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_rural01 12
-	common_female_rural01 13
-	common_male01 10
-	common_female01 12
-	common_worker_male01 16
-	common_police_male01 13
-	common_male_fallen_survivor_l4d1 21
-	// Jimmy Gibbs Jr. 3% - kekalkan rujukan population 'zoo' yang digunakan game.
-	common_male_jimmy 3
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_biker 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 
 smoker
@@ -680,75 +1240,160 @@ new_special
 //------------------------------------------------------------------------
 river
 {
-	// Tema kawasan: river1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_worker_male01 20
-	common_male01 13
-	common_male02 11
-	common_female01 11
-	common_male_suit 9
-	common_police_male01 12
-	common_male_fallen_survivor_l4d1 24
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_biker 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 	
 // tank spawned trapped in train car in the docks map
 river_docks_trap
 {
-  tank 100
+  tank 34
+  witch 33
+  witch_bride 33
 }
 
 riverintro
 {
-	// Tema kawasan: river1 | jumlah 100 | Fallen Survivor dikekalkan
-	common_worker_male01 20
-	common_male01 13
-	common_male02 11
-	common_female01 11
-	common_male_suit 9
-	common_police_male01 12
-	common_male_fallen_survivor_l4d1 24
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_biker 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 
 riverarena
 {
-	// Tema kawasan: riverArena | jumlah 100 | Fallen Survivor dikekalkan
-	common_military_male01 24
-	common_male_riot_l4d1 20
-	common_police_male01 16
-	common_worker_male01 14
-	common_male01 8
-	common_male_fallen_survivor_l4d1 18
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_biker 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 	
 riveratrium
 {
-	// Tema kawasan: riverAtrium | jumlah 100 | Fallen Survivor dikekalkan
-	common_male01 16
-	common_male02 12
-	common_female01 16
-	common_male_suit 12
-	common_worker_male01 12
-	common_police_male01 10
-	common_male_fallen_survivor_l4d1 22
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_biker 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 	
 riverfreighter
 {
-	// Tema kawasan: riverFreighter | jumlah 100 | Fallen Survivor dikekalkan
-	common_worker_male01 36
-	common_male_roadcrew_l4d1 21
-	common_male01 10
-	common_police_male01 8
-	common_male_fallen_survivor_l4d1 25
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_biker 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 
 riverport
 {
-	// Kawasan dok / pelabuhan The Sacrifice (model L4D1) | jumlah 100
-	common_worker_male01 36
-	common_male_roadcrew_l4d1 21
-	common_male01 10
-	common_police_male01 8
-	common_male_fallen_survivor_l4d1 25
+   common_male_tshirt_cargos 1
+   common_male_tankTop_jeans 1
+   common_male_dressShirt_jeans 1
+   common_female_tankTop_jeans	1
+   common_female_tshirt_skirt 1
+   common_female01 1
+   common_male_polo_jeans 1
+   common_male_biker 1
+   common_male01 1
+   common_police_male01 1
+   common_military_male01 1
+   common_male_suit 1
+   common_worker_male01 1
+   common_surgeon_male01 1
+   common_female_nurse01 1
+   common_patient_male01 1
+   common_male_baggagehandler_01 1
+   common_tsaagent_male01 1
+   common_male_pilot 1
+   common_female_tshirt_skirt 1
+   common_male_riot_l4d1 1
 }
 	
 //------------------------------------------------------------------------
@@ -762,202 +1407,152 @@ hospital_test
 //------------------------------------------------------------------------
 junkyardrural_l4d1
 {
-	// Tema kawasan: rural | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_rural01 30
-	common_female_rural01 26
-	common_male01 8
-	common_female01 9
-	common_worker_male01 9
-	common_male_fallen_survivor_l4d1 18
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_biker 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 junkyard_l4d1
 {
-	// Tema kawasan: junkyard | jumlah 100 | Fallen Survivor dikekalkan
-	common_worker_male01 30
-	common_male_roadcrew_l4d1 22
-	common_male_rural01 12
-	common_male01 9
-	common_male_mud_l4d1 10
-	common_male_fallen_survivor_l4d1 17
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_biker 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 junkyardroad_l4d1
 {
-	// Tema kawasan: junkroad | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_rural01 18
-	common_female_rural01 15
-	common_male01 13
-	common_female01 12
-	common_male_roadcrew_l4d1 14
-	common_police_male01 8
-	common_male_fallen_survivor_l4d1 20
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_biker 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 estuary_l4d1
 {
-	// Tema kawasan: estuary | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_mud_l4d1 30
-	common_male_rural01 17
-	common_female_rural01 14
-	common_worker_male01 12
-	common_male01 7
-	common_male_fallen_survivor_l4d1 20
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_biker 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 lighthouserural_l4d1
 {
-	// Tema kawasan: lighthouse | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_rural01 24
-	common_female_rural01 20
-	common_worker_male01 12
-	common_male01 9
-	common_female01 10
-	common_police_male01 5
-	common_male_fallen_survivor_l4d1 20
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_biker 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 
 lighthouse_l4d1
 {
-	// Tema kawasan: lighthouseFinale | jumlah 100 | Fallen Survivor dikekalkan
-	common_military_male01 25
-	common_worker_male01 17
-	common_male_rural01 15
-	common_male01 10
-	common_police_male01 10
-	common_male_fallen_survivor_l4d1 23
+    common_male_tshirt_cargos 1
+	common_male_tankTop_jeans 1
+	common_male_dressShirt_jeans 1
+	common_female_tankTop_jeans	1
+	common_female_tshirt_skirt 1 
+    common_male_rural01 1
+    common_female_rural01 1
+    common_police_male01 1
+    common_worker_male01 1
+    common_military_male01 1
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 1
+    common_male_jimmy 1
+    common_male01 1
+    common_male02 1
+    common_male_tankTop_overalls 1
+    common_male_biker 1
+    common_male_clown 1
+    common_male_tankTop_jeans_rain 1
 }
 	
-
-// ===== Padanan NAV rasmi L4D1 (kekalkan nama kawasan lama untuk custom map) =====
-
-default_l4d1
-{
-	// Tema kawasan: urban1 | jumlah 100
-	common_male01 12
-	common_male02 8
-	common_female01 11
-	common_male_suit 12
-	common_female_nurse01 6
-	common_police_male01 9
-	common_worker_male01 8
-	common_male_dressShirt_jeans 10
-	common_female_tshirt_skirt 10
-	common_male_fallen_survivor_l4d1 14
-}
-
-defaultlots_l4d1
-{
-	// Tema kawasan: trucklot | jumlah 100
-	common_worker_male01 24
-	common_male_roadcrew_l4d1 26
-	common_male01 13
-	common_female01 10
-	common_police_male01 10
-	common_male_fallen_survivor_l4d1 17
-}
-
-defaulturban_l4d1
-{
-	// Tema kawasan: urban1 | jumlah 100
-	common_male01 12
-	common_male02 8
-	common_female01 11
-	common_male_suit 12
-	common_female_nurse01 6
-	common_police_male01 9
-	common_worker_male01 8
-	common_male_dressShirt_jeans 10
-	common_female_tshirt_skirt 10
-	common_male_fallen_survivor_l4d1 14
-}
-
-defaultrural_l4d1
-{
-	// Tema kawasan: rural | jumlah 100
-	common_male_rural01 30
-	common_female_rural01 26
-	common_male01 8
-	common_female01 9
-	common_worker_male01 9
-	common_male_fallen_survivor_l4d1 18
-}
-
-hospitalgrounds_l4d1
-{
-	// Tema kawasan: hospitalGround | jumlah 100
-	common_patient_male01 12
-	common_female_nurse01 16
-	common_surgeon_male01 15
-	common_male01 11
-	common_female01 7
-	common_police_male01 10
-	common_male_fallen_survivor_l4d1 17
-	// CEDA L4D1 - nama NAV alternatif kawasan hospital.
-	common_male_ceda_l4d1 12
-}
-
-hospital_l4d1
-{
-	// Tema kawasan: hospital | jumlah 100
-	common_patient_male01 33
-	common_female_nurse01 24
-	common_surgeon_male01 15
-	common_male01 5
-	common_female01 3
-	common_male_fallen_survivor_l4d1 14
-	// CEDA L4D1 - nama NAV alternatif dalam hospital.
-	common_male_ceda_l4d1 6
-}
-
-hospitalconstruction_l4d1
-{
-	// Tema kawasan: hospitalConstruction | jumlah 100
-	common_worker_male01 18
-	common_male_roadcrew_l4d1 20
-	common_patient_male01 12
-	common_female_nurse01 10
-	common_male01 12
-	common_male_fallen_survivor_l4d1 18
-	// CEDA L4D1 - nama NAV alternatif pembinaan hospital.
-	common_male_ceda_l4d1 10
-}
-
-hospitalrooftop_l4d1
-{
-	// Tema kawasan: military1 | jumlah 100
-	common_military_male01 40
-	common_male_riot_l4d1 17
-	common_police_male01 14
-	common_worker_male01 7
-	common_male_fallen_survivor_l4d1 22
-}
-
-airport_l4d1
-{
-	// Tema kawasan: airport | jumlah 100
-	common_male_baggagehandler_01 16
-	common_tsaagent_male01 22
-	common_male_pilot 12
-	common_male_suit 9
-	common_male01 9
-	common_female01 10
-	common_male_fallen_survivor_l4d1 14
-	// CEDA L4D1 - nama NAV alternatif lapangan terbang.
-	common_male_ceda_l4d1 8
-}
-
-airportfinale_l4d1
-{
-	// Tema kawasan: airportFinale | jumlah 100
-	common_male_baggagehandler_01 15
-	common_tsaagent_male01 18
-	common_male_pilot 10
-	common_military_male01 14
-	common_police_male01 9
-	common_male01 8
-	common_male_fallen_survivor_l4d1 18
-	// CEDA L4D1 - nama NAV alternatif pemindahan lapangan terbang.
-	common_male_ceda_l4d1 8
-}
 }
