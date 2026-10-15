@@ -22,7 +22,15 @@ survivorlegs <-
 		LegsOffsetX = 0.0,
 		LegsOffsetY = 0.0,
 		LegsOffsetZ = -20.0,
-		CoachCameraSafeZ = -30.0,
+		// Fake body offset relative to the camera; the player's real camera is unchanged.
+		// Coach's chest needs more clearance after cinematics, crouch and looking down.
+		CoachCameraSafeZ = -36.0,
+		CoachCrouchSafeZ = -40.0,
+		CoachLookDownSafeZ = -42.0,
+		CoachLookDownPitch = 45.0,
+		// Lift female character torso 5 units to show more of the chest.
+		FemaleTorsoOffsetZ = -15.0,
+		FemaleCrouchSafeZ = -22.0,
 		LegsRotationPitch = -89.0,
 		LegsRotationYaw = 0.0,
 		LegsRotationRoll = 0.0,
@@ -115,7 +123,7 @@ survivorlegs <-
 			if (legHack != null && legHack.IsValid())
 			{
 				DoEntFire("!self", "Kill", "", 0.0, null, legHack);
-				clScope.legHack <- null;
+				clScope.SLegsHack <- null;
 			}
 		}
 	}
@@ -134,7 +142,14 @@ survivorlegs <-
 		if (("SLegs" in clScope))
 		{
 			local legs = clScope.SLegs;
-			if (legs != null && legs.IsValid()) return;
+			if (legs != null && legs.IsValid())
+			{
+				// Restore model offset after an intro skip / camera transition.
+				local parentTarget = legs.GetMoveParent();
+				if (parentTarget != null && parentTarget.IsValid())
+					OffsetLegs(parentTarget);
+				return;
+			}
 		}
 		
 		local clScope = client.GetScriptScope();
@@ -173,7 +188,7 @@ survivorlegs <-
 			if (legHack != null && legHack.IsValid())
 			{
 				DoEntFire("!self", "Kill", "", 0.0, null, legHack);
-				clScope.legHack <- null;
+				clScope.SLegsHack <- null;
 			}
 		}
 	}
@@ -191,6 +206,10 @@ survivorlegs <-
 			if (legs != null && legs.IsValid())
 			{
 				legs.SetModel(model);
+				// Correct the clearance when an existing player swaps model/skin.
+				local parentTarget = legs.GetMoveParent();
+				if (parentTarget != null && parentTarget.IsValid())
+					OffsetLegs(parentTarget);
 				if (legs.ValidateScriptScope())
 				{
 					local sLegsScope = legs.GetScriptScope();
@@ -304,29 +323,72 @@ survivorlegs <-
 		// ^ big rip, but next best thing is fademindist and fademaxdist + info_target parenting
 	}
 	
-	function OffsetLegs(target)
+	function GetViewSafeLegsOffset(owner)
 	{
-		// Keep the rendered body below the real first-person camera. Coach's
-		// torso is larger than the other survivors, so the shared -20 offset
-		// can put the camera inside his chest during several animations.
 		local offsetZ = Settings.LegsOffsetZ;
-		local owner = target.GetMoveParent();
-		if (owner != null && owner.IsValid() && owner.IsPlayer())
+		if (owner == null || !owner.IsValid() || !owner.IsPlayer())
+			return offsetZ;
+
+		// Character slots work with third-party skins that rename their model.
+		// L4D2: Coach=2, Rochelle=1, Zoey=5.
+		local character = -1;
+		if (NetProps.HasProp(owner, "m_survivorCharacter"))
+			character = NetProps.GetPropInt(owner, "m_survivorCharacter");
+
+		local model = NetProps.GetPropString(owner, "m_ModelName").tolower();
+		local isCoach = character == 2 || model.find("survivor_coach.mdl") != null;
+		local isFemale = !isCoach &&
+			(character == 1 || character == 5 ||
+			 model.find("survivor_producer.mdl") != null ||
+			 model.find("survivor_teenangst.mdl") != null ||
+			 model.find("survivor_adawong.mdl") != null);
+
+		// Duck netprops react faster than delayed animation sequences.
+		local crouched = false;
+		if (NetProps.HasProp(owner, "m_Local.m_bDucked"))
+			crouched = NetProps.GetPropInt(owner, "m_Local.m_bDucked") != 0;
+		if (NetProps.HasProp(owner, "m_Local.m_bDucking"))
+			crouched = crouched || NetProps.GetPropInt(owner, "m_Local.m_bDucking") != 0;
+
+		if (isCoach)
 		{
-			local ownerModel = NetProps.GetPropString(owner, "m_ModelName");
-			if (ownerModel.len() > 29 && ownerModel[29] == 'c')
-			{
-				offsetZ = Settings.CoachCameraSafeZ;
-			}
+			offsetZ = Settings.CoachCameraSafeZ;
+			if (crouched)
+				offsetZ = Settings.CoachCrouchSafeZ;
+
+			// Keep Coach's large chest out of the actual player's first-person eye.
+			if (owner.EyeAngles().x >= Settings.CoachLookDownPitch &&
+				offsetZ > Settings.CoachLookDownSafeZ)
+				offsetZ = Settings.CoachLookDownSafeZ;
+		}
+		else if (isFemale)
+		{
+			offsetZ = crouched ? Settings.FemaleCrouchSafeZ : Settings.FemaleTorsoOffsetZ;
 		}
 
-		DoEntFire("!self", "RunScriptCode", 
-		"self.SetLocalOrigin(Vector("+Settings.LegsOffsetX+","+Settings.LegsOffsetY+","+offsetZ+"))", 0.0, null, target);
-		DoEntFire("!self", "RunScriptCode", 
-		"self.SetLocalAngles(QAngle("+Settings.LegsRotationPitch+","+Settings.LegsRotationYaw+","+Settings.LegsRotationRoll+"))", 0.0, null, target);
+		// Defensive clamp for edited EMS settings.
+		if (offsetZ > -10.0)
+			offsetZ = -10.0;
+		if (offsetZ < -64.0)
+			offsetZ = -64.0;
+		return offsetZ;
 	}
-	
-	/*function PerformTeleport(target, origin)
+
+	function OffsetLegs(target)
+	{
+		if (target == null || !target.IsValid())
+			return;
+
+		local owner = target.GetMoveParent();
+		local offsetZ = GetViewSafeLegsOffset(owner);
+		// Only change the duplicated model, never the player's real EyePosition.
+		DoEntFire("!self", "RunScriptCode",
+			"self.SetLocalOrigin(Vector("+Settings.LegsOffsetX+","+Settings.LegsOffsetY+","+offsetZ+"))", 0.0, null, target);
+		DoEntFire("!self", "RunScriptCode",
+			"self.SetLocalAngles(QAngle("+Settings.LegsRotationPitch+","+Settings.LegsRotationYaw+","+Settings.LegsRotationRoll+"))", 0.0, null, target);
+	}
+
+		/*function PerformTeleport(target, origin)
 	{
 		local keyValues = { target = "!activator", origin = origin.ToKVString() }
 		
