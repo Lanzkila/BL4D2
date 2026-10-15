@@ -1,5 +1,5 @@
 name: Build Kirin Ladder + Lux Legs VPKs
-# Rebuild assets with shared dual-addon bootstrap (both VPKs can coexist).
+# Recovery hotfix: independent addon entrypoints, original Lux visuals and reliable VPK tests.
 
 on:
   push:
@@ -50,12 +50,18 @@ jobs:
                     'header_ints', struct.unpack_from('<IIII',data))
           PY
 
+      - name: Run addon regression checks
+        shell: bash
+        run: |
+          python3 -m pip install -q pytest
+          python3 -m pytest -q tests/test_kirin_survivor_ladder.py tests/test_lux_survivor_legs.py
+
       - name: Pack both independent VPK addons
         shell: bash
         run: |
           set -euo pipefail
-          python3 tools/build_l4d2_vpk.py 'workshop/Kirin Survivor Ladder' 'dist/Kirin_Survivor_Ladder_NoWalls_v1.2.vpk'
-          python3 tools/build_l4d2_vpk.py "workshop/Lux's Survivor Legs script" 'dist/Lux_Survivor_Legs_Kirin_v1.1.vpk'
+          python3 tools/build_l4d2_vpk.py 'workshop/Kirin Survivor Ladder' 'dist/Kirin_Survivor_Ladder_NoWalls_v1.3.vpk'
+          python3 tools/build_l4d2_vpk.py "workshop/Lux's Survivor Legs script" 'dist/Lux_Survivor_Legs_Kirin_v1.2.vpk'
           ls -lh dist/*.vpk
 
       - name: Inspect included critical files
@@ -90,8 +96,8 @@ jobs:
                           pos+=18
                           names.add(('' if folder==' ' else folder+'/')+stem+('' if ext==' ' else '.'+ext))
               return names
-          ladder=get_names(Path('dist/Kirin_Survivor_Ladder_NoWalls_v1.2.vpk'))
-          legs=get_names(Path('dist/Lux_Survivor_Legs_Kirin_v1.1.vpk'))
+          ladder=get_names(Path('dist/Kirin_Survivor_Ladder_NoWalls_v1.3.vpk'))
+          legs=get_names(Path('dist/Lux_Survivor_Legs_Kirin_v1.2.vpk'))
           assert len([p for p in ladder if p.startswith('maps/') and p.endswith('.lmp')]) >= 150
           assert 'scripts/vscripts/ems/kirin_survivor_ladder/wall_ems.nut' in ladder
           assert 'modes/kirin_nowalls.txt' in ladder
@@ -101,10 +107,30 @@ jobs:
           print('All required addon files found in both VPKs.')
           PY
 
+      - name: Verify both VPKs with independent ValvePython parser
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install -q vpk
+          python3 - <<'PY'
+          import vpk
+          from pathlib import Path
+          paths=[Path("dist/Kirin_Survivor_Ladder_NoWalls_v1.3.vpk"),
+                 Path("dist/Lux_Survivor_Legs_Kirin_v1.2.vpk")]
+          for path in paths:
+              pak=vpk.open(str(path))
+              entries=list(pak)
+              assert len(entries)>=5,(path,len(entries))
+              errors=[name for name in entries if not pak[name].verify()]
+              assert not errors, f"{path}: invalid CRC files {errors[:5]}"
+              assert "addoninfo.txt" in entries, f"{path}: missing addoninfo"
+              print(f"ValvePython verified {path.name}: {len(entries)} entries")
+          PY
+
       - name: Publish two standalone VPKs to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: kirin-ladder-legs-vpk-2026-10-15
+          RELEASE_TAG: kirin-ladder-legs-hotfix-2026-10-15
         shell: bash
         run: |
           set -euo pipefail
@@ -113,7 +139,7 @@ jobs:
           else
             gh release create "$RELEASE_TAG" dist/*.vpk \
               --target "$GITHUB_SHA" \
-              --title "Kirin Survivor Ladder v1.2 + Lux Survivor Legs v1.1 (VPK)" \
-              --notes "Dua addon VPK berasingan untuk L4D2. Kirin Ladder merangkumi mutation No Invisible Walls, EMS HP dinding dan fail LMP map rasmi. Lux Legs merangkumi pembaikan kamera Coach dan offset dada survivor perempuan. Kedua-dua VPK dibina daripada branch main dan disahkan CRC32." \
+              --title "Kirin Survivor Ladder v1.3 + Lux Survivor Legs v1.2 (Hotfix VPK)" \
+              --notes "Hotfix: pulihkan think loop Lux asal untuk selesaikan body first-person hilang; Coach -32, perempuan -18. Ladder boleh dipasang walaupun EMS dinding gagal. Default wall HP Co-op/Realism dinyahaktifkan supaya tidak menghalang pintu map. VPK mempunyai LMP brush patch rasmi; lulus ujian sintaks Squirrel, ujian statik dan CRC32. Belum diuji gameplay L4D2." \
               --latest=false
           fi
