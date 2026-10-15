@@ -68,19 +68,10 @@ jobs:
           print("Verified restored Lux VPK, files:",len(entries))
           PY
 
-      - name: Publish original Lux VPK release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: lux-workshop-original-restored-2026-10-15
-        run: |
-          set -euo pipefail
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" dist/Lux_Survivor_Legs_Workshop_2865107042_Rebuilt.vpk --clobber
-          else
-            gh release create "$RELEASE_TAG" dist/Lux_Survivor_Legs_Workshop_2865107042_Rebuilt.vpk \
-              --target "$GITHUB_SHA" \
-              --title "Lux Survivor Legs — Original Steam Workshop 2865107042 Restored" \
-              --notes "Binaan semula daripada enam fail yang sama tepat dengan muat naik 2865107042(3).vpk, termasuk addonimage.jpg, addoninfo.txt, tiga fail VScript dan legacy_lux_anims.txt. Semua script dan loader asal dikekalkan byte-for-byte; bukan versi patch Coach atau loader gabungan. Source diperiksa SHA256, sintaks Squirrel dan CRC VPK. Jangan pasang VPK manual serentak dengan subscription Workshop yang sama. Belum diuji dalam L4D2 sebenar." \
-              --latest=false
-          fi
+      - name: Upload original Workshop VPK as Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lux-Survivor-Legs-Workshop-2865107042-Rebuilt
+          path: dist/Lux_Survivor_Legs_Workshop_2865107042_Rebuilt.vpk
+          retention-days: 90
+          if-no-files-found: error
