@@ -85,8 +85,7 @@ if (!("KirinWallEMS" in getroottable()))
         function DefaultText()
         {
             // Teks ini sama dengan template ems/kirin_survivor_ladder.cfg.
-            return
-                "// KIRIN SURVIVOR LADDER - KONFIG EMS\n" +
+            return "// KIRIN SURVIVOR LADDER - KONFIG EMS\n" +
                 "// Fail automatik: left4dead2/ems/kirin_survivor_ladder.cfg\n" +
                 "// Edit fail luaran ini, kemudian tukar map / restart round untuk muat semula.\n" +
                 "// Nilai ialah integer sahaja (jangan guna tanda petik).\n" +
