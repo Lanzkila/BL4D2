@@ -1,46 +1,43 @@
-"""Regression checks: survivor body visibility must use original Lux think loop."""
+"""Regression: restore first-person survivor torso visibility to pre-camera-patch version."""
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1] / "workshop" / "Lux's Survivor Legs script"
-VS = ROOT / "scripts" / "vscripts"
+BASE = Path(__file__).resolve().parents[1] / "workshop" / "Lux's Survivor Legs script"
+SCRIPT = BASE / "scripts" / "vscripts"
+LADDER = BASE.parent / "Kirin Survivor Ladder" / "scripts" / "vscripts"
 
+def source(name):
+    return (SCRIPT / name).read_text(encoding="utf-8")
 
-def test_shared_loader_same_with_ladder():
-    code = (VS / "director_base_addon.nut").read_text()
-    assert 'IncludeScript("vscript_survivor_legs", getroottable());' in code
-    assert 'IncludeScript("kirin_survivor_infected_ladders", getroottable());' in code
-    other = (ROOT.parent / "Kirin Survivor Ladder" / "scripts" / "vscripts" / "director_base_addon.nut").read_text()
-    assert code == other
+def test_lux_original_offsets_restored():
+    code = source("vscript_survivor_legs.nut")
+    assert "LegsOffsetZ = -20.0" in code
+    assert "CoachCameraSafeZ = -30.0" in code
+    assert "FemaleTorsoOffsetZ" not in code
+    assert "GetViewSafeLegsOffset" not in code
+    assert "function OffsetLegs(target)" in code
+    assert "ownerModel[29] == 'c'" in code
+    assert "ownerModel[29] == 'd'" not in code
+    assert "ownerModel[29] == 'w'" not in code
 
-
-def test_original_lux_think_loop_restored():
-    code = (VS / "entlegs_scr.nut").read_text()
+def test_original_lux_visibility_and_animation_kept():
+    code = source("entlegs_scr.nut")
     assert "function LegsThink()" in code
     assert "survivorlegs.ShouldHideLegs(LegsOwner)" in code
     assert "survivorlegs.CheckAnimation(LegsOwner)" in code
     assert "GetViewSafeLegsOffset" not in code
     assert "lastViewOffsetZ" not in code
 
+def test_old_coach_ems_migrates_to_original_value():
+    code = source("vscript_survivor_legs.nut")
+    assert 'tData[key] == -32.0 || tData[key] == -36.0' in code
+    assert 'Settings[key] = -30.0' in code
 
-def test_conservative_offsets():
-    code = (VS / "vscript_survivor_legs.nut").read_text()
-    assert "CoachCameraSafeZ = -32.0" in code
-    assert "FemaleTorsoOffsetZ = -20.0" in code
-    assert "LegsOffsetZ = -20.0" in code
-    assert "ownerModel[29] == 'c'" in code
-    assert "ownerModel[29] == 'd'" in code
-    assert "ownerModel[29] == 'w'" in code
-    assert "ownerModel[29] == 'n'" in code
-    assert "GetViewSafeLegsOffset" not in code
-    assert "tData.CoachCameraSafeZ == -36.0" in code
-    assert "tData.FemaleTorsoOffsetZ == -15.0" in code
-    assert "tData.FemaleTorsoOffsetZ == -18.0" in code
-    assert "Settings.FemaleTorsoOffsetZ = -20.0;" in code
-    assert "function OffsetLegs(target)" in code
+def test_shared_bootstrap_loads_both_independently():
+    boot = source("director_base_addon.nut")
+    assert boot == (LADDER / "director_base_addon.nut").read_text(encoding="utf-8")
+    assert 'IncludeScript("vscript_survivor_legs", getroottable());' in boot
+    assert 'IncludeScript("kirin_survivor_infected_ladders", getroottable());' in boot
 
-
-def test_compatibility_and_metadata():
-    code = (VS / "vscript_survivor_legs.nut").read_text()
-    addon = (ROOT / "addoninfo.txt").read_text()
-    assert "clScope.legHack <- null" not in code
-    assert 'addonversion "1.3"' in addon
+def test_addon_metadata():
+    info = (BASE / "addoninfo.txt").read_text(encoding="utf-8")
+    assert 'addonversion "1.4"' in info
