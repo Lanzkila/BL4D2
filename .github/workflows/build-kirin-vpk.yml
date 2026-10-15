@@ -1,0 +1,89 @@
+name: Build Kirin Ladder + Lux Legs VPKs
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-kirin-vpk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-vpk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout full addon tree and binary LMP patches
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 1
+
+      - name: Pack both independent VPK addons
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/build_l4d2_vpk.py 'workshop/Kirin Survivor Ladder' 'dist/Kirin_Survivor_Ladder_NoWalls_v1.2.vpk'
+          python3 tools/build_l4d2_vpk.py "workshop/Lux's Survivor Legs script" 'dist/Lux_Survivor_Legs_Kirin_v1.1.vpk'
+          ls -lh dist/*.vpk
+
+      - name: Inspect included critical files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          def get_names(path):
+              blob=path.read_bytes()
+              magic,version,length=struct.unpack_from('<III',blob)
+              assert (magic,version)==(0x55AA1234,1)
+              pos=12
+              end=12+length
+              names=set()
+              def string():
+                  global pos
+                  off=blob.index(0,pos,end)
+                  val=blob[pos:off].decode()
+                  pos=off+1
+                  return val
+              while 1:
+                  ext=string()
+                  if not ext: break
+                  while 1:
+                      folder=string()
+                      if not folder: break
+                      while 1:
+                          stem=string()
+                          if not stem: break
+                          pos+=18
+                          names.add(('' if folder==' ' else folder+'/')+stem+('' if ext==' ' else '.'+ext))
+              return names
+          ladder=get_names(Path('dist/Kirin_Survivor_Ladder_NoWalls_v1.2.vpk'))
+          legs=get_names(Path('dist/Lux_Survivor_Legs_Kirin_v1.1.vpk'))
+          assert len([p for p in ladder if p.startswith('maps/') and p.endswith('.lmp')]) >= 150
+          assert 'scripts/vscripts/ems/kirin_survivor_ladder/wall_ems.nut' in ladder
+          assert 'modes/kirin_nowalls.txt' in ladder
+          assert 'scripts/vscripts/kirin_survivor_infected_ladders.nut' in ladder
+          assert 'scripts/vscripts/vscript_survivor_legs.nut' in legs
+          assert 'scripts/vscripts/entlegs_scr.nut' in legs
+          print('All required addon files found in both VPKs.')
+          PY
+
+      - name: Publish two standalone VPKs to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: kirin-ladder-legs-vpk-2026-10-15
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/*.vpk --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/*.vpk \
+              --target "$GITHUB_SHA" \
+              --title "Kirin Survivor Ladder v1.2 + Lux Survivor Legs v1.1 (VPK)" \
+              --notes "Dua addon VPK berasingan untuk L4D2. Kirin Ladder merangkumi mutation No Invisible Walls, EMS HP dinding dan fail LMP map rasmi. Lux Legs merangkumi pembaikan kamera Coach dan offset dada survivor perempuan. Kedua-dua VPK dibina daripada branch main dan disahkan CRC32." \
+              --latest=false
+          fi
