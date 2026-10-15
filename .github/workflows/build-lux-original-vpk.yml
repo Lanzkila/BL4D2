@@ -57,7 +57,9 @@ jobs:
           entries=list(archive)
           from hashlib import sha256
           from pathlib import Path
-          from tests.test_lux_survivor_legs import ORIGINAL
+          import sys
+          sys.path.insert(0, 'tests')
+          from test_lux_survivor_legs import ORIGINAL
           assert set(entries) == set(ORIGINAL), ("extra/missing VPK files", entries)
           for path, digest in ORIGINAL.items():
               assert path in entries, path
