@@ -1,6 +1,6 @@
-CRAZYBOOMER - FULL VSLIB v3.2.0
+CRAZYBOOMER - FULL VSLIB v3.1.1
 ================================
-Addon VPK untuk Boomer sahaja. 75 jenis asal dikekalkan, 8 jenis baharu ditambah.
+Addon VPK untuk Boomer sahaja. 75 jenis asal dikekalkan.
 Kuasa: muntah/bile, aura, gerakan Boomer dan letupan/cloud selepas mati.
 Semburan membawa ability jenis Boomer; muntah yang jatuh di lantai mempunyai
 sentuhan yang aktif sepanjang tempoh lopak. Particle sedia ada dikekalkan.
@@ -64,36 +64,20 @@ ForceNextType hanya memilih jenis Boomer yang lahir seterusnya.
 Auto spawn Director dan spawn manual masuk melalui logik yang sama.
 Ghost Boomer menunggu sehingga materialize sebelum mendapat ability.
 
-PERUBAHAN 3.2.0 - ABILITIES GAYA SUPERTANK
-- Jenis #76 Shield Belly: perisai menyerap damage dan boleh dipecahkan.
-- Jenis #77 Reflector Gut: memantulkan sebahagian serangan penembak,
-  maksimum 15 damage setiap proc, cooldown 0.55 saat.
-- Jenis #78 Alchemist Bile: setiap semburan memilih satu unsur rawak:
-  asid, api, kilat, racun, slow, atau graviti.
-- Jenis #79 Wither Belly: muntah dan lopak memberi racun serta slow.
-- Jenis #80 Bloodlust Belly: pulih HP, speed meningkat bila HP <=50%.
-- Jenis #81 Meteor Caller: serangan kawasan api tertunda berhampiran
-  survivor dalam jarak 650 unit dan line-of-sight.
-- Jenis #82 Fortress Emperor: perisai lebih tebal dan reflect pendek.
-- Jenis #83 Horde Caller: panggil horde menggunakan Director dengan cooldown.
-
-- Semua #1-75 asal dikekalkan. Tiada spawn Tank lain, item drop,
-  buang senjata survivor, atau aset luar.
-- 83 jenis termasuk dalam tier asal; rarity/limit masih menggunakan
-  Weight_<tier> dan Limit_<tier> sedia ada.
-- 4 config baharu auto-ditambah dalam ems/crazy_boomer_config.txt:
-  SuperTank_Abilities_Enable = true    # Hidupkan power baru
-  SuperTank_Shield_Multiplier = 1.0     # Tebal perisai (0.1-3)
-  SuperTank_Reflect_Multiplier = 0.20   # Nisbah reflect (0-1)
-  SuperTank_Skyfall_Damage = 1.0       # Damage meteor (0-2.5)
-  Human_Health_76 sehingga Human_Health_83 juga dicipta secara automatik.
-- Script console:
-  script CrazyBoomer.ListTypes()
-  script CrazyBoomer.ForceNextType(76)
-  script CrazyBoomerSuperTank.Status()
-- Perisai/reflect tamat sendiri, meteor tertunda semak life/round/entity.
-- Ujian dalam game L4D2 masih diperlukan; jangan anggap simulasi v3.1
-  sudah mengesahkan 8 abiliti baharu.
+PEMBAIKAN 3.1.1 - DAMAGE ABILITY / PLAYER_HURT
+- 75 jenis Boomer asal KEKAL; 8 jenis tambahan SuperTank tidak digunakan.
+- Bukan damage claw Boomer yang utama: ability daripada muntah, lopak, aura
+  dan kematian menggunakan native TakeDamage pada survivor yang terkena.
+- Sebelum ini point_hurt ada radius tetapi tiada DamageTarget; damage boleh
+  tersasar/terhalang oleh callback walaupun kuasa dan particle aktif.
+- Damage ability kini memakai attacker Boomer jika masih hidup dan valid,
+  tanpa mengubah HP secara paksa atau menjadikan claw lebih kuat.
+- player_hurt sebenar mengesahkan damage; status queued/confirmed/blocked
+  membezakan cubaan serangan daripada hit enjin yang direkodkan.
+- Elak recursion serangan claw apabila ability menyebabkan player_hurt.
+- Semua mod damage pihak lain serta callback mode sedia ada masih dihormati.
+- Ujian gameplay dalam L4D2 sebenar masih diperlukan; semakan kod bukan
+  pengesahan damage pada server permainan.
 
 PERUBAHAN 3.1.0
 - Ability menggunakan entiti native point_hurt seperti aliran damage SuperTank.

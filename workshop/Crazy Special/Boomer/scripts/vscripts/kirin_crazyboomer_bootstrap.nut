@@ -32,8 +32,6 @@ if (!("KirinCrazyBoomerBootstrapStatus" in getroottable()))
         if (!("EliteReady" in ::CrazyBoomer) || !::CrazyBoomer.EliteReady)
             IncludeScript("vslib/crazy_boomer_elite", root);
         if (!::CrazyBoomer.AbilitiesReady) IncludeScript("vslib/crazy_boomer_abilities", root);
-        if (!("CrazyBoomerSuperTank" in root) || !::CrazyBoomerSuperTank.READY)
-            IncludeScript("vslib/crazy_boomer_supertank", root);
         if (!("VomitReady" in ::CrazyBoomer) || !::CrazyBoomer.VomitReady) IncludeScript("vslib/crazy_boomer_vomit", root);
         if (!::CrazyBoomer.EventsReady) IncludeScript("crazy_boomer_gameevents", root);
         if (!("CrazyBoomerIntegration" in root)) IncludeScript("crazy_boomer_integration", root);

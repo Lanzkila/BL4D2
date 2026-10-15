@@ -6,11 +6,6 @@ if (!::CrazyBoomer.AbilitiesReady) throw "Vomit contacts require Boomer abilitie
 ::CrazyBoomerVomit.Kind <- function(st)
 {
     local kind = st.def.vomit == "mirror" ? st.mirrorVomit : st.def.vomit;
-    if (kind == "alchemy")
-    {
-        local choices=["acid","burn","shock","poison","slow","pull"];
-        kind=choices[RandomInt(0,choices.len()-1)];
-    }
     if (kind == "chaos")
     {
         local choices=["acid","slow","leech","panic","shock","burn","poison","pull","chainshock","timestop","corrupt"];
@@ -163,10 +158,6 @@ if (!::CrazyBoomer.AbilitiesReady) throw "Vomit contacts require Boomer abilitie
         case "echo": type=DMG_SONIC; slow=0.86; break;
         case "area": slow=0.88; break;
         case "corrupt": slow=0.70; break;
-        case "wither":
-            slow=0.72;
-            ::CrazyBoomer.AddDot(victim,2.2,damage,DMG_POISON,owner==null?0:owner.GetIndex());
-            break;
         case "combo": type=DMG_SHOCK; slow=0.72; ::CrazyBoomer.Heal(owner,damage); break;
     }
     if (damage>0) ::CrazyBoomer.Hurt(victim,damage,type,owner,pool.radius,pool.origin);

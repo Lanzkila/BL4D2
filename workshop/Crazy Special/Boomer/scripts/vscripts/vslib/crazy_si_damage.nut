@@ -16,7 +16,7 @@ if ("CrazySIDamage" in getroottable()) delete ::CrazySIDamage;
     BaseModeHook = null, ModeDepth = 0,
     PlayerHook = null, ModeHook = null, ModifierHook = null,
     Calls = 0, Applied = 0, Queued = 0, Blocked = 0, Failed = 0, LastVictim = -1,
-    NativeHurts = {}
+    NativeHurts = {}, PendingHits = {}
 };
 
 ::CrazySIDamage.RegisterModule <- function(name, callback)
@@ -28,8 +28,59 @@ if ("CrazySIDamage" in getroottable()) delete ::CrazySIDamage;
 
 // Each native hurt carries its own target/life. Do not use VSLib's shared
 // _lastHurt/_hurtIntent: queued inputs from several victims overwrite it.
+::CrazySIDamage.PrunePending <- function(clear = false)
+{
+    local now = Time();
+    foreach (idx, list in clone ::CrazySIDamage.PendingHits)
+    {
+        for (local i = list.len()-1; i >= 0; i--)
+        {
+            if (!clear && list[i].until > now && list[i].epoch == ::CrazyBoomer.RoundSerial)
+                continue;
+            if (!clear) ::CrazySIDamage.Blocked++;
+            list.remove(i);
+        }
+        if (list.len() == 0) delete ::CrazySIDamage.PendingHits[idx];
+    }
+};
+// A real engine player_hurt confirms that TakeDamage affected the survivor.
+// Pending hits are keyed to victim/life and original attacker, not a global
+// VSLib _lastHurt variable that other addons can overwrite.
+::CrazySIDamage.ConfirmHurt <- function(victim, attacker, params)
+{
+    if (victim == null) return false;
+    local idx = victim.GetIndex();
+    if (!(idx in ::CrazySIDamage.PendingHits)) return false;
+    local list = ::CrazySIDamage.PendingHits[idx], now = Time();
+    local ent = victim.GetBaseEntity();
+    local owner = null;
+    try { if (attacker != null) owner = attacker.GetBaseEntity(); } catch (e) {}
+    for (local i = 0; i < list.len(); i++)
+    {
+        local hit = list[i];
+        if (hit.epoch != ::CrazyBoomer.RoundSerial ||
+            hit.until <= now || hit.entity != ent ||
+            ::CrazySIEvents.GetLife(victim) != hit.life) continue;
+        // For a living Boomer, only damage credited to that Boomer counts.
+        if (hit.attacker != null && owner != hit.attacker) continue;
+        if ("type" in params)
+        {
+            local engineType = params.type.tointeger();
+            if (engineType != 0 && hit.damageType != 0 &&
+                (engineType & hit.damageType) == 0) continue;
+        }
+        list.remove(i);
+        if (list.len() == 0) delete ::CrazySIDamage.PendingHits[idx];
+        ::CrazySIDamage.Applied++;
+        ::CrazySIDamage.LastVictim = idx;
+        return true;
+    }
+    return false;
+};
+
 ::CrazySIDamage.Prune <- function(clear = false)
 {
+    ::CrazySIDamage.PrunePending(clear);
     foreach (idx, item in clone ::CrazySIDamage.NativeHurts)
     {
         if (!clear && item.until > Time() && item.hurt.IsEntityValid()) continue;
@@ -61,39 +112,57 @@ if ("CrazySIDamage" in getroottable()) delete ::CrazySIDamage;
         data.Victim == item.victim && ::CrazyBoomer.IsSurvivor(victim) &&
         ::CrazySIEvents.GetLife(victim) == item.life;
 };
+// Apply *ability* damage to exactly the survivor that was hit by vomit,
+// puddle, aura, death cloud or claw bonus. TakeDamage is an engine hit and
+// raises player_hurt; the old point_hurt (radius with no DamageTarget)
+// could miss the victim or damage another player while waiting for hooks.
 ::CrazySIDamage.Hurt <- function(victim, damage, damageType = DMG_GENERIC, attacker = null, radius = 64.0, multiplier = 1.0, weapon = "", origin = null)
 {
-    if (victim == null) return false;
+    if (victim == null || !::CrazyBoomer.ENABLED || !::CrazyBoomer.RoundActive) return false;
     local amount = (damage.tofloat() * multiplier.tofloat()).tointeger();
     if (amount <= 0) return false;
+    local v = ::CrazySI.SafePlayer(victim);
+    if (!::CrazyBoomer.IsSurvivor(v)) return false;
+    local entity = null, owner = null, idx = -1;
     try
     {
-        if (!::CrazyBoomer.IsSurvivor(victim) || !::CrazyBoomer.RoundActive || !::CrazyBoomer.ENABLED) return false;
-        if (!::CrazySIDamage.IsHookReady() && !::CrazySIDamage.InstallHook()) throw "native damage hook unavailable";
-        ::CrazySIDamage.Prune();
-        if (::CrazySIDamage.NativeHurts.len() >= 128) throw "native hurt entity limit";
-        // SuperTank uses a native radial point_hurt. Keep world attribution;
-        // the per-entity callback below accepts only this selected survivor.
-        // No player renaming, self-damage activator or shared VSLib intent.
-        local hurt = ::VSLib.Utils.SpawnEntity("point_hurt", "crazy_cb_hurt_"+UniqueString(),
-            (origin == null ? victim.GetLocation() : origin)+Vector(0,0,24), QAngle(0,0,0),
-            { Damage=amount, DamageType=damageType, DamageRadius=radius+128.0,
-              DamageDelay=0.5, spawnflags=0 });
-        if (hurt == null) throw "point_hurt unavailable";
-        ::CrazySIDamage.NativeHurts[hurt.GetIndex()] <- {
-            hurt=hurt, victim=victim.GetBaseEntity(), life=::CrazySIEvents.GetLife(victim),
-            epoch=::CrazyBoomer.RoundSerial, amount=amount, until=Time()+0.4,
-            attacker=attacker==null?null:attacker.GetBaseEntity(), confirmed=false
-        };
-        hurt.Input("Hurt", "", 0);
-        hurt.KillDelayed(0.2);
-        ::CrazySIDamage.Queued++;
-        return true;
+        entity = v.GetBaseEntity();
+        idx = v.GetIndex();
+        if (entity == null || !entity.IsValid()) return false;
+        if (attacker != null && ::CrazyBoomer.IsBoomer(attacker))
+            owner = attacker.GetBaseEntity();
+    }
+    catch (e) { ::CrazySIDamage.Failed++; return false; }
+    ::CrazySIDamage.PrunePending();
+    if (!(idx in ::CrazySIDamage.PendingHits)) ::CrazySIDamage.PendingHits[idx] <- [];
+    if (::CrazySIDamage.PendingHits[idx].len() >= 24)
+    {
+        ::CrazySIDamage.PendingHits[idx].remove(0);
+        ::CrazySIDamage.Blocked++;
+    }
+    local hit = { entity=entity, life=::CrazySIEvents.GetLife(v),
+        attacker=owner, damageType=damageType.tointeger(),
+        epoch=::CrazyBoomer.RoundSerial, until=Time()+1.0 };
+    ::CrazySIDamage.PendingHits[idx].append(hit);
+    ::CrazySIDamage.Queued++;
+    ::CrazySIDamage.CustomDepth++;
+    try
+    {
+        // Direct TakeDamage is supported by L4D2's native VScript engine.
+        // The normal game hooks decide whether it is allowed; no forced HP.
+        entity.TakeDamage(amount, damageType.tointeger(), owner);
+        ::CrazySIDamage.CustomDepth--;
+        return true; // queued: ConfirmHurt only increments on real player_hurt.
     }
     catch (e)
     {
+        ::CrazySIDamage.CustomDepth--;
         ::CrazySIDamage.Failed++;
-        ::CrazySI.Error("native point_hurt: " + e);
+        local list = ::CrazySIDamage.PendingHits[idx];
+        for (local i=list.len()-1; i>=0; i--)
+            if (list[i] == hit) list.remove(i);
+        if (list.len() == 0) delete ::CrazySIDamage.PendingHits[idx];
+        ::CrazySI.Error("Boomer ability TakeDamage: " + e);
         return false;
     }
 };

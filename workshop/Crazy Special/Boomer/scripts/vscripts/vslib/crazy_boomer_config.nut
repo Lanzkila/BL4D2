@@ -15,7 +15,7 @@ if ("CrazyBoomerConfig" in getroottable())
 
 ::CrazyBoomerConfig <-
 {
-    VERSION = "3.2.0",
+    VERSION = "3.1.0",
     FILE = "crazy_boomer_config.txt",
     Enable = true,
     Announce_Type = true,
@@ -43,10 +43,6 @@ if ("CrazyBoomerConfig" in getroottable())
     Claw_Ability_Enable = true, Claw_Ability_Cooldown = 0.75,
     Vomit_Ability_Range = 300.0, Vomit_Puddle_Enable = true,
     Vomit_Puddle_Duration = 6.0, Vomit_Puddle_Radius = 64.0, Vomit_Puddle_Interval = 0.75,
-    SuperTank_Abilities_Enable = true,
-    SuperTank_Shield_Multiplier = 1.0,
-    SuperTank_Reflect_Multiplier = 0.20,
-    SuperTank_Skyfall_Damage = 1.0,
     Loaded = false
 };
 
@@ -165,22 +161,6 @@ if ("CrazyBoomerConfig" in getroottable())
             case "Elite_Phases_Enable": ::CrazyBoomerConfig.Elite_Phases_Enable = ::CrazyBoomerConfig.ToBool(val,true); break;
             case "Elite_Shield_Enable": ::CrazyBoomerConfig.Elite_Shield_Enable = ::CrazyBoomerConfig.ToBool(val,true); break;
             case "Ability_LineOfSight": ::CrazyBoomerConfig.Ability_LineOfSight = ::CrazyBoomerConfig.ToBool(val,true); break;
-            case "SuperTank_Abilities_Enable": ::CrazyBoomerConfig.SuperTank_Abilities_Enable = ::CrazyBoomerConfig.ToBool(val,true); break;
-            case "SuperTank_Shield_Multiplier":
-                ::CrazyBoomerConfig.SuperTank_Shield_Multiplier = ::CrazyBoomerConfig.ToFloat(val,1.0);
-                if (::CrazyBoomerConfig.SuperTank_Shield_Multiplier < 0.1) ::CrazyBoomerConfig.SuperTank_Shield_Multiplier = 0.1;
-                if (::CrazyBoomerConfig.SuperTank_Shield_Multiplier > 3.0) ::CrazyBoomerConfig.SuperTank_Shield_Multiplier = 3.0;
-                break;
-            case "SuperTank_Reflect_Multiplier":
-                ::CrazyBoomerConfig.SuperTank_Reflect_Multiplier = ::CrazyBoomerConfig.ToFloat(val,0.20);
-                if (::CrazyBoomerConfig.SuperTank_Reflect_Multiplier < 0.0) ::CrazyBoomerConfig.SuperTank_Reflect_Multiplier = 0.0;
-                if (::CrazyBoomerConfig.SuperTank_Reflect_Multiplier > 1.0) ::CrazyBoomerConfig.SuperTank_Reflect_Multiplier = 1.0;
-                break;
-            case "SuperTank_Skyfall_Damage":
-                ::CrazyBoomerConfig.SuperTank_Skyfall_Damage = ::CrazyBoomerConfig.ToFloat(val,1.0);
-                if (::CrazyBoomerConfig.SuperTank_Skyfall_Damage < 0.0) ::CrazyBoomerConfig.SuperTank_Skyfall_Damage = 0.0;
-                if (::CrazyBoomerConfig.SuperTank_Skyfall_Damage > 2.5) ::CrazyBoomerConfig.SuperTank_Skyfall_Damage = 2.5;
-                break;
             case "Claw_Ability_Enable": ::CrazyBoomerConfig.Claw_Ability_Enable = ::CrazyBoomerConfig.ToBool(val,true); break;
             case "Claw_Ability_Cooldown": ::CrazyBoomerConfig.Claw_Ability_Cooldown = ::CrazyBoomerConfig.ToFloat(val,0.75); break;
             case "Vomit_Ability_Range": ::CrazyBoomerConfig.Vomit_Ability_Range = ::CrazyBoomerConfig.ToFloat(val,300.0); break;
@@ -294,20 +274,16 @@ if ("CrazyBoomerConfig" in getroottable())
         Elite_Cooldown_Multiply = "0.70", Ability_LineOfSight = "true",
         Claw_Ability_Enable = "true", Claw_Ability_Cooldown = "0.75",
         Vomit_Ability_Range = "300.0", Vomit_Puddle_Enable = "true",
-        Vomit_Puddle_Duration = "6.0", Vomit_Puddle_Radius = "64.0", Vomit_Puddle_Interval = "0.75",
-        SuperTank_Abilities_Enable = "true", SuperTank_Shield_Multiplier = "1.0",
-        SuperTank_Reflect_Multiplier = "0.20", SuperTank_Skyfall_Damage = "1.0"
+        Vomit_Puddle_Duration = "6.0", Vomit_Puddle_Radius = "64.0", Vomit_Puddle_Interval = "0.75"
     };
     foreach (tier, value in ::CrazyBoomerConfig.TierHealth) extra["Tier_Health_" + tier] <- value.tostring();
     foreach (tier, value in ::CrazyBoomerConfig.TierPower) extra["Tier_Power_" + tier] <- value.tostring();
     foreach (key, value in extra) if (!::CrazyBoomerConfig.HasKey(contents,key)) need = true;
-    for (local i = 76; i <= 83; i++)
-        if (!::CrazyBoomerConfig.HasKey(contents,"Human_Health_"+i)) need = true;
     if (!need) return contents;
 
     local out = contents;
     if (out.len() > 0 && out.slice(out.len()-1) != "\n") out += "\n";
-    out += "\n# ---- Crazy Boomer v3.2.0 auto-added core settings ----\n";
+    out += "\n# ---- Crazy Boomer v3.1.0 auto-added core settings ----\n";
     if (contents.find("Ability_Damage_Multiply") == null) out += "Ability_Damage_Multiply = 1.00\n";
     if (contents.find("Human_Damage_Taken_Multiply") == null) out += "Human_Damage_Taken_Multiply = 1.00\n";
     if (contents.find("Bot_Damage_Taken_Multiply") == null) out += "Bot_Damage_Taken_Multiply = 1.00\n";
@@ -327,9 +303,6 @@ if ("CrazyBoomerConfig" in getroottable())
     out += "# Claw_Ability: natural Boomer claw applies its type's bile power; generated damage never re-procs.\n";
     out += "# Vomit powers use forward contact plus ground pools; particle toggles never disable damage.\n";
     foreach (key, value in extra) if (!::CrazyBoomerConfig.HasKey(contents,key)) out += key + " = " + value + "\n";
-    for (local i = 76; i <= 83; i++)
-        if (!::CrazyBoomerConfig.HasKey(contents,"Human_Health_"+i) && (i in ::CrazyBoomer.Types))
-            out += "Human_Health_"+i+" = "+::CrazyBoomer.Types[i].hp+" # [SuperTank] "+::CrazyBoomer.Types[i].name+"\n";
     try
     {
         ::CrazyBoomerConfig.Saved = StringToFile(::CrazyBoomerConfig.FILE, out);
@@ -343,7 +316,7 @@ if ("CrazyBoomerConfig" in getroottable())
 ::CrazyBoomerConfig.SaveDefaults <- function(types)
 {
     local out = "";
-    out += "# Crazy Boomer v3.2.0 configuration\n";
+    out += "# Crazy Boomer v3.1.0 configuration\n";
     out += "# Auto-created in left4dead2/ems/crazy_boomer_config.txt\n";
     out += "# Human Boomers use Human_Health_<type>. Bot Boomers ignore those values\n";
     out += "# and use the embedded VPK type HP multiplied by Bot_Health_Multiply.\n";
@@ -358,12 +331,7 @@ if ("CrazyBoomerConfig" in getroottable())
     out += "Ability_Damage_Multiply = 1.00\n";
     out += "Human_Damage_Taken_Multiply = 1.00\n";
     out += "Bot_Damage_Taken_Multiply = 1.00\n";
-    out += "Preserve_Health_Ratio_On_Control_Change = true\n";
-    out += "# SuperTank-style Boomer powers for types 76-83.\n";
-    out += "SuperTank_Abilities_Enable = true\n";
-    out += "SuperTank_Shield_Multiplier = 1.0\n";
-    out += "SuperTank_Reflect_Multiplier = 0.20\n";
-    out += "SuperTank_Skyfall_Damage = 1.0\n\n";
+    out += "Preserve_Health_Ratio_On_Control_Change = true\n\n";
 
     out += "# Random rarity weights and active limits. 0 limit = unlimited.\n";
     local weightTiers = ["Common", "Rare", "SR", "SSR", "SSS", "Variant", "Overload", "Hidden"];
@@ -385,7 +353,7 @@ if ("CrazyBoomerConfig" in getroottable())
     }
 
     out += "# Human Boomer custom health per ability type.\n";
-    for (local i = 1; i <= 83; i++)
+    for (local i = 1; i <= 75; i++)
     {
         if (!(i in types)) continue;
         out += "Human_Health_" + i + " = " + types[i].hp + " # [" + types[i].tier + "] " + types[i].name + "\n";

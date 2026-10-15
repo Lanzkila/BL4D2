@@ -41,6 +41,8 @@ if (!("CrazyBoomer" in getroottable()) || !::CrazyBoomer.AbilitiesReady)
     {
         if (!::CrazyBoomer.ENABLED || !::CrazyBoomer.RoundActive || victim == null) return;
         ::CrazyBoomer.Triggers.hurt++;
+        // Confirm only engine-real ability damage; natural claw remains bonus.
+        ::CrazySIDamage.ConfirmHurt(victim,attacker,params);
         // React after real damage has been applied, so HP-based elite phases
         // and the element's visual respond immediately to a survivor hit.
         if (::CrazyBoomer.IsBoomer(victim))
@@ -139,8 +141,6 @@ if (!("CrazyBoomer" in getroottable()) || !::CrazyBoomer.AbilitiesReady)
     if (::CrazyBoomerConfig.Elite_Shield_Enable && st.phase > 1)
         mult *= (st.phase == 3) ? 0.72 : 0.85;
     damageTable.DamageDone = damageTable.DamageDone.tofloat()*mult;
-    if ("CrazyBoomerSuperTank" in getroottable())
-        return ::CrazyBoomerSuperTank.IncomingDamage(damageTable,player,st);
     return damageTable.DamageDone > 0.0;
 });
 ::CrazySI.RegisterModule("CrazyBoomer",{Think=function(params) { return ::CrazyBoomer.Think(params); }});
