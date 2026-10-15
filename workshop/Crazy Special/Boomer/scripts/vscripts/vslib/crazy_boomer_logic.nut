@@ -153,7 +153,7 @@ catch (e) { printl("[Crazy Boomer] config init error: " + e); }
     id = id.tointeger();
     if (!(id in ::CrazyBoomer.Types))
     {
-        printl("[Crazy Boomer] Invalid type. Valid range: 1-" + ::CrazyBoomer.Types.len() + "."");
+        printl("[Crazy Boomer] Invalid type. Valid range: 1-" + ::CrazyBoomer.Types.len() + ".");
         return false;
     }
     ::CrazyBoomer.FORCE_NEXT_TYPE = id;
