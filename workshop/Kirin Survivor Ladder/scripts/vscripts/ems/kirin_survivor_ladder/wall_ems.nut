@@ -11,8 +11,8 @@ if (!("KirinWallEMS" in getroottable()))
             ksl_wall_enabled = 1,
             ksl_wall_health = 1000,
             ksl_wall_damage_team = 0,
-            ksl_wall_coop = 1,
-            ksl_wall_realism = 1,
+            ksl_wall_coop = 0,
+            ksl_wall_realism = 0,
             ksl_wall_mutation = 1,
             ksl_wall_team_both = 1,
             ksl_ladder_show = 1,
@@ -277,8 +277,7 @@ if (!("KirinWallEMS" in getroottable()))
                 // normal break preserves the map's native OnBreak outputs.
                 DoEntFire("!self", "SetHealth", hp.tostring(), 0.0, null, wall);
 
-                // Filter team 2 or 3, or clear filters for Both (0).
-                DoEntFire("!self", "SetDamageFilter", filterName, 0.0, null, wall);
+                // Both (0) must not set an empty filter name: Source can\n                // interpret a missing filter as an invalid target.\n                if (team == 2 || team == 3)\n                    DoEntFire("!self", "SetDamageFilter", filterName, 0.0, null, wall);
                 changed++;
             }
 
