@@ -4,7 +4,6 @@ Checks source integration only, not actual first-person rendering or animation.
 Run with: pytest -q tests/test_lux_survivor_legs.py
 """
 from pathlib import Path
-import re
 
 BASE = Path(__file__).resolve().parents[1] / "workshop" / "Lux's Survivor Legs script"
 SCRIPT = BASE / "scripts" / "vscripts"
@@ -80,6 +79,6 @@ def test_ems_setting_serialisation_still_includes_new_fields():
         "FemaleTorsoOffsetZ",
         "FemaleCrouchSafeZ",
     ):
-        assert re.search(r"\\b" + name + r"\\s*=", main)
+        assert (name + " =") in main
     assert "foreach (key, val in Settings)" in main
     assert 'StringToFile(settings_path, sData)' in main
