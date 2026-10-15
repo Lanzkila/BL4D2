@@ -1,79 +1,155 @@
-// Makes every func_simpleladder usable by both teams and removes runtime
-// player/physics blockers. Map clip brushes are handled by the included LMPs.
-
+// Kirin Survivor Ladder: Co-op + custom No Invisible Walls mutation.
+// LMP map clip patches remain in maps/. Only mutate existing map entities here.
+// This file is loaded via director_base_addon.nut in regular campaigns.
 if (!("KirinSurvivorLadders" in getroottable()))
 {
     ::KirinSurvivorLadders <-
     {
+        function Mode()
+        {
+            return Convars.GetStr("mp_gamemode");
+        },
+
+        function IsExplorationMode()
+        {
+            local mode = this.Mode();
+            return mode == "coop" || mode == "realism" || mode == "kirin_nowalls";
+        },
+
+        function IsNoWallsMutation()
+        {
+            return this.Mode() == "kirin_nowalls";
+        },
+
+        function ShowMarker(ladder)
+        {
+            // Campaign BSPs do not always render infected-only climb brushes.
+            // Add one small visible cyan marker per ladder as the Co-op fallback.
+            if (!this.IsExplorationMode())
+                return;
+
+            if (ladder.GetContext("kirin_ladder_marker") != null)
+                return;
+
+            // Mark first so repeated player_spawn events never duplicate sprites.
+            ladder.SetContext("kirin_ladder_marker", "1", -1);
+
+            try
+            {
+                local pos = ladder.GetCenter();
+                local marker = SpawnEntityFromTable("env_sprite",
+                {
+                    targetname = "kirin_ladder_visual_" + ladder.GetEntityIndex(),
+                    origin = pos,
+                    model = "sprites/glow01.vmt",
+                    rendermode = "5",
+                    rendercolor = "0 200 255",
+                    renderamt = "135",
+                    scale = "0.16",
+                    spawnflags = "1"
+                });
+
+                if (marker == null)
+                    printl("[Kirin Ladders] Marker spawn failed for ladder " + ladder.GetEntityIndex());
+            }
+            catch (err)
+            {
+                printl("[Kirin Ladders] Marker error: " + err);
+            }
+        },
+
         function ApplyLadders()
         {
             local ladder = null;
-            local changed = 0;
+            local count = 0;
 
             while ((ladder = Entities.FindByClassname(ladder, "func_simpleladder")) != null)
             {
                 if (!ladder.IsValid())
                     continue;
 
+                // func_simpleladder team key: 0 = both teams, 1 = survivors, 2 = infected.
                 ladder.__KeyValueFromInt("team", 0);
 
                 if (NetProps.HasProp(ladder, "m_iTeamNum"))
                     NetProps.SetPropInt(ladder, "m_iTeamNum", 0);
 
-                changed++;
+                this.ShowMarker(ladder);
+                count++;
             }
 
-            printl("[Kirin Ladders] " + changed + " ladders enabled for all teams.");
+            printl("[Kirin Ladders] Enabled " + count + " ladders for survivors + infected.");
         },
 
         function RemoveRuntimeBlockers()
         {
-            local blockers =
-            [
-                "env_p*",
-                "trigger_hur*",
-                "trigger_pus*",
-                "script_trigger_hurt",
-                "script_trigger_push"
-            ];
+            if (!this.IsExplorationMode())
+                return;
 
-            foreach (classname in blockers)
+            // Limit the global blocker changes to exploration modes; don't
+            // silently break Versus, Scavenge, or unrelated mutations.
+            foreach (classname in ["env_player_blocker", "env_physics_blocker"])
             {
-                // Run now and again after TLS/mode scripts finish creating entities.
                 EntFire(classname, "Kill", "", 0.0);
                 EntFire(classname, "Kill", "", 5.0);
             }
 
-            printl("[Kirin Ladders] Runtime blockers, hurt and push triggers removed.");
+            printl("[Kirin Ladders] Exploration blockers removed.");
+        },
+
+        function RemoveNoWallsExtras()
+        {
+            // Full original mutation effect is intentionally NOT applied to
+            // regular Co-op: trigger_hurt/push are often needed by map events.
+            if (!this.IsNoWallsMutation())
+                return;
+
+            foreach (classname in
+            [
+                "trigger_hurt",
+                "trigger_push",
+                "script_trigger_hurt",
+                "script_trigger_push"
+            ])
+            {
+                EntFire(classname, "Kill", "", 0.0);
+                EntFire(classname, "Kill", "", 5.0);
+            }
+
+            printl("[Kirin Ladders] No Walls mutation: hurt/push triggers removed.");
         },
 
         function Apply()
         {
             this.ApplyLadders();
             this.RemoveRuntimeBlockers();
+            this.RemoveNoWallsExtras();
         }
     };
 }
 
-::KirinSurvivorLadderEvents <-
+if (!("KirinSurvivorLadderEvents" in getroottable()))
 {
-    OnGameEvent_round_start = function(params)
+    ::KirinSurvivorLadderEvents <-
     {
-        ::KirinSurvivorLadders.Apply();
-    },
+        OnGameEvent_round_start = function(params)
+        {
+            ::KirinSurvivorLadders.Apply();
+        },
 
-    OnGameEvent_player_spawn = function(params)
-    {
-        ::KirinSurvivorLadders.ApplyLadders();
-    }
-};
+        OnGameEvent_player_spawn = function(params)
+        {
+            ::KirinSurvivorLadders.ApplyLadders();
+        }
+    };
 
-__CollectEventCallbacks(
-    ::KirinSurvivorLadderEvents,
-    "OnGameEvent_",
-    "GameEventCallbacks",
-    RegisterScriptGameEventListener
-);
+    __CollectEventCallbacks(
+        ::KirinSurvivorLadderEvents,
+        "OnGameEvent_",
+        "GameEventCallbacks",
+        RegisterScriptGameEventListener
+    );
+}
 
 function OnGameplayStart()
 {
