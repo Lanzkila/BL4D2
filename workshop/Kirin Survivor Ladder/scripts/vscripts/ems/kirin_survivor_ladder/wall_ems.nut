@@ -181,6 +181,29 @@ if (!("KirinWallEMS" in getroottable()))
                 }
             }
 
+            // Upgrade only the untouched v1.2 auto-generated defaults.
+            // Never overwrite configs with custom HP, team, or on/off settings.
+            if (raw.find("// KIRIN SURVIVOR LADDER - KONFIG EMS") != null &&
+                this.Settings.ksl_wall_enabled == 1 &&
+                this.Settings.ksl_wall_health == 1000 &&
+                this.Settings.ksl_wall_damage_team == 0 &&
+                this.Settings.ksl_wall_coop == 1 &&
+                this.Settings.ksl_wall_realism == 1 &&
+                this.Settings.ksl_wall_mutation == 1 &&
+                this.Settings.ksl_wall_team_both == 1 &&
+                this.Settings.ksl_ladder_show == 1 &&
+                this.Settings.ksl_remove_blockers == 1 &&
+                this.Settings.ksl_nowalls_remove_triggers == 1 &&
+                this.Settings.ksl_nowalls_block_fall_damage == 1 &&
+                this.Settings.ksl_wall_debug == 0)
+            {
+                this.Settings.ksl_wall_coop = 0;
+                this.Settings.ksl_wall_realism = 0;
+                try { StringToFile(this.ConfigFile, this.DefaultText()); }
+                catch (err) { printl("[Kirin Wall EMS] Could not save migrated config: " + err); }
+                printl("[Kirin Wall EMS] Migrated v1.2 defaults: wall HP off in standard Co-op/Realism.");
+            }
+
             printl("[Kirin Wall EMS] Config loaded; wall HP=" + this.Settings.ksl_wall_health +
                 " damage team=" + this.Settings.ksl_wall_damage_team + " (0=Both).");
         },
