@@ -2,8 +2,14 @@
 // LMP map clip patches remain in maps/. Only mutate existing map entities here.
 // This file is loaded via director_base_addon.nut in regular campaigns.
 // EMS handles adjustable HP, attack permissions and addon settings.
+// Ladder climbing is deliberately independent from optional wall EMS.
+// A config error must NEVER block func_simpleladder initialization.
 if (!("KirinWallEMS" in getroottable()))
-    IncludeScript("ems/kirin_survivor_ladder/wall_ems");
+{
+    try { IncludeScript("ems/kirin_survivor_ladder/wall_ems", getroottable()); }
+    catch (err) { printl("[Kirin Ladder] EMS failed (ladders remain enabled): " + err); }
+}
+printl("[Kirin Ladder] Script loaded; preparing survivor ladders.");
 if (!("KirinSurvivorLadders" in getroottable()))
 {
     ::KirinSurvivorLadders <-
@@ -31,7 +37,8 @@ if (!("KirinSurvivorLadders" in getroottable()))
             if (!this.IsExplorationMode())
                 return;
 
-            if (::KirinWallEMS.Value("ksl_ladder_show") == 0)
+            if (("KirinWallEMS" in getroottable()) &&
+                ::KirinWallEMS.Value("ksl_ladder_show") == 0)
                 return;
 
             if (ladder.GetContext("kirin_ladder_marker") != null)
@@ -67,24 +74,35 @@ if (!("KirinSurvivorLadders" in getroottable()))
         function ApplyLadders()
         {
             local ladder = null;
-            local count = 0;
+            local changed = 0;
+            local failed = 0;
 
             while ((ladder = Entities.FindByClassname(ladder, "func_simpleladder")) != null)
             {
                 if (!ladder.IsValid())
                     continue;
+                try
+                {
+                    // 0 = both, 1 = survivors, 2 = infected.
+                    ladder.__KeyValueFromInt("team", 0);
+                    // Set the server's networked team state when exposed.
+                    if (NetProps.HasProp(ladder, "m_iTeamNum"))
+                        NetProps.SetPropInt(ladder, "m_iTeamNum", 0);
+                    changed++;
+                }
+                catch (err)
+                {
+                    failed++;
+                    printl("[Kirin Ladder] Ladder #" + ladder.GetEntityIndex() +
+                        " failed to unlock: " + err);
+                }
 
-                // func_simpleladder team key: 0 = both teams, 1 = survivors, 2 = infected.
-                ladder.__KeyValueFromInt("team", 0);
-
-                if (NetProps.HasProp(ladder, "m_iTeamNum"))
-                    NetProps.SetPropInt(ladder, "m_iTeamNum", 0);
-
-                this.ShowMarker(ladder);
-                count++;
+                // A missing sprite/material cannot undo successful ladder access.
+                try { this.ShowMarker(ladder); }
+                catch (err) { printl("[Kirin Ladder] Visual marker error: " + err); }
             }
 
-            printl("[Kirin Ladders] Enabled " + count + " ladders for survivors + infected.");
+            printl("[Kirin Ladder] Enabled " + changed + " ladders for BOTH teams; failed=" + failed);
         },
 
         function RemoveRuntimeBlockers()
@@ -92,7 +110,8 @@ if (!("KirinSurvivorLadders" in getroottable()))
             if (!this.IsExplorationMode())
                 return;
 
-            if (::KirinWallEMS.Value("ksl_remove_blockers") == 0)
+            if (("KirinWallEMS" in getroottable()) &&
+                ::KirinWallEMS.Value("ksl_remove_blockers") == 0)
                 return;
 
             // Limit the global blocker changes to exploration modes; don't
@@ -108,7 +127,10 @@ if (!("KirinSurvivorLadders" in getroottable()))
 
         function ApplyBreakableWalls(force = false)
         {
-            ::KirinWallEMS.Apply(this.Mode(), force);
+            if (!("KirinWallEMS" in getroottable()))
+                return;
+            try { ::KirinWallEMS.Apply(this.Mode(), force); }
+            catch (err) { printl("[Kirin Ladder] Wall EMS error: " + err); }
         },
 
         function RemoveNoWallsExtras()
@@ -118,7 +140,8 @@ if (!("KirinSurvivorLadders" in getroottable()))
             if (!this.IsNoWallsMutation())
                 return;
 
-            if (::KirinWallEMS.Value("ksl_nowalls_remove_triggers") == 0)
+            if (("KirinWallEMS" in getroottable()) &&
+                ::KirinWallEMS.Value("ksl_nowalls_remove_triggers") == 0)
                 return;
 
             foreach (classname in
@@ -138,11 +161,20 @@ if (!("KirinSurvivorLadders" in getroottable()))
 
         function Apply(force = false)
         {
-            ::KirinWallEMS.Load(force);
-            this.ApplyLadders();
-            this.RemoveRuntimeBlockers();
+            // Prioritise the actual ladder unlock before other optional features.
+            try { this.ApplyLadders(); }
+            catch (err) { printl("[Kirin Ladder] Ladder pass error: " + err); }
+
+            if ("KirinWallEMS" in getroottable())
+            {
+                try { ::KirinWallEMS.Load(force); }
+                catch (err) { printl("[Kirin Ladder] EMS config error: " + err); }
+            }
+            try { this.RemoveRuntimeBlockers(); }
+            catch (err) { printl("[Kirin Ladder] Blocker cleanup error: " + err); }
             this.ApplyBreakableWalls(force);
-            this.RemoveNoWallsExtras();
+            try { this.RemoveNoWallsExtras(); }
+            catch (err) { printl("[Kirin Ladder] Mutation cleanup error: " + err); }
         }
     };
 }
