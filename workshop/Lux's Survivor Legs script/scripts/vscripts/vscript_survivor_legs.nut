@@ -78,6 +78,22 @@ survivorlegs <-
 					else if (!hasMissingKey && key != "BreakLegsBecauseImAnIdiot")
 					{ hasMissingKey = true; }
 				}
+				// Auto-fix old addon defaults that pushed the fake torso
+				// too far away or too close and made first-person body vanish.
+				// Any other player-customised offsets are preserved.
+				if ("CoachCameraSafeZ" in tData &&
+					(tData.CoachCameraSafeZ == -36.0 ||
+					 tData.CoachCameraSafeZ == -30.0))
+				{
+					Settings.CoachCameraSafeZ = -32.0;
+					hasMissingKey = true;
+				}
+				if ("FemaleTorsoOffsetZ" in tData &&
+					tData.FemaleTorsoOffsetZ == -15.0)
+				{
+					Settings.FemaleTorsoOffsetZ = -18.0;
+					hasMissingKey = true;
+				}
 				if (hasMissingKey)
 				{ SerializeSettings(); }
 			}
