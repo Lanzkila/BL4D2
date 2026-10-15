@@ -43,7 +43,7 @@ jobs:
               end=12+length
               names=set()
               def string():
-                  global pos
+                  nonlocal pos
                   off=blob.index(0,pos,end)
                   val=blob[pos:off].decode()
                   pos=off+1
