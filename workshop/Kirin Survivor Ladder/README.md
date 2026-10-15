@@ -14,7 +14,7 @@ Addon private L4D2 untuk **Co-op** dan **Custom Mutation**, berasaskan kod Kirin
 - `modes/kirin_nowalls.txt` dan `scripts/vscripts/kirin_nowalls.nut`
 - Berasaskan Co-op, sehingga 4 pemain survivor.
 - Semua ciri Co-op di atas serta membuang `trigger_hurt` / `trigger_push` dan cubaan menyekat `DMG_FALL` menggunakan `AllowTakeDamage`.
-- Nota: keseluruhan fungsi asal No invisible walls termasuk breakable wall yang hanya untuk infected **belum dijamin**, kerana ia mungkin perlukan patch map tambahan.
+- `func_breakable` dengan `BreakableType` 1 atau 2 cuba ditetapkan kepada 0 (semua team boleh pecahkan). Hasil sebenar perlu disahkan dalam engine kerana ada entity/brush map yang tidak menerima perubahan runtime.
 
 ## Pemasangan
 1. Pack kandungan **folder Kirin Survivor Ladder** menjadi satu fail VPK, *bukan* pack seluruh repo BL4D2.
