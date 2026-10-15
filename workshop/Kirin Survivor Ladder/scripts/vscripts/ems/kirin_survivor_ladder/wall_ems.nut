@@ -1,0 +1,225 @@
+// Kirin Survivor Ladder EMS - wall health and damage-team config.
+// Uses L4D2 FileToString/StringToFile: physical file left4dead2/ems/kirin_survivor_ladder.cfg.
+// Only existing func_breakable brush entities are updated: preserve native OnBreak outputs.
+
+if (!("KirinWallEMS" in getroottable()))
+{
+    ::KirinWallEMS <-
+    {
+        ConfigFile = "kirin_survivor_ladder.cfg",
+        Defaults = {
+            ksl_wall_enabled = 1,
+            ksl_wall_health = 1000,
+            ksl_wall_damage_team = 0,
+            ksl_wall_coop = 1,
+            ksl_wall_realism = 1,
+            ksl_wall_mutation = 1,
+            ksl_wall_team_both = 1,
+            ksl_ladder_show = 1,
+            ksl_remove_blockers = 1,
+            ksl_nowalls_remove_triggers = 1,
+            ksl_wall_debug = 0
+        },
+        Settings = null,
+        Loaded = false,
+        FilterTeam = -1,
+        FilterName = "",
+
+        function ClampSetting(key, value)
+        {
+            if (key == "ksl_wall_health")
+            {
+                if (value < 1) return 1;
+                if (value > 1000000) return 1000000;
+                return value;
+            }
+
+            if (key == "ksl_wall_damage_team")
+            {
+                if (value == 0 || value == 2 || value == 3)
+                    return value;
+
+                printl("[Kirin Wall EMS] Unknown team value " + value + "; using Both (0).");
+                return 0;
+            }
+
+            // All other settings are on/off toggles.
+            return value == 0 ? 0 : 1;
+        },
+
+        function DefaultText()
+        {
+            return "// EMS auto config - edit and restart the round.\n" +
+                "// Semua breakable func_breakable akan menerima HP yang sama.\n" +
+                "// Damage team: 0=Both (2+3), 2=Survivor, 3=Infected.\n" +
+                "ksl_wall_enabled 1\n" +
+                "ksl_wall_health 1000\n" +
+                "ksl_wall_damage_team 0\n" +
+                "ksl_wall_coop 1\n" +
+                "ksl_wall_realism 1\n" +
+                "ksl_wall_mutation 1\n" +
+                "ksl_wall_team_both 1\n" +
+                "ksl_ladder_show 1\n" +
+                "ksl_remove_blockers 1\n" +
+                "ksl_nowalls_remove_triggers 1\n" +
+                "ksl_wall_debug 0\n";
+        },
+
+        function Load(force = false)
+        {
+            if (this.Loaded && !force)
+                return;
+
+            this.Settings = clone this.Defaults;
+            this.Loaded = true;
+
+            local raw = null;
+            try
+            {
+                raw = FileToString(this.ConfigFile);
+                if (raw == null || raw.len() == 0)
+                {
+                    StringToFile(this.ConfigFile, this.DefaultText());
+                    raw = this.DefaultText();
+                    printl("[Kirin Wall EMS] Generated ems/" + this.ConfigFile);
+                }
+            }
+            catch (err)
+            {
+                printl("[Kirin Wall EMS] Config read/write failed: " + err);
+                raw = this.DefaultText();
+            }
+
+            foreach (line in split(raw, "\n"))
+            {
+                local comment = line.find("//");
+                if (comment != null)
+                    line = line.slice(0, comment);
+
+                // Also accept key=value and Windows CRLF.
+                local tokens = split(line, " \t=\r");
+                if (tokens.len() < 2)
+                    continue;
+
+                local key = tokens[0].tolower();
+                if (!(key in this.Defaults))
+                    continue;
+
+                try
+                {
+                    local number = tokens[1].tointeger();
+                    this.Settings[key] = this.ClampSetting(key, number);
+                }
+                catch (err)
+                {
+                    printl("[Kirin Wall EMS] Invalid number for " + key);
+                }
+            }
+
+            printl("[Kirin Wall EMS] Config loaded; wall HP=" + this.Settings.ksl_wall_health +
+                " damage team=" + this.Settings.ksl_wall_damage_team + " (0=Both).");
+        },
+
+        function Value(key)
+        {
+            this.Load();
+            return this.Settings[key];
+        },
+
+        function ShouldApply(mode)
+        {
+            if (this.Value("ksl_wall_enabled") == 0)
+                return false;
+
+            if (mode == "coop")
+                return this.Value("ksl_wall_coop") == 1;
+
+            if (mode == "realism")
+                return this.Value("ksl_wall_realism") == 1;
+
+            if (mode == "kirin_nowalls")
+                return this.Value("ksl_wall_mutation") == 1;
+
+            return false; // Never affect Versus/other mutation modes.
+        },
+
+        function EnsureTeamFilter(team)
+        {
+            if (team == 0)
+                return ""; // Both: original Source damage applies to both teams.
+
+            local name = "kirin_wall_damage_team_" + team;
+            local existing = Entities.FindByName(null, name);
+            if (existing != null && existing.IsValid())
+                return name;
+
+            try
+            {
+                local filter = SpawnEntityFromTable("filter_activator_team",
+                {
+                    targetname = name,
+                    filterteam = team,
+                    Negated = 0
+                });
+
+                if (filter != null && filter.IsValid())
+                    return name;
+            }
+            catch (err)
+            {
+                printl("[Kirin Wall EMS] Team filter could not spawn: " + err);
+            }
+
+            // Fail closed for team-locked mode rather than allow wrong team.
+            return null;
+        },
+
+        function Apply(mode, force = false)
+        {
+            if (!this.ShouldApply(mode))
+                return;
+
+            local hp = this.Value("ksl_wall_health");
+            local team = this.Value("ksl_wall_damage_team");
+            local filterName = this.EnsureTeamFilter(team);
+
+            if (filterName == null)
+            {
+                printl("[Kirin Wall EMS] Cannot enforce team restriction; wall changes skipped.");
+                return;
+            }
+
+            local wall = null;
+            local changed = 0;
+            while ((wall = Entities.FindByClassname(wall, "func_breakable")) != null)
+            {
+                if (!wall.IsValid())
+                    continue;
+
+                // Avoid restoring HP when somebody respawns during an active battle.
+                // round_start can force a reset when the new round begins.
+                if (!force && wall.GetContext("kirin_wall_hp_set") == "1")
+                    continue;
+
+                wall.SetContext("kirin_wall_hp_set", "1", -1);
+
+                // Allow both teams to DAMAGE the wall; team-specific allowance is
+                // restricted using the engine's DamageFilter below.
+                if (this.Value("ksl_wall_team_both") == 1)
+                    wall.__KeyValueFromInt("BreakableType", 0);
+
+                // Native damage health: guns/melee/explosives reduce HP and a
+                // normal break preserves the map's native OnBreak outputs.
+                DoEntFire("!self", "SetHealth", hp.tostring(), 0.0, null, wall);
+
+                // Filter team 2 or 3, or clear filters for Both (0).
+                DoEntFire("!self", "SetDamageFilter", filterName, 0.0, null, wall);
+                changed++;
+            }
+
+            if (changed > 0 || this.Value("ksl_wall_debug") == 1)
+                printl("[Kirin Wall EMS] Walls configured: " + changed +
+                    " HP=" + hp + " damage team=" + team);
+        }
+    };
+}
