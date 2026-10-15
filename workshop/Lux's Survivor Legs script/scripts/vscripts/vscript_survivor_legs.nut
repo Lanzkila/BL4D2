@@ -85,6 +85,12 @@ survivorlegs <-
 					else if (!hasMissingKey && key != "BreakLegsBecauseImAnIdiot")
 					{ hasMissingKey = true; }
 				}
+				// Upgrade only the legacy Coach default; preserve customised offsets.
+				if (("CoachCameraSafeZ" in tData) && tData.CoachCameraSafeZ == -30.0)
+				{
+					Settings.CoachCameraSafeZ = -36.0;
+					hasMissingKey = true;
+				}
 				if (hasMissingKey)
 				{ SerializeSettings(); }
 			}
