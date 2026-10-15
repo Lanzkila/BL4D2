@@ -1,7 +1,7 @@
 // Kirin - No Invisible Walls (custom mutation, based on Co-op).
 // In addition to regular ladder/clip support, the mutation removes
 // hurt/push triggers and prevents fall damage to survivors.
-Msg("[Kirin Ladders] Activating Kirin - No Invisible Walls mutation.\\n");
+Msg("[Kirin Ladders] Activating Kirin - No Invisible Walls mutation.\n");
 
 DirectorOptions <-
 {
