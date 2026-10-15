@@ -30,44 +30,147 @@ if (!("KirinSurvivorLadders" in getroottable()))
             return this.Mode() == "kirin_nowalls";
         },
 
+        LaserMarkers = {},
+
+        function LaserSetting(name, fallback)
+        {
+            if (!("KirinWallEMS" in getroottable()))
+                return fallback;
+
+            try { return ::KirinWallEMS.Value(name); }
+            catch (err) { return fallback; }
+        },
+
+        function LadderLaserPosition(ladder)
+        {
+            // func_simpleladder origins in many official maps are (0,0,0).
+            // Do NOT use GetCenter()/GetOrigin() unless no netprop is available.
+            // The unqualified netprop is the real world-space ladder marker.
+            local pos = null;
+            try { pos = NetProps.GetPropVector(ladder, "m_vecSpecifiedSurroundingMaxs"); }
+            catch (err) { pos = null; }
+
+            if (pos == null || (pos.x == 0 && pos.y == 0 && pos.z == 0))
+            {
+                try { pos = NetProps.GetPropVector(ladder, "m_vecMins"); }
+                catch (err) { pos = null; }
+            }
+
+            if (pos == null || (pos.x == 0 && pos.y == 0 && pos.z == 0))
+                return null; // Never draw misleading laser at map origin.
+
+            // Push the line slightly away from the wall so the player sees it.
+            try
+            {
+                local normal = NetProps.GetPropVector(ladder, "m_climbableNormal");
+                local gap = this.LaserSetting("ksl_laser_offset", 8);
+                pos = pos + Vector(normal.x * gap, normal.y * gap, 0);
+            }
+            catch (err) {}
+            return pos;
+        },
+
+        function LadderLaserRange(ladder, center)
+        {
+            local height = this.LaserSetting("ksl_laser_height", 160);
+            local low = center.z - height * 0.5;
+            local high = center.z + height * 0.5;
+
+            // On some BSPs the min/max netprops give proper world-space
+            // ladder bounds. Prefer their height when it is plausible.
+            try
+            {
+                local mins = NetProps.GetPropVector(ladder, "m_vecMins");
+                local maxs = NetProps.GetPropVector(ladder, "m_vecMaxs");
+                if (maxs.z - mins.z >= 48 && maxs.z - mins.z <= 2048 &&
+                    center.z >= mins.z - 128 && center.z <= maxs.z + 128)
+                {
+                    low = mins.z;
+                    high = maxs.z;
+                }
+            }
+            catch (err) {}
+            return [low, high];
+        },
+
         function ShowMarker(ladder)
         {
-            // Campaign BSPs do not always render infected-only climb brushes.
-            // Add one small visible cyan marker per ladder as the Co-op fallback.
             if (!this.IsExplorationMode())
                 return;
 
-            if (("KirinWallEMS" in getroottable()) &&
-                ::KirinWallEMS.Value("ksl_ladder_show") == 0)
+            if (this.LaserSetting("ksl_ladder_show", 1) == 0)
                 return;
 
-            if (ladder.GetContext("kirin_ladder_marker") != null)
-                return;
-
-            // Mark first so repeated player_spawn events never duplicate sprites.
-            ladder.SetContext("kirin_ladder_marker", "1", -1);
-
-            try
+            local key = ladder.GetEntityIndex().tostring();
+            if (key in this.LaserMarkers)
             {
-                local pos = ladder.GetCenter();
-                local marker = SpawnEntityFromTable("env_sprite",
-                {
-                    targetname = "kirin_ladder_visual_" + ladder.GetEntityIndex(),
-                    origin = pos,
-                    model = "sprites/glow01.vmt",
-                    rendermode = "5",
-                    rendercolor = "0 200 255",
-                    renderamt = "135",
-                    scale = "0.16",
-                    spawnflags = "1"
-                });
-
-                if (marker == null)
-                    printl("[Kirin Ladders] Marker spawn failed for ladder " + ladder.GetEntityIndex());
+                local oldBeam = this.LaserMarkers[key];
+                if (oldBeam != null && oldBeam.IsValid())
+                    return;
+                delete this.LaserMarkers[key];
             }
-            catch (err)
+
+            local pos = this.LadderLaserPosition(ladder);
+            if (pos == null)
             {
-                printl("[Kirin Ladders] Marker error: " + err);
+                printl("[Kirin Ladder] No usable location for laser #" + key);
+                return;
+            }
+
+            local span = this.LadderLaserRange(ladder, pos);
+            local bottom = Vector(pos.x, pos.y, span[0]);
+            local top = Vector(pos.x, pos.y, span[1]);
+            local prefix = "kirin_laser_" + key + "_";
+            local startName = prefix + "bottom";
+            local endName = prefix + "top";
+
+            // Both endpoints must exist before env_beam is spawned.
+            local startEnt = SpawnEntityFromTable("info_target",
+            {
+                targetname = startName,
+                origin = bottom
+            });
+            local endEnt = SpawnEntityFromTable("info_target",
+            {
+                targetname = endName,
+                origin = top
+            });
+
+            if (startEnt == null || endEnt == null)
+            {
+                printl("[Kirin Ladder] Could not create laser endpoints #" + key);
+                return;
+            }
+
+            local beam = SpawnEntityFromTable("env_beam",
+            {
+                targetname = prefix + "beam",
+                origin = bottom,
+                LightningStart = startName,
+                LightningEnd = endName,
+                texture = "sprites/laserbeam.vmt",
+                rendercolor = this.LaserSetting("ksl_laser_red", 0).tostring() +
+                    " " + this.LaserSetting("ksl_laser_green", 255) +
+                    " " + this.LaserSetting("ksl_laser_blue", 255),
+                renderamt = 230,
+                renderfx = 0,
+                BoltWidth = this.LaserSetting("ksl_laser_width", 8),
+                TextureScroll = 5,
+                NoiseAmplitude = 0,
+                life = 0,
+                damage = 0,
+                spawnflags = 1
+            });
+
+            if (beam != null && beam.IsValid())
+            {
+                this.LaserMarkers[key] <- beam;
+                printl("[Kirin Ladder] Laser #" + key + " at " + pos +
+                    " z=" + span[0] + ".." + span[1]);
+            }
+            else
+            {
+                printl("[Kirin Ladder] Could not spawn laser beam #" + key);
             }
         },
 
@@ -99,7 +202,7 @@ if (!("KirinSurvivorLadders" in getroottable()))
 
                 // A missing sprite/material cannot undo successful ladder access.
                 try { this.ShowMarker(ladder); }
-                catch (err) { printl("[Kirin Ladder] Visual marker error: " + err); }
+                catch (err) { printl("[Kirin Ladder] Laser marker error: " + err); }
             }
 
             printl("[Kirin Ladder] Enabled " + changed + " ladders for BOTH teams; failed=" + failed);
