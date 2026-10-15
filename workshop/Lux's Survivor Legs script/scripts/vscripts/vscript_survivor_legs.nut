@@ -22,7 +22,6 @@ survivorlegs <-
 		LegsOffsetX = 0.0,
 		LegsOffsetY = 0.0,
 		LegsOffsetZ = -20.0,
-		CoachCameraSafeZ = -30.0,
 		LegsRotationPitch = -89.0,
 		LegsRotationYaw = 0.0,
 		LegsRotationRoll = 0.0,
@@ -72,16 +71,7 @@ survivorlegs <-
 				{
 					if (key in tData)
 					{
-						// Restore the pre-Kirin Coach offset in existing EMS configs.
-						// -32/-36 were introduced by later patches; do not keep them.
-						if (key == "CoachCameraSafeZ" &&
-							(tData[key] == -32.0 || tData[key] == -36.0))
-						{
-							Settings[key] = -30.0;
-							hasMissingKey = true;
-						}
-						else
-							Settings[key] = tData[key];
+						Settings[key] = tData[key];
 					}
 					else if (!hasMissingKey && key != "BreakLegsBecauseImAnIdiot")
 					{ hasMissingKey = true; }
@@ -315,27 +305,13 @@ survivorlegs <-
 	
 	function OffsetLegs(target)
 	{
-		// Keep the rendered body below the real first-person camera. Coach's
-		// torso is larger than the other survivors, so the shared -20 offset
-		// can put the camera inside his chest during several animations.
-		local offsetZ = Settings.LegsOffsetZ;
-		local owner = target.GetMoveParent();
-		if (owner != null && owner.IsValid() && owner.IsPlayer())
-		{
-			local ownerModel = NetProps.GetPropString(owner, "m_ModelName");
-			if (ownerModel.len() > 29 && ownerModel[29] == 'c')
-			{
-				offsetZ = Settings.CoachCameraSafeZ;
-			}
-		}
-
 		DoEntFire("!self", "RunScriptCode", 
-		"self.SetLocalOrigin(Vector("+Settings.LegsOffsetX+","+Settings.LegsOffsetY+","+offsetZ+"))", 0.0, null, target);
+		"self.SetLocalOrigin(Vector("+Settings.LegsOffsetX+","+Settings.LegsOffsetY+","+Settings.LegsOffsetZ+"))", 0.0, null, target);
 		DoEntFire("!self", "RunScriptCode", 
 		"self.SetLocalAngles(QAngle("+Settings.LegsRotationPitch+","+Settings.LegsRotationYaw+","+Settings.LegsRotationRoll+"))", 0.0, null, target);
 	}
 	
-	/*function PerformTeleport(target, origin)
+		/*function PerformTeleport(target, origin)
 	{
 		local keyValues = { target = "!activator", origin = origin.ToKVString() }
 		
