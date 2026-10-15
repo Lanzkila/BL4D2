@@ -84,20 +84,52 @@ if (!("KirinWallEMS" in getroottable()))
 
         function DefaultText()
         {
-            return "// EMS auto config - edit and restart the round.\n" +
-                "// Semua breakable func_breakable akan menerima HP yang sama.\n" +
-                "// Damage team: 0=Both (2+3), 2=Survivor, 3=Infected.\n" +
+            // Teks ini sama dengan template ems/kirin_survivor_ladder.cfg.
+            return
+                "// KIRIN SURVIVOR LADDER - KONFIG EMS\n" +
+                "// Fail automatik: left4dead2/ems/kirin_survivor_ladder.cfg\n" +
+                "// Edit fail luaran ini, kemudian tukar map / restart round untuk muat semula.\n" +
+                "// Nilai ialah integer sahaja (jangan guna tanda petik).\n" +
+                "\n" +
+                "// MASTER: 1=aktif, 0=matikan sistem HP dinding\n" +
                 "ksl_wall_enabled 1\n" +
+                "\n" +
+                "// HP dinding func_breakable. 1000 = perlu 1000 damage untuk pecah.\n" +
+                "// Pilihan selamat: 1 hingga 1000000; default 1000. Boleh guna 1k atau 1m.\n" +
                 "ksl_wall_health 1000\n" +
+                "\n" +
+                "// Team dibenarkan buat DAMAGE kepada dinding:\n" +
+                "// 0=Both (Team 2 survivor + Team 3 infected; sumber map juga tidak disekat)\n" +
+                "// 2=Team 2 sahaja (survivor/bot survivor)\n" +
+                "// 3=Team 3 sahaja (special infected / infected player)\n" +
                 "ksl_wall_damage_team 0\n" +
+                "\n" +
+                "// Terap HP pada func_breakable mengikut mode (1=ya, 0=tidak).\n" +
+                "// PERHATIAN: melibatkan SEMUA func_breakable map, termasuk kaca/pintu,\n" +
+                "// bukan hanya dinding infected. Matikan pada mode tertentu jika mengganggu map.\n" +
                 "ksl_wall_coop 1\n" +
                 "ksl_wall_realism 1\n" +
                 "ksl_wall_mutation 1\n" +
+                "\n" +
+                "// Benarkan wall dibuka oleh semua pasukan (BreakableType 0).\n" +
+                "// Mod Coop/Realism pun boleh pecahkan dinding yang asal infected-only.\n" +
+                "// Sesetengah NAV_MOB_ONLY masih memerlukan patch map berasingan.\n" +
                 "ksl_wall_team_both 1\n" +
+                "\n" +
+                "// TUNJUK PENANDA tangga infected (cyan) pada Coop/Realism/Mutation.\n" +
                 "ksl_ladder_show 1\n" +
+                "\n" +
+                "// Buka pengadang fizikal dan player dalam mode penerokaan (1=ya).\n" +
                 "ksl_remove_blockers 1\n" +
+                "\n" +
+                "// KHAS MUTATION KIRIN_NOWALLS: buang trigger_hurt/push (1=ya).\n" +
+                "// Mengaktifkan ini boleh mengganggu event map; Coop biasa tidak terkesan.\n" +
                 "ksl_nowalls_remove_triggers 1\n" +
+                "\n" +
+                "// Mutation: 1=tiada fall damage, 0=fall damage asal.\n" +
                 "ksl_nowalls_block_fall_damage 1\n" +
+                "\n" +
+                "// Notifikasi di server console untuk konfigurasi/HP yang digunakan.\n" +
                 "ksl_wall_debug 0\n";
         },
 
