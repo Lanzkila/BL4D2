@@ -1,5 +1,8 @@
 ::CRAZY_JOCKEYS_V_ACTIVE <- true;
 
+if (!("CrazyJockeyToggle" in getroottable()))
+    IncludeScript("crazy_jockey_toggle", getroottable());
+
 ::CrazyJokVIS <-
 {
 	// Base Health Constants
@@ -523,6 +526,7 @@
 // ----------------------------------------------------------------------------------------------------------------------------
 function UpdateGhostVariantSystem()
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
     local currentTime = Time();
     if (currentTime - ::CrazyJokVIS.lastGhostCheckTime < ::CrazyJokVIS.GHOST_VARIANT_PREVIEW_INTERVAL)
         return;
@@ -1144,6 +1148,7 @@ function StartDisarmSequence(jockey, victim)
 // ----------------------------------------------------------------------------------------------------------------------------
 function ContinueDisarmSequence(jockeyIndex)
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
 	local jockey = EntIndexToHScript(jockeyIndex);
 
 	if (!jockey || !jockey.IsValid() || !(jockey in ::CrazyJokVIS.disarmTimers))
@@ -1293,6 +1298,7 @@ function CleanupMountedJockey(jockey)
 // ----------------------------------------------------------------------------------------------------------------------------
 function OnGameEvent_player_incapacitated(params)
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
 	if (!("userid" in params)) return;
 
 	local victim = GetPlayerFromUserID(params.userid);
@@ -1616,6 +1622,7 @@ function ApplyVariantStats(player, variant)
 // ----------------------------------------------------------------------------------------------------------------------------
 function OnGameEvent_player_hurt(event)
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
     if (!("attackerentid" in event)) return;
     local attacker = EntIndexToHScript(event.attackerentid);
     if (!attacker || !attacker.IsValid() || !attacker.IsPlayer()) return;
@@ -2264,6 +2271,7 @@ function ApplyDirectorSettings()
 // ----------------------------------------------------------------------------------------------------------------------------
 function OnGameEvent_round_start(params)
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
 	::CrazyJokVIS.gameMode = Director.GetGameMode();
 	::CrazyJokVIS.gameMode2 = Director.GetGameModeBase();
 	printl("gameMode is " + gameMode + ", gameMode2 is " + gameMode2)
@@ -2324,6 +2332,7 @@ function OnGameEvent_round_start(params)
 // ----------------------------------------------------------------------------------------------------------------------------
 function OnGameEvent_player_spawn(params)
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
 	if (!("userid" in params)) return;
 	::CrazyJokVIS.gameMode = Director.GetGameMode();
 	::CrazyJokVIS.gameMode2 = Director.GetGameModeBase();
@@ -2458,6 +2467,7 @@ function OnGameEvent_player_spawn(params)
 // ----------------------------------------------------------------------------------------------------------------------------
 function OnGameEvent_jockey_ride(params)
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
 	local victim = GetPlayerFromUserID(params.victim);
 	local jockey = GetPlayerFromUserID(params.userid);
 	if (victim && victim.IsValid() && jockey && jockey.IsValid())
@@ -2534,6 +2544,7 @@ break;
 // ----------------------------------------------------------------------------------------------------------------------------
 function OnGameEvent_jockey_ride_end(params)
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
 	local victim = GetPlayerFromUserID(params.victim);
 	local jockey = GetPlayerFromUserID(params.userid);
 	if (victim && victim.IsValid())
@@ -2583,6 +2594,7 @@ function OnGameEvent_jockey_ride_end(params)
 // ----------------------------------------------------------------------------------------------------------------------------
 function OnGameEvent_player_team(params)
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
 	if (!("userid" in params)) return;
 	local player = GetPlayerFromUserID(params.userid);
 	if (player && player.IsValid())
@@ -2622,6 +2634,7 @@ function OnGameEvent_player_team(params)
 // ----------------------------------------------------------------------------------------------------------------------------
 function OnGameEvent_player_death(params)
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
 	if (!("userid" in params)) return;
 	local player = GetPlayerFromUserID(params.userid);
 	if (player && player.IsValid())
@@ -2680,6 +2693,7 @@ function OnGameEvent_player_death(params)
 // ----------------------------------------------------------------------------------------------------------------------------
 function OnGameEvent_difficulty_changed(params)
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
 	if ("strDifficulty" in params)
 	{
 		local newDifficulty = params["strDifficulty"].tolower();
@@ -2732,8 +2746,8 @@ function CleanupJockey(player)
 
 // Event handlers for various stun types
 // ----------------------------------------------------------------------------------------------------------------------------
-function OnGameEvent_player_shoved(params) { ::CrazyJokVIS.HandleStun(params); }
-function OnGameEvent_entity_shoved(params) { ::CrazyJokVIS.HandleStun(params); }
+function OnGameEvent_player_shoved(params) { if (!::CrazyJockeyToggle.Enabled) return; ::CrazyJokVIS.HandleStun(params); }
+function OnGameEvent_entity_shoved(params) { if (!::CrazyJockeyToggle.Enabled) return; ::CrazyJokVIS.HandleStun(params); }
 
 // Centralized function to handle jockey stun logic
 // ----------------------------------------------------------------------------------------------------------------------------
@@ -2760,6 +2774,7 @@ function HandleStun(params)
 // ----------------------------------------------------------------------------------------------------------------------------
 function JockeyThinker()
 {
+	if (!::CrazyJockeyToggle.Enabled) return;
 	::CrazyJokVIS.gameMode = Director.GetGameMode();
 	::CrazyJokVIS.gameMode2 = Director.GetGameModeBase();
 	::CrazyJokVIS.isVersusMode = (gameMode == "versus" || gameMode == "survivalversus" || gameMode == "scavenge" || gameMode == "teamversus" || gameMode == "teamscavenge" || gameMode2 == "versus");	
