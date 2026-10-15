@@ -1,5 +1,5 @@
 name: Build Kirin Ladder + Lux Legs VPKs
-# Recovery hotfix: independent addon entrypoints, original Lux visuals and reliable VPK tests.
+# Recovery hotfix: preserve Lux body visibility; migrate broken EMS settings safely.
 
 on:
   push:
