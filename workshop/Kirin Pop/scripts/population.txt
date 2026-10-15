@@ -723,14 +723,12 @@ riverfreighter
 
 riverport
 {
-	// Tema kawasan: port | jumlah 100 | Fallen Survivor dikekalkan
-	common_male_roadcrew 26
-	common_worker_male01 23
-	common_male_tankTop_overalls 12
-	common_male_tshirt_cargos 9
-	common_male_tankTop_jeans 9
-	common_police_male01 9
-	common_male_fallen_survivor 12
+	// Kawasan dok / pelabuhan The Sacrifice (model L4D1) | jumlah 100
+	common_worker_male01 36
+	common_male_roadcrew_l4d1 21
+	common_male01 10
+	common_police_male01 8
+	common_male_fallen_survivor_l4d1 25
 }
 	
 //------------------------------------------------------------------------
