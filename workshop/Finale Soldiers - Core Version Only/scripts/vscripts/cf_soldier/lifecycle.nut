@@ -673,6 +673,10 @@ cf_soldier_spawner.SetupSoldier <- function( userid, spawnData )
 	// before one exists) and shared by every soldier and player from then on.
 	cf_soldier_spawner.EnsureFollowInputThinker();
 
+	// Veteran AI revive-team coordinator (Phase C): its own entity, never a soldier's
+	// think. A no-op unless veteran_ai_enabled and veteran_revive_teams are on.
+	cf_soldier_spawner.EnsureVeteranThinker();
+
 	// Run the same narrow guard once more after setup. This catches a delayed
 	// engine relocation without changing normal survivor movement.
 	cf_soldier_spawner.RestoreAccidentallyTeleportedSurvivors( spawnData );

@@ -1174,7 +1174,19 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 			// and let native AI own the eyes from there. Expert assist damage
 			// stays - that is the part that closes a pin quickly, and it needs
 			// only a traceable aim point, not control of the soldier's head.
-			local rescue = cf_soldier_spawner.AcquireRescueTarget( self, this, now );
+			// Veteran AI Phase A: scored pin emergencies that include pinned soldiers.
+			// Returns the AcquireRescueTarget shape, so the command and assist code below
+			// is unchanged. With the flag off the v2.7.1 call runs exactly as before.
+			local rescue = null;
+			if ( cf_soldier_spawner.VeteranPinEnabled() )
+			{
+				rescue = cf_soldier_spawner.VeteranSelectPin( self, this, now, 5000.0,
+					"cf_soldier_rescue_target", "cf_soldier_rescue_until" );
+			}
+			else
+			{
+				rescue = cf_soldier_spawner.AcquireRescueTarget( self, this, now );
+			}
 			if ( rescue != null )
 			{
 				// v1.6.6: re-assert on a slow beat as well as on a target change.
@@ -1353,6 +1365,26 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 				// header comment. Runs before errands so a stuck soldier is
 				// brought in rather than sent shopping from wherever it is
 				// wedged.
+				// Veteran AI Phase A: a pin emergency near a follower or help! reinforcement
+				// gets a latched real-weapon attack on the pinner, then native following
+				// resumes. The one scripted exception to HANDS OFF besides errands; no
+				// assist damage. See UpdateVeteranFollowerPinRescue in cf_soldier/veteran.nut.
+				if ( cf_soldier_spawner.VeteranPinEnabled()
+					&& cf_soldier_spawner.UpdateVeteranFollowerPinRescue( self, this, now, hazardThreat ) )
+					return 0.1;
+
+				// Veteran AI Phases C-F. A revive role (one reviver, the others guard) carries
+				// on from the squad thinker's assignment and holds the tick; crowd defence adds
+				// shoves, and horde fire spreads targets. All behind their own flags; none
+				// adds damage. See cf_soldier/veteran_revive.nut and veteran_combat.nut.
+				if ( cf_soldier_spawner.VeteranFlag( "veteran_revive_teams" )
+					&& cf_soldier_spawner.UpdateVeteranFollowerRole( self, this, now, hazardThreat, canTeleportHome ) )
+					return 0.1;
+				if ( cf_soldier_spawner.VeteranFlag( "veteran_crowd_defense" ) )
+					cf_soldier_spawner.VeteranCrowdDefense( self, this, now, false );
+				if ( cf_soldier_spawner.VeteranFlag( "veteran_horde_fire" ) )
+					cf_soldier_spawner.UpdateVeteranHordeFire( self, this, now, followOwner, hazardThreat );
+
 				if ( "UpdateFollowerStuckRecovery" in cf_soldier_spawner )
 					cf_soldier_spawner.UpdateFollowerStuckRecovery( self, this, now, followOwner, canTeleportHome );
 
@@ -1395,6 +1427,16 @@ cf_soldier_spawner.MakeStationary <- function( player, postOrigin = null, patien
 		// soldier is never left stranded off-post forever, but a normal
 		// longer route (stairs, around a railing) isn't mistaken for
 		// being stuck.
+		// Veteran AI Phases B and E: a posted soldier standing at its post, with no pin to
+		// rescue, takes specials first (Boomer rule included) and shoves/shoots instead of
+		// idling while commons hit it. Real weapon and shove only - no assist damage. The
+		// tick is shortened while it is fighting so reactions are not 0.25 s late.
+		if ( atPost && !this.cf_soldier_was_returning
+			&& ( cf_soldier_spawner.VeteranFlag( "veteran_stationary_marksman" )
+			|| cf_soldier_spawner.VeteranFlag( "veteran_crowd_defense" ) )
+			&& cf_soldier_spawner.UpdateVeteranPostCombat( self, this, now ) )
+			return 0.1;
+
 		if ( atPost )
 		{
 			if ( this.cf_soldier_was_returning )
