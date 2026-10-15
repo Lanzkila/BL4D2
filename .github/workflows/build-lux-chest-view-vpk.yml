@@ -1,0 +1,83 @@
+name: Build Lux Female Chest View VPK
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-lux-chest-view-vpk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout original and variant sources
+        uses: actions/checkout@v4
+
+      - name: Compile original and chest view Squirrel scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/albertodemichelis/squirrel.git /tmp/squirrel
+          cmake -S /tmp/squirrel -B /tmp/squirrel/build -DCMAKE_BUILD_TYPE=Release -DDISABLE_DYNAMIC=ON
+          cmake --build /tmp/squirrel/build -j 4 >/dev/null
+          SQ=$(find /tmp/squirrel/build/bin -maxdepth 1 \( -name sq -o -name sq_static \) -type f | head -1)
+          test -n "$SQ"
+          while IFS= read -r -d '' file; do
+            echo "Squirrel syntax: $file"
+            "$SQ" -c -o /tmp/legs_syntax.cnut "$file"
+          done < <(find "workshop/Lux's Survivor Legs Chest View/scripts/vscripts" -name '*.nut' -print0)
+
+      - name: Check original Workshop remains byte-for-byte intact
+        shell: bash
+        run: |
+          python3 -m pip install -q pytest
+          python3 -m pytest -q tests/test_lux_survivor_legs.py tests/test_lux_chest_view.py
+
+      - name: Build Chest View without modifying Workshop original
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/build_l4d2_vpk.py             "workshop/Lux's Survivor Legs Chest View"             "dist/Kirin_Lux_Female_Chest_View_v1.0.vpk"
+
+      - name: Independently verify every Source VPK entry
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install -q vpk
+          python3 - <<'PY'
+          import vpk
+          from pathlib import Path
+          p=Path("dist/Kirin_Lux_Female_Chest_View_v1.0.vpk")
+          archive=vpk.open(str(p))
+          entries=set(archive)
+          expected={
+            "addoninfo.txt","addonimage.jpg",
+            "scripts/vscripts/director_base_addon.nut",
+            "scripts/vscripts/vscript_survivor_legs.nut",
+            "scripts/vscripts/entlegs_scr.nut",
+            "scripts/vscripts/legacy_lux_anims.txt",
+          }
+          assert entries==expected,(entries,expected)
+          assert all(archive[name].verify() for name in entries)
+          chest=archive["scripts/vscripts/vscript_survivor_legs.nut"].read().decode()
+          assert "FemaleChestOffsetZ = -12.0" in chest
+          print(f"Chest view VPK CRC verified: {len(entries)} files, {p.stat().st_size} bytes")
+          PY
+
+      - name: Publish opt-in female chest view release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: kirin-lux-female-chest-view-v1.0
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/Kirin_Lux_Female_Chest_View_v1.0.vpk --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/Kirin_Lux_Female_Chest_View_v1.0.vpk               --target "$GITHUB_SHA"               --title "Lux Survivor Legs Female Chest View v1.0"               --notes "Varian Lux Workshop: paparan dada perempuan dinaikkan menggunakan model badan first-person pendua (bukan camera/aim pemain). Rochelle dan Zoey auto-dikesan, tetapan EMS FemaleChestMode=1 dan FemaleChestOffsetZ=-12.0. Original Workshop enam fail tidak diubah; bukan untuk dipasang serentak dengan addon Lux lain. Sintaks Squirrel, ujian SHA Workshop dan CRC VPK disahkan. Visual L4D2 belum diuji."
+              --latest=false
+          fi
