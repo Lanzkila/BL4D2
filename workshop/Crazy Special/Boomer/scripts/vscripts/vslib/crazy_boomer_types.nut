@@ -118,5 +118,16 @@ if (!("CrazyBoomer" in getroottable()))
 ::CrazyBoomer.DefineType(74, "Event Horizon",    "Hidden", 530, 0.98, 1.28, [35,5,65,230],     "timestop",   "singularity", "void",    2.70, "Slows time and repeatedly collapses survivors toward its core.");
 ::CrazyBoomer.DefineType(75, "Chaos Emperor",    "Hidden", 600, 1.14, 1.26, [255,205,35,235],  "chaos",      "chaos",       "void",    2.85, "Hidden apex Boomer with randomized bile, aura and void collapse.");
 
-::CrazyBoomer.TypesReady <- (::CrazyBoomer.Types.len() == 75);
-printl("[Crazy Boomer] Type database ready: " + ::CrazyBoomer.Types.len() + "/75");
+// ================== SUPERTANK-INSPIRED BOOMERS #76-83 ==================
+// Original 75 types untouched; no extra Tank entities.
+::CrazyBoomer.DefineType(76, "Shield Belly",      "Rare",    145,0.99,1.08,[85,210,255,255],"slow",   "shield",   "blast",1.25,"A breakable protective shell absorbs incoming shots.");
+::CrazyBoomer.DefineType(77, "Reflector Gut",     "SR",      205,1.05,1.10,[95,155,245,255],"shock",  "reflect",  "shock",1.55,"Reflects limited shot damage in short windows.");
+::CrazyBoomer.DefineType(78, "Alchemist Bile",   "SR",      190,1.04,1.08,[140,220,65,255],"alchemy","toxic",    "fire", 1.60,"Bile casts switch between elemental effects.");
+::CrazyBoomer.DefineType(79, "Wither Belly",     "SSR",     310,0.99,1.14,[95,115,45,255], "wither", "drain",    "toxic",1.95,"Withering bile applies poison and heavy slow.");
+::CrazyBoomer.DefineType(80, "Bloodlust Belly",  "Variant", 255,1.12,1.10,[195,30,65,255], "leech",  "bloodlust","blast",1.85,"Regenerates and accelerates when injured.");
+::CrazyBoomer.DefineType(81, "Meteor Caller",    "Overload",350,1.05,1.17,[255,90,20,255], "burn",   "skyfall",  "fire", 2.30,"Delayed burning strikes near visible survivors.");
+::CrazyBoomer.DefineType(82, "Fortress Emperor", "Hidden",  610,0.97,1.27,[100,190,255,255],"combo","fortress", "mega", 2.80,"Shield and reflection phases with a final blast.");
+::CrazyBoomer.DefineType(83, "Horde Caller",     "Rare",    145,1.06,1.04,[235,225,60,255],"panic",  "rally",    "panic",1.25,"Calls Director hordes on a shared cooldown.");
+
+::CrazyBoomer.TypesReady <- (::CrazyBoomer.Types.len() == 83);
+printl("[Crazy Boomer] Type database ready: " + ::CrazyBoomer.Types.len() + "/83");

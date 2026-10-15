@@ -4,7 +4,7 @@
 // ============================================================================
 
 if ("CrazyBoomerIntegration" in getroottable()) delete ::CrazyBoomerIntegration;
-::CrazyBoomerIntegration <- { VERSION = "3.1.0", LastStatus = "not_run" };
+::CrazyBoomerIntegration <- { VERSION = "3.2.0", LastStatus = "not_run" };
 
 ::CrazyBoomerIntegration.Check <- function()
 {
@@ -18,6 +18,7 @@ if ("CrazyBoomerIntegration" in getroottable()) delete ::CrazyBoomerIntegration;
     if (!::CrazyBoomer.TypesReady || !::CrazyBoomer.LogicReady || !::CrazyBoomer.AbilitiesReady)
         return "boomer_missing";
     if (!("CrazyBoomerVomit" in root) || !::CrazyBoomer.VomitReady) return "vomit_contacts_missing";
+    if (!("CrazyBoomerSuperTank" in root) || !::CrazyBoomerSuperTank.READY) return "supertank_pack_missing";
     if (!("CrazySIEvents" in root) || !::CrazySIEvents.Ready || !::CrazyBoomer.EventsReady)
         return "events_missing";
     if (!::CrazyBoomerConfig.Loaded)
@@ -52,6 +53,7 @@ if ("CrazyBoomerIntegration" in getroottable()) delete ::CrazyBoomerIntegration;
     printl("Vomit: contacts="+::CrazyBoomerVomit.Contacts+" deposits="+::CrazyBoomerVomit.Deposits+" casts="+::CrazyBoomerVomit.Casts.len()+" pools="+::CrazyBoomerVomit.Pools.len());
     printl("FX: created="+::CrazySIFX.Created+" failed="+::CrazySIFX.Failed+" active="+::CrazySIFX.Owned.len());
     ::CrazySI.Status();
+    ::CrazyBoomerSuperTank.Status();
     printl("Active Boomers: " + ::CrazyBoomer.Active.len());
     printl("==============================================");
     return status;

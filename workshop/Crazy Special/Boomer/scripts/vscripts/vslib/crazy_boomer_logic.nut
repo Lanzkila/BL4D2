@@ -153,7 +153,7 @@ catch (e) { printl("[Crazy Boomer] config init error: " + e); }
     id = id.tointeger();
     if (!(id in ::CrazyBoomer.Types))
     {
-        printl("[Crazy Boomer] Invalid type. Valid range: 1-75.");
+        printl("[Crazy Boomer] Invalid type. Valid range: 1-" + ::CrazyBoomer.Types.len() + "."");
         return false;
     }
     ::CrazyBoomer.FORCE_NEXT_TYPE = id;
@@ -170,7 +170,7 @@ catch (e) { printl("[Crazy Boomer] config init error: " + e); }
 ::CrazyBoomer.ListTypes <- function()
 {
     printl("========== Crazy Boomer Ability Types ==========");
-    for (local i = 1; i <= 75; i++)
+    for (local i = 1; i <= 83; i++)
     {
         local d = ::CrazyBoomer.Types[i];
         printl("#" + i + " [" + d.tier + "] " + d.name + " - " + d.desc);
@@ -207,18 +207,13 @@ catch (e) { printl("[Crazy Boomer] config init error: " + e); }
         tier = ::CrazySIDirector.RollTier(tiers, ::CrazyBoomerConfig.TierWeights, ::CrazyBoomer.GetActiveTierCounts(), ::CrazyBoomerConfig.TierLimits);
     if (tier == null) tier = "Common";
 
-    switch (tier)
-    {
-        case "Common": return RandomInt(1, 15);
-        case "Rare": return RandomInt(16, 30);
-        case "SR": return RandomInt(31, 40);
-        case "SSR": return RandomInt(41, 50);
-        case "SSS": return RandomInt(51, 55);
-        case "Variant": return RandomInt(56, 65);
-        case "Overload": return RandomInt(66, 70);
-        case "Hidden": return RandomInt(71, 75);
-    }
-    return RandomInt(1, 15);
+    // The tier decides rarity; all 83 type IDs are eligible within it.
+    local candidates = [];
+    foreach (id, def in ::CrazyBoomer.Types)
+        if (def.tier == tier) candidates.append(id);
+    if (candidates.len() > 0)
+        return candidates[RandomInt(0,candidates.len()-1)];
+    return RandomInt(1,15);
 };
 
 ::CrazyBoomer.RandomMirrorVomit <- function()
@@ -256,6 +251,8 @@ catch (e) { printl("[Crazy Boomer] config init error: " + e); }
         phaseOn = false,
         berserkOn = false,
         charge = 0,
+        shieldUntil = 0.0, shieldHP = 0.0,
+        reflectUntil = 0.0, nextReflect = 0.0,
         mirrorVomit = "none",
         mirrorAura = "none",
         lastFx = -999.0,

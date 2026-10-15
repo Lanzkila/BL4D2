@@ -29,6 +29,8 @@ if (!("CrazyBoomer" in getroottable()) || !::CrazyBoomer.LogicReady)
         ::CrazyBoomerFX.Emit(boomer, fxdef, "vomit", fxPos, st, victim);
     }
 
+    if ("CrazyBoomerSuperTank" in getroottable() &&
+        ::CrazyBoomerSuperTank.DoVomit(victim,boomer,kind,st)) return;
     switch (kind)
     {
         case "acid":
@@ -159,6 +161,8 @@ if (!("CrazyBoomer" in getroottable()) || !::CrazyBoomer.LogicReady)
         ::CrazyBoomerFX.Emit(player, fxdef, "aura", origin + Vector(0,0,24), st);
     }
 
+    if ("CrazyBoomerSuperTank" in getroottable() &&
+        ::CrazyBoomerSuperTank.DoAura(idx,st,player,now,kind)) return;
     switch (kind)
     {
         case "hop":

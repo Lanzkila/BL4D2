@@ -139,6 +139,8 @@ if (!("CrazyBoomer" in getroottable()) || !::CrazyBoomer.AbilitiesReady)
     if (::CrazyBoomerConfig.Elite_Shield_Enable && st.phase > 1)
         mult *= (st.phase == 3) ? 0.72 : 0.85;
     damageTable.DamageDone = damageTable.DamageDone.tofloat()*mult;
+    if ("CrazyBoomerSuperTank" in getroottable())
+        return ::CrazyBoomerSuperTank.IncomingDamage(damageTable,player,st);
     return damageTable.DamageDone > 0.0;
 });
 ::CrazySI.RegisterModule("CrazyBoomer",{Think=function(params) { return ::CrazyBoomer.Think(params); }});

@@ -1,6 +1,6 @@
-CRAZYBOOMER - FULL VSLIB v3.1.0
+CRAZYBOOMER - FULL VSLIB v3.2.0
 ================================
-Addon VPK untuk Boomer sahaja. 75 jenis asal dikekalkan.
+Addon VPK untuk Boomer sahaja. 75 jenis asal dikekalkan, 8 jenis baharu ditambah.
 Kuasa: muntah/bile, aura, gerakan Boomer dan letupan/cloud selepas mati.
 Semburan membawa ability jenis Boomer; muntah yang jatuh di lantai mempunyai
 sentuhan yang aktif sepanjang tempoh lopak. Particle sedia ada dikekalkan.
@@ -63,6 +63,37 @@ Ujian manual (sv_cheats diperlukan untuk command spawn):
 ForceNextType hanya memilih jenis Boomer yang lahir seterusnya.
 Auto spawn Director dan spawn manual masuk melalui logik yang sama.
 Ghost Boomer menunggu sehingga materialize sebelum mendapat ability.
+
+PERUBAHAN 3.2.0 - ABILITIES GAYA SUPERTANK
+- Jenis #76 Shield Belly: perisai menyerap damage dan boleh dipecahkan.
+- Jenis #77 Reflector Gut: memantulkan sebahagian serangan penembak,
+  maksimum 15 damage setiap proc, cooldown 0.55 saat.
+- Jenis #78 Alchemist Bile: setiap semburan memilih satu unsur rawak:
+  asid, api, kilat, racun, slow, atau graviti.
+- Jenis #79 Wither Belly: muntah dan lopak memberi racun serta slow.
+- Jenis #80 Bloodlust Belly: pulih HP, speed meningkat bila HP <=50%.
+- Jenis #81 Meteor Caller: serangan kawasan api tertunda berhampiran
+  survivor dalam jarak 650 unit dan line-of-sight.
+- Jenis #82 Fortress Emperor: perisai lebih tebal dan reflect pendek.
+- Jenis #83 Horde Caller: panggil horde menggunakan Director dengan cooldown.
+
+- Semua #1-75 asal dikekalkan. Tiada spawn Tank lain, item drop,
+  buang senjata survivor, atau aset luar.
+- 83 jenis termasuk dalam tier asal; rarity/limit masih menggunakan
+  Weight_<tier> dan Limit_<tier> sedia ada.
+- 4 config baharu auto-ditambah dalam ems/crazy_boomer_config.txt:
+  SuperTank_Abilities_Enable = true    # Hidupkan power baru
+  SuperTank_Shield_Multiplier = 1.0     # Tebal perisai (0.1-3)
+  SuperTank_Reflect_Multiplier = 0.20   # Nisbah reflect (0-1)
+  SuperTank_Skyfall_Damage = 1.0       # Damage meteor (0-2.5)
+  Human_Health_76 sehingga Human_Health_83 juga dicipta secara automatik.
+- Script console:
+  script CrazyBoomer.ListTypes()
+  script CrazyBoomer.ForceNextType(76)
+  script CrazyBoomerSuperTank.Status()
+- Perisai/reflect tamat sendiri, meteor tertunda semak life/round/entity.
+- Ujian dalam game L4D2 masih diperlukan; jangan anggap simulasi v3.1
+  sudah mengesahkan 8 abiliti baharu.
 
 PERUBAHAN 3.1.0
 - Ability menggunakan entiti native point_hurt seperti aliran damage SuperTank.

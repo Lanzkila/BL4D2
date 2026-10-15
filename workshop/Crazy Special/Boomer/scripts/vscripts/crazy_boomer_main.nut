@@ -13,7 +13,7 @@ if ("CrazyBoomer" in getroottable())
 
 ::CrazyBoomer <-
 {
-    VERSION = "3.1.0",
+    VERSION = "3.2.0",
     ENABLED = true,
     ANNOUNCE_TYPE = true,
     FORCE_NEXT_TYPE = 0,
@@ -40,7 +40,8 @@ if ("CrazyBoomer" in getroottable())
     return ::CrazyBoomer.TypesReady && ::CrazyBoomer.LogicReady &&
            ::CrazyBoomer.AbilitiesReady && ::CrazyBoomer.EventsReady &&
            ("EliteReady" in ::CrazyBoomer) && ::CrazyBoomer.EliteReady &&
-           ("VomitReady" in ::CrazyBoomer) && ::CrazyBoomer.VomitReady;
+           ("VomitReady" in ::CrazyBoomer) && ::CrazyBoomer.VomitReady &&
+           ("CrazyBoomerSuperTank" in getroottable()) && ::CrazyBoomerSuperTank.READY;
 };
 
 ::CrazyBoomer.Shutdown <- function()
