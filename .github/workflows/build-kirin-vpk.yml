@@ -21,6 +21,35 @@ jobs:
           lfs: true
           fetch-depth: 1
 
+      - name: Compile Squirrel VScripts before packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/albertodemichelis/squirrel.git /tmp/squirrel
+          cmake -S /tmp/squirrel -B /tmp/squirrel/build -DCMAKE_BUILD_TYPE=Release -DDISABLE_DYNAMIC=ON
+          cmake --build /tmp/squirrel/build -j 4 >/dev/null
+          SQ=$(find /tmp/squirrel/build/bin -maxdepth 1 -name sq -type f | head -1)
+          test -n "$SQ"
+          mkdir -p /tmp/l4d2_squirrel_objects
+          while IFS= read -r -d '' file; do
+            echo "Squirrel syntax: $file"
+            "$SQ" -c -o /tmp/l4d2_squirrel_objects/test.cnut "$file"
+          done < <(find 'workshop/Kirin Survivor Ladder/scripts/vscripts' \
+                         "workshop/Lux's Survivor Legs script/scripts/vscripts" -type f -name '*.nut' -print0)
+
+      - name: Inspect map lump metadata (debug)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          root=Path('workshop/Kirin Survivor Ladder/maps')
+          for item in sorted(root.glob('c1m1_hotel*_1.lmp'))[:6]:
+              data=item.read_bytes()
+              print(item.name, 'length', len(data), 'header', data[:24].hex(),
+                    'header_ints', struct.unpack_from('<IIII',data))
+          PY
+
       - name: Pack both independent VPK addons
         shell: bash
         run: |
