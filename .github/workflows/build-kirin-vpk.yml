@@ -1,4 +1,5 @@
 name: Build Kirin Ladder + Lux Legs VPKs
+# Rebuild assets with shared dual-addon bootstrap (both VPKs can coexist).
 
 on:
   push:
