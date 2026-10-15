@@ -1,47 +1,98 @@
 # Kirin Survivor Ladder + No Invisible Walls
 
-Addon private L4D2 untuk **Co-op** dan **Custom Mutation**, berasaskan kod Kirin Survivor Ladder sedia ada. Idea mutation asal: [No invisible walls oleh Nescius](https://steamcommunity.com/sharedfiles/filedetails/?id=2756784133).
+Addon private L4D2 untuk **Co-op / Realism** dan Custom Mutation `kirin_nowalls`. Asas mutation diinspirasikan daripada [No invisible walls oleh Nescius](https://steamcommunity.com/sharedfiles/filedetails/?id=2756784133).
 
-## Co-op / Realism biasa
-- Survivor (Team 2) dan infected (Team 3) boleh menggunakan `func_simpleladder`.
-- `env_player_blocker` dan `env_physics_blocker` dibuang pada permulaan round.
-- Patch peta rasmi `maps/*.lmp` dikekalkan untuk clip brush yang tidak boleh dibuang dengan VScript.
-- Material tangga `materials/tools/climb_versus.vmt` dikekalkan; **marker kecil cyan** dipaparkan pada lokasi tangga dalam Co-op/Realism kerana sesetengah peta asal tidak melukis tekstur tangga infected di mod Co-op.
-- `trigger_hurt` / `trigger_push` **tidak dibuang** dalam Co-op biasa untuk elakkan trigger map/finále rosak. Fall damage kekal seperti asal.
+## Fungsi
 
-## Mutation baharu: Kirin - No Invisible Walls
-- ID mod: `kirin_nowalls`
-- `modes/kirin_nowalls.txt` dan `scripts/vscripts/kirin_nowalls.nut`
-- Berasaskan Co-op, sehingga 4 pemain survivor.
-- Semua ciri Co-op di atas serta membuang `trigger_hurt` / `trigger_push` dan cubaan menyekat `DMG_FALL` menggunakan `AllowTakeDamage`.
-- `func_breakable` dengan `BreakableType` 1 atau 2 cuba ditetapkan kepada 0 (semua team boleh pecahkan). Hasil sebenar perlu disahkan dalam engine kerana ada entity/brush map yang tidak menerima perubahan runtime.
+- Survivor Team 2 boleh guna infected ladders Team 3 dalam Co-op, Realism dan `kirin_nowalls`.
+- Lokasi tangga ditunjukkan menggunakan marker cyan pilihan. Material dan `maps/*.lmp` asal dikekalkan.
+- Dalam mod penerokaan, `env_player_blocker` / `env_physics_blocker` boleh dibuang, dikawal CFG.
+- **HP dinding breakable asli:** semua `func_breakable` menerima health daripada CFG (default 1000) melalui input engine `SetHealth`.
+- **Team damage:** `0` Both (survivor + infected), `2` Team 2 sahaja atau `3` Team 3 sahaja; mod team khusus menggunakan `filter_activator_team` + `SetDamageFilter`.
+- Engine mengira pukulan/tembakan/letupan pada HP `func_breakable`; apabila HP habis, event `OnBreak` asal map kekal.
+- Wall health digunakan dalam Co-op, Realism dan `kirin_nowalls` sahaja; mod lain tidak diubah.
+- Khusus `kirin_nowalls`: pilihan membuang `trigger_hurt`/`trigger_push` dan pilihan imun fall damage. Co-op biasa tidak membuang trigger tersebut.
+
+## EMS CFG (automatik)
+
+Fail yang akan dicipta apabila permainan membuka addon (jika belum ada):
+
+`left4dead2/ems/kirin_survivor_ladder.cfg`
+
+Template dalam repo/VPK: `ems/kirin_survivor_ladder.cfg`.
+
+**Set HP dan team:**
+
+```cfg
+ksl_wall_enabled 1
+ksl_wall_health 1000
+ksl_wall_damage_team 0
+```
+
+`ksl_wall_health` boleh ditulis `1k`, `5k`, `1m` (dihadkan pada 1 hingga 1,000,000).
+
+| Key CFG | Default | Fungsi |
+|---|---:|---|
+| `ksl_wall_enabled` | 1 | Sistem HP dinding ON/OFF |
+| `ksl_wall_health` | 1000 | HP pada setiap `func_breakable` (1–1,000,000) |
+| `ksl_wall_damage_team` | 0 | 0 = Both, 2 = survivor, 3 = infected |
+| `ksl_wall_coop` | 1 | Pasang HP dinding dalam Co-op |
+| `ksl_wall_realism` | 1 | Pasang HP dalam Realism |
+| `ksl_wall_mutation` | 1 | Pasang HP dalam `kirin_nowalls` |
+| `ksl_wall_team_both` | 1 | Set `BreakableType 0` untuk dinding yang dikonfigurasi |
+| `ksl_ladder_show` | 1 | Tunjukkan penanda cyan tangga |
+| `ksl_remove_blockers` | 1 | Buang pengadang fizikal/player dalam mod penerokaan |
+| `ksl_nowalls_remove_triggers` | 1 | Mutation sahaja: buang hurt/push triggers |
+| `ksl_nowalls_block_fall_damage` | 1 | Mutation sahaja: cegah fall damage |
+| `ksl_wall_debug` | 0 | Cetak log konfigurasi dinding |
+
+**Perhatian tentang Both:** nilai `0` mengosongkan damage filter supaya Team 2 dan Team 3 boleh merosakkan dinding. Ia **tidak** menyekat sumber damage lain seperti letupan map. Nilai `2` atau `3` cuba menghadkan damage kepada penyerang dalam team berkenaan; projectile tanpa owner mungkin disekat.
+
+Konfigurasi dibaca setiap kali round bermula. HP dinding tidak akan ditambah semula semata-mata kerana pemain respawn. Semua komen CFG menggunakan Bahasa Melayu.
 
 ## Pemasangan
-1. Pack kandungan **folder Kirin Survivor Ladder** menjadi satu fail VPK, *bukan* pack seluruh repo BL4D2.
-2. Letak VPK di `left4dead2/addons` (untuk permainan tempatan).
-3. Jalankan Co-op biasa untuk tangga Team 2 + marker visual.
-4. Untuk mutation, pilih **Kirin - No Invisible Walls** dalam menu Mutation atau jalankan `map c1m1_hotel kirin_nowalls` dalam konsol bagi ujian tempatan.
-5. Untuk bermain dengan orang lain, guna host Local Server yang mempunyai addon sama dan pastikan klien menggunakan patch peta yang serasi.
 
-## Had dan amaran
-- Ini **belum diuji dalam engine L4D2**. Semak dahulu dalam `c1m1_hotel` / peta rasmi sebelum digunakan di semua map.
-- Tangga boleh dipanjat tidak semestinya memiliki tekstur asal yang kelihatan dalam Co-op: rendering geometri lama dibakar semasa kompilasi BSP. Marker cyan ialah fallback visual, bukan penggantian permukaan tangga sebenar.
-- Patch `.lmp` sedia ada hanya menyasarkan map rasmi; custom map mungkin mempunyai clip, skybox, blocker dan ladder yang lain.
-- Pembukaan invisible wall boleh menyebabkan pemain tersangkut di luar kawasan, jatuh ke void atau memintas event. Mutation sengaja lebih agresif daripada Co-op.
-- Elakkan addon lain yang juga mengubah `director_base_addon.nut`, `climb_versus.vmt` atau `.lmp` yang sama; merge kandungan jika perlu.
-- Pada server awam yang tidak memasang patch sama, fail peta berlainan boleh menyebabkan pergerakan tidak stabil (jitter).
+1. Pack **kandungan folder `workshop/Kirin Survivor Ladder/`** menjadi satu VPK, bukannya pack seluruh BL4D2.
+2. Letak VPK pada `left4dead2/addons/`.
+3. Mulakan Co-op atau Realism untuk tangga + HP dinding, atau pilih mutation **Kirin - No Invisible Walls**.
+4. Cuba mutation terus melalui konsol: `map c1m1_hotel kirin_nowalls`.
+5. Edit fail `left4dead2/ems/kirin_survivor_ladder.cfg`, kemudian tukar map/mulakan round baharu untuk reload.
+6. Jika CFG gagal terhasil (contohnya folder tiada atau permission), salin template `ems/kirin_survivor_ladder.cfg` ke lokasi EMS luaran di atas.
 
-## Fail utama
-- `scripts/vscripts/director_base_addon.nut`: entrypoint untuk Campaign/Co-op.
-- `scripts/vscripts/kirin_survivor_infected_ladders.nut`: akses tangga, cleanup blocker, marker.
-- `scripts/vscripts/kirin_nowalls.nut`: ciri tambahan mutation.
-- `modes/kirin_nowalls.txt`: pendaftaran mutation.
-- `materials/tools/climb_versus.vmt`: material untuk tangga infected.
-- `maps/*.lmp`: patch map rasmi sedia ada.
+## Had penting
 
-## Ujian manual yang dicadangkan
-- Co-op: survivor boleh panjat infected ladder dan marker cyan muncul hanya sekali setiap ladder.
-- Co-op: trap/trigger map masih berfungsi.
-- Mutation: berlaku penghapusan blocker dan trigger hurt/push, dan fall damage tidak mengurangkan HP.
-- VS/Scavenge: tiada marker Co-op serta blocker mode kompetitif tidak dipadam oleh skrip.
-- Mula semula map / respawn: tiada marker berganda.
+- **Belum diuji dalam engine L4D2 sebenar**. Static checks sahaja tidak boleh mengesahkan `SetDamageFilter`, `SetHealth`, damage zombie dan collision berfungsi pada semua brush.
+- Secara default sistem ini mengubah **semua** `func_breakable` yang hidup di map, termasuk kaca/pintu, bukan hanya infected-only breakwall. Ini boleh mengubah progression. Set `ksl_wall_coop 0` atau nilai HP lebih rendah jika map terganggu.
+- `func_breakable_surf` dan `prop_physics` bukan sebahagian daripada sistem HP ini.
+- Entiti map yang **Only Break on Trigger** mungkin tetap tidak menerima damage daripada pemain; sistem tidak mengubah spawnflags asal supaya map tidak rosak.
+- Mengubah `BreakableType` selepas map spawn tidak semestinya mengemas kini `MOB_ONLY` dalam navigation mesh. Sesetengah laluan bot perlu LMP/map patch khusus. Jangan padam semua dinding dengan `Kill` kerana itu memintas `OnBreak` asal.
+- Paparan tangga asal ada had render BSP: marker cyan hanya menunjukkan lokasi, bukan menggantikan geometri tangga.
+- Hati-hati dengan addon lain yang overwrite `director_base_addon.nut`, `climb_versus.vmt` atau map `.lmp` sama.
+
+## Struktur berkaitan
+
+```text
+Kirin Survivor Ladder/
+├── ems/
+│   └── kirin_survivor_ladder.cfg       # template CFG
+├── modes/
+│   └── kirin_nowalls.txt
+├── scripts/vscripts/
+│   ├── director_base_addon.nut
+│   ├── kirin_survivor_infected_ladders.nut
+│   ├── kirin_nowalls.nut
+│   └── ems/kirin_survivor_ladder/
+│       └── wall_ems.nut              # parser CFG + native HP + team filter
+├── materials/tools/climb_versus.vmt
+├── maps/*.lmp
+└── addoninfo.txt
+```
+
+## Ujian dalam game
+
+1. Co-op: set `ksl_wall_health 1000`, tembak wall; satu pukulan biasa tidak patut terus pecah.
+2. Pilih `ksl_wall_damage_team 0` dan sahkan kedua-dua team boleh rosakkan wall.
+3. Pilih `2` lalu `3` pada round baharu; penyerang dari team lain tidak patut merosakkan wall.
+4. Sahkan wall yang pecah masih melaksanakan `OnBreak` asal, laluan bot dan event map tidak terjejas.
+5. Pastikan Co-op tiada trigger_hurt/push dipadam; test mutation secara berasingan.
+6. Matikan CFG, tukar map/round dan pastikan kesan opsyen itu hilang.
