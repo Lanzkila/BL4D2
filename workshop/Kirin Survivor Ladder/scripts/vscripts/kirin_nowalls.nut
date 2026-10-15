@@ -28,7 +28,8 @@ function AllowTakeDamage(damageTable)
     if (NetProps.GetPropInt(damageTable.Victim, "m_iTeamNum") != 2)
         return true;
 
-    if ((damageTable.DamageType & 32) != 0)
+    if (::KirinWallEMS.Value("ksl_nowalls_block_fall_damage") == 1 &&
+        (damageTable.DamageType & 32) != 0)
         return false;
 
     return true;
