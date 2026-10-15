@@ -104,5 +104,5 @@ Kirin Survivor Ladder/
 - Dalam `Both=0`, skrip tidak lagi memasang damage filter kosong.
 - LMP map rasmi sedia ada ialah patch brush lump 18 (clip), bukan hanya visual.
 - Setiap addon menggunakan `director_base_addon.nut` sendiri; jalankan permainan sebagai Local Server atau Single Player.
-- Jika ada CFG EMS lama, tetapan lama masih digunakan. Untuk ujian bersih, ubah `ksl_wall_coop 0` dan `ksl_wall_realism 0` dalam `left4dead2/ems/kirin_survivor_ladder.cfg`.
+- CFG EMS lama yang masih sama dengan default v1.2 dinaik taraf automatik kepada Co-op/Realism OFF. Jika CFG lama sudah diubah suai, ia tidak ditimpa—periksa `ksl_wall_coop 0` dan `ksl_wall_realism 0` sendiri dalam `left4dead2/ems/kirin_survivor_ladder.cfg`.
 - Untuk mendiagnosis, buka console dan cari `[Kirin Ladder] Script loaded` serta `Enabled ... ladders`.
