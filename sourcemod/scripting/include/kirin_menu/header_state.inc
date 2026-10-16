@@ -361,6 +361,9 @@ bool  g_bSafezoneReflecting = false;
 int   g_iSafezoneExtraEffects = 0;
 int   g_iSafezonePreset = 0;
 int   g_iSafezoneVisualStyle = 1;
+int   g_iSafezoneFireworkRefs[6] = { INVALID_ENT_REFERENCE, ... };
+float g_fSafezoneFireworkNextAt = 0.0;
+
 int   g_iSafezoneFollowUserId = 0;
 int   g_iSafezoneRotationIndex = 0;
 int   g_iSafezoneAdaptiveStage = 0;

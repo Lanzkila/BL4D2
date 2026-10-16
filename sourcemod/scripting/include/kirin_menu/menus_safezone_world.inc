@@ -1130,6 +1130,7 @@ void SafezoneGetVisualStyleName(int style, char[] output, int maxlen)
         case 16: strcopy(output, maxlen, "Octagon");
         case 17: strcopy(output, maxlen, "Decagon");
         case 18: strcopy(output, maxlen, "Star");
+        case 19: strcopy(output, maxlen, "Firework (Upward)");
         default: strcopy(output, maxlen, "Ring");
     }
 }
@@ -1174,7 +1175,7 @@ void Menu_SafezoneVisualStyles(int client)
     Menu menu = new Menu(Handler_SafezoneVisualStyles);
     menu.SetTitle("== Safezone Visual ==");
     char info[8], label[64], name[48];
-    for (int style = 0; style <= 18; style++)
+    for (int style = 0; style <= 19; style++)
     {
         IntToString(style, info, sizeof(info));
         SafezoneGetVisualStyleName(style, name, sizeof(name));
@@ -1193,8 +1194,10 @@ public int Handler_SafezoneVisualStyles(Menu menu, MenuAction action, int client
         char info[8];
         menu.GetItem(item, info, sizeof(info));
         int style = StringToInt(info);
-        if (style >= 0 && style <= 18)
+        if (style >= 0 && style <= 19)
             g_iSafezoneVisualStyle = style;
+        if (g_iSafezoneVisualStyle != 19)
+            SafezoneClearFireworks();
         SafezoneMarkCustom();
         Menu_SafezoneVisualStyles(client);
     }

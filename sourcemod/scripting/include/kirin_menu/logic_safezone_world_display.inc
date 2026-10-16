@@ -1747,6 +1747,7 @@ void SafezoneEnsureRuntimeTimers()
 
 void SafezoneRequestRuntimeSleep()
 {
+    SafezoneClearFireworks();
     // Do not delete a timer from inside its own callback. Each worker sees this
     // flag on its next tick, nulls its own handle, and returns Plugin_Stop.
     g_bSafezoneRuntimeAwake = false;
@@ -1755,6 +1756,7 @@ void SafezoneRequestRuntimeSleep()
 
 void SafezoneForceStopRuntimeTimers()
 {
+    SafezoneClearFireworks();
     g_bSafezoneRuntimeAwake = false;
     SafezoneSetEventHooks(false);
 
@@ -4885,6 +4887,65 @@ void SafezoneDrawVerticalBeamsAt(const float center[3], float radius, float heig
 }
 
 // Presentation only: the protection checks continue to use the existing zone.
+// Cosmetic particle systems only: no explosive props, fire, damage or noise events.
+void SafezoneClearFireworks()
+{
+    for (int slot = 0; slot < sizeof(g_iSafezoneFireworkRefs); slot++)
+    {
+        int entity = EntRefToEntIndex(g_iSafezoneFireworkRefs[slot]);
+        if (entity > MaxClients && IsValidEntity(entity))
+            RemoveEntity(entity);
+        g_iSafezoneFireworkRefs[slot] = INVALID_ENT_REFERENCE;
+    }
+    g_fSafezoneFireworkNextAt = 0.0;
+}
+
+void SafezoneSpawnFireworkAt(const float center[3])
+{
+    int slot = -1;
+    for (int i = 0; i < sizeof(g_iSafezoneFireworkRefs); i++)
+    {
+        if (EntRefToEntIndex(g_iSafezoneFireworkRefs[i]) == INVALID_ENT_REFERENCE)
+        {
+            slot = i;
+            break;
+        }
+    }
+    if (slot == -1 || GetEntityCount() >= GetMaxEntities() - 64)
+        return;
+
+    static const char effects[][] = { "fireworks_01", "fireworks_02", "fireworks_03", "fireworks_04" };
+    int effect = GetRandomInt(0, sizeof(effects) - 1);
+    int table = FindStringTable("ParticleEffectNames");
+    if (table == INVALID_STRING_TABLE)
+        return;
+    if (FindStringIndex(table, effects[effect]) == INVALID_STRING_INDEX)
+    {
+        bool locked = LockStringTables(false);
+        AddToStringTable(table, effects[effect]);
+        LockStringTables(locked);
+    }
+
+    int entity = CreateEntityByName("info_particle_system");
+    if (entity <= MaxClients || !IsValidEntity(entity))
+        return;
+
+    float position[3];
+    SafezoneCopyPosition(center, position);
+    position[2] += 8.0;
+    // The stock fireworks launch upward at zero angles, then burst in the air.
+    float angles[3] = { 0.0, 0.0, 0.0 };
+    DispatchKeyValue(entity, "effect_name", effects[effect]);
+    TeleportEntity(entity, position, angles, NULL_VECTOR);
+    DispatchSpawn(entity);
+    ActivateEntity(entity);
+    AcceptEntityInput(entity, "Start");
+    g_iSafezoneFireworkRefs[slot] = EntIndexToEntRef(entity);
+    SetVariantString("OnUser1 !self:Kill::5.0:1");
+    AcceptEntityInput(entity, "AddOutput");
+    AcceptEntityInput(entity, "FireUser1");
+}
+
 void SafezoneDrawPolygonAt(const float center[3], float diameter, const int color[4], int sides, bool star)
 {
     if (diameter < 32.0)
@@ -4919,7 +4980,7 @@ void SafezoneDrawPolygonAt(const float center[3], float diameter, const int colo
 
 void SafezoneDrawVisualStyleAt(const float center[3], float radius, float height, const int color[4], int style)
 {
-    if (style == 0 || style == 10)
+    if (style == 0 || style == 10 || style == 19)
         return;
 
     float now = GetGameTime();
@@ -5005,6 +5066,9 @@ void SafezoneDrawVisualStyleAt(const float center[3], float radius, float height
 
 public Action Timer_VisualEffects(Handle timer)
 {
+    if (g_iSafezoneVisualStyle != 19 || !g_bSafezoneRuntimeAwake || !g_bSafeZoneActive)
+        SafezoneClearFireworks();
+
     if (!g_bSafezoneRuntimeAwake || !g_bSafeZoneActive)
     {
         g_hSafezoneVisualRuntimeTimer = null;
@@ -5012,6 +5076,15 @@ public Action Timer_VisualEffects(Handle timer)
     }
     if (g_iSafezoneVisualStyle == 0 || g_iSafezoneVisualStyle == 10)
         return Plugin_Continue;
+
+    if (g_iSafezoneVisualStyle == 19 && GetGameTime() >= g_fSafezoneFireworkNextAt)
+    {
+        g_fSafezoneFireworkNextAt = GetGameTime() + 3.0;
+        SafezoneSpawnFireworkAt(g_vSafeZoneCenter);
+        if ((g_iSafezonePreset == 39 || g_iSafezonePreset == 45 || g_iSafezonePreset == 55)
+            && g_bSafezoneSpecialSecondarySet)
+            SafezoneSpawnFireworkAt(g_vSafezoneSpecialSecondary);
+    }
 
     int color[4];
     SafezoneGetVisualColor(color);
