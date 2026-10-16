@@ -1,4 +1,4 @@
-name: Build Lux Female Chest View VPK v1.1
+name: Build Lux Female Chest View VPK v1.2
 
 on:
   push:
@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 tools/build_l4d2_vpk.py             "workshop/Lux's Survivor Legs Chest View"             "dist/Kirin_Lux_Female_Chest_View_v1.1.vpk"
+          python3 tools/build_l4d2_vpk.py             "workshop/Lux's Survivor Legs Chest View"             "dist/Kirin_Lux_Female_Chest_View_v1.2.vpk"
 
       - name: Independently verify every Source VPK entry
         shell: bash
@@ -51,7 +51,7 @@ jobs:
           python3 - <<'PY'
           import vpk
           from pathlib import Path
-          p=Path("dist/Kirin_Lux_Female_Chest_View_v1.1.vpk")
+          p=Path("dist/Kirin_Lux_Female_Chest_View_v1.2.vpk")
           archive=vpk.open(str(p))
           entries=set(archive)
           expected={
@@ -64,7 +64,7 @@ jobs:
           assert entries==expected,(entries,expected)
           assert all(archive[name].verify() for name in entries)
           chest=archive["scripts/vscripts/vscript_survivor_legs.nut"].read().decode()
-          assert "FemaleChestOffsetZ = -6.0" in chest
+          assert "FemaleChestOffsetZ = -10.0" in chest
           assert "FemaleChestOffsetX = -4.0" in chest
           assert "FemaleChestPitch = -85.0" in chest
           print(f"Chest view VPK CRC verified: {len(entries)} files, {p.stat().st_size} bytes")
@@ -74,12 +74,12 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: kirin-lux-female-chest-view-v1.1
+          RELEASE_TAG: kirin-lux-female-chest-view-v1.2
         run: |
           set -euo pipefail
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" dist/Kirin_Lux_Female_Chest_View_v1.1.vpk --clobber
+            gh release upload "$RELEASE_TAG" dist/Kirin_Lux_Female_Chest_View_v1.2.vpk --clobber
           else
-            gh release create "$RELEASE_TAG" dist/Kirin_Lux_Female_Chest_View_v1.1.vpk               --target "$GITHUB_SHA"               --title "Lux Survivor Legs Female Chest View v1.1"               --notes "Varian Lux Workshop: paparan dada perempuan dinaikkan menggunakan model badan first-person pendua (bukan camera/aim pemain). Rochelle dan Zoey auto-dikesan, tetapan EMS FemaleChestMode=1 dan FemaleChestOffsetZ=-6.0, FemaleChestOffsetX=-4.0 dan FemaleChestPitch=-85.0, serta migrasi automatik daripada default -12 yang tersimpan dalam EMS. Original Workshop enam fail tidak diubah; bukan untuk dipasang serentak dengan addon Lux lain. Sintaks Squirrel, ujian SHA Workshop dan CRC VPK disahkan. Visual L4D2 belum diuji." \
+            gh release create "$RELEASE_TAG" dist/Kirin_Lux_Female_Chest_View_v1.2.vpk               --target "$GITHUB_SHA"               --title "Lux Survivor Legs Female Chest View v1.2"               --notes "Varian Lux Workshop: paparan dada perempuan dinaikkan menggunakan model badan first-person pendua (bukan camera/aim pemain). Rochelle dan Zoey auto-dikesan, tetapan EMS FemaleChestMode=1 dan FemaleChestOffsetZ=-10.0, FemaleChestOffsetX=-4.0 dan FemaleChestPitch=-85.0, serta migrasi automatik nilai lama -12 atau -6 yang tersimpan dalam EMS; badan diturunkan sedikit untuk mengurangkan clipping ketika melompat. Original Workshop enam fail tidak diubah; bukan untuk dipasang serentak dengan addon Lux lain. Sintaks Squirrel, ujian SHA Workshop dan CRC VPK disahkan. Visual L4D2 belum diuji." \
               --latest=false
           fi
