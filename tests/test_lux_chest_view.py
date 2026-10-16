@@ -20,14 +20,20 @@ def test_unmodified_original_workshop():
 def test_female_chest_only_visual_dummy():
     script=(VARIANT/"scripts/vscripts/vscript_survivor_legs.nut").read_text()
     assert "FemaleChestMode = 1" in script
-    assert "FemaleChestOffsetZ = -12.0" in script
+    assert "FemaleChestOffsetZ = -6.0" in script
+    assert "FemaleChestOffsetX = -4.0" in script
+    assert "FemaleChestPitch = -85.0" in script
+    assert "tData.FemaleChestOffsetZ == -12.0" in script
+    assert "Settings.FemaleChestOffsetZ = -6.0;" in script
     assert '"m_survivorCharacter"' in script
     assert "character == 1 || character == 5" in script
     assert "function OffsetLegs(target, owner = null)" in script
     assert "OffsetLegs(target, client);" in script
     assert "OffsetLegs(oldTarget, client);" in script
-    assert 'if (z > -8.0) z = -8.0' in script
-    assert 'if (z < -30.0) z = -30.0' in script
+    assert 'if (z > -2.0) z = -2.0' in script
+    assert 'if (z < -24.0) z = -24.0' in script
+    assert 'pitch = Settings.FemaleChestPitch' in script
+    assert 'x += lateral;' in script
     assert "m_vecViewOffset" in script  # only in a comment explaining no camera movement
     assert 'SetPropVector(owner, "m_vecViewOffset"' not in script
 
@@ -37,4 +43,4 @@ def test_existing_animation_and_loader_preserved():
 
 def test_variant_is_separate():
     assert (VARIANT/"addonimage.jpg").read_bytes()==(ORIGINAL/"addonimage.jpg").read_bytes()
-    assert '1.0-chest' in (VARIANT/"addoninfo.txt").read_text()
+    assert '1.1-chest' in (VARIANT/"addoninfo.txt").read_text()
