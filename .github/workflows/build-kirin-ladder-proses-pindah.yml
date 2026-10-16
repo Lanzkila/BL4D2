@@ -69,11 +69,11 @@ jobs:
           originals={p.relative_to(src).as_posix():p for p in src.rglob("*")
                      if p.is_file() and p.name!=".gitkeep" and p.suffix!=".md"}
           assert files == set(originals),("Missing or added entries", files ^ set(originals))
-          assert len([f for f in files if f.startswith("maps/") and f.endswith(".lmp")]) == 181
+          assert len([f for f in files if f.startswith("maps/") and f.endswith(".lmp")]) == 180
           for name, path in originals.items():
               assert pak[name].verify(), "CRC invalid: "+name
               assert pak[name].read() == path.read_bytes(), "Content mismatch: "+name
-          assert len(files)==185,len(files)
+          assert len(files)==184,len(files)
           print(f"Verified original Proses Pindah Ladder: {len(files)} entries, {filename.stat().st_size} bytes")
           PY
 
@@ -91,6 +91,6 @@ jobs:
             gh release create "$TAG" "$VPK" \
               --target "$GITHUB_SHA" \
               --title "Kirin Survivor Ladder — Proses Pindah Original v1.0" \
-              --notes "Dibina daripada folder Kirin Survivor Ladder yang sama tepat (git tree 5e1d8194c140e268e8775573ff87db4fe62bed88) dengan commit Proses Pindah 7aaf660815000099f473d7e7499ad1745a68a3bd pada 5 September 2026. Semua 181 map LMP dan empat fail penting disahkan; tiada laser, EMS atau No Walls mutation tambahan. Fail asal Lux Female Chest View v1.2 tidak diubah. Nota: loader Ladder versi lama boleh konflik dengan loader Lux jika dua VPK aktif serentak. Sintaks Squirrel, VPK CRC dan padanan semua fail disemak; gameplay belum diuji." \
+              --notes "Dibina daripada folder Kirin Survivor Ladder yang sama tepat (git tree 5e1d8194c140e268e8775573ff87db4fe62bed88) dengan commit Proses Pindah 7aaf660815000099f473d7e7499ad1745a68a3bd pada 5 September 2026. Semua 180 map LMP dan empat fail penting disahkan; tiada laser, EMS atau No Walls mutation tambahan. Fail asal Lux Female Chest View v1.2 tidak diubah. Nota: loader Ladder versi lama boleh konflik dengan loader Lux jika dua VPK aktif serentak. Sintaks Squirrel, VPK CRC dan padanan semua fail disemak; gameplay belum diuji." \
               --latest=false
           fi
