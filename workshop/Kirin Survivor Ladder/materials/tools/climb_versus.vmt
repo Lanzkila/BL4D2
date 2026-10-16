@@ -1,24 +1,19 @@
-"UnlitGeneric"
+UnlitGeneric
 {
-    "$basetexture" "tools/climb"
-    "$additive" "1"
-    "$nocull" "1"
-    "$ignorez" "0"
+    $basetexture "tools\climb"
+    $additive 1
 
-    // Retained compile settings; team=0 supports both teams on remapped ladders.
-    // Official Co-op BSPs can still omit the renderable ladder brush.
-    // The companion VScript provides visible cyan marker sprites in that case.
-    "%compileTeam" "0"
-    "%compilepassbullets" "1"
-    "%compileladder" "1"
+    "%compileTeam" 2
+    "%compilepassbullets" 1
+    "%compileladder" 1
 
-    "Proxies"
+    Proxies
     {
-        "TextureScroll"
+        TextureScroll
         {
-            "texturescrollvar" "$baseTextureTransform"
-            "texturescrollrate" "1"
-            "texturescrollangle" "90.00"
+            texturescrollvar $baseTextureTransform
+            texturescrollrate 1
+            texturescrollangle 90.00
         }
     }
 }

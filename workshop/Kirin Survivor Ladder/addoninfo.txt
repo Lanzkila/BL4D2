@@ -1,10 +1,10 @@
 "AddonInfo"
 {
     addonSteamAppID        "550"
-    addontitle             "Kirin Survivor Infected Ladders + No Walls"
-    addonversion           "1.4"
+    addontitle             "Kirin Survivor Infected Ladders - Private"
+    addonversion           "1.0"
     addonauthor            "Kirin"
-    addonDescription       "Survivors climb infected ladders in Co-op with visible laser beams, native breakable wall HP and EMS damage-team settings; includes No Invisible Walls mutation. Inspired by Nescius."
+    addonDescription       "Private all-mode addon: visible and climbable Infected ladders with map clip patches."
 
     addonContent_Script    "1"
     addonContent_Campaign  "1"
