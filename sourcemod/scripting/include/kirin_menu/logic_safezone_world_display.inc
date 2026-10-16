@@ -4884,6 +4884,39 @@ void SafezoneDrawVerticalBeamsAt(const float center[3], float radius, float heig
     }
 }
 
+// Presentation only: the protection checks continue to use the existing zone.
+void SafezoneDrawPolygonAt(const float center[3], float diameter, const int color[4], int sides, bool star)
+{
+    if (diameter < 32.0)
+        diameter = 32.0;
+
+    // BeamRingPoint uses a diameter; match the existing Ring visual footprint.
+    float radius = diameter * 0.5;
+    int vertices = star ? sides * 2 : sides;
+    float first[3], previous[3], point[3];
+    for (int vertex = 0; vertex <= vertices; vertex++)
+    {
+        if (vertex == vertices)
+            SafezoneCopyPosition(first, point);
+        else
+        {
+            float angle = -PI * 0.5 + float(vertex) * 2.0 * PI / float(vertices);
+            float distance = (star && vertex % 2 == 1) ? radius * 0.42 : radius;
+            point[0] = center[0] + distance * Cosine(angle);
+            point[1] = center[1] + distance * Sine(angle);
+            point[2] = center[2];
+            if (vertex == 0)
+                SafezoneCopyPosition(point, first);
+        }
+        if (vertex > 0)
+        {
+            TE_SetupBeamPoints(previous, point, g_iBeamSprite, 0, 0, 0, 1.1, 3.0, 3.0, 0, 0.0, color, 0);
+            TE_SendToAll();
+        }
+        SafezoneCopyPosition(point, previous);
+    }
+}
+
 void SafezoneDrawVisualStyleAt(const float center[3], float radius, float height, const int color[4], int style)
 {
     if (style == 0 || style == 10)
@@ -4892,6 +4925,15 @@ void SafezoneDrawVisualStyleAt(const float center[3], float radius, float height
     float now = GetGameTime();
     switch (style)
     {
+        case 11: SafezoneDrawPolygonAt(center, radius, color, 3, false);
+        case 12: SafezoneDrawPolygonAt(center, radius, color, 4, false);
+        case 13: SafezoneDrawPolygonAt(center, radius, color, 5, false);
+        case 14: SafezoneDrawPolygonAt(center, radius, color, 6, false);
+        case 15: SafezoneDrawPolygonAt(center, radius, color, 7, false);
+        case 16: SafezoneDrawPolygonAt(center, radius, color, 8, false);
+        case 17: SafezoneDrawPolygonAt(center, radius, color, 10, false);
+        case 18: SafezoneDrawPolygonAt(center, radius, color, 5, true);
+
         case 1:
             SafezoneDrawRingAt(center, radius, color, 1.1, 3.0);
         case 2:

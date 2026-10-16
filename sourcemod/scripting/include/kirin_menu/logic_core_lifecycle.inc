@@ -159,7 +159,7 @@ bool KszCore_ApplySnapshot(
     if (integrity < 1.0) integrity = 1.0;
     if (integrity > 5000.0) integrity = 5000.0;
     if (visual < 0) visual = 0;
-    if (visual > 10) visual = 10;
+    if (visual > 18) visual = 18;
 
     if (g_bSafeZoneActive)
         SafezoneDeactivate(0, false, false);
@@ -297,7 +297,7 @@ public any Native_KirinSafezoneApplySnapshot(Handle plugin, int numParams)
     if (integrity < 1.0) integrity = 1.0;
     if (integrity > 5000.0) integrity = 5000.0;
     if (visual < 0) visual = 0;
-    if (visual > 10) visual = 10;
+    if (visual > 18) visual = 18;
 
     if (g_bSafeZoneActive)
         SafezoneDeactivate(0, false, false);
