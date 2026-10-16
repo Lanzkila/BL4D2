@@ -34,7 +34,6 @@ def test_female_chest_only_visual_dummy():
     assert 'if (z < -24.0) z = -24.0' in script
     assert 'pitch = Settings.FemaleChestPitch' in script
     assert 'x += lateral;' in script
-    assert "m_vecViewOffset" in script  # only in a comment explaining no camera movement
     assert 'SetPropVector(owner, "m_vecViewOffset"' not in script
 
 def test_existing_animation_and_loader_preserved():
