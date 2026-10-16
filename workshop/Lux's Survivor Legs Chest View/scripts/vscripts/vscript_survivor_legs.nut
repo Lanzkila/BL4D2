@@ -25,7 +25,7 @@ survivorlegs <-
 		// 0 = original view; 1 = female Rochelle/Zoey/custom female models; 2 = all models.
 		FemaleChestMode = 1,
 		// Workshop -20; higher values reveal more upper torso. V1.1 stronger than -12.
-		FemaleChestOffsetZ = -6.0,
+		FemaleChestOffsetZ = -10.0,
 		// Negative X + gentler pitch help reduce arm/upper-body clipping.
 		FemaleChestOffsetX = -4.0,
 		FemaleChestPitch = -85.0,
@@ -83,12 +83,13 @@ survivorlegs <-
 					else if (!hasMissingKey && key != "BreakLegsBecauseImAnIdiot")
 					{ hasMissingKey = true; }
 				}
-				// Upgrade v1.0's old default -12, otherwise existing
-				// EMS settings would silently cancel the stronger v1.1 view.
+				// Migrate previous released defaults to the safer v1.2 height.
+				// Keep other manually customized values unchanged.
 				if ("FemaleChestOffsetZ" in tData &&
-					tData.FemaleChestOffsetZ == -12.0)
+					(tData.FemaleChestOffsetZ == -12.0 ||
+					 tData.FemaleChestOffsetZ == -6.0))
 				{
-					Settings.FemaleChestOffsetZ = -6.0;
+					Settings.FemaleChestOffsetZ = -10.0;
 					hasMissingKey = true;
 				}
 				if (hasMissingKey)
@@ -372,7 +373,7 @@ survivorlegs <-
 				(Settings.FemaleChestMode == 2 || this.IsFemaleSurvivor(owner)))
 			{
 				// A larger Z (closer to zero) reveals more upper torso.
-				// The -6 default is visibly more aggressive than v1.0's -12.
+				// -10 sits lower than v1.1's -6 to reduce jumping-through-body clips.
 				z = Settings.FemaleChestOffsetZ;
 				if (z > -2.0) z = -2.0;
 				if (z < -24.0) z = -24.0;
