@@ -1,42 +1,32 @@
-# Kirin Lux Legs — Female Chest View (varian, bukan Workshop asal)
+# Kirin Lux Legs — Female Chest View v1.1
 
-Varian baharu berdasarkan **Lux's Survivor Legs script** (Workshop 2865107042).
-Folder `workshop/Lux's Survivor Legs script` disimpan 100% asal.
+Varian bebas berdasarkan Lux's Survivor Legs Script (Steam Workshop 2865107042). **Folder Workshop asal langsung tidak diubah.**
 
-## Kegunaan
+## Patch untuk lebih menampakkan dada
 
-Paparan first-person untuk **Rochelle dan Zoey** diangkat ke kedudukan
-dada (torso) yang lebih dekat dengan kamera. Menampilkan lebih banyak
-bahagian atas badan ketika pandang ke bawah. Kamera/aim pemain yang sebenar
-**tidak disentuh**; pergerakan model pendua lebih selamat untuk gameplay.
+Versi v1.0 menggunakan `FemaleChestOffsetZ = -12.0`, tetapi dada masih kurang nampak. v1.1 menaikkan kedudukan model badan kepada `-6.0` dan membaiki sudut/dorongan X untuk membantu paparan badan atas ketika melihat ke bawah. Ini menggerakkan **model first-person pendua**, bukan kamera atau titik bidik sebenar. Jika terdapat clipping pada model tertentu, laraskan tetapan seperti di bawah.
 
-Watak lelaki kekal pada offset Lux asal, dan animasi/alat di pinggang tidak diubah.
-Custom skin yang modelnya menunjukkan nama female/rochelle/zoey/ada turut dikesan.
-Jika custom skin female menggunakan slot Nick/Ellis dan nama model tiada petunjuk,
-ubah `FemaleChestMode=2` secara manual (kedudukan untuk semua survivor).
+Default untuk Rochelle/Zoey dan skin perempuan yang dapat dikesan:
 
-## Tetapan EMS
-
-Lokasi: `left4dead2/ems/survivor_legs/settings.cfg`.
-Skrip asal Lux akan menjana/menambah setting bila peta dimulakan.
-
-```squirrel
-{
-    LegsOffsetZ = -20.00
-    FemaleChestMode = 1
-    FemaleChestOffsetZ = -12.00
-}
+```ini
+FemaleChestMode = 1
+FemaleChestOffsetZ = -6.00
+FemaleChestOffsetX = -4.00
+FemaleChestPitch = -85.00
 ```
 
-- `FemaleChestMode = 0`: matikan, kembali ke ketinggian Lux asal
-- `FemaleChestMode = 1`: Rochelle/Zoey dan female model sahaja (default)
-- `FemaleChestMode = 2`: semua survivor, untuk ujian custom model
-- `FemaleChestOffsetZ = -12.00`: asal -20, makin hampir 0 badan makin dekat ke kamera
-- Julat keselamatan `-30.00` hingga `-8.00`. Jika badan terlalu dekat/terpotong, cuba `-16.00` atau `-18.00`.
+Tetapan auto-dijana dalam:
+`left4dead2/ems/survivor_legs/settings.cfg`.
 
-**Jangan pasang serentak** dengan VPK Lux Workshop asal atau versi Lux lain.
-Pilih hanya satu versi Lux dalam `left4dead2/addons`. Skrip akan berfungsi
-di Local Server/Single Player seperti addon asal.
+- `FemaleChestMode = 0`: paparan badan Lux asal, tiada offset tambahan.
+- `FemaleChestMode = 1`: khas survivor perempuan (default).
+- `FemaleChestMode = 2`: guna pada semua survivor, termasuk mod perempuan menggantikan model lelaki.
+- `FemaleChestOffsetZ`: default `-6`. Untuk nampak lebih banyak bahagian dada, cuba `-4`; jika model masuk kamera, cuba `-10` atau `-12`. Julat keselamatan -24 hingga -2.
+- `FemaleChestOffsetX`: default `-4`. Untuk custom model cuba `0` atau `-6`. Julat -12 hingga 12.
+- `FemaleChestPitch`: default `-85` untuk kawalan clipping lengan (asal -89). Julat -95 hingga -80.
 
-Sumber asal tidak diubah. Kredit: Lux, Shadowysn. Patch varian: Kirin.
-Masih memerlukan ujian visual dalam permainan L4D2.
+**Migrasi:** nilai default v1.0 `-12` daripada settings.cfg akan ditukar automatik kepada `-6` ketika load. Tetapan custom lain kekal.
+
+Paparan akan berubah selepas map dimuat semula/restart game. Jangan pasang varian ini bersama Lux Workshop asal atau VPK Lux lain kerana fail VScript mereka sama.
+
+Perhatian: perubahan ini belum diuji secara visual dalam L4D2 sebenar dan mod/custom model berlainan mungkin memerlukan nilai berbeza. Animasi dan fail `entlegs_scr.nut` kekal seperti Workshop asal. Kredit Lux dan Shadowysn.
