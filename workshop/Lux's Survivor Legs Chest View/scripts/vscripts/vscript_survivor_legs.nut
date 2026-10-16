@@ -24,9 +24,11 @@ survivorlegs <-
 		LegsOffsetZ = -20.0,
 		// 0 = original view; 1 = female Rochelle/Zoey/custom female models; 2 = all models.
 		FemaleChestMode = 1,
-		// Move the duplicate body toward the camera so the upper chest is visible.
-		// -20 = original Lux height; -12 = chest view. Does not move real eye/aim.
-		FemaleChestOffsetZ = -12.0,
+		// Workshop -20; higher values reveal more upper torso. V1.1 stronger than -12.
+		FemaleChestOffsetZ = -6.0,
+		// Negative X + gentler pitch help reduce arm/upper-body clipping.
+		FemaleChestOffsetX = -4.0,
+		FemaleChestPitch = -85.0,
 		LegsRotationPitch = -89.0,
 		LegsRotationYaw = 0.0,
 		LegsRotationRoll = 0.0,
@@ -80,6 +82,14 @@ survivorlegs <-
 					}
 					else if (!hasMissingKey && key != "BreakLegsBecauseImAnIdiot")
 					{ hasMissingKey = true; }
+				}
+				// Upgrade v1.0's old default -12, otherwise existing
+				// EMS settings would silently cancel the stronger v1.1 view.
+				if ("FemaleChestOffsetZ" in tData &&
+					tData.FemaleChestOffsetZ == -12.0)
+				{
+					Settings.FemaleChestOffsetZ = -6.0;
+					hasMissingKey = true;
 				}
 				if (hasMissingKey)
 				{ SerializeSettings(); }
@@ -346,9 +356,11 @@ survivorlegs <-
 
 	function OffsetLegs(target, owner = null)
 	{
-		// Only adjust the fake first-person body. Never move the survivor
-		// camera or m_vecViewOffset: aim and gameplay remain unchanged.
+		// Parent info_target is ONLY the visual fake body. Real camera, aim
+		// and player position must not be changed by this script.
+		local x = Settings.LegsOffsetX;
 		local z = Settings.LegsOffsetZ;
+		local pitch = Settings.LegsRotationPitch;
 		if (Settings.FemaleChestMode != 0)
 		{
 			if (owner == null)
@@ -359,17 +371,25 @@ survivorlegs <-
 			if (owner != null && owner.IsValid() && owner.IsPlayer() &&
 				(Settings.FemaleChestMode == 2 || this.IsFemaleSurvivor(owner)))
 			{
-				// Limit offsets to stop head/body clipping into camera.
+				// A larger Z (closer to zero) reveals more upper torso.
+				// The -6 default is visibly more aggressive than v1.0's -12.
 				z = Settings.FemaleChestOffsetZ;
-				if (z > -8.0) z = -8.0;
-				if (z < -30.0) z = -30.0;
+				if (z > -2.0) z = -2.0;
+				if (z < -24.0) z = -24.0;
+				local lateral = Settings.FemaleChestOffsetX;
+				if (lateral < -12.0) lateral = -12.0;
+				if (lateral > 12.0) lateral = 12.0;
+				x += lateral;
+				pitch = Settings.FemaleChestPitch;
+				if (pitch < -95.0) pitch = -95.0;
+				if (pitch > -80.0) pitch = -80.0;
 			}
 		}
 
 		DoEntFire("!self", "RunScriptCode",
-		"self.SetLocalOrigin(Vector("+Settings.LegsOffsetX+","+Settings.LegsOffsetY+","+z+"))", 0.0, null, target);
+		"self.SetLocalOrigin(Vector("+x+","+Settings.LegsOffsetY+","+z+"))", 0.0, null, target);
 		DoEntFire("!self", "RunScriptCode",
-		"self.SetLocalAngles(QAngle("+Settings.LegsRotationPitch+","+Settings.LegsRotationYaw+","+Settings.LegsRotationRoll+"))", 0.0, null, target);
+		"self.SetLocalAngles(QAngle("+pitch+","+Settings.LegsRotationYaw+","+Settings.LegsRotationRoll+"))", 0.0, null, target);
 	}
 	
 	/*function PerformTeleport(target, origin)
