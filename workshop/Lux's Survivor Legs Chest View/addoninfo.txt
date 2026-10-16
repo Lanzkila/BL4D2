@@ -1,8 +1,8 @@
 "AddonInfo"
 {
 addontitle "Kirin Lux Legs - Female Chest View"
-addonversion "1.0-chest"
-addontagline "Female first-person upper chest view, with original Lux camera controls."
+addonversion "1.1-chest"
+addontagline "Enhanced first-person upper chest view for female survivors."
 addonauthor "Lux (original plugin used as base), Shadowysn"
 addonSteamGroupName ""
 addonauthorSteamID ""
