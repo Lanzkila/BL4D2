@@ -1,16 +1,16 @@
-# Kirin Lux Legs — Female Chest View v1.1
+# Kirin Lux Legs — Female Chest View v1.2
 
 Varian bebas berdasarkan Lux's Survivor Legs Script (Steam Workshop 2865107042). **Folder Workshop asal langsung tidak diubah.**
 
 ## Patch untuk lebih menampakkan dada
 
-Versi v1.0 menggunakan `FemaleChestOffsetZ = -12.0`, tetapi dada masih kurang nampak. v1.1 menaikkan kedudukan model badan kepada `-6.0` dan membaiki sudut/dorongan X untuk membantu paparan badan atas ketika melihat ke bawah. Ini menggerakkan **model first-person pendua**, bukan kamera atau titik bidik sebenar. Jika terdapat clipping pada model tertentu, laraskan tetapan seperti di bawah.
+Versi v1.1 menggunakan `FemaleChestOffsetZ = -6.0`, tetapi semasa melompat model badan boleh terlalu dekat dan kelihatan tembus pandang. v1.2 **menurunkan semula model first-person pendua ke `-10.0`**, tanpa mengubah posisi kamera atau aim pemain. Offset X (`-4`) dan sudut model (`-85`) dikekalkan supaya hanya satu tetapan utama berubah.
 
 Default untuk Rochelle/Zoey dan skin perempuan yang dapat dikesan:
 
 ```ini
 FemaleChestMode = 1
-FemaleChestOffsetZ = -6.00
+FemaleChestOffsetZ = -10.00
 FemaleChestOffsetX = -4.00
 FemaleChestPitch = -85.00
 ```
@@ -21,11 +21,11 @@ Tetapan auto-dijana dalam:
 - `FemaleChestMode = 0`: paparan badan Lux asal, tiada offset tambahan.
 - `FemaleChestMode = 1`: khas survivor perempuan (default).
 - `FemaleChestMode = 2`: guna pada semua survivor, termasuk mod perempuan menggantikan model lelaki.
-- `FemaleChestOffsetZ`: default `-6`. Untuk nampak lebih banyak bahagian dada, cuba `-4`; jika model masuk kamera, cuba `-10` atau `-12`. Julat keselamatan -24 hingga -2.
+- `FemaleChestOffsetZ`: default **`-10`** untuk mengurangkan clipping semasa lompat. Kalau masih tembus model, cuba `-12` atau `-14`; kalau terlalu rendah, cuba `-8`. Julat -24 hingga -2.
 - `FemaleChestOffsetX`: default `-4`. Untuk custom model cuba `0` atau `-6`. Julat -12 hingga 12.
 - `FemaleChestPitch`: default `-85` untuk kawalan clipping lengan (asal -89). Julat -95 hingga -80.
 
-**Migrasi:** nilai default v1.0 `-12` daripada settings.cfg akan ditukar automatik kepada `-6` ketika load. Tetapan custom lain kekal.
+**Migrasi:** nilai lama `-12` (v1.0) dan `-6` (v1.1) dalam `settings.cfg` ditukar secara automatik ke `-10`. Tetapan custom selain nilai tersebut dikekalkan.
 
 Paparan akan berubah selepas map dimuat semula/restart game. Jangan pasang varian ini bersama Lux Workshop asal atau VPK Lux lain kerana fail VScript mereka sama.
 
