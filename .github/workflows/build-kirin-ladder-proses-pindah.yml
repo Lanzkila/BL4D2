@@ -1,0 +1,96 @@
+name: Build Kirin Ladder Proses Pindah VPK
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-kirin-ladder-proses-pindah.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package-original-ladder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout restored original files
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Verify exact historical Ladder source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACTUAL=$(git rev-parse "HEAD:workshop/Kirin Survivor Ladder")
+          EXPECTED="5e1d8194c140e268e8775573ff87db4fe62bed88"
+          echo "Current Ladder tree: $ACTUAL"
+          test "$ACTUAL" = "$EXPECTED"
+          test -f "workshop/Kirin Survivor Ladder/scripts/vscripts/kirin_survivor_infected_ladders.nut"
+          test -f "workshop/Kirin Survivor Ladder/materials/tools/climb_versus.vmt"
+          test ! -d "workshop/Kirin Survivor Ladder/ems"
+          test ! -e "workshop/Kirin Survivor Ladder/modes/kirin_nowalls.txt"
+
+      - name: Compile original Squirrel scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/albertodemichelis/squirrel.git /tmp/squirrel
+          cmake -S /tmp/squirrel -B /tmp/squirrel/build -DCMAKE_BUILD_TYPE=Release -DDISABLE_DYNAMIC=ON
+          cmake --build /tmp/squirrel/build -j 4 >/dev/null
+          SQ=$(find /tmp/squirrel/build/bin -maxdepth 1 \( -name sq -o -name sq_static \) -type f | head -1)
+          test -n "$SQ"
+          while IFS= read -r -d '' file; do
+            echo "Checking Squirrel: $file"
+            "$SQ" -c -o /tmp/ladder_syntax.cnut "$file"
+          done < <(find 'workshop/Kirin Survivor Ladder/scripts/vscripts' -name '*.nut' -print0)
+
+      - name: Rebuild original Workshop Ladder VPK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/build_l4d2_vpk.py \
+            'workshop/Kirin Survivor Ladder' \
+            'dist/Kirin_Survivor_Ladder_Proses_Pindah_v1.0.vpk'
+
+      - name: Verify VPK files and CRC using independent parser
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install -q vpk
+          python3 - <<'PY'
+          from pathlib import Path
+          import vpk
+          src=Path("workshop/Kirin Survivor Ladder")
+          filename=Path("dist/Kirin_Survivor_Ladder_Proses_Pindah_v1.0.vpk")
+          pak=vpk.open(str(filename))
+          files=set(pak)
+          originals={p.relative_to(src).as_posix():p for p in src.rglob("*")
+                     if p.is_file() and p.name!=".gitkeep" and p.suffix!=".md"}
+          assert files == set(originals),("Missing or added entries", files ^ set(originals))
+          assert len([f for f in files if f.startswith("maps/") and f.endswith(".lmp")]) == 181
+          for name, path in originals.items():
+              assert pak[name].verify(), "CRC invalid: "+name
+              assert pak[name].read() == path.read_bytes(), "Content mismatch: "+name
+          assert len(files)==185,len(files)
+          print(f"Verified original Proses Pindah Ladder: {len(files)} entries, {filename.stat().st_size} bytes")
+          PY
+
+      - name: Publish rebuilt original to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: kirin-ladder-proses-pindah-original-2026-10-16
+        run: |
+          set -euo pipefail
+          VPK="dist/Kirin_Survivor_Ladder_Proses_Pindah_v1.0.vpk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$VPK" --clobber
+          else
+            gh release create "$TAG" "$VPK" \
+              --target "$GITHUB_SHA" \
+              --title "Kirin Survivor Ladder — Proses Pindah Original v1.0" \
+              --notes "Dibina daripada folder Kirin Survivor Ladder yang sama tepat (git tree 5e1d8194c140e268e8775573ff87db4fe62bed88) dengan commit Proses Pindah 7aaf660815000099f473d7e7499ad1745a68a3bd pada 5 September 2026. Semua 181 map LMP dan empat fail penting disahkan; tiada laser, EMS atau No Walls mutation tambahan. Fail asal Lux Female Chest View v1.2 tidak diubah. Nota: loader Ladder versi lama boleh konflik dengan loader Lux jika dua VPK aktif serentak. Sintaks Squirrel, VPK CRC dan padanan semua fail disemak; gameplay belum diuji." \
+              --latest=false
+          fi
