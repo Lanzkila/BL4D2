@@ -19,3 +19,20 @@
 #include "logic_movement_props_map.inc"
 #include "helpers_integrations.inc"
 #include "helpers_legacy_speak.inc"
+
+// Enam gameplay system disepadukan ke Kirin Menu Modular yang sama.
+#define KM2_DRUM 0
+#define KM2_CARS 1
+#define KM2_GIFT 2
+#define KM2_C4 3
+#define KM2_FIREZONE 4
+#define KM2_GENERATOR 5
+#include "part2/drum.inc"
+#include "part2/cars.inc"
+#include "part2/gift.inc"
+#include "part2/c4.inc"
+#include "part2/firezone.inc"
+#include "part2/generator.inc"
+#include "part2/menu_hub.inc"
+public void OnConfigsExecuted() { KM2_Integrated_OnConfigsExecuted(); }
+public void OnClientConnected(int client) { KM2_Integrated_OnClientConnected(client); }

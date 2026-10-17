@@ -35,7 +35,7 @@ public APLRes AskPluginLoad2(Handle myself, bool late, char[] error, int err_max
     CreateNative("KirinSafezone_GetPresetName", Native_KirinSafezoneGetPresetName);
     CreateNative("KirinSafezone_IsCoreValid", Native_KirinSafezoneIsCoreValid);
 
-    return APLRes_Success;
+    return KM2_Integrated_AskPluginLoad2(myself, late, error, err_max);
 }
 
 public any Native_KirinShowWorldEvents(Handle plugin, int numParams)
@@ -388,6 +388,7 @@ public any Native_KirinSafezoneIsCoreValid(Handle plugin, int numParams)
 
 public void OnClientDisconnect(int client)
 {
+    KM2_Integrated_OnClientDisconnect(client);
     if (client >= 1 && client <= MaxClients)
     {
         SafezoneRestoreCoreClient(client);
@@ -429,6 +430,7 @@ public void OnClientDisconnect(int client)
 
 public void OnPluginEnd()
 {
+    KM2_Integrated_OnPluginEnd();
     KirinFallenLoot_StopTimer();
     KirinLooseCleanup_StopTimer();
     SafezoneForceStopRuntimeTimers();
@@ -1130,9 +1132,11 @@ public void OnPluginStart() {
     }
 
     KszMarks_OnPluginStart();
+    KM2_Integrated_OnPluginStart();
 }
 
 public void OnMapStart() {
+    KM2_Integrated_OnMapStart();
     KirinFallenLoot_OnMapStart();
     // Self-heal if the Everice folder was deleted between runs/maps.
     Everice_EnsureEmsDirectories();
@@ -1231,6 +1235,7 @@ public void OnMapStart() {
 
 public void OnMapEnd()
 {
+    KM2_Integrated_OnMapEnd();
     KirinFallenLoot_StopTimer();
     KirinLooseCleanup_StopTimer();
     SafezoneForceStopRuntimeTimers();
@@ -1275,6 +1280,7 @@ public Action Timer_KirinIntegrationWarmup(Handle timer, any data)
 public void OnClientPutInServer(int client) 
 {
     ResetMenuPages(client);
+    KM2_Integrated_OnClientPutInServer(client);
     // Reset semua setting pergerakan
     g_bBhopEnabled[client] = false;
     g_bDJumpEnabled[client] = false;
@@ -1338,6 +1344,8 @@ public void OnClientPutInServer(int client)
 }
 
 public Action OnClientSayCommand(int client, const char[] command, const char[] sArgs) {
+    Action km2Chat = KM2_Integrated_OnClientSayCommand(client, command, sArgs);
+    if (km2Chat != Plugin_Continue) return km2Chat;
     if (client <= 0 || !IsClientInGame(client)) return Plugin_Continue;
 
     if (strcmp(sArgs, "spm", false) == 0) {
@@ -1676,13 +1684,16 @@ public Action OnClientSayCommand(int client, const char[] command, const char[] 
     return Plugin_Continue;
 }
 
-public Action OnPlayerRunCmd(int client, int &buttons, int &impulse, float vel[3], float angles[3], int &weapon) {
+public Action OnPlayerRunCmd(int client, int &buttons, int &impulse, float vel[3], float angles[3], int &weapon, int &subtype, int &cmdnum, int &tickcount, int &seed, int mouse[2]) {
+    Action km2RunCmd = KM2_Integrated_OnPlayerRunCmd(client, buttons, impulse, vel, angles, weapon, subtype, cmdnum, tickcount, seed, mouse);
+    if (km2RunCmd == Plugin_Handled || km2RunCmd == Plugin_Stop) return km2RunCmd;
+    bool km2Changed = (km2RunCmd == Plugin_Changed);
     if (!IsClientInGame(client))
-        return Plugin_Continue;
+        return km2Changed ? Plugin_Changed : Plugin_Continue;
 
     bool safezoneCommandChanged = false;
     if (!IsPlayerAlive(client))
-        return safezoneCommandChanged ? Plugin_Changed : Plugin_Continue;
+        return (safezoneCommandChanged || km2Changed) ? Plugin_Changed : Plugin_Continue;
 
     if (
         g_bSafeZoneActive && !g_bSafezoneCollapsed &&
@@ -1807,7 +1818,7 @@ public Action OnPlayerRunCmd(int client, int &buttons, int &impulse, float vel[3
     }
 
     g_iLastButtons[client] = buttons;
-    return safezoneCommandChanged ? Plugin_Changed : Plugin_Continue;
+    return (safezoneCommandChanged || km2Changed) ? Plugin_Changed : Plugin_Continue;
 }
 
 // ---Tutup Logik Menu

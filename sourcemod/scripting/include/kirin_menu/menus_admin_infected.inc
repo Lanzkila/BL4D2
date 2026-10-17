@@ -19,6 +19,7 @@ public Action Command_SPMMain(int client, int args) {
     // and forwards the command directly; diagnostics may still report whether
     // the external Builder plugin is loaded.
     menu.AddItem("builder_menu", "Builder Menu");
+    menu.AddItem("km2_integrated", "Gameplay Addons");
     menu.AddItem("map_control", "Map Control");
     menu.ExitButton = true;
     DisplayMenuRemembered(client, menu);
@@ -47,6 +48,7 @@ public int Handler_SPMMain(Menu menu, MenuAction action, int client, int item) {
             // only this command fails and the rest of Kirin Menu stays intact.
             FakeClientCommand(client, "sm_kirinbuilder");
         }
+        else if (StrEqual(info, "km2_integrated")) KM2_Main(client);
         else if (StrEqual(info, "map_control")) Menu_MapControl(client);
 
     } else if (action == MenuAction_Cancel) {
