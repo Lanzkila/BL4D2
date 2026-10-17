@@ -4,6 +4,7 @@ on:
     paths:
       - 'sourcemod/scripting/Kirin Menu 2.0 Modular.sp'
       - 'sourcemod/scripting/include/kirin_menu/**'
+      - 'tests/test_kirin_menu_visual_sync.py'
       - '.github/workflows/build-kirin-menu-modular.yml'
   workflow_dispatch:
 permissions:
@@ -16,6 +17,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: true
+      - name: Verify ADL4D2 Single visual sync (0-19) and all six modules
+        run: python3 -m unittest discover -s tests -p 'test_kirin_menu_visual_sync.py' -v
       - name: Download SourceMod 1.12 compiler
         shell: bash
         run: |

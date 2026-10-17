@@ -1107,6 +1107,8 @@ public int Handler_SafezoneIntegrity(Menu menu, MenuAction action, int client, i
     return 0;
 }
 
+// This table mirrors the 0..19 options in authoritative ADL4D2 Single.
+// Do not regress to the older ADL4D2 modular copy that stopped at style 10.
 void SafezoneGetVisualStyleName(int style, char[] output, int maxlen)
 {
     switch (style)
@@ -1175,7 +1177,7 @@ void Menu_SafezoneVisualStyles(int client)
     Menu menu = new Menu(Handler_SafezoneVisualStyles);
     menu.SetTitle("== Safezone Visual ==");
     char info[8], label[64], name[48];
-    for (int style = 0; style <= 19; style++)
+    for (int style = 0; style <= KIRIN_SAFEZONE_VISUAL_MAX; style++)
     {
         IntToString(style, info, sizeof(info));
         SafezoneGetVisualStyleName(style, name, sizeof(name));
@@ -1194,7 +1196,7 @@ public int Handler_SafezoneVisualStyles(Menu menu, MenuAction action, int client
         char info[8];
         menu.GetItem(item, info, sizeof(info));
         int style = StringToInt(info);
-        if (style >= 0 && style <= 19)
+        if (style >= 0 && style <= KIRIN_SAFEZONE_VISUAL_MAX)
             g_iSafezoneVisualStyle = style;
         if (g_iSafezoneVisualStyle != 19)
             SafezoneClearFireworks();
