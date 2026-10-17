@@ -48,42 +48,6 @@ bool KMGEN_g_bGeneratorModelAvailable[KMGEN_GENERATOR_MODEL_COUNT];
 
 ConVar KMGEN_g_cvEnabled;
 
-// Workers sleep with no enabled objective and resume on create/load/reset.
-bool KMGEN_RuntimeNeeded()
-{
-    if (!KMGEN_g_cvEnabled.BoolValue) return false;
-    for (int i = 0; i < KMGEN_MAX_OBJECTIVES; i++)
-        if (KMGEN_g_bUsed[i]) return true;
-    return false;
-}
-
-void KMGEN_RuntimeRefresh()
-{
-    bool needed = KMGEN_RuntimeNeeded();
-    if (needed && KMGEN_g_hMaintenance == null)
-        KMGEN_g_hMaintenance = CreateTimer(3.0, KMGEN_Timer_Maintenance, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
-    else if (!needed && KMGEN_g_hMaintenance != null)
-    {
-        delete KMGEN_g_hMaintenance;
-        KMGEN_g_hMaintenance = null;
-    }
-
-    if (needed && KMGEN_g_cvBotRunner.BoolValue)
-    {
-        if (KMGEN_g_hBotThink == null)
-            KMGEN_g_hBotThink = CreateTimer(0.5, KMGEN_Timer_BotFuelThink, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
-    }
-    else if (KMGEN_g_hBotThink != null)
-    {
-        delete KMGEN_g_hBotThink;
-        KMGEN_g_hBotThink = null;
-    }
-}
-
-public void KMGEN_RuntimeConVarChanged(ConVar convar, const char[] oldValue, const char[] newValue)
-{
-    KMGEN_RuntimeRefresh();
-}
 
 ConVar KMGEN_g_cvDefaultRequired;
 ConVar KMGEN_g_cvDefaultExtra;
@@ -140,6 +104,43 @@ int KMGEN_g_iBeamSprite = -1;
 // Remember the last visible page for each menu and each client,
 // matching the DisplayMenuRemembered system used by Kirin Menu / Safezone.
 StringMap KMGEN_g_mMenuPages[MAXPLAYERS + 1];
+
+// Workers sleep with no enabled objective and resume on create/load/reset.
+bool KMGEN_RuntimeNeeded()
+{
+    if (!KMGEN_g_cvEnabled.BoolValue) return false;
+    for (int i = 0; i < KMGEN_MAX_OBJECTIVES; i++)
+        if (KMGEN_g_bUsed[i]) return true;
+    return false;
+}
+
+void KMGEN_RuntimeRefresh()
+{
+    bool needed = KMGEN_RuntimeNeeded();
+    if (needed && KMGEN_g_hMaintenance == null)
+        KMGEN_g_hMaintenance = CreateTimer(3.0, KMGEN_Timer_Maintenance, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    else if (!needed && KMGEN_g_hMaintenance != null)
+    {
+        delete KMGEN_g_hMaintenance;
+        KMGEN_g_hMaintenance = null;
+    }
+
+    if (needed && KMGEN_g_cvBotRunner.BoolValue)
+    {
+        if (KMGEN_g_hBotThink == null)
+            KMGEN_g_hBotThink = CreateTimer(0.5, KMGEN_Timer_BotFuelThink, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    }
+    else if (KMGEN_g_hBotThink != null)
+    {
+        delete KMGEN_g_hBotThink;
+        KMGEN_g_hBotThink = null;
+    }
+}
+
+public void KMGEN_RuntimeConVarChanged(ConVar convar, const char[] oldValue, const char[] newValue)
+{
+    KMGEN_RuntimeRefresh();
+}
 
 public void KMGEN_OnPluginStart()
 {

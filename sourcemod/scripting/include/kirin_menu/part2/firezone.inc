@@ -264,6 +264,43 @@ int KMFZ_g_iZoneCount;
 int KMFZ_g_iBeamSprite = -1;
 bool KMFZ_g_bMasterActive;
 
+
+bool KMFZ_g_bFinaleStarted;
+bool KMFZ_g_bLateLoad;
+float KMFZ_g_fActivatedAt;
+char KMFZ_g_sCurrentMap[PLATFORM_MAX_PATH];
+
+int KMFZ_g_iSelectedType[MAXPLAYERS + 1];
+int KMFZ_g_iSelectedCategory[MAXPLAYERS + 1];
+
+// Remember the last visible page for each menu, per client.
+// Key = stable first line of the menu title. Value = first item index of the page.
+StringMap KMFZ_g_mMenuPages[MAXPLAYERS + 1];
+
+// Simple Add Mark flow:
+// 1) capture crosshair position
+// 2) choose category/effect
+// 3) create and immediately activate the zone
+bool KMFZ_g_bPendingAdd[MAXPLAYERS + 1];
+float KMFZ_g_vPendingAddPos[MAXPLAYERS + 1][3];
+float KMFZ_g_fPendingAddYaw[MAXPLAYERS + 1];
+
+float KMFZ_g_fNextSupply[MAXPLAYERS + 1];
+float KMFZ_g_fTeleportCooldown[MAXPLAYERS + 1];
+float KMFZ_g_fRadiationExposure[MAXPLAYERS + 1];
+bool KMFZ_g_bGravityTouched[MAXPLAYERS + 1];
+
+public APLRes KMFZ_AskPluginLoad2(Handle myself, bool late, char[] error, int errMax)
+{
+    KMFZ_g_bLateLoad = late;
+    if (GetEngineVersion() != Engine_Left4Dead2)
+    {
+        strcopy(error, errMax, "Kirin Universal Zones hanya menyokong Left 4 Dead 2.");
+        return APLRes_SilentFailure;
+    }
+    return APLRes_Success;
+}
+
 // Dormant until the master is ON with an enabled map zone.
 Handle KMFZ_g_hZoneThink = null;
 Handle KMFZ_g_hZoneVisuals = null;
@@ -302,42 +339,6 @@ public void KMFZ_RuntimeConVarChanged(ConVar convar, const char[] oldValue, cons
     if (!KMFZ_g_cvEnable.BoolValue)
         KMFZ_SetMasterActive(false);
     KMFZ_RuntimeRefresh();
-}
-
-bool KMFZ_g_bFinaleStarted;
-bool KMFZ_g_bLateLoad;
-float KMFZ_g_fActivatedAt;
-char KMFZ_g_sCurrentMap[PLATFORM_MAX_PATH];
-
-int KMFZ_g_iSelectedType[MAXPLAYERS + 1];
-int KMFZ_g_iSelectedCategory[MAXPLAYERS + 1];
-
-// Remember the last visible page for each menu, per client.
-// Key = stable first line of the menu title. Value = first item index of the page.
-StringMap KMFZ_g_mMenuPages[MAXPLAYERS + 1];
-
-// Simple Add Mark flow:
-// 1) capture crosshair position
-// 2) choose category/effect
-// 3) create and immediately activate the zone
-bool KMFZ_g_bPendingAdd[MAXPLAYERS + 1];
-float KMFZ_g_vPendingAddPos[MAXPLAYERS + 1][3];
-float KMFZ_g_fPendingAddYaw[MAXPLAYERS + 1];
-
-float KMFZ_g_fNextSupply[MAXPLAYERS + 1];
-float KMFZ_g_fTeleportCooldown[MAXPLAYERS + 1];
-float KMFZ_g_fRadiationExposure[MAXPLAYERS + 1];
-bool KMFZ_g_bGravityTouched[MAXPLAYERS + 1];
-
-public APLRes KMFZ_AskPluginLoad2(Handle myself, bool late, char[] error, int errMax)
-{
-    KMFZ_g_bLateLoad = late;
-    if (GetEngineVersion() != Engine_Left4Dead2)
-    {
-        strcopy(error, errMax, "Kirin Universal Zones hanya menyokong Left 4 Dead 2.");
-        return APLRes_SilentFailure;
-    }
-    return APLRes_Success;
 }
 
 public void KMFZ_OnPluginStart()

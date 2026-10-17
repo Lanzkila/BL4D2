@@ -36,32 +36,6 @@ ConVar KMD_g_InfectedAttack, KMD_g_AttackRadius;
 ConVar KMD_g_CommonAttackDamage, KMD_g_SIAttackDamage, KMD_g_TankAttackDamage;
 Handle KMD_g_CheckTimer;
 
-// Sleep with no drum, spill or afterburn. Restore saved drums on map reload.
-bool KMD_RuntimeNeeded()
-{
-    if (!KMD_g_MapReady || !KMD_g_RoundActive || KMD_g_RestorePending) return false;
-    for (int i = 0; i < KMD_MAX_DRUMS; i++)
-        if (KMD_g_DrumUsed[i] && !KMD_g_DrumBroken[i]) return true;
-    for (int i = 0; i < KMD_MAX_SPILLS; i++)
-        if (KMD_g_SpillUsed[i]) return true;
-    for (int i = 1; i < KMD_TRACKED_ENTITIES; i++)
-        if (KMD_g_BurnTargetRef[i] != INVALID_ENT_REFERENCE) return true;
-    return false;
-}
-
-void KMD_RuntimeRefresh()
-{
-    if (KMD_RuntimeNeeded())
-    {
-        if (KMD_g_CheckTimer == null)
-            KMD_g_CheckTimer = CreateTimer(KMD_CHECK_INTERVAL, KMD_Timer_CheckFire, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
-    }
-    else if (KMD_g_CheckTimer != null)
-    {
-        delete KMD_g_CheckTimer;
-        KMD_g_CheckTimer = null;
-    }
-}
 
 bool KMD_g_MapReady, KMD_g_ConfigsReady, KMD_g_RoundActive, KMD_g_RestorePending, KMD_g_StorageReady, KMD_g_SaveBlocked;
 int KMD_g_RestoreGeneration;
@@ -139,6 +113,33 @@ float KMD_g_SettingMax[Setting_Count] =
 char KMD_g_SettingValues[Setting_Count][KMD_NUMBER_TEXT_LENGTH];
 bool KMD_g_SyncingSettings;
 int KMD_g_DefaultHealthValue = 300;
+
+// Sleep with no drum, spill or afterburn. Restore saved drums on map reload.
+bool KMD_RuntimeNeeded()
+{
+    if (!KMD_g_MapReady || !KMD_g_RoundActive || KMD_g_RestorePending) return false;
+    for (int i = 0; i < KMD_MAX_DRUMS; i++)
+        if (KMD_g_DrumUsed[i] && !KMD_g_DrumBroken[i]) return true;
+    for (int i = 0; i < KMD_MAX_SPILLS; i++)
+        if (KMD_g_SpillUsed[i]) return true;
+    for (int i = 1; i < KMD_TRACKED_ENTITIES; i++)
+        if (KMD_g_BurnTargetRef[i] != INVALID_ENT_REFERENCE) return true;
+    return false;
+}
+
+void KMD_RuntimeRefresh()
+{
+    if (KMD_RuntimeNeeded())
+    {
+        if (KMD_g_CheckTimer == null)
+            KMD_g_CheckTimer = CreateTimer(KMD_CHECK_INTERVAL, KMD_Timer_CheckFire, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    }
+    else if (KMD_g_CheckTimer != null)
+    {
+        delete KMD_g_CheckTimer;
+        KMD_g_CheckTimer = null;
+    }
+}
 
 public void KMD_OnPluginStart()
 {

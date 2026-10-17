@@ -97,6 +97,93 @@ char KMC4_g_sExplosionSound[PLATFORM_MAX_PATH];
 
 ConVar KMC4_g_cvEnable;
 
+
+ConVar KMC4_g_cvModel;
+ConVar KMC4_g_cvBeepSound;
+ConVar KMC4_g_cvExplosionSound;
+ConVar KMC4_g_cvForceModelPrecache;
+
+ConVar KMC4_g_cvMaxCharges;
+ConVar KMC4_g_cvGlobalLimit;
+ConVar KMC4_g_cvPlayerLimit;
+ConVar KMC4_g_cvCooldown;
+ConVar KMC4_g_cvRecharge;
+ConVar KMC4_g_cvRechargeTime;
+ConVar KMC4_g_cvRoundReset;
+ConVar KMC4_g_cvPersistCharges;
+
+ConVar KMC4_g_cvDamage;
+ConVar KMC4_g_cvRadius;
+ConVar KMC4_g_cvForce;
+ConVar KMC4_g_cvTankScale;
+ConVar KMC4_g_cvWitchScale;
+ConVar KMC4_g_cvFriendlyFire;
+ConVar KMC4_g_cvOwnerImmune;
+ConVar KMC4_g_cvFalloff;
+
+ConVar KMC4_g_cvTimerSeconds;
+ConVar KMC4_g_cvProximityRadius;
+ConVar KMC4_g_cvTripLength;
+ConVar KMC4_g_cvTripWidth;
+ConVar KMC4_g_cvChain;
+ConVar KMC4_g_cvChainRadius;
+ConVar KMC4_g_cvChainDelay;
+
+ConVar KMC4_g_cvShootDetonate;
+ConVar KMC4_g_cvManualArm;
+ConVar KMC4_g_cvEnemyDisarm;
+ConVar KMC4_g_cvDisarmTime;
+ConVar KMC4_g_cvTeamControl;
+ConVar KMC4_g_cvTeamDisarm;
+ConVar KMC4_g_cvBreakable;
+ConVar KMC4_g_cvC4Health;
+ConVar KMC4_g_cvBulletResistance;
+ConVar KMC4_g_cvFireSensitive;
+ConVar KMC4_g_cvBlastSensitive;
+
+ConVar KMC4_g_cvPlacementRange;
+ConVar KMC4_g_cvAllowWall;
+ConVar KMC4_g_cvAllowFloor;
+ConVar KMC4_g_cvAllowCeiling;
+ConVar KMC4_g_cvAllowProp;
+ConVar KMC4_g_cvWaterproof;
+
+ConVar KMC4_g_cvSaferoomRestrict;
+ConVar KMC4_g_cvSpawnRestrict;
+ConVar KMC4_g_cvFinaleRestrict;
+ConVar KMC4_g_cvRestrictRadius;
+
+ConVar KMC4_g_cvGlow;
+ConVar KMC4_g_cvGlowVisibility;
+ConVar KMC4_g_cvBeep;
+ConVar KMC4_g_cvFastBeep;
+ConVar KMC4_g_cvExplosionLight;
+ConVar KMC4_g_cvSmoke;
+ConVar KMC4_g_cvDebris;
+ConVar KMC4_g_cvScorch;
+ConVar KMC4_g_cvShake;
+ConVar KMC4_g_cvHud;
+ConVar KMC4_g_cvCountdown;
+ConVar KMC4_g_cvSilent;
+
+ConVar KMC4_g_cvDisconnectRule;
+ConVar KMC4_g_cvDeadOwnerRule;
+ConVar KMC4_g_cvAutoDetonateWipe;
+
+ConVar KMC4_g_cvPhysicsBlast;
+ConVar KMC4_g_cvCarAlarm;
+ConVar KMC4_g_cvGascanChain;
+ConVar KMC4_g_cvPropaneChain;
+
+ConVar KMC4_g_cvAllowBots;
+ConVar KMC4_g_cvBotAutoPlace;
+ConVar KMC4_g_cvBotAvoid;
+ConVar KMC4_g_cvVersusDamageScale;
+
+ConVar KMC4_g_cvRandomEventCount;
+
+
+
 // Deferred workers: no recurring timer is needed for inactive C4 features.
 bool KMC4_RuntimeNeedsThink()
 {
@@ -185,92 +272,6 @@ public void KMC4_RuntimeConVarChanged(ConVar convar, const char[] oldValue, cons
 {
     KMC4_RuntimeRefresh();
 }
-
-ConVar KMC4_g_cvModel;
-ConVar KMC4_g_cvBeepSound;
-ConVar KMC4_g_cvExplosionSound;
-ConVar KMC4_g_cvForceModelPrecache;
-
-ConVar KMC4_g_cvMaxCharges;
-ConVar KMC4_g_cvGlobalLimit;
-ConVar KMC4_g_cvPlayerLimit;
-ConVar KMC4_g_cvCooldown;
-ConVar KMC4_g_cvRecharge;
-ConVar KMC4_g_cvRechargeTime;
-ConVar KMC4_g_cvRoundReset;
-ConVar KMC4_g_cvPersistCharges;
-
-ConVar KMC4_g_cvDamage;
-ConVar KMC4_g_cvRadius;
-ConVar KMC4_g_cvForce;
-ConVar KMC4_g_cvTankScale;
-ConVar KMC4_g_cvWitchScale;
-ConVar KMC4_g_cvFriendlyFire;
-ConVar KMC4_g_cvOwnerImmune;
-ConVar KMC4_g_cvFalloff;
-
-ConVar KMC4_g_cvTimerSeconds;
-ConVar KMC4_g_cvProximityRadius;
-ConVar KMC4_g_cvTripLength;
-ConVar KMC4_g_cvTripWidth;
-ConVar KMC4_g_cvChain;
-ConVar KMC4_g_cvChainRadius;
-ConVar KMC4_g_cvChainDelay;
-
-ConVar KMC4_g_cvShootDetonate;
-ConVar KMC4_g_cvManualArm;
-ConVar KMC4_g_cvEnemyDisarm;
-ConVar KMC4_g_cvDisarmTime;
-ConVar KMC4_g_cvTeamControl;
-ConVar KMC4_g_cvTeamDisarm;
-ConVar KMC4_g_cvBreakable;
-ConVar KMC4_g_cvC4Health;
-ConVar KMC4_g_cvBulletResistance;
-ConVar KMC4_g_cvFireSensitive;
-ConVar KMC4_g_cvBlastSensitive;
-
-ConVar KMC4_g_cvPlacementRange;
-ConVar KMC4_g_cvAllowWall;
-ConVar KMC4_g_cvAllowFloor;
-ConVar KMC4_g_cvAllowCeiling;
-ConVar KMC4_g_cvAllowProp;
-ConVar KMC4_g_cvWaterproof;
-
-ConVar KMC4_g_cvSaferoomRestrict;
-ConVar KMC4_g_cvSpawnRestrict;
-ConVar KMC4_g_cvFinaleRestrict;
-ConVar KMC4_g_cvRestrictRadius;
-
-ConVar KMC4_g_cvGlow;
-ConVar KMC4_g_cvGlowVisibility;
-ConVar KMC4_g_cvBeep;
-ConVar KMC4_g_cvFastBeep;
-ConVar KMC4_g_cvExplosionLight;
-ConVar KMC4_g_cvSmoke;
-ConVar KMC4_g_cvDebris;
-ConVar KMC4_g_cvScorch;
-ConVar KMC4_g_cvShake;
-ConVar KMC4_g_cvHud;
-ConVar KMC4_g_cvCountdown;
-ConVar KMC4_g_cvSilent;
-
-ConVar KMC4_g_cvDisconnectRule;
-ConVar KMC4_g_cvDeadOwnerRule;
-ConVar KMC4_g_cvAutoDetonateWipe;
-
-ConVar KMC4_g_cvPhysicsBlast;
-ConVar KMC4_g_cvCarAlarm;
-ConVar KMC4_g_cvGascanChain;
-ConVar KMC4_g_cvPropaneChain;
-
-ConVar KMC4_g_cvAllowBots;
-ConVar KMC4_g_cvBotAutoPlace;
-ConVar KMC4_g_cvBotAvoid;
-ConVar KMC4_g_cvVersusDamageScale;
-
-ConVar KMC4_g_cvRandomEventCount;
-
-
 
 public void KMC4_OnPluginStart()
 {
