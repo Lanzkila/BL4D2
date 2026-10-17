@@ -493,6 +493,7 @@ public void KM2_Integrated_OnMapEnd()
     KME_OnMapEnd();
     KMGI_OnMapEnd();
     KMC4_OnMapEnd();
+    KMFZ_RuntimeStop(); // Explicitly close NO_MAPCHANGE handles before the new map.
     KMGEN_OnMapEnd();
 }
 
