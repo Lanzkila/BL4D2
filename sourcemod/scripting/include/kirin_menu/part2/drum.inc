@@ -35,6 +35,34 @@ ConVar KMD_g_SpillEnabled, KMD_g_LegacySpillRadius, KMD_g_SpillTime;
 ConVar KMD_g_InfectedAttack, KMD_g_AttackRadius;
 ConVar KMD_g_CommonAttackDamage, KMD_g_SIAttackDamage, KMD_g_TankAttackDamage;
 Handle KMD_g_CheckTimer;
+
+// Sleep with no drum, spill or afterburn. Restore saved drums on map reload.
+bool KMD_RuntimeNeeded()
+{
+    if (!KMD_g_MapReady || !KMD_g_RoundActive || KMD_g_RestorePending) return false;
+    for (int i = 0; i < KMD_MAX_DRUMS; i++)
+        if (KMD_g_DrumUsed[i] && !KMD_g_DrumBroken[i]) return true;
+    for (int i = 0; i < KMD_MAX_SPILLS; i++)
+        if (KMD_g_SpillUsed[i]) return true;
+    for (int i = 1; i < KMD_TRACKED_ENTITIES; i++)
+        if (KMD_g_BurnTargetRef[i] != INVALID_ENT_REFERENCE) return true;
+    return false;
+}
+
+void KMD_RuntimeRefresh()
+{
+    if (KMD_RuntimeNeeded())
+    {
+        if (KMD_g_CheckTimer == null)
+            KMD_g_CheckTimer = CreateTimer(KMD_CHECK_INTERVAL, KMD_Timer_CheckFire, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    }
+    else if (KMD_g_CheckTimer != null)
+    {
+        delete KMD_g_CheckTimer;
+        KMD_g_CheckTimer = null;
+    }
+}
+
 bool KMD_g_MapReady, KMD_g_ConfigsReady, KMD_g_RoundActive, KMD_g_RestorePending, KMD_g_StorageReady, KMD_g_SaveBlocked;
 int KMD_g_RestoreGeneration;
 char KMD_g_MapFile[PLATFORM_MAX_PATH];
@@ -231,7 +259,7 @@ public void KMD_OnMapStart()
     }
     KMD_BuildMapFile();
     KMD_g_MapReady = true;
-    KMD_g_CheckTimer = CreateTimer(KMD_CHECK_INTERVAL, KMD_Timer_CheckFire, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    // No recurring timer until a drum or saved layout is active.
 }
 
 public void KMD_OnConfigsExecuted()
@@ -716,6 +744,7 @@ public Action KMD_Command_Place(int client, int args)
         ReplyToCommand(client, "[Drum] Gagal mencipta drum/api.");
         return Plugin_Handled;
     }
+    KMD_RuntimeRefresh();
     ReplyToCommand(client, "[Drum] Drum api diletakkan. Health: %d HP.", KMD_g_DrumMaxHealth[slot]);
     KMD_AutoSaveChange(client);
     return Plugin_Handled;
@@ -739,6 +768,7 @@ public Action KMD_Command_Remove(int client, int args)
     {
         if (KMD_g_MovingRef[i] == reference) KMD_g_MovingRef[i] = INVALID_ENT_REFERENCE;
     }
+    KMD_RuntimeRefresh();
     ReplyToCommand(client, "[Drum] Drum yang diaim dibuang.");
     KMD_AutoSaveChange(client);
     return Plugin_Handled;
@@ -752,6 +782,7 @@ public Action KMD_Command_Clear(int client, int args)
         return Plugin_Handled;
     }
     KMD_ResetRuntime(true);
+    KMD_RuntimeRefresh();
     KMD_g_SaveBlocked = false;
     // Clear is explicit permanent deletion, including when autosave is disabled.
     if (KMD_SaveLayout())
@@ -1277,9 +1308,10 @@ int KMD_FindFireSource(int target)
 
 public Action KMD_Timer_CheckFire(Handle timer)
 {
-    if (!KMD_g_MapReady || !KMD_g_RoundActive || KMD_g_RestorePending)
+    if (!KMD_RuntimeNeeded())
     {
-        return Plugin_Continue;
+        KMD_g_CheckTimer = null;
+        return Plugin_Stop;
     }
     float now = GetGameTime();
     bool hasFire, hasDrums;
@@ -2239,6 +2271,7 @@ void KMD_RestoreLayout()
         }
     }
     delete layout;
+    KMD_RuntimeRefresh();
 }
 
 bool KMD_ReadSavedPosition(KeyValues layout, float position[3])

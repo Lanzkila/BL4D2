@@ -263,6 +263,47 @@ bool KMFZ_g_bClientInside[KMFZ_MAX_ZONES][MAXPLAYERS + 1];
 int KMFZ_g_iZoneCount;
 int KMFZ_g_iBeamSprite = -1;
 bool KMFZ_g_bMasterActive;
+
+// Dormant until the master is ON with an enabled map zone.
+Handle KMFZ_g_hZoneThink = null;
+Handle KMFZ_g_hZoneVisuals = null;
+
+bool KMFZ_RuntimeNeeded()
+{
+    if (!KMFZ_g_cvEnable.BoolValue || !KMFZ_g_bMasterActive) return false;
+    for (int zone = 0; zone < KMFZ_g_iZoneCount; zone++)
+        if (KMFZ_g_bZoneEnabled[zone]) return true;
+    return false;
+}
+
+void KMFZ_RuntimeStop()
+{
+    delete KMFZ_g_hZoneThink;
+    delete KMFZ_g_hZoneVisuals;
+    KMFZ_g_hZoneThink = null;
+    KMFZ_g_hZoneVisuals = null;
+}
+
+void KMFZ_RuntimeRefresh()
+{
+    if (KMFZ_RuntimeNeeded())
+    {
+        if (KMFZ_g_hZoneThink == null)
+            KMFZ_g_hZoneThink = CreateTimer(0.5, KMFZ_Timer_ZoneThink, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+        if (KMFZ_g_hZoneVisuals == null)
+            KMFZ_g_hZoneVisuals = CreateTimer(1.0, KMFZ_Timer_ZoneVisuals, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    }
+    else
+        KMFZ_RuntimeStop();
+}
+
+public void KMFZ_RuntimeConVarChanged(ConVar convar, const char[] oldValue, const char[] newValue)
+{
+    if (!KMFZ_g_cvEnable.BoolValue)
+        KMFZ_SetMasterActive(false);
+    KMFZ_RuntimeRefresh();
+}
+
 bool KMFZ_g_bFinaleStarted;
 bool KMFZ_g_bLateLoad;
 float KMFZ_g_fActivatedAt;
@@ -335,8 +376,8 @@ public void KMFZ_OnPluginStart()
     HookEvent("finale_start", KMFZ_Event_FinaleStart, EventHookMode_PostNoCopy);
     HookEventEx("finale_radio_start", KMFZ_Event_FinaleStart, EventHookMode_PostNoCopy);
 
-    CreateTimer(0.50, KMFZ_Timer_ZoneThink, _, TIMER_REPEAT);
-    CreateTimer(1.00, KMFZ_Timer_ZoneVisuals, _, TIMER_REPEAT);
+    // Delayed worker creation: activation and marker mutations wake both.
+    KMFZ_g_cvEnable.AddChangeHook(KMFZ_RuntimeConVarChanged);
 
     KMFZ_ResetRuntimeState();
     for (int client = 1; client <= MaxClients; client++)
@@ -358,6 +399,7 @@ public void KMFZ_OnPluginStart()
 
 public void KMFZ_OnMapStart()
 {
+    KMFZ_RuntimeStop();
     KMFZ_DestroyAllAuxEntities();
     KMFZ_ResetRuntimeState();
     GetCurrentMap(KMFZ_g_sCurrentMap, sizeof(KMFZ_g_sCurrentMap));
@@ -372,6 +414,7 @@ public void KMFZ_OnConfigsExecuted()
 
 public void KMFZ_OnPluginEnd()
 {
+    KMFZ_RuntimeStop();
     KMFZ_DestroyAllFireEffects();
     KMFZ_DestroyAllZoneMarkers();
     KMFZ_DestroyAllAuxEntities();
@@ -504,6 +547,7 @@ void KMFZ_SetMasterActive(bool active)
     {
         if (active)
             KMFZ_SyncFireZoneEffects();
+        KMFZ_RuntimeRefresh();
         return;
     }
 
@@ -532,10 +576,17 @@ void KMFZ_SetMasterActive(bool active)
     }
 
     KMFZ_SyncZoneMarkers();
+    KMFZ_RuntimeRefresh();
 }
 
 public Action KMFZ_Timer_ZoneThink(Handle timer)
 {
+    if (!KMFZ_RuntimeNeeded())
+    {
+        KMFZ_g_hZoneThink = null;
+        KMFZ_RestoreClientModifiers();
+        return Plugin_Stop;
+    }
     if (!KMFZ_g_cvEnable.BoolValue || !KMFZ_g_bMasterActive || KMFZ_g_iZoneCount <= 0)
     {
         KMFZ_RestoreClientModifiers();
@@ -559,6 +610,11 @@ public Action KMFZ_Timer_ZoneThink(Handle timer)
 
 public Action KMFZ_Timer_ZoneVisuals(Handle timer)
 {
+    if (!KMFZ_RuntimeNeeded())
+    {
+        KMFZ_g_hZoneVisuals = null;
+        return Plugin_Stop;
+    }
     // Persistent/non-temp visuals are maintained once per second.
     // This avoids sending a beam ring for every active zone every second.
     KMFZ_SyncFireZoneEffects();
@@ -3478,6 +3534,7 @@ bool KMFZ_SaveZonesForCurrentMap()
     kv.Rewind();
     bool ok = kv.ExportToFile(path);
     delete kv;
+    KMFZ_RuntimeRefresh();
     return ok;
 }
 

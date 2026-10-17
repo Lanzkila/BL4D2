@@ -71,6 +71,10 @@ bool KMC4_g_bFinaleStarted = false;
 
 // Anti-flicker gate for HintText during L4D2 map intro/start-area.
 bool KMC4_g_bHintRoundReady = false;
+// Null worker handles mean the corresponding feature is asleep.
+Handle KMC4_g_hThink = null;
+Handle KMC4_g_hHud = null;
+Handle KMC4_g_hBot = null;
 float KMC4_g_fHintReadyAt[MAXPLAYERS + 1];
 
 float KMC4_g_vZones[KMC4_MAX_ZONES][3];
@@ -92,6 +96,96 @@ char KMC4_g_sBeepSound[PLATFORM_MAX_PATH];
 char KMC4_g_sExplosionSound[PLATFORM_MAX_PATH];
 
 ConVar KMC4_g_cvEnable;
+
+// Deferred workers: no recurring timer is needed for inactive C4 features.
+bool KMC4_RuntimeNeedsThink()
+{
+    if (!KMC4_g_cvEnable.BoolValue) return false;
+    for (int client = 1; client <= MaxClients; client++)
+        if (KMC4_g_bPreview[client] && IsClientInGame(client) && IsPlayerAlive(client))
+            return true;
+    for (int ent = MaxClients + 1; ent < KMC4_MAX_TRACKED_ENTS; ent++)
+        if (KMC4_g_bC4[ent] && KMC4_g_bArmed[ent]) return true;
+    return false;
+}
+
+bool KMC4_RuntimeNeedsHud()
+{
+    if (!KMC4_g_cvEnable.BoolValue) return false;
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        if (!IsClientInGame(client)) continue;
+        if (KMC4_g_cvRecharge.BoolValue && KMC4_g_iCharges[client] < KMC4_g_cvMaxCharges.IntValue)
+            return true;
+        // The charge HUD counts as a feature being actively used.
+        if (KMC4_g_cvHud.BoolValue && KMC4_g_bHintRoundReady &&
+            !IsFakeClient(client) && GetClientTeam(client) == KMC4_TEAM_SURVIVOR)
+            return true;
+    }
+    return false;
+}
+
+bool KMC4_RuntimeNeedsBot()
+{
+    if (!KMC4_g_cvEnable.BoolValue) return false;
+    if (KMC4_g_cvBotAutoPlace.BoolValue) return true;
+    if (!KMC4_g_cvBotAvoid.BoolValue) return false;
+    for (int ent = MaxClients + 1; ent < KMC4_MAX_TRACKED_ENTS; ent++)
+        if (KMC4_g_bC4[ent] && KMC4_g_bArmed[ent]) return true;
+    return false;
+}
+
+void KMC4_RuntimeStop()
+{
+    delete KMC4_g_hThink;
+    delete KMC4_g_hHud;
+    delete KMC4_g_hBot;
+    KMC4_g_hThink = null;
+    KMC4_g_hHud = null;
+    KMC4_g_hBot = null;
+}
+
+void KMC4_RuntimeRefresh()
+{
+    if (KMC4_RuntimeNeedsThink())
+    {
+        if (KMC4_g_hThink == null)
+            KMC4_g_hThink = CreateTimer(0.10, KMC4_Timer_C4Think, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    }
+    else if (KMC4_g_hThink != null)
+    {
+        delete KMC4_g_hThink;
+        KMC4_g_hThink = null;
+    }
+
+    if (KMC4_RuntimeNeedsHud())
+    {
+        if (KMC4_g_hHud == null)
+            KMC4_g_hHud = CreateTimer(1.0, KMC4_Timer_HudAndRecharge, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    }
+    else if (KMC4_g_hHud != null)
+    {
+        delete KMC4_g_hHud;
+        KMC4_g_hHud = null;
+    }
+
+    if (KMC4_RuntimeNeedsBot())
+    {
+        if (KMC4_g_hBot == null)
+            KMC4_g_hBot = CreateTimer(2.5, KMC4_Timer_BotThink, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    }
+    else if (KMC4_g_hBot != null)
+    {
+        delete KMC4_g_hBot;
+        KMC4_g_hBot = null;
+    }
+}
+
+public void KMC4_RuntimeConVarChanged(ConVar convar, const char[] oldValue, const char[] newValue)
+{
+    KMC4_RuntimeRefresh();
+}
+
 ConVar KMC4_g_cvModel;
 ConVar KMC4_g_cvBeepSound;
 ConVar KMC4_g_cvExplosionSound;
@@ -318,9 +412,13 @@ public void KMC4_OnPluginStart()
 
     AutoExecConfig(true, "kirin_c4");
 
-    CreateTimer(0.10, KMC4_Timer_C4Think, _, TIMER_REPEAT);
-    CreateTimer(1.00, KMC4_Timer_HudAndRecharge, _, TIMER_REPEAT);
-    CreateTimer(2.50, KMC4_Timer_BotThink, _, TIMER_REPEAT);
+    // Create workers only when gameplay/HUD actually needs them.
+    KMC4_g_cvEnable.AddChangeHook(KMC4_RuntimeConVarChanged);
+    KMC4_g_cvHud.AddChangeHook(KMC4_RuntimeConVarChanged);
+    KMC4_g_cvRecharge.AddChangeHook(KMC4_RuntimeConVarChanged);
+    KMC4_g_cvBotAvoid.AddChangeHook(KMC4_RuntimeConVarChanged);
+    KMC4_g_cvBotAutoPlace.AddChangeHook(KMC4_RuntimeConVarChanged);
+    KMC4_RuntimeRefresh();
 }
 
 public void KMC4_OnConfigsExecuted()
@@ -334,6 +432,7 @@ public void KMC4_OnConfigsExecuted()
 
 public void KMC4_OnMapStart()
 {
+    KMC4_RuntimeStop();
     KMC4_g_bFinaleStarted = false;
     KMC4_g_bHintRoundReady = false;
 
@@ -361,6 +460,7 @@ public void KMC4_OnMapStart()
 
 public void KMC4_OnMapEnd()
 {
+    KMC4_RuntimeStop();
     KMC4_CleanupAllC4(false);
     KMC4_g_iZoneCount = 0;
     KMC4_g_iSpotCount = 0;
@@ -387,6 +487,7 @@ public void KMC4_OnClientConnected(int client)
 
     KMC4_g_iUseTarget[client] = -1;
     KMC4_g_fUseStart[client] = 0.0;
+    KMC4_RuntimeRefresh();
 }
 
 public void KMC4_OnClientDisconnect(int client)
@@ -482,6 +583,7 @@ public Action KMC4_OnClientSayCommand(int client, const char[] command, const ch
     if (StrEqual(args[0], "c4preview", false))
     {
         KMC4_g_bPreview[client] = !KMC4_g_bPreview[client];
+        KMC4_RuntimeRefresh();
         KMC4_C4Say(client, "Placement preview: %s", KMC4_g_bPreview[client] ? "ON" : "OFF");
         return Plugin_Handled;
     }
@@ -867,6 +969,7 @@ public int KMC4_MenuHandler_C4(Menu menu, MenuAction action, int client, int ite
     else if (StrEqual(info, "preview"))
     {
         KMC4_g_bPreview[client] = !KMC4_g_bPreview[client];
+        KMC4_RuntimeRefresh();
         KMC4_ShowC4Menu(client);
     }
 
@@ -1275,6 +1378,7 @@ bool KMC4_TryPlaceC4(int client)
     }
 
     KMC4_g_iCharges[client]--;
+    KMC4_RuntimeRefresh();
     KMC4_g_fNextPlace[client] = GetGameTime() + KMC4_g_cvCooldown.FloatValue;
     KMC4_g_iLastC4Id[client] = KMC4_g_iC4Id[ent];
 
@@ -1618,6 +1722,7 @@ void KMC4_ArmC4(int ent)
     }
 
     KMC4_g_fLastBeep[ent] = 0.0;
+    KMC4_RuntimeRefresh();
 }
 
 void KMC4_DisarmC4(int ent)
@@ -1883,6 +1988,11 @@ public Action KMC4_Hook_C4TakeDamage(
 
 public Action KMC4_Timer_C4Think(Handle timer)
 {
+    if (!KMC4_RuntimeNeedsThink())
+    {
+        KMC4_g_hThink = null;
+        return Plugin_Stop;
+    }
     float now = GetGameTime();
 
     for (int client = 1; client <= MaxClients; client++)
@@ -3358,6 +3468,11 @@ bool KMC4_IsPlacementAreaAllowedSilent(const float pos[3])
 
 public Action KMC4_Timer_HudAndRecharge(Handle timer)
 {
+    if (!KMC4_RuntimeNeedsHud())
+    {
+        KMC4_g_hHud = null;
+        return Plugin_Stop;
+    }
     float now = GetGameTime();
 
     for (int client = 1; client <= MaxClients; client++)
@@ -3514,6 +3629,11 @@ int KMC4_FindNearestOwnedTimerC4(int client, float maxDistance)
 
 public Action KMC4_Timer_BotThink(Handle timer)
 {
+    if (!KMC4_RuntimeNeedsBot())
+    {
+        KMC4_g_hBot = null;
+        return Plugin_Stop;
+    }
     if (KMC4_g_cvBotAvoid.BoolValue)
     {
         KMC4_HandleBotAvoidance();
@@ -4606,6 +4726,7 @@ public void KMC4_Event_RoundStart(Event event, const char[] name, bool dontBroad
     }
 
     KMC4_CleanupAllC4(false);
+    KMC4_RuntimeRefresh();
 
     if (KMC4_g_cvRoundReset.BoolValue && !KMC4_g_cvPersistCharges.BoolValue)
     {
@@ -4628,6 +4749,7 @@ public void KMC4_Event_PlayerLeftStartArea(Event event, const char[] name, bool 
     }
 
     KMC4_g_bHintRoundReady = true;
+    KMC4_RuntimeRefresh();
 
     // Small grace period after intro finishes to avoid one-frame overlap.
     float readyAt = GetGameTime() + 0.75;

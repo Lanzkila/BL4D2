@@ -47,6 +47,44 @@ bool KMGEN_g_bGeneratorModelAvailable[KMGEN_GENERATOR_MODEL_COUNT];
 
 
 ConVar KMGEN_g_cvEnabled;
+
+// Workers sleep with no enabled objective and resume on create/load/reset.
+bool KMGEN_RuntimeNeeded()
+{
+    if (!KMGEN_g_cvEnabled.BoolValue) return false;
+    for (int i = 0; i < KMGEN_MAX_OBJECTIVES; i++)
+        if (KMGEN_g_bUsed[i]) return true;
+    return false;
+}
+
+void KMGEN_RuntimeRefresh()
+{
+    bool needed = KMGEN_RuntimeNeeded();
+    if (needed && KMGEN_g_hMaintenance == null)
+        KMGEN_g_hMaintenance = CreateTimer(3.0, KMGEN_Timer_Maintenance, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    else if (!needed && KMGEN_g_hMaintenance != null)
+    {
+        delete KMGEN_g_hMaintenance;
+        KMGEN_g_hMaintenance = null;
+    }
+
+    if (needed && KMGEN_g_cvBotRunner.BoolValue)
+    {
+        if (KMGEN_g_hBotThink == null)
+            KMGEN_g_hBotThink = CreateTimer(0.5, KMGEN_Timer_BotFuelThink, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    }
+    else if (KMGEN_g_hBotThink != null)
+    {
+        delete KMGEN_g_hBotThink;
+        KMGEN_g_hBotThink = null;
+    }
+}
+
+public void KMGEN_RuntimeConVarChanged(ConVar convar, const char[] oldValue, const char[] newValue)
+{
+    KMGEN_RuntimeRefresh();
+}
+
 ConVar KMGEN_g_cvDefaultRequired;
 ConVar KMGEN_g_cvDefaultExtra;
 ConVar KMGEN_g_cvDefaultRadius;
@@ -125,6 +163,8 @@ public void KMGEN_OnPluginStart()
     KMGEN_g_cvGeneratorEffects = CreateConVar("kirin_gen_effects", "1", "1=Generator indicator, fuel sparks/rings and startup/online effects.", FCVAR_NOTIFY, true, 0.0, true, 1.0);
 
     AutoExecConfig(true, "kirin_generator_objective");
+    KMGEN_g_cvEnabled.AddChangeHook(KMGEN_RuntimeConVarChanged);
+    KMGEN_g_cvBotRunner.AddChangeHook(KMGEN_RuntimeConVarChanged);
 
     RegAdminCmd("sm_kgo", KMGEN_Command_Menu, ADMFLAG_CHEATS, "Open Kirin Generator Objective menu.");
     RegAdminCmd("sm_generator", KMGEN_Command_Menu, ADMFLAG_CHEATS, "Open Kirin Generator Objective menu.");
@@ -173,18 +213,11 @@ public void KMGEN_OnMapStart()
     KMGEN_CleanupRuntimeEntities();
     KMGEN_ResetAllMemory();
     KMGEN_LoadMapObjectives();
+    KMGEN_RuntimeRefresh();
 
     CreateTimer(1.0, KMGEN_Timer_RebuildAfterMapStart, _, TIMER_FLAG_NO_MAPCHANGE);
 
-    if (KMGEN_g_hMaintenance != null)
-    {
-        delete KMGEN_g_hMaintenance;
-    }
-    KMGEN_g_hMaintenance = CreateTimer(3.0, KMGEN_Timer_Maintenance, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
-
-    if (KMGEN_g_hBotThink != null)
-        delete KMGEN_g_hBotThink;
-    KMGEN_g_hBotThink = CreateTimer(0.50, KMGEN_Timer_BotFuelThink, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    KMGEN_RuntimeRefresh();
 }
 
 public void KMGEN_OnMapEnd()
@@ -250,8 +283,11 @@ public Action KMGEN_Timer_RoundRebuild(Handle timer)
 
 public Action KMGEN_Timer_Maintenance(Handle timer)
 {
-    if (!KMGEN_g_cvEnabled.BoolValue)
-        return Plugin_Continue;
+    if (!KMGEN_RuntimeNeeded())
+    {
+        KMGEN_g_hMaintenance = null;
+        return Plugin_Stop;
+    }
 
     for (int i = 0; i < KMGEN_MAX_OBJECTIVES; i++)
     {
@@ -282,6 +318,11 @@ public Action KMGEN_Timer_Maintenance(Handle timer)
 
 public Action KMGEN_Timer_BotFuelThink(Handle timer)
 {
+    if (!KMGEN_RuntimeNeeded() || !KMGEN_g_cvBotRunner.BoolValue)
+    {
+        KMGEN_g_hBotThink = null;
+        return Plugin_Stop;
+    }
     KMGEN_ProcessBotFuelRunners();
     return Plugin_Continue;
 }
@@ -509,6 +550,7 @@ public Action KMGEN_Command_Delete(int client, int args)
 
     KMGEN_RemoveObjectiveRuntime(obj);
     KMGEN_ClearObjective(obj);
+    KMGEN_RuntimeRefresh();
     KMGEN_SaveMapObjectives();
     KMGEN_g_iSelected[client] = -1;
 
@@ -1192,6 +1234,7 @@ int KMGEN_CreateObjective(const float pos[3], const float ang[3], int required, 
         KMGEN_g_fCanRadius[i] = radius;
         KMGEN_g_iGateMode[i] = 0;
         KMGEN_g_iGeneratorModel[i] = KMGEN_DEFAULT_GENERATOR_MODEL;
+        KMGEN_RuntimeRefresh();
         return i;
     }
 
@@ -1223,6 +1266,7 @@ void KMGEN_RebuildAllObjectives(bool spawnCans)
         if (KMGEN_g_bUsed[i])
             KMGEN_SpawnObjectiveRuntime(i, spawnCans);
     }
+    KMGEN_RuntimeRefresh();
 }
 
 void KMGEN_ResetObjectiveRuntime(int obj, bool spawnCans)
