@@ -1,0 +1,52 @@
+name: Build Kirin Menu 2.0 Modular Integrated
+on:
+  push:
+    paths:
+      - 'sourcemod/scripting/Kirin Menu 2.0 Modular.sp'
+      - 'sourcemod/scripting/include/kirin_menu/**'
+      - '.github/workflows/build-kirin-menu-modular.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout BL4D2
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Download SourceMod 1.12 compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 'https://www.sourcemod.net/latest.php?version=1.12&os=linux' -o /tmp/sourcemod.tar.gz
+          mkdir -p /tmp/smtool
+          tar -xzf /tmp/sourcemod.tar.gz -C /tmp/smtool
+      - name: Compile modular SMX with all six gameplay systems
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd sourcemod/scripting
+          chmod +x /tmp/smtool/addons/sourcemod/scripting/spcomp*
+          /tmp/smtool/addons/sourcemod/scripting/spcomp \
+            -i /tmp/smtool/addons/sourcemod/scripting/include \
+            -i ./include \
+            "Kirin Menu 2.0 Modular.sp" \
+            -o "../plugins/Kirin Menu 2.0 Modular.smx"
+          test -s "../plugins/Kirin Menu 2.0 Modular.smx"
+          ls -lh "../plugins/Kirin Menu 2.0 Modular.smx"
+      - name: Publish compiled Modular SMX back to BL4D2
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "sourcemod/plugins/Kirin Menu 2.0 Modular.smx"
+          if git diff --cached --quiet; then
+            echo "Binary unchanged"
+          else
+            git commit -m "build: recompile Kirin Menu 2.0 Modular with six gameplay modules [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
