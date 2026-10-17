@@ -4948,6 +4948,64 @@ void SafezoneSpawnFireworkAt(const float center[3])
     AcceptEntityInput(entity, "FireUser1");
 }
 
+
+/**
+ * Rest Area marker from Kirin Better/scripts/vscripts/restarea.nut.
+ * firework_01 control-point burst: info_particle_target + info_particle_system,
+ * origin + 6, then kill both entities after 0.25 second. No VScript dependency.
+ */
+void SafezoneSpawnRestAreaFireworkAt(const float center[3])
+{
+    if (GetEntityCount() >= GetMaxEntities() - 64)
+        return;
+
+    int table = FindStringTable("ParticleEffectNames");
+    if (table == INVALID_STRING_TABLE)
+        return;
+    if (FindStringIndex(table, "fireworks_01") == INVALID_STRING_INDEX)
+    {
+        bool locked = LockStringTables(false);
+        AddToStringTable(table, "fireworks_01");
+        LockStringTables(locked);
+    }
+
+    int target = CreateEntityByName("info_particle_target");
+    if (target <= MaxClients || !IsValidEntity(target))
+        return;
+
+    char targetName[64];
+    FormatEx(targetName, sizeof(targetName), "kirin_restarea_cp_%d", target);
+    DispatchKeyValue(target, "targetname", targetName);
+    DispatchSpawn(target);
+    TeleportEntity(target, center, NULL_VECTOR, NULL_VECTOR);
+
+    int particle = CreateEntityByName("info_particle_system");
+    if (particle <= MaxClients || !IsValidEntity(particle))
+    {
+        RemoveEntity(target);
+        return;
+    }
+
+    float position[3];
+    SafezoneCopyPosition(center, position);
+    position[2] += 6.0;
+
+    DispatchKeyValue(particle, "effect_name", "fireworks_01");
+    DispatchKeyValue(particle, "cpoint1", targetName);
+    DispatchSpawn(particle);
+    TeleportEntity(particle, position, NULL_VECTOR, NULL_VECTOR);
+    ActivateEntity(particle);
+    AcceptEntityInput(particle, "Start");
+
+    // Match Rest Area short-lived marker; no permanent entity accumulation.
+    SetVariantString("OnUser1 !self:Kill::0.25:1");
+    AcceptEntityInput(particle, "AddOutput");
+    AcceptEntityInput(particle, "FireUser1");
+    SetVariantString("OnUser1 !self:Kill::0.25:1");
+    AcceptEntityInput(target, "AddOutput");
+    AcceptEntityInput(target, "FireUser1");
+}
+
 void SafezoneDrawPolygonAt(const float center[3], float diameter, const int color[4], int sides, bool star)
 {
     if (diameter < 32.0)
@@ -4982,7 +5040,7 @@ void SafezoneDrawPolygonAt(const float center[3], float diameter, const int colo
 
 void SafezoneDrawVisualStyleAt(const float center[3], float radius, float height, const int color[4], int style)
 {
-    if (style == 0 || style == 10 || style == 19)
+    if (style == 0 || style == 10 || style == 19 || style == 20)
         return;
 
     float now = GetGameTime();
@@ -5068,7 +5126,8 @@ void SafezoneDrawVisualStyleAt(const float center[3], float radius, float height
 
 public Action Timer_VisualEffects(Handle timer)
 {
-    if (g_iSafezoneVisualStyle != 19 || !g_bSafezoneRuntimeAwake || !g_bSafeZoneActive)
+    if ((g_iSafezoneVisualStyle != 19 && g_iSafezoneVisualStyle != 20)
+        || !g_bSafezoneRuntimeAwake || !g_bSafeZoneActive)
         SafezoneClearFireworks();
 
     if (!g_bSafezoneRuntimeAwake || !g_bSafeZoneActive)
@@ -5079,13 +5138,26 @@ public Action Timer_VisualEffects(Handle timer)
     if (g_iSafezoneVisualStyle == 0 || g_iSafezoneVisualStyle == 10)
         return Plugin_Continue;
 
-    if (g_iSafezoneVisualStyle == 19 && GetGameTime() >= g_fSafezoneFireworkNextAt)
+    // Style 19 keeps the existing full-size show. Style 20 reuses the exact
+    // short Rest Area marker effect (fireworks_01 with a particle target).
+    if ((g_iSafezoneVisualStyle == 19 || g_iSafezoneVisualStyle == 20)
+        && GetGameTime() >= g_fSafezoneFireworkNextAt)
     {
-        g_fSafezoneFireworkNextAt = GetGameTime() + 3.0;
-        SafezoneSpawnFireworkAt(g_vSafeZoneCenter);
+        bool restArea = (g_iSafezoneVisualStyle == 20);
+        g_fSafezoneFireworkNextAt = GetGameTime() + (restArea ? 1.0 : 3.0);
+        if (restArea)
+            SafezoneSpawnRestAreaFireworkAt(g_vSafeZoneCenter);
+        else
+            SafezoneSpawnFireworkAt(g_vSafeZoneCenter);
+
         if ((g_iSafezonePreset == 39 || g_iSafezonePreset == 45 || g_iSafezonePreset == 55)
             && g_bSafezoneSpecialSecondarySet)
-            SafezoneSpawnFireworkAt(g_vSafezoneSpecialSecondary);
+        {
+            if (restArea)
+                SafezoneSpawnRestAreaFireworkAt(g_vSafezoneSpecialSecondary);
+            else
+                SafezoneSpawnFireworkAt(g_vSafezoneSpecialSecondary);
+        }
     }
 
     int color[4];

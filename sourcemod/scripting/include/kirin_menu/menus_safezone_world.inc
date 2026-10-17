@@ -1133,6 +1133,7 @@ void SafezoneGetVisualStyleName(int style, char[] output, int maxlen)
         case 17: strcopy(output, maxlen, "Decagon");
         case 18: strcopy(output, maxlen, "Star");
         case 19: strcopy(output, maxlen, "Firework (Upward)");
+        case 20: strcopy(output, maxlen, "Rest Area Firework");
         default: strcopy(output, maxlen, "Ring");
     }
 }
@@ -1197,9 +1198,11 @@ public int Handler_SafezoneVisualStyles(Menu menu, MenuAction action, int client
         menu.GetItem(item, info, sizeof(info));
         int style = StringToInt(info);
         if (style >= 0 && style <= KIRIN_SAFEZONE_VISUAL_MAX)
+        {
+            if (style != g_iSafezoneVisualStyle || (style != 19 && style != 20))
+                SafezoneClearFireworks();
             g_iSafezoneVisualStyle = style;
-        if (g_iSafezoneVisualStyle != 19)
-            SafezoneClearFireworks();
+        }
         SafezoneMarkCustom();
         Menu_SafezoneVisualStyles(client);
     }

@@ -1,6 +1,6 @@
 // Kirin Safezone visual index from ADL4D2 Single v0.40.12.16.
-// Keep selector and renderer aligned; 11-18 polygon/star, 19 upward firework.
-#define KIRIN_SAFEZONE_VISUAL_MAX 19
+// Keep selector and renderer aligned; 11-18 polygon/star, 19 upward firework, 20 Kirin Better Rest Area.
+#define KIRIN_SAFEZONE_VISUAL_MAX 20
 // v0.40.12.14: Restore automatic chat notices using one dropped-item total.
 // v0.40.12.8: Auto Clean uses item count + seconds, all modes, chat notifications and detached Fallen loot.
 // v0.40.1: Multi Core menu grouped into six compact categories; every category fits on one menu page.

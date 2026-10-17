@@ -19,7 +19,7 @@ class SafezoneVisualSyncTests(unittest.TestCase):
         cls.all = (INC / "kirin_menu_all.inc").read_text(encoding="utf-8")
 
     def test_max_style_matches_adl4d2_single(self):
-        self.assertRegex(self.header, r"#define\s+KIRIN_SAFEZONE_VISUAL_MAX\s+19\b")
+        self.assertRegex(self.header, r"#define\s+KIRIN_SAFEZONE_VISUAL_MAX\s+20\b")
         self.assertIn("style <= KIRIN_SAFEZONE_VISUAL_MAX", self.menu)
         self.assertIn("DisplayMenuRemembered(client, menu)", self.menu)
         self.assertIn("RememberMenuPage(client, menu, item)", self.menu)
@@ -28,7 +28,7 @@ class SafezoneVisualSyncTests(unittest.TestCase):
         names = {
             11: "Triangle", 12: "Square", 13: "Pentagon", 14: "Hexagon",
             15: "Heptagon", 16: "Octagon", 17: "Decagon",
-            18: "Star", 19: "Firework (Upward)",
+            18: "Star", 19: "Firework (Upward)", 20: "Rest Area Firework",
         }
         for style, name in names.items():
             with self.subTest(style=style):
@@ -54,6 +54,20 @@ class SafezoneVisualSyncTests(unittest.TestCase):
         ):
             self.assertIn(code, self.logic)
         self.assertIn("SafezoneClearFireworks();", self.menu)
+        for code in (
+            "void SafezoneSpawnRestAreaFireworkAt(",
+            'CreateEntityByName("info_particle_target")',
+            'CreateEntityByName("info_particle_system")',
+            'DispatchKeyValue(particle, "effect_name", "fireworks_01")',
+            'DispatchKeyValue(particle, "cpoint1", targetName)',
+            'OnUser1 !self:Kill::0.25:1',
+            "restArea ? 1.0 : 3.0",
+        ):
+            self.assertIn(code, self.logic)
+        single = (ROOT / "sourcemod" / "scripting" / "Kirin Menu 2.0.sp").read_text(encoding="utf-8")
+        self.assertIn("#define KIRIN_SAFEZONE_VISUAL_MAX 20", single)
+        self.assertIn('case 20: strcopy(output, maxlen, "Rest Area Firework");', single)
+        self.assertIn("void SafezoneSpawnRestAreaFireworkAt(", single)
 
     def test_six_original_gameplay_modules_stay_in_modular(self):
         for name in ("drum", "cars", "gift", "c4", "firezone", "generator"):
