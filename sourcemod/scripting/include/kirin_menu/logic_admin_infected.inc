@@ -642,7 +642,8 @@ bool Admin_IsLooseItemClass(const char[] classname)
             return false;
         return true;
     }
-    return StrEqual(classname, "ammo_spawn", false) ||
+    return
+        StrEqual(classname, "ammo_spawn", false) ||
         StrEqual(classname, "upgrade_laser_sight", false) ||
         StrEqual(classname, "upgrade_ammo_incendiary", false) ||
         StrEqual(classname, "upgrade_ammo_explosive", false);
@@ -769,7 +770,8 @@ void Admin_ClearLooseDroppedItems(int client)
 
 bool Admin_IsTemporaryEffectClass(const char[] classname)
 {
-    return StrEqual(classname, "inferno", false) ||
+    return
+        StrEqual(classname, "inferno", false) ||
         StrEqual(classname, "insect_swarm", false) ||
         StrEqual(classname, "spitter_projectile", false) ||
         StrEqual(classname, "molotov_projectile", false) ||
@@ -1233,7 +1235,8 @@ bool KuroDisplay_SetRuntimeInt(const char[] key, int value)
         value
     );
 
-    return RSCP_QueryScript(0, code, result, sizeof(result)) &&
+    return
+        RSCP_QueryScript(0, code, result, sizeof(result)) &&
         StrEqual(result, "kirin_display_vscript_applied", false);
 }
 
@@ -1612,7 +1615,8 @@ int StrongUncommon_GetDefaultValue(const char[] key)
 
 bool StrongUncommon_IsKnownSetting(const char[] key)
 {
-    return StrEqual(key, "IncreasedHP") ||
+    return
+        StrEqual(key, "IncreasedHP") ||
         StrEqual(key, "CedaHP") ||
         StrEqual(key, "MudManHP") ||
         StrEqual(key, "WorkerHP") ||

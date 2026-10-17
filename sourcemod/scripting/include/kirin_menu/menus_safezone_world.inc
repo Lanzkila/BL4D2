@@ -1296,7 +1296,8 @@ public int Handler_SafezoneStatusWarp(Menu menu, MenuAction action, int client, 
 
 bool KirinWeather_IsLoaded()
 {
-    return KirinExternal_CommandReady("sm_stormstart") ||
+    return
+        KirinExternal_CommandReady("sm_stormstart") ||
         KirinExternal_CommandReady("sm_stormstop") ||
         KirinExternal_CommandReady("sm_stormrefresh") ||
         KirinExternal_CommandReady("sm_stormreset") ||
