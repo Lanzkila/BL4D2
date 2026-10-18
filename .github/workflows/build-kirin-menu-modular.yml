@@ -8,6 +8,7 @@ on:
       - 'tests/test_kirin_menu_crazy_jockey_toggle.py'
       - 'tests/test_kirin_menu_hellwitch.py'
       - 'tests/test_kirin_menu_hellwitch.py'
+      - 'tests/test_kirin_menu_hellwitch.py'
       - 'tests/test_kirin_menu_sleep_runtime.py'
       - '.github/workflows/build-kirin-menu-modular.yml'
   workflow_dispatch:
