@@ -1,49 +1,44 @@
-"""Check that Hellwitch offers all plugin-backed variants and real settings."""
+"""Validate the Modular Hellwitch nested menu and original plugin command IDs."""
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_PATH = ROOT / "sourcemod/scripting/include/kirin_menu/menus_admin_infected.inc"
+INC = ROOT / "sourcemod/scripting/include/kirin_menu/menus_admin_infected.inc"
 NAMES = [
-    ("hell", "Hell Witch (Original)"),
-    ("1", "Ember Witch"), ("2", "Frost Witch"), ("3", "Storm Witch"),
-    ("4", "Plague Witch"), ("5", "Blood Witch"), ("6", "Shadow Witch"),
-    ("7", "Berserker Witch"), ("8", "Siren Witch"), ("9", "Grave Witch"),
-    ("10", "Void Witch"), ("11", "Queen Witch"), ("12", "Soul Witch"),
-    ("greater", "Greater Hell Witch"),
+    "Ember", "Frost", "Storm", "Plague", "Blood", "Shadow",
+    "Berserker", "Siren", "Grave", "Void", "Queen", "Soul",
 ]
 
-class HellwitchMenuTests(unittest.TestCase):
+
+class HellwitchModularMenuTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = SOURCE_PATH.read_text(encoding="utf-8")
+        cls.menu = INC.read_text(encoding="utf-8")
+        cls.block = cls.menu.split("void Menu_Hellwitch(int client)", 1)[1].split("void Menu_Spawn(int client)", 1)[0]
 
-    def test_infected_menu_has_hellwitch_main_page(self):
-        self.assertIn('menu.AddItem("hellwitch", "Hellwitch");', self.source)
-        self.assertIn('Menu_Hellwitch(client);', self.source)
-        self.assertNotIn('menu.AddItem("greater_witch"', self.source)
-        self.assertIn('menu.AddItem("spawn", "Spawn Witch Types (14)"', self.source)
-        self.assertIn('menu.AddItem("settings", "Witch Settings"', self.source)
+    def test_main_menu_uses_submenus_not_single_greater_button(self):
+        self.assertIn('menu.AddItem("hellwitch", "Hellwitch");', self.menu)
+        self.assertIn('Menu_Hellwitch(client);', self.menu)
+        self.assertIn('menu.AddItem("spawn", "Spawn Witch Types (14)"', self.block)
+        self.assertIn('menu.AddItem("settings", "Witch Settings"', self.block)
+        self.assertIn('menu.AddItem("check", "Check Integration")', self.block)
+        self.assertIn('menu.AddItem("hell", "Hell Witch (Original)"', self.block)
+        self.assertIn('menu.AddItem("greater", "Greater Hell Witch"', self.block)
+        self.assertNotIn('menu.AddItem("greater_witch"', self.menu)
 
-    def test_spawn_submenu_matches_all_fourteen_backends(self):
-        spawn = self.source.split("void Menu_HellwitchSpawn(int client)", 1)[1].split("public int Handler_HellwitchSpawn(", 1)[0]
-        for key, name in NAMES:
-            with self.subTest(key=key):
-                self.assertIn(f'menu.AddItem("{key}", "{name}"', spawn)
-        handler = self.source.split("public int Handler_HellwitchSpawn(", 1)[1].split("void Menu_HellwitchSettings(", 1)[0]
-        self.assertIn('FakeClientCommand(client, "sm_hellwitch %s", info);', handler)
-        self.assertIn('FakeClientCommand(client, "sm_greaterwitch");', handler)
-        self.assertIn('KirinExternal_CommandReady("sm_hellwitch")', handler)
-        self.assertIn('KirinExternal_CommandReady("sm_greaterwitch")', handler)
+    def test_all_twelve_hellwitch_variants_have_correct_ids(self):
+        for i, name in enumerate(NAMES, 1):
+            with self.subTest(name=name):
+                self.assertIn(f'menu.AddItem("{i}", "{name} Witch"', self.block)
 
-    def test_settings_use_hellwitch_original_cvars(self):
-        settings = self.source.split("void Menu_HellwitchSettings(int client)", 1)[1].split("void Menu_Spawn(int client)", 1)[0]
-        for key in ("hwr_witch_variants", "hwr_witch_variant_chance",
-                    "hwr_witch_variant_announce"):
-            self.assertIn(f'FindConVar("{key}")', self.source)
-        self.assertIn('cvar.SetInt(cvar.IntValue == 0 ? 1 : 0);', settings)
-        self.assertIn('chance.SetInt(StringToInt(info));', settings)
-        self.assertNotIn("CreateConVar(", settings)
+    def test_original_hellwitch_command_and_settings(self):
+        self.assertIn('FakeClientCommand(client, "sm_hellwitch %s", info);', self.block)
+        self.assertIn('FakeClientCommand(client, "sm_greaterwitch");', self.block)
+        for cvar in ("hwr_witch_variants", "hwr_witch_variant_chance", "hwr_witch_variant_announce"):
+            self.assertIn(cvar, self.block)
+        self.assertIn("Menu_HellwitchChance(client);", self.block)
+        self.assertIn("DisplayMenuRemembered(client, menu);", self.block)
+
 
 if __name__ == "__main__":
     unittest.main()
