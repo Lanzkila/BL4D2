@@ -1,4 +1,4 @@
-"""Guard the ADL4D2 Single safezone-visual update in BL4D2 Modular.
+"""Guard the BL4D2 Modular safezone visuals and polygon endpoint joins.
 
 v0.40.12.15 polygon/star (11..18), v0.40.12.16 upward firework (19).
 Checks the full menu + runtime pairing, not just label strings.
@@ -18,13 +18,13 @@ class SafezoneVisualSyncTests(unittest.TestCase):
         cls.header = (INC / "header_state.inc").read_text(encoding="utf-8")
         cls.all = (INC / "kirin_menu_all.inc").read_text(encoding="utf-8")
 
-    def test_max_style_matches_adl4d2_single(self):
+    def test_modular_max_visual_style(self):
         self.assertRegex(self.header, r"#define\s+KIRIN_SAFEZONE_VISUAL_MAX\s+20\b")
         self.assertIn("style <= KIRIN_SAFEZONE_VISUAL_MAX", self.menu)
         self.assertIn("DisplayMenuRemembered(client, menu)", self.menu)
         self.assertIn("RememberMenuPage(client, menu, item)", self.menu)
 
-    def test_all_nineteen_visual_styles_remain_selectable(self):
+    def test_visual_styles_remain_selectable(self):
         names = {
             11: "Triangle", 12: "Square", 13: "Pentagon", 14: "Hexagon",
             15: "Heptagon", 16: "Octagon", 17: "Decagon",
@@ -49,21 +49,17 @@ class SafezoneVisualSyncTests(unittest.TestCase):
     def test_polygons_connect_all_edges_and_fill_endpoint_caps(self):
         # Adjacent line temp-entities share exact vertices and overlap both
         # endpoints; the last side must wrap back to corner zero.
-        for source in (
-            self.logic,
-            (ROOT / "sourcemod" / "scripting" / "Kirin Menu 2.0.sp").read_text(encoding="utf-8"),
-        ):
-            with self.subTest(length=len(source)):
-                begin = source.index("void SafezoneDrawPolygonAt(")
-                end = source.index("void SafezoneDrawVisualStyleAt(", begin)
-                segment = source[begin:end]
-                self.assertIn("int next = (edge + 1) % vertices;", segment)
-                self.assertIn("MakeVectorFromPoints(corners[edge], corners[next], direction);", segment)
-                self.assertIn("corners[vertex][2] = center[2];", segment)
-                self.assertIn("start[axis] = corners[edge][axis] - direction[axis] * overlap;", segment)
-                self.assertIn("finish[axis] = corners[next][axis] + direction[axis] * overlap;", segment)
-                self.assertIn("TE_SetupBeamPoints(start, finish", segment)
-                self.assertIn("if (overlap > length * 0.12)", segment)
+        source = self.logic
+        begin = source.index("void SafezoneDrawPolygonAt(")
+        end = source.index("void SafezoneDrawVisualStyleAt(", begin)
+        segment = source[begin:end]
+        self.assertIn("int next = (edge + 1) % vertices;", segment)
+        self.assertIn("MakeVectorFromPoints(corners[edge], corners[next], direction);", segment)
+        self.assertIn("corners[vertex][2] = center[2];", segment)
+        self.assertIn("start[axis] = corners[edge][axis] - direction[axis] * overlap;", segment)
+        self.assertIn("finish[axis] = corners[next][axis] + direction[axis] * overlap;", segment)
+        self.assertIn("TE_SetupBeamPoints(start, finish", segment)
+        self.assertIn("if (overlap > length * 0.12)", segment)
 
     def test_fireworks_have_spawn_and_cleanup(self):
         for code in (
@@ -83,10 +79,6 @@ class SafezoneVisualSyncTests(unittest.TestCase):
             "restArea ? 1.0 : 3.0",
         ):
             self.assertIn(code, self.logic)
-        single = (ROOT / "sourcemod" / "scripting" / "Kirin Menu 2.0.sp").read_text(encoding="utf-8")
-        self.assertIn("#define KIRIN_SAFEZONE_VISUAL_MAX 20", single)
-        self.assertIn('case 20: strcopy(output, maxlen, "Rest Area Firework");', single)
-        self.assertIn("void SafezoneSpawnRestAreaFireworkAt(", single)
 
     def test_six_original_gameplay_modules_stay_in_modular(self):
         for name in ("drum", "cars", "gift", "c4", "firezone", "generator"):

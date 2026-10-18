@@ -6,7 +6,6 @@ on:
       - 'sourcemod/scripting/include/kirin_menu/**'
       - 'tests/test_kirin_menu_visual_sync.py'
       - 'tests/test_kirin_menu_sleep_runtime.py'
-      - 'sourcemod/scripting/Kirin Menu 2.0.sp'
       - '.github/workflows/build-kirin-menu-modular.yml'
   workflow_dispatch:
 permissions:
@@ -19,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: true
-      - name: Verify ADL4D2 Single visual sync (0-19) and all six modules
+      - name: Verify Modular visuals and six gameplay modules
         run: python3 -m unittest discover -s tests -p 'test_kirin_menu*.py' -v
       - name: Download SourceMod 1.12 compiler
         shell: bash
@@ -41,29 +40,17 @@ jobs:
             -o "../plugins/Kirin Menu 2.0 Modular.smx"
           test -s "../plugins/Kirin Menu 2.0 Modular.smx"
           ls -lh "../plugins/Kirin Menu 2.0 Modular.smx"
-      - name: Compile updated Kirin Menu Single to disabled
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd sourcemod/scripting
-          /tmp/smtool/addons/sourcemod/scripting/spcomp \
-            -i /tmp/smtool/addons/sourcemod/scripting/include \
-            -i ./include \
-            "Kirin Menu 2.0.sp" \
-            -o "../plugins/disabled/Kirin Menu 2.0.smx"
-          test -s "../plugins/disabled/Kirin Menu 2.0.smx"
-          ls -lh "../plugins/disabled/Kirin Menu 2.0.smx"
       - name: Publish compiled Modular SMX back to BL4D2
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "sourcemod/plugins/Kirin Menu 2.0 Modular.smx" "sourcemod/plugins/disabled/Kirin Menu 2.0.smx"
+          git add "sourcemod/plugins/Kirin Menu 2.0 Modular.smx"
           if git diff --cached --quiet; then
             echo "Binary unchanged"
           else
-            git commit -m "build: recompile Kirin Menu 2.0 Modular with six gameplay modules [skip ci]"
+            git commit -m "build: recompile Kirin Menu 2.0 Modular only [skip ci]"
             git pull --rebase origin main
             git push origin HEAD:main
           fi
