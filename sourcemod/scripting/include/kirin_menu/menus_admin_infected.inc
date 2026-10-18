@@ -940,6 +940,86 @@ void Hellwitch_PrintStatus(int client)
             "{olive}[Hellwitch]{default} {red}CVar Hellwitch_redo tidak ditemui. Semak plugin.");
 }
 
+// Integration status is displayed in a proper submenu so the menu never
+// disappears when an admin checks whether the Hellwitch backend is loaded.
+void Menu_HellwitchIntegration(int client, bool fromSettings)
+{
+    Menu menu = new Menu(Handler_HellwitchIntegration);
+    menu.SetTitle("== Hellwitch | Integration ==");
+
+    bool variantsReady = KirinExternal_CommandReady("sm_hellwitch");
+    bool greaterReady = KirinExternal_CommandReady("sm_greaterwitch");
+    ConVar variants = FindConVar("hwr_witch_variants");
+    ConVar natural = FindConVar("hwr_witch_special_chance");
+    ConVar chance = FindConVar("hwr_witch_variant_chance");
+    ConVar announce = FindConVar("hwr_witch_variant_announce");
+
+    char label[96];
+    Format(label, sizeof(label), "Variant command: %s", variantsReady ? "READY" : "MISSING");
+    menu.AddItem("status_variant_cmd", label, ITEMDRAW_DISABLED);
+
+    Format(label, sizeof(label), "Greater command: %s", greaterReady ? "READY" : "MISSING");
+    menu.AddItem("status_greater_cmd", label, ITEMDRAW_DISABLED);
+
+    Format(label, sizeof(label), "100 variants: %s",
+        variants == null ? "MISSING" : (variants.BoolValue ? "ON" : "OFF"));
+    menu.AddItem("status_variants", label, ITEMDRAW_DISABLED);
+
+    char naturalValue[20], variantValue[20];
+    if (natural != null)
+        Format(naturalValue, sizeof(naturalValue), "%d%%", natural.IntValue);
+    else
+        strcopy(naturalValue, sizeof(naturalValue), "MISSING");
+
+    if (chance != null)
+        Format(variantValue, sizeof(variantValue), "%d%%", chance.IntValue);
+    else
+        strcopy(variantValue, sizeof(variantValue), "MISSING");
+
+    Format(label, sizeof(label), "Chance: Natural %s | Type %s", naturalValue, variantValue);
+    menu.AddItem("status_chance", label, ITEMDRAW_DISABLED);
+
+    Format(label, sizeof(label), "Announcements: %s",
+        announce == null ? "MISSING" : (announce.BoolValue ? "ON" : "OFF"));
+    menu.AddItem("status_announce", label, ITEMDRAW_DISABLED);
+
+    menu.AddItem(fromSettings ? "refresh_settings" : "refresh_main", "Refresh Status");
+    menu.AddItem(fromSettings ? "return_settings" : "return_main",
+        fromSettings ? "Back to Witch Settings" : "Back to Hellwitch Menu");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+void Hellwitch_ReturnFromIntegration(int client, Menu menu)
+{
+    char info[32];
+    menu.GetItem(menu.ItemCount - 1, info, sizeof(info));
+    if (StrEqual(info, "return_settings"))
+        Menu_HellwitchSettings(client);
+    else
+        Menu_Hellwitch(client);
+}
+
+public int Handler_HellwitchIntegration(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "refresh_settings") || StrEqual(info, "refresh_main"))
+            Menu_HellwitchIntegration(client, StrEqual(info, "refresh_settings"));
+        else
+            Hellwitch_ReturnFromIntegration(client, menu);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Hellwitch_ReturnFromIntegration(client, menu);
+    else if (action == MenuAction_End)
+        delete menu;
+    return 0;
+}
+
 void Menu_Hellwitch(int client)
 {
     Menu menu = new Menu(Handler_Hellwitch);
@@ -975,7 +1055,10 @@ public int Handler_Hellwitch(Menu menu, MenuAction action, int client, int item)
             return 0;
         }
         if (StrEqual(info, "check"))
-            Hellwitch_PrintStatus(client);
+        {
+            Menu_HellwitchIntegration(client, false);
+            return 0;
+        }
         Menu_Hellwitch(client);
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
@@ -985,6 +1068,7 @@ public int Handler_Hellwitch(Menu menu, MenuAction action, int client, int item)
     return 0;
 }
 
+// SourceMod already numbers the menu rows; variant IDs remain in item data.
 // The Hellwitch backend owns IDs 1-100. No variants are implemented here.
 void Hellwitch_VariantLabel(int witchType, char[] output, int maxlen)
 {
@@ -993,11 +1077,11 @@ void Hellwitch_VariantLabel(int witchType, char[] output, int maxlen)
     static const char traits[][] = {"Swift", "Bulwark", "Reach", "Ruin", "Siphon", "Veil", "Quake", "Scorch", "Chill", "Echo", "Caller"};
 
     if(witchType >= 1 && witchType <= 12)
-        Format(output, maxlen, "%d. %s Witch", witchType, originals[witchType - 1]);
+        Format(output, maxlen, "%s Witch", originals[witchType - 1]);
     else if(witchType >= 13 && witchType <= 100)
     {
         int index = witchType - 13;
-        Format(output, maxlen, "%d. %s %s Witch", witchType,
+        Format(output, maxlen, "%s %s Witch",
             families[index / 11], traits[index % 11]);
     }
     else
@@ -1189,7 +1273,10 @@ public int Handler_HellwitchSettings(Menu menu, MenuAction action, int client, i
             return 0;
         }
         if (StrEqual(info, "check"))
-            Hellwitch_PrintStatus(client);
+        {
+            Menu_HellwitchIntegration(client, true);
+            return 0;
+        }
         else
         {
             char cvarName[48];
