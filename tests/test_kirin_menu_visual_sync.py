@@ -46,6 +46,25 @@ class SafezoneVisualSyncTests(unittest.TestCase):
                     "case %d: SafezoneDrawPolygonAt(center, radius, color, %d, %s);" %
                     (style, sides, star), self.logic)
 
+    def test_polygons_connect_all_edges_and_fill_endpoint_caps(self):
+        # Adjacent line temp-entities share exact vertices and overlap both
+        # endpoints; the last side must wrap back to corner zero.
+        for source in (
+            self.logic,
+            (ROOT / "sourcemod" / "scripting" / "Kirin Menu 2.0.sp").read_text(encoding="utf-8"),
+        ):
+            with self.subTest(length=len(source)):
+                begin = source.index("void SafezoneDrawPolygonAt(")
+                end = source.index("void SafezoneDrawVisualStyleAt(", begin)
+                segment = source[begin:end]
+                self.assertIn("int next = (edge + 1) % vertices;", segment)
+                self.assertIn("MakeVectorFromPoints(corners[edge], corners[next], direction);", segment)
+                self.assertIn("corners[vertex][2] = center[2];", segment)
+                self.assertIn("start[axis] = corners[edge][axis] - direction[axis] * overlap;", segment)
+                self.assertIn("finish[axis] = corners[next][axis] + direction[axis] * overlap;", segment)
+                self.assertIn("TE_SetupBeamPoints(start, finish", segment)
+                self.assertIn("if (overlap > length * 0.12)", segment)
+
     def test_fireworks_have_spawn_and_cleanup(self):
         for code in (
             "void SafezoneSpawnFireworkAt(", "void SafezoneClearFireworks()",

@@ -36491,33 +36491,54 @@ void SafezoneSpawnRestAreaFireworkAt(const float center[3])
 
 void SafezoneDrawPolygonAt(const float center[3], float diameter, const int color[4], int sides, bool star)
 {
+    // A safezone circle uses the diameter passed to BeamRingPoint. Keep the
+    // polygon on the same footprint, without affecting the gameplay radius.
     if (diameter < 32.0)
         diameter = 32.0;
+    if (sides < 3 || sides > 10)
+        return;
 
-    // BeamRingPoint uses a diameter; match the existing Ring visual footprint.
     float radius = diameter * 0.5;
     int vertices = star ? sides * 2 : sides;
-    float first[3], previous[3], point[3];
-    for (int vertex = 0; vertex <= vertices; vertex++)
+    float corners[20][3];
+
+    // Calculate every corner once. Reusing these coordinates removes any
+    // possible rounding mismatch where two neighbouring beams should meet.
+    for (int vertex = 0; vertex < vertices; vertex++)
     {
-        if (vertex == vertices)
-            SafezoneCopyPosition(first, point);
-        else
+        float angle = -PI * 0.5 + float(vertex) * 2.0 * PI / float(vertices);
+        float distance = (star && vertex % 2 == 1) ? radius * 0.42 : radius;
+        corners[vertex][0] = center[0] + distance * Cosine(angle);
+        corners[vertex][1] = center[1] + distance * Sine(angle);
+        corners[vertex][2] = center[2];
+    }
+
+    // The stock laser-beam sprite tapers at its endpoints. Mathematical
+    // point-to-point joins can therefore look disconnected in-game.
+    // Like the existing Vertical Beam visual, use a constant-width beam,
+    // with a small overlap beyond both corners so adjacent sides visibly join.
+    for (int edge = 0; edge < vertices; edge++)
+    {
+        int next = (edge + 1) % vertices; // Explicitly close the final edge.
+        float direction[3], start[3], finish[3];
+        MakeVectorFromPoints(corners[edge], corners[next], direction);
+        float length = GetVectorLength(direction);
+        if (length < 0.01)
+            continue;
+
+        ScaleVector(direction, 1.0 / length);
+        float overlap = 5.0;
+        if (overlap > length * 0.12)
+            overlap = length * 0.12;
+
+        for (int axis = 0; axis < 3; axis++)
         {
-            float angle = -PI * 0.5 + float(vertex) * 2.0 * PI / float(vertices);
-            float distance = (star && vertex % 2 == 1) ? radius * 0.42 : radius;
-            point[0] = center[0] + distance * Cosine(angle);
-            point[1] = center[1] + distance * Sine(angle);
-            point[2] = center[2];
-            if (vertex == 0)
-                SafezoneCopyPosition(point, first);
+            start[axis] = corners[edge][axis] - direction[axis] * overlap;
+            finish[axis] = corners[next][axis] + direction[axis] * overlap;
         }
-        if (vertex > 0)
-        {
-            TE_SetupBeamPoints(previous, point, g_iBeamSprite, 0, 0, 0, 1.1, 3.0, 3.0, 0, 0.0, color, 0);
-            TE_SendToAll();
-        }
-        SafezoneCopyPosition(point, previous);
+
+        TE_SetupBeamPoints(start, finish, g_iBeamSprite, 0, 0, 0, 1.35, 3.0, 3.0, 0, 0.0, color, 0);
+        TE_SendToAll();
     }
 }
 
