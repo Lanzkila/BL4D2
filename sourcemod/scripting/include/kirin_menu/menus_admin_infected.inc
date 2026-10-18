@@ -920,18 +920,19 @@ void Hellwitch_PrintStatus(int client)
     bool greater = KirinExternal_CommandReady("sm_greaterwitch");
     ConVar variants = FindConVar("hwr_witch_variants");
     ConVar chance = FindConVar("hwr_witch_variant_chance");
+    ConVar natural = FindConVar("hwr_witch_special_chance");
     ConVar announce = FindConVar("hwr_witch_variant_announce");
 
     CPrintToChat(client,
         "{olive}[Hellwitch]{default} Spawn Variants: %s | Greater: %s",
         special ? "{lightgreen}READY" : "{red}MISSING",
         greater ? "{lightgreen}READY" : "{red}MISSING");
-    if (variants != null && chance != null && announce != null)
+    if (variants != null && chance != null && natural != null && announce != null)
     {
         CPrintToChat(client,
-            "{olive}[Hellwitch]{default} Variants: %s | Chance: {blue}%d%%{default} | Announce: %s",
+            "{olive}[Hellwitch]{default} Variants: %s | Natural Special: {blue}%d%%{default} | Type: {blue}%d%%{default} | Announce: %s",
             variants.BoolValue ? "{lightgreen}ON" : "{red}OFF",
-            chance.IntValue,
+            natural.IntValue, chance.IntValue,
             announce.BoolValue ? "{lightgreen}ON" : "{red}OFF");
     }
     else
@@ -1052,6 +1053,7 @@ void Menu_HellwitchSettings(int client)
     ConVar variants = FindConVar("hwr_witch_variants");
     ConVar announce = FindConVar("hwr_witch_variant_announce");
     ConVar chance = FindConVar("hwr_witch_variant_chance");
+    ConVar natural = FindConVar("hwr_witch_special_chance");
     char label[96];
 
     Format(label, sizeof(label), "Expanded Witch Variants: [%s]",
@@ -1062,10 +1064,16 @@ void Menu_HellwitchSettings(int client)
         announce == null ? "MISSING" : (announce.BoolValue ? "ON" : "OFF"));
     menu.AddItem("announce", label, announce != null ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
-    if (chance != null)
-        Format(label, sizeof(label), "Variant Spawn Chance: %d%%", chance.IntValue);
+    if (natural != null)
+        Format(label, sizeof(label), "Natural Hellwitch Chance: %d%%", natural.IntValue);
     else
-        strcopy(label, sizeof(label), "Variant Spawn Chance: [MISSING]");
+        strcopy(label, sizeof(label), "Natural Hellwitch Chance: [MISSING]");
+    menu.AddItem("natural_chance", label, natural != null ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
+    if (chance != null)
+        Format(label, sizeof(label), "Expanded Type Chance: %d%%", chance.IntValue);
+    else
+        strcopy(label, sizeof(label), "Expanded Type Chance: [MISSING]");
     menu.AddItem("chance", label, chance != null ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("check", "Check Integration");
 
@@ -1080,6 +1088,11 @@ public int Handler_HellwitchSettings(Menu menu, MenuAction action, int client, i
         RememberMenuPage(client, menu, item);
         char info[32];
         menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "natural_chance"))
+        {
+            Menu_HellwitchNaturalChance(client);
+            return 0;
+        }
         if (StrEqual(info, "chance"))
         {
             Menu_HellwitchChance(client);
@@ -1105,11 +1118,49 @@ public int Handler_HellwitchSettings(Menu menu, MenuAction action, int client, i
     return 0;
 }
 
+// The separate natural spawn chance controls whether ANY Hellwitch is used;
+// even an old config with 85% expanded variants cannot override this gate.
+void Menu_HellwitchNaturalChance(int client)
+{
+    Menu menu = new Menu(Handler_HellwitchNaturalChance);
+    menu.SetTitle("== Hellwitch | Natural Chance ==");
+    menu.AddItem("0", "0% (Vanilla Witch only)");
+    menu.AddItem("5", "5% (Very Rare)");
+    menu.AddItem("10", "10% (Rare)");
+    menu.AddItem("15", "15% (Default)");
+    menu.AddItem("20", "20%");
+    menu.AddItem("25", "25%");
+    menu.AddItem("50", "50%");
+    menu.AddItem("75", "75%");
+    menu.AddItem("100", "100% (All Witches special)");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_HellwitchNaturalChance(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[8];
+        menu.GetItem(item, info, sizeof(info));
+        ConVar chance = FindConVar("hwr_witch_special_chance");
+        if (chance != null)
+            chance.SetInt(StringToInt(info));
+        Menu_HellwitchSettings(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Menu_HellwitchSettings(client);
+    else if (action == MenuAction_End)
+        delete menu;
+    return 0;
+}
+
 void Menu_HellwitchChance(int client)
 {
     Menu menu = new Menu(Handler_HellwitchChance);
-    menu.SetTitle("== Hellwitch | Spawn Chance ==");
-    menu.AddItem("0", "0% (Original Only)");
+    menu.SetTitle("== Hellwitch | Expanded Type Chance ==");
+    menu.AddItem("0", "0% (Hell Witch Only)");
     menu.AddItem("10", "10%");
     menu.AddItem("25", "25%");
     menu.AddItem("50", "50%");
