@@ -912,6 +912,233 @@ public int Handler_AdminCleanup(Menu menu, MenuAction action, int client, int it
 // 03. INFECTED / SPAWN / HORDE
 // -----------------------------------------------------------------------------
 
+// Hellwitch frontend: exact variants and ConVars belong to Hellwitch_redo.sp.
+// Keep the built-in/normal Witch and the plugin's spawn logic unchanged.
+void Hellwitch_PrintStatus(int client)
+{
+    bool special = KirinExternal_CommandReady("sm_hellwitch");
+    bool greater = KirinExternal_CommandReady("sm_greaterwitch");
+    ConVar variants = FindConVar("hwr_witch_variants");
+    ConVar chance = FindConVar("hwr_witch_variant_chance");
+    ConVar announce = FindConVar("hwr_witch_variant_announce");
+
+    CPrintToChat(client,
+        "{olive}[Hellwitch]{default} Spawn Variants: %s | Greater: %s",
+        special ? "{lightgreen}READY" : "{red}MISSING",
+        greater ? "{lightgreen}READY" : "{red}MISSING");
+    if (variants != null && chance != null && announce != null)
+    {
+        CPrintToChat(client,
+            "{olive}[Hellwitch]{default} Variants: %s | Chance: {blue}%d%%{default} | Announce: %s",
+            variants.BoolValue ? "{lightgreen}ON" : "{red}OFF",
+            chance.IntValue,
+            announce.BoolValue ? "{lightgreen}ON" : "{red}OFF");
+    }
+    else
+        CPrintToChat(client,
+            "{olive}[Hellwitch]{default} {red}CVar Hellwitch_redo tidak ditemui. Semak plugin.");
+}
+
+void Menu_Hellwitch(int client)
+{
+    Menu menu = new Menu(Handler_Hellwitch);
+    menu.SetTitle("== Hellwitch | Main Menu ==");
+
+    bool variantReady = KirinExternal_CommandReady("sm_hellwitch");
+    bool greaterReady = KirinExternal_CommandReady("sm_greaterwitch");
+    menu.AddItem("spawn", "Spawn Witch Types (14)",
+        (variantReady || greaterReady) ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("settings", "Witch Settings",
+        FindConVar("hwr_witch_variants") != null ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("check", "Check Integration");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_Hellwitch(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "spawn"))
+        {
+            Menu_HellwitchSpawn(client);
+            return 0;
+        }
+        if (StrEqual(info, "settings"))
+        {
+            Menu_HellwitchSettings(client);
+            return 0;
+        }
+        if (StrEqual(info, "check"))
+            Hellwitch_PrintStatus(client);
+        Menu_Hellwitch(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Menu_Spawn(client);
+    else if (action == MenuAction_End)
+        delete menu;
+    return 0;
+}
+
+void Menu_HellwitchSpawn(int client)
+{
+    Menu menu = new Menu(Handler_HellwitchSpawn);
+    menu.SetTitle("== Hellwitch | Spawn Types ==");
+
+    int variantDraw = KirinExternal_CommandReady("sm_hellwitch") ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED;
+    menu.AddItem("hell", "Hell Witch (Original)", variantDraw);
+    menu.AddItem("1", "Ember Witch", variantDraw);
+    menu.AddItem("2", "Frost Witch", variantDraw);
+    menu.AddItem("3", "Storm Witch", variantDraw);
+    menu.AddItem("4", "Plague Witch", variantDraw);
+    menu.AddItem("5", "Blood Witch", variantDraw);
+    menu.AddItem("6", "Shadow Witch", variantDraw);
+    menu.AddItem("7", "Berserker Witch", variantDraw);
+    menu.AddItem("8", "Siren Witch", variantDraw);
+    menu.AddItem("9", "Grave Witch", variantDraw);
+    menu.AddItem("10", "Void Witch", variantDraw);
+    menu.AddItem("11", "Queen Witch", variantDraw);
+    menu.AddItem("12", "Soul Witch", variantDraw);
+    menu.AddItem("greater", "Greater Hell Witch",
+        KirinExternal_CommandReady("sm_greaterwitch") ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_HellwitchSpawn(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "greater"))
+        {
+            if (KirinExternal_CommandReady("sm_greaterwitch"))
+            {
+                FakeClientCommand(client, "sm_greaterwitch");
+                CPrintToChat(client, "{olive}[Hellwitch]{default} Greater Hell Witch dipanggil.");
+            }
+            else
+                CPrintToChat(client, "{olive}[Hellwitch]{default} {red}sm_greaterwitch MISSING.");
+        }
+        else if (KirinExternal_CommandReady("sm_hellwitch"))
+        {
+            // The plugin maps 1-12 to Ember..Soul and "hell" to original.
+            FakeClientCommand(client, "sm_hellwitch %s", info);
+            CPrintToChat(client, "{olive}[Hellwitch]{default} Spawn request: {lightgreen}%s", info);
+        }
+        else
+            CPrintToChat(client, "{olive}[Hellwitch]{default} {red}sm_hellwitch MISSING.");
+        Menu_HellwitchSpawn(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Menu_Hellwitch(client);
+    else if (action == MenuAction_End)
+        delete menu;
+    return 0;
+}
+
+void Menu_HellwitchSettings(int client)
+{
+    Menu menu = new Menu(Handler_HellwitchSettings);
+    menu.SetTitle("== Hellwitch | Settings ==");
+
+    ConVar variants = FindConVar("hwr_witch_variants");
+    ConVar announce = FindConVar("hwr_witch_variant_announce");
+    ConVar chance = FindConVar("hwr_witch_variant_chance");
+    char label[96];
+
+    Format(label, sizeof(label), "Expanded Witch Variants: [%s]",
+        variants == null ? "MISSING" : (variants.BoolValue ? "ON" : "OFF"));
+    menu.AddItem("variants", label, variants != null ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
+    Format(label, sizeof(label), "Announce Witch Spawns: [%s]",
+        announce == null ? "MISSING" : (announce.BoolValue ? "ON" : "OFF"));
+    menu.AddItem("announce", label, announce != null ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+
+    if (chance != null)
+        Format(label, sizeof(label), "Variant Spawn Chance: %d%%", chance.IntValue);
+    else
+        strcopy(label, sizeof(label), "Variant Spawn Chance: [MISSING]");
+    menu.AddItem("chance", label, chance != null ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("check", "Check Integration");
+
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_HellwitchSettings(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[32];
+        menu.GetItem(item, info, sizeof(info));
+        if (StrEqual(info, "chance"))
+        {
+            Menu_HellwitchChance(client);
+            return 0;
+        }
+        if (StrEqual(info, "check"))
+            Hellwitch_PrintStatus(client);
+        else
+        {
+            char cvarName[48];
+            strcopy(cvarName, sizeof(cvarName), StrEqual(info, "variants") ?
+                "hwr_witch_variants" : "hwr_witch_variant_announce");
+            ConVar cvar = FindConVar(cvarName);
+            if (cvar != null)
+                cvar.SetInt(cvar.IntValue == 0 ? 1 : 0);
+        }
+        Menu_HellwitchSettings(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Menu_Hellwitch(client);
+    else if (action == MenuAction_End)
+        delete menu;
+    return 0;
+}
+
+void Menu_HellwitchChance(int client)
+{
+    Menu menu = new Menu(Handler_HellwitchChance);
+    menu.SetTitle("== Hellwitch | Spawn Chance ==");
+    menu.AddItem("0", "0% (Original Only)");
+    menu.AddItem("10", "10%");
+    menu.AddItem("25", "25%");
+    menu.AddItem("50", "50%");
+    menu.AddItem("75", "75%");
+    menu.AddItem("85", "85% (Plugin Default)");
+    menu.AddItem("100", "100%");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_HellwitchChance(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[8];
+        menu.GetItem(item, info, sizeof(info));
+        ConVar chance = FindConVar("hwr_witch_variant_chance");
+        if (chance != null)
+            chance.SetInt(StringToInt(info));
+        Menu_HellwitchSettings(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Menu_HellwitchSettings(client);
+    else if (action == MenuAction_End)
+        delete menu;
+    return 0;
+}
+
 void Menu_Spawn(int client) {
     Menu menu = new Menu(Handler_Cat);
     menu.SetTitle("== Infected Menu ==");
@@ -942,12 +1169,7 @@ void Menu_Spawn(int client) {
     menu.AddItem("release_victim", "Release Victim");
     menu.AddItem("witch_aggro", "Witch Aggro Manager");
 
-    bool greaterWitchReady = KirinExternal_CommandReady("sm_greaterwitch");
-    menu.AddItem(
-        "greater_witch",
-        greaterWitchReady ? "Spawn Greater Witch" : "Spawn Greater Witch [MISSING]",
-        greaterWitchReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
+    menu.AddItem("hellwitch", "Hellwitch");
     menu.AddItem("human_tank", "Human Tank Control");
 
     menu.AddItem(
@@ -1034,17 +1256,8 @@ public int Handler_Cat(Menu menu, MenuAction action, int client, int item) {
             Menu_WitchAggroManager(client);
             return 0;
         }
-        if (StrEqual(info, "greater_witch")) {
-            if (KirinExternal_CommandReady("sm_greaterwitch"))
-            {
-                FakeClientCommand(client, "sm_greaterwitch");
-                CPrintToChat(client, "{green}[SPM] {default}Greater Witch dipanggil!");
-            }
-            else
-            {
-                CPrintToChat(client, "{olive}[Kirin]{default} Greater Witch plugin/command {red}MISSING{default}.");
-            }
-            Menu_Spawn(client);
+        if (StrEqual(info, "hellwitch")) {
+            Menu_Hellwitch(client);
             return 0;
         }
         if (StrEqual(info, "human_tank")) {
