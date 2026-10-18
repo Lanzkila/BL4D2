@@ -1755,6 +1755,12 @@ void Menu_CrazyJockeys(int client)
     Menu menu = new Menu(Handler_CrazyJockeys);
     menu.SetTitle("== Crazy Jockeys [Integration] ==");
 
+    bool crazyEnabled = false;
+    bool toggleReady = CrazyJockey_GetToggleEnabled(client, crazyEnabled);
+    char toggleLabel[96];
+    Format(toggleLabel, sizeof(toggleLabel), "Crazy Jockey Ability: [%s]",
+        !toggleReady ? "UNAVAILABLE" : (crazyEnabled ? "ON" : "OFF"));
+    menu.AddItem("cj_toggle", toggleLabel, toggleReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("cj_spawn", "Spawn Jockey");
     menu.AddItem("cj_random", "Random Jockey");
     menu.AddItem("cj_info", "Jockey Ability Info");
@@ -1780,7 +1786,11 @@ public int Handler_CrazyJockeys(Menu menu, MenuAction action, int client, int it
             return 0;
         }
 
-        if (StrEqual(info, "cj_spawn"))
+        if (StrEqual(info, "cj_toggle"))
+        {
+            CrazyJockey_ToggleEnabled(client);
+        }
+        else if (StrEqual(info, "cj_spawn"))
         {
             Menu_CrazyJockeySpawn(client);
             return 0;

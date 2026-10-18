@@ -5,6 +5,7 @@ on:
       - 'sourcemod/scripting/Kirin Menu 2.0 Modular.sp'
       - 'sourcemod/scripting/include/kirin_menu/**'
       - 'tests/test_kirin_menu_visual_sync.py'
+      - 'tests/test_kirin_menu_crazy_jockey_toggle.py'
       - 'tests/test_kirin_menu_sleep_runtime.py'
       - '.github/workflows/build-kirin-menu-modular.yml'
   workflow_dispatch:

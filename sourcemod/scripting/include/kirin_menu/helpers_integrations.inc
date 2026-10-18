@@ -543,6 +543,51 @@ bool CrazyJockey_IsLoaded()
     return KirinVpkGuard_Runtime(KirinVpkGuard_CrazyJockeys, currentReady);
 }
 
+// Query the VPK's actual ON/OFF state; do not keep a separate menu toggle.
+bool CrazyJockey_GetToggleEnabled(int client, bool &enabled)
+{
+    char result[64];
+    if (!RSCP_QueryScript(
+            client,
+            "if((\"CrazyJockeyToggle\" in getroottable()))self.__KeyValueFromString(\"targetname\",::CrazyJockeyToggle.Enabled?\"kirin_cj_on\":\"kirin_cj_off\");",
+            result, sizeof(result)))
+        return false;
+
+    if (StrEqual(result, "kirin_cj_on", false))
+    {
+        enabled = true;
+        return true;
+    }
+    if (StrEqual(result, "kirin_cj_off", false))
+    {
+        enabled = false;
+        return true;
+    }
+    return false;
+}
+
+// Invoke the addon VScript so its own cleanup, thinker and EMS save all run.
+bool CrazyJockey_ToggleEnabled(int client)
+{
+    char result[64];
+    if (!RSCP_QueryScript(
+            client,
+            "if((\"CrazyJockeyToggle\" in getroottable())){::CrazyJockeyToggle.Toggle();self.__KeyValueFromString(\"targetname\",::CrazyJockeyToggle.Enabled?\"kirin_cj_on\":\"kirin_cj_off\");}",
+            result, sizeof(result)) ||
+        (!StrEqual(result, "kirin_cj_on", false) &&
+         !StrEqual(result, "kirin_cj_off", false)))
+    {
+        CPrintToChat(client,
+            "{olive}[Crazy Jockeys]{default} {red}Toggle VPK tidak tersedia. Pastikan crazy_jockey_toggle.nut diload.");
+        return false;
+    }
+
+    CPrintToChat(client,
+        "{olive}[Crazy Jockeys]{default} Ability: %s{default} (Jockey biasa tidak berubah).",
+        StrEqual(result, "kirin_cj_on", false) ? "{lightgreen}ON" : "{red}OFF");
+    return true;
+}
+
 void CrazyJockey_PrintIntegrationStatus(int client)
 {
     bool ready = CrazyJockey_IsLoaded();
