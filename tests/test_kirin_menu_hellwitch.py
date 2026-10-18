@@ -20,7 +20,7 @@ class HellwitchMenuTests(unittest.TestCase):
                 self.assertIn(f'menu.AddItem("{i}", "{family} Witches (11 types)"', S)
         self.assertIn('int first = (family == -1) ? 1 : 13 + family * 11;', S)
         self.assertIn('int last = (family == -1) ? 12 : first + 10;', S)
-        self.assertIn('variant >= 1 && variant <= 100', S)
+        self.assertIn('witchType >= 1 && witchType <= 100', S)
         self.assertIn('FakeClientCommand(client, "sm_hellwitch %d", variant);', S)
 
     def test_original_greater_and_two_percent_controls(self):

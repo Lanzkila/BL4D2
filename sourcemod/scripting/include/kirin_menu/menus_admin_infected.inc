@@ -986,18 +986,18 @@ public int Handler_Hellwitch(Menu menu, MenuAction action, int client, int item)
 }
 
 // The Hellwitch backend owns IDs 1-100. No variants are implemented here.
-void Hellwitch_VariantLabel(int variant, char[] output, int maxlen)
+void Hellwitch_VariantLabel(int witchType, char[] output, int maxlen)
 {
     static const char originals[][] = {"Ember", "Frost", "Storm", "Plague", "Blood", "Shadow", "Berserker", "Siren", "Grave", "Void", "Queen", "Soul"};
     static const char families[][] = {"Cinder", "Glacier", "Volt", "Blight", "Leech", "Wraith", "Fury", "Banshee"};
     static const char traits[][] = {"Swift", "Bulwark", "Reach", "Ruin", "Siphon", "Veil", "Quake", "Scorch", "Chill", "Echo", "Caller"};
 
-    if(variant >= 1 && variant <= 12)
-        Format(output, maxlen, "%d. %s Witch", variant, originals[variant - 1]);
-    else if(variant >= 13 && variant <= 100)
+    if(witchType >= 1 && witchType <= 12)
+        Format(output, maxlen, "%d. %s Witch", witchType, originals[witchType - 1]);
+    else if(witchType >= 13 && witchType <= 100)
     {
-        int index = variant - 13;
-        Format(output, maxlen, "%d. %s %s Witch", variant,
+        int index = witchType - 13;
+        Format(output, maxlen, "%d. %s %s Witch", witchType,
             families[index / 11], traits[index % 11]);
     }
     else
@@ -1094,10 +1094,10 @@ void Menu_HellwitchVariantGroup(int client, int family)
     int last = (family == -1) ? 12 : first + 10;
     int access = KirinExternal_CommandReady("sm_hellwitch") ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED;
     char id[12], label[64];
-    for(int variant = first; variant <= last; variant++)
+    for(int witchType = first; witchType <= last; witchType++)
     {
-        IntToString(variant, id, sizeof(id));
-        Hellwitch_VariantLabel(variant, label, sizeof(label));
+        IntToString(witchType, id, sizeof(id));
+        Hellwitch_VariantLabel(witchType, label, sizeof(label));
         menu.AddItem(id, label, access);
     }
     menu.ExitBackButton = true;
@@ -1111,19 +1111,19 @@ public int Handler_HellwitchVariantGroup(Menu menu, MenuAction action, int clien
         RememberMenuPage(client, menu, item);
         char info[12];
         menu.GetItem(item, info, sizeof(info));
-        int variant = StringToInt(info);
-        if(variant >= 1 && variant <= 100 && KirinExternal_CommandReady("sm_hellwitch"))
+        int witchType = StringToInt(info);
+        if(witchType >= 1 && witchType <= 100 && KirinExternal_CommandReady("sm_hellwitch"))
         {
-            FakeClientCommand(client, "sm_hellwitch %d", variant);
+            FakeClientCommand(client, "sm_hellwitch %d", witchType);
             char label[64];
-            Hellwitch_VariantLabel(variant, label, sizeof(label));
+            Hellwitch_VariantLabel(witchType, label, sizeof(label));
             CPrintToChat(client, "{olive}[Hellwitch]{default} Spawn request: {lightgreen}%s", label);
         }
         else
             Hellwitch_PrintStatus(client);
 
-        if(variant >= 1 && variant <= 100)
-            Menu_HellwitchVariantGroup(client, variant <= 12 ? -1 : (variant - 13) / 11);
+        if(witchType >= 1 && witchType <= 100)
+            Menu_HellwitchVariantGroup(client, witchType <= 12 ? -1 : (witchType - 13) / 11);
         else
             Menu_HellwitchSpawn(client);
     }
@@ -1204,7 +1204,12 @@ void Menu_HellwitchSettings(int client)
         strcopy(label, sizeof(label), "Expanded Type Chance: [MISSING]");
     menu.AddItem("chance", label, chance != null ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
-
+    ConVar natural = FindConVar("hwr_witch_special_chance");
+    if(natural != null)
+        Format(label, sizeof(label), "Natural Hellwitch Chance: %d%%", natural.IntValue);
+    else
+        strcopy(label, sizeof(label), "Natural Hellwitch Chance: [MISSING]");
+    menu.AddItem("natural_chance", label, natural != null ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("check", "Check Integration");
 
     menu.ExitBackButton = true;
@@ -1228,6 +1233,11 @@ public int Handler_HellwitchSettings(Menu menu, MenuAction action, int client, i
             Menu_HellwitchChance(client);
             return 0;
         }
+        if (StrEqual(info, "natural_chance"))
+        {
+            Menu_HellwitchNaturalChance(client);
+            return 0;
+        }
         if (StrEqual(info, "check"))
             Hellwitch_PrintStatus(client);
         else
@@ -1243,6 +1253,44 @@ public int Handler_HellwitchSettings(Menu menu, MenuAction action, int client, i
     }
     else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
         Menu_Hellwitch(client);
+    else if (action == MenuAction_End)
+        delete menu;
+    return 0;
+}
+
+// The separate natural spawn chance controls whether ANY Hellwitch is used;
+// even an old config with 85% expanded variants cannot override this gate.
+void Menu_HellwitchNaturalChance(int client)
+{
+    Menu menu = new Menu(Handler_HellwitchNaturalChance);
+    menu.SetTitle("== Hellwitch | Natural Chance ==");
+    menu.AddItem("0", "0% (Vanilla Witch only)");
+    menu.AddItem("5", "5% (Very Rare)");
+    menu.AddItem("10", "10% (Rare)");
+    menu.AddItem("15", "15% (Default)");
+    menu.AddItem("20", "20%");
+    menu.AddItem("25", "25%");
+    menu.AddItem("50", "50%");
+    menu.AddItem("75", "75%");
+    menu.AddItem("100", "100% (All Witches special)");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_HellwitchNaturalChance(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[8];
+        menu.GetItem(item, info, sizeof(info));
+        ConVar chance = FindConVar("hwr_witch_special_chance");
+        if (chance != null)
+            chance.SetInt(StringToInt(info));
+        Menu_HellwitchSettings(client);
+    }
+    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+        Menu_HellwitchSettings(client);
     else if (action == MenuAction_End)
         delete menu;
     return 0;
