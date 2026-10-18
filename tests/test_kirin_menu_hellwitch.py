@@ -34,5 +34,26 @@ class HellwitchMenuTests(unittest.TestCase):
         self.assertIn('Menu_HellwitchNaturalChance(client);', S)
         self.assertIn('DisplayMenuRemembered(client, menu);', S)
 
+    def test_variant_labels_have_no_duplicate_menu_numbers(self):
+        begin = S.index("void Hellwitch_VariantLabel(")
+        end = S.index("void Menu_HellwitchSpawn(", begin)
+        block = S[begin:end]
+        self.assertIn('Format(output, maxlen, "%s Witch"', block)
+        self.assertIn('Format(output, maxlen, "%s %s Witch"', block)
+        self.assertNotIn('"%d. ', block)
+        self.assertIn('IntToString(witchType, id, sizeof(id));', S)
+        self.assertIn('FakeClientCommand(client, "sm_hellwitch %d", witchType);', S)
+
+    def test_integration_status_submenu_keeps_navigation(self):
+        self.assertIn("void Menu_HellwitchIntegration(int client, bool fromSettings)", S)
+        self.assertIn("public int Handler_HellwitchIntegration(", S)
+        self.assertIn("Menu_HellwitchIntegration(client, false);", S)
+        self.assertIn("Menu_HellwitchIntegration(client, true);", S)
+        self.assertIn('menu.AddItem(fromSettings ? "refresh_settings" : "refresh_main"', S)
+        self.assertIn('"return_settings" : "return_main"', S)
+        self.assertIn('Hellwitch_ReturnFromIntegration(client, menu);', S)
+        self.assertIn('else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)', S)
+        self.assertIn("DisplayMenuRemembered(client, menu);", S)
+
 if __name__ == "__main__":
     unittest.main()
