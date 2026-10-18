@@ -37,7 +37,7 @@ class HellwitchMenuTests(unittest.TestCase):
         self.assertIn('KirinExternal_CommandReady("sm_greaterwitch")', handler)
 
     def test_settings_use_hellwitch_original_cvars(self):
-        settings = self.source.split("void Menu_HellwitchSettings(int client)", 1)[1].split("public int Handler_HellwitchChance(", 1)[0]
+        settings = self.source.split("void Menu_HellwitchSettings(int client)", 1)[1].split("void Menu_Spawn(int client)", 1)[0]
         for key in ("hwr_witch_variants", "hwr_witch_variant_chance",
                     "hwr_witch_variant_announce"):
             self.assertIn(f'FindConVar("{key}")', self.source)
