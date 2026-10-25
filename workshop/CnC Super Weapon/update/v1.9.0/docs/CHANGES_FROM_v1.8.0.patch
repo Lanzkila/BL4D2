@@ -1,0 +1,2491 @@
+--- v1.8.0/addoninfo.txt
++++ v1.9.0/addoninfo.txt
+@@ -2,7 +2,7 @@
+ {
+      addonSteamAppID          550
+      addontitle               "CnC Superweapons"
+-     addonversion	          "1.8.0"
++     addonversion	          "1.9.0"
+      addonContent_Campaign    0
+ 	 addonContent_Script      1
+ 	 addonauthor              "Everice"
+--- v1.8.0/scripts/vscripts/cncultilities.nut
++++ v1.9.0/scripts/vscripts/cncultilities.nut
+@@ -57,10 +57,12 @@
+ }
+ function MoveEntityByStep(entity, endpos, speed)
+ {
+-    local owner=::KirinCnCExt.LegacyOwnerOf(entity);
++    if (entity==null || !entity.IsValid()) return;
++    if (speed<0.01) speed=0.01;
++    local owner=::KirinCnCOwnerOf(entity);
+     local ent,e_scope,vec_dir,idx;
+ 	local move_deley = 0.01;
+-	ent = ::KirinCnCExt.SpawnLegacy("logic_relay", {},owner);
++	ent = ::KirinCnCSpawn("logic_relay", {},owner);
+     ent.ValidateScriptScope();
+     e_scope = ent.GetScriptScope();
+     vec_dir = endpos - entity.GetOrigin();
+@@ -72,6 +74,7 @@
+     e_scope.step_b <- Vector(vec_dir.x/idx, vec_dir.y/idx, vec_dir.z/idx);
+     e_scope.move <- function() 
+ 	{
++        if (!::KirinCnCExt.RoundActive || !entity.IsValid()) { self.Kill(); return 1; }
+         if(i++ < step_a) 
+ 		{
+             entity.SetOrigin(entity.GetOrigin() + step_b);
+@@ -89,7 +92,14 @@
+ }
+ function ExecuteExtraEntity(entity)
+ {
+-    local owner=::KirinCnCExt.LegacyOwnerOf(entity);
++    if (entity==null || !entity.IsValid() || !::KirinCnCExt.RoundActive) return;
++    entity.ValidateScriptScope();
++    if ("CnCOnArrival" in entity.GetScriptScope())
++    {
++        entity.GetScriptScope().CnCOnArrival();
++        return;
++    }
++    local owner=::KirinCnCOwnerOf(entity);
+ 	if(!entity.IsValid())
+ 		return;
+ 	
+@@ -132,8 +142,8 @@
+ 			hurt.damage = vac_dmg;
+ 			local explode = clone CnCEffectTemp;
+ 			explode.effect_name = "explosion_huge";
+-			local phurt = ::KirinCnCExt.SpawnLegacy("point_hurt", hurt,owner);
+-			local exp = ::KirinCnCExt.SpawnLegacy("info_particle_system", explode,owner);
++			local phurt = ::KirinCnCSpawn("point_hurt", hurt,owner);
++			local exp = ::KirinCnCSpawn("info_particle_system", explode,owner);
+ 			exp.SetOrigin(pos);
+ 			EmitSoundOn("explode_1", exp);
+ 			phurt.SetOrigin(exp.GetOrigin());
+@@ -180,10 +190,10 @@
+ 			scdmishurt.damage = scd_mis_dmg;
+ 			scdmishurt.DamageRadius = scd_mis_dmg_radius;
+ 			scdmishurt.DamageType = 64;
+-			local scd_explosion = ::KirinCnCExt.SpawnLegacy("info_particle_system", scdmisexp,owner);
++			local scd_explosion = ::KirinCnCSpawn("info_particle_system", scdmisexp,owner);
+ 			scd_explosion.SetOrigin(entity.GetOrigin());
+ 			EmitSoundOn("GrenadeLauncher.Explode", scd_explosion);
+-			local SCD_MIS_HURT = ::KirinCnCExt.SpawnLegacy("point_hurt", scdmishurt,owner);
++			local SCD_MIS_HURT = ::KirinCnCSpawn("point_hurt", scdmishurt,owner);
+ 			SCD_MIS_HURT.SetOrigin(entity.GetOrigin());
+ 			::KirinCnCEntityFire("!self", "Hurt", "", 0.1, null, SCD_MIS_HURT);
+ 			::KirinCnCEntityFire("!self", "Kill", "", 0.2, null, SCD_MIS_HURT);
+@@ -191,7 +201,7 @@
+ 			
+ 			for(local i = 0; i < 3; ++i)
+ 			{
+-				local ScudMark = ::KirinCnCExt.SpawnLegacy("light_dynamic",
++				local ScudMark = ::KirinCnCSpawn("light_dynamic",
+ 				{	
+ 					_light = "0 255 88",
+ 					spotlight_radius = scd_t_radius,
+@@ -203,7 +213,7 @@
+ 				scdcloud.targetname = "scd_toxic_cloud" + UniqueString();
+ 				scdcloud.effect_name = "vomit_jar_c";
+ 				delete scdcloud.cpoint1;
+-				local SCD_TOXIC_GAS = ::KirinCnCExt.SpawnLegacy("info_particle_system", scdcloud,owner);
++				local SCD_TOXIC_GAS = ::KirinCnCSpawn("info_particle_system", scdcloud,owner);
+ 				SCD_TOXIC_GAS.SetOrigin(entity.GetOrigin() + Vector(RandomInt(-200, 200),RandomInt(-200, 200),7));
+ 				ScudMark.SetOrigin(SCD_TOXIC_GAS.GetOrigin());
+ 				local cloudhurt = clone CnCHurtTemp;
+@@ -212,7 +222,7 @@
+ 				cloudhurt.DamageRadius = scd_t_radius;
+ 				cloudhurt.DamageType = 4;
+ 				cloudhurt.DamageDelay <- scd_t_dmg_inte;
+-				local CloudHurt = ::KirinCnCExt.SpawnLegacy("point_hurt", cloudhurt,owner);
++				local CloudHurt = ::KirinCnCSpawn("point_hurt", cloudhurt,owner);
+ 				CloudHurt.SetOrigin(SCD_TOXIC_GAS.GetOrigin());
+ 				::KirinCnCEntityFire("!self", "TurnOn", "", 0.1, null, CloudHurt);
+ 				::KirinCnCEntityFire("!self", "Kill", "", scd_t_lifetime - 1, null, CloudHurt);
+@@ -376,3 +386,107 @@
+ 		PrecacheModel(spr);
+ 	}
+ }
++
++// -----------------------------------------------------------------------------
++// Helper tambahan memakai template/helper Everice di atas.
++// Tiada senarai job atau loop damage kawasan di sini.
++// -----------------------------------------------------------------------------
++function CnCExtraValue(key,low,high) { return ::KirinCnCExt.Value(key,low,high); }
++function CnCExtraGround(pos)
++{
++    local tr={start=pos+Vector(0,0,64),end=pos-Vector(0,0,256),mask=16395};
++    TraceLine(tr);
++    return tr.hit ? tr.pos+Vector(0,0,5) : null;
++}
++function CnCExtraTrace(a,b)
++{
++    local tr={start=a,end=b,mask=16395}; TraceLine(tr); return tr;
++}
++function CnCExtraDirection(owner)
++{
++    local dir=owner!=null && owner.IsValid() ? owner.EyeAngles().Forward() : Vector(1,0,0);
++    dir.z=0;
++    return dir.Length()<0.001 ? Vector(1,0,0) : dir.Scale(1.0/dir.Length());
++}
++function CnCExtraLauncher(pos,owner,name)
++{
++    local ent=::KirinCnCSpawn("logic_script",{origin=pos,targetname=name+UniqueString()},owner);
++    ent.GetScriptScope().CnCDamageSource <- true;
++    return ent;
++}
++function CnCExtraHurt(pos,damage,radius,kind,interval,owner,lifetime,periodic=false,group=null)
++{
++    local hurt=clone CnCHurtTemp;
++    hurt.targetname="cnc_native_hurt_"+UniqueString();
++    hurt.origin=pos; hurt.damage=damage; hurt.DamageType=kind;
++    hurt.DamageRadius=radius; hurt.DamageDelay <- interval;
++    local ent=::KirinCnCSpawn("point_hurt",hurt,owner);
++    if(group!=null) ent.GetScriptScope().CnCHitGroup <- group;
++    DoEntFire("!self",periodic?"TurnOn":"Hurt","",0,owner,ent);
++    if(lifetime>0) DoEntFire("!self","Kill","",lifetime,null,ent);
++    return ent;
++}
++function CnCExtraParticle(pos,effect,lifetime,owner=null,parent=null)
++{
++    local kv=clone CnCEffectTemp;
++    delete kv.cpoint1;
++    kv.targetname="cnc_fx_"+UniqueString(); kv.origin=pos; kv.effect_name=effect;
++    local ent=::KirinCnCSpawn("info_particle_system",kv,owner);
++    if(parent!=null) DoEntFire("!self","SetParent","!activator",0,parent,ent);
++    if(lifetime>0) DoEntFire("!self","Kill","",lifetime,null,ent);
++    return ent;
++}
++function CnCExtraGlow(pos,color,scale,lifetime,owner=null,parent=null)
++{
++    local kv=clone CnCGlowSprite;
++    kv.targetname="cnc_glow_"+UniqueString(); kv.origin <- pos;
++    kv.rendercolor=color; kv.scale=scale;
++    local ent=::KirinCnCSpawn("env_sprite",kv,owner);
++    if(parent!=null) DoEntFire("!self","SetParent","!activator",0,parent,ent);
++    if(lifetime>0) DoEntFire("!self","Kill","",lifetime,null,ent);
++    return ent;
++}
++function CnCExtraBeam(a,b,color,width,lifetime,owner=null)
++{
++    local ent=::KirinCnCSpawn("beam",{origin=a,rendercolor=color,NoiseAmplitude=0},owner);
++    ent.SetModel("sprites/laserbeam.spr");
++    NetProps.SetPropVector(ent,"m_vecEndPos",b);
++    NetProps.SetPropFloat(ent,"m_fWidth",width);
++    NetProps.SetPropFloat(ent,"m_fEndWidth",width);
++    NetProps.SetPropFloat(ent,"m_fAmplitude",0);
++    NetProps.SetPropInt(ent,"m_nBeamFlags",640);
++    if(lifetime>0) DoEntFire("!self","Kill","",lifetime,null,ent);
++    return ent;
++}
++function CnCExtraIsTarget(ent)
++{
++    if(ent==null || !ent.IsValid() || ent.GetHealth()<=0) return false;
++    local cls=ent.GetClassname();
++    if(cls=="infected" || cls=="witch") return ::KirinCnCExt.DamageScale(ent)>0;
++    return cls=="player" && !ent.IsDead() &&
++        (NetProps.GetPropInt(ent,"m_iTeamNum")==2 || NetProps.GetPropInt(ent,"m_iTeamNum")==3) &&
++        ::KirinCnCExt.DamageScale(ent)>0;
++}
++function CnCExtraFindTarget(pos,radius,visited=null)
++{
++    // Carian setempat hanya semasa Tesla melompat/Nanite mencari perumah.
++    local target=null, distance=1.0e30, ent=null;
++    while((ent=Entities.FindInSphere(ent,pos,radius))!=null)
++    {
++        if(!CnCExtraIsTarget(ent)) continue;
++        local idx=ent.GetEntityIndex();
++        if(visited!=null && idx in visited && visited[idx]==ent) continue;
++        local tr=CnCExtraTrace(pos+Vector(0,0,36),ent.GetOrigin()+Vector(0,0,36));
++        if(tr.hit && (tr.pos-ent.GetOrigin()-Vector(0,0,36)).LengthSqr()>16) continue;
++        local d=(pos-ent.GetOrigin()).LengthSqr();
++        if(ent.GetClassname()=="player" && NetProps.GetPropInt(ent,"m_iTeamNum")==2) d+=1.0e20;
++        if(d<distance) { distance=d; target=ent; }
++    }
++    return target;
++}
++function CnCExtraDirectDamage(target,launcher,damage,kind,owner)
++{
++    if(!::KirinCnCExt.RoundActive || !CnCExtraIsTarget(target) || !launcher.IsValid()) return;
++    target.TakeDamageEx(launcher,owner!=null && owner.IsValid()?owner:launcher,null,
++        Vector(),target.GetOrigin(),damage,kind);
++}
+--- v1.8.0/scripts/vscripts/cncweapons.nut
++++ v1.9.0/scripts/vscripts/cncweapons.nut
+@@ -6,7 +6,7 @@
+ *		- Approved by O5 Council
+ *		- Everice, Authorized personel
+ */
+-Msg("CnC Superweapons v1.1 By Everice + Kirin Expansion v1.8.0\n");
++Msg("CnC Superweapons v1.1 By Everice + Kirin Original Logic v1.9.0\n");
+ IncludeScript("CnCUltilities");
+ ::Cooldown <- 0;
+ ::ModSettingTable <-
+@@ -98,18 +98,18 @@
+ 	local vecSteam = 325;
+ 	local spin = clone CnCFuncRot;
+ 	spin.fanfriction = 40;
+-	local spinner = ::KirinCnCExt.SpawnLegacy("func_rotating", spin,owner);
++	local spinner = ::KirinCnCSpawn("func_rotating", spin,owner);
+ 	local hurt = clone CnCHurtTemp;
+ 	hurt.damage = Damage;
+ 	hurt.DamageType = 4;
+ 	hurt.DamageRadius = Radius;
+ 	hurt.DamageDelay <- Dmg_inte;
+-	local CryoHurt = ::KirinCnCExt.SpawnLegacy("point_hurt", hurt,owner);
++	local CryoHurt = ::KirinCnCSpawn("point_hurt", hurt,owner);
+ 	
+ 	local beamtarget = "BeamTarget" + UniqueString();
+ 	local beamstart = "BeamStartPoint" + UniqueString();
+-	local starter = ::KirinCnCExt.SpawnLegacy("logic_script", {targetname = beamstart},owner);
+-	local launcher = ::KirinCnCExt.SpawnLegacy("logic_script", {targetname = beamtarget},owner);
++	local starter = ::KirinCnCSpawn("logic_script", {targetname = beamstart},owner);
++	local launcher = ::KirinCnCSpawn("logic_script", {targetname = beamtarget},owner);
+ 	launcher.SetOrigin(g_ModeScript.GetGroundPosition(loc, launcher));
+ 	starter.SetOrigin(launcher.GetOrigin() + Vector(0,0,1300));
+ 	spinner.SetOrigin(starter.GetOrigin());
+@@ -131,7 +131,7 @@
+ 			{
+ 				for(local i = 0; i < 2; ++i)
+ 				{
+-					local GhostBeam = ::KirinCnCExt.SpawnLegacy("beam", beamlight,owner);
++					local GhostBeam = ::KirinCnCSpawn("beam", beamlight,owner);
+ 					GhostBeam.SetOrigin(starter.GetOrigin());
+ 					NetProps.SetPropEntity(GhostBeam, "m_hEndEntity", launcher);
+ 					NetProps.SetPropVector(GhostBeam, "m_vecEndPos", launcher.GetOrigin() - Vector(0,0,900));
+@@ -151,7 +151,7 @@
+ 				hspr.GlowProxySize = 1.5;
+ 				hspr.rendercolor = "0 224 224",
+ 				hspr.renderamt = 200;
+-				local HeadSprite = ::KirinCnCExt.SpawnLegacy("env_sprite", hspr,owner);
++				local HeadSprite = ::KirinCnCSpawn("env_sprite", hspr,owner);
+ 				::KirinCnCEntityFire("!self", "HideSprite", "", 0, null, HeadSprite);
+ 				HeadSprite.SetOrigin(starter.GetOrigin());
+ 				::KirinCnCEntityFire("!self", "ShowSprite", "", 5, null, HeadSprite);
+@@ -164,7 +164,7 @@
+ 				lspr.rendercolor = "0 250 250",
+ 				lspr.renderamt = 230;
+ 				lspr.rendermode = 9;
+-				local EndSprite = ::KirinCnCExt.SpawnLegacy("env_sprite", lspr,owner);
++				local EndSprite = ::KirinCnCSpawn("env_sprite", lspr,owner);
+ 				::KirinCnCEntityFire("!self", "HideSprite", "", 0, null, EndSprite);
+ 				EndSprite.SetOrigin(launcher.GetOrigin() + Vector(0,0,10));
+ 				::KirinCnCEntityFire("!self", "ShowSprite", "", 5, null, EndSprite);
+@@ -186,7 +186,7 @@
+ 			for(local i = 0; i < 10; ++i)
+ 			{
+ 				steam.effect_name = table[RandomInt(0, 1)];
+-				local CryoSteam = ::KirinCnCExt.SpawnLegacy("info_particle_system", steam,owner);
++				local CryoSteam = ::KirinCnCSpawn("info_particle_system", steam,owner);
+ 				CryoSteam.SetOrigin(starter.GetOrigin() - Vector(RandomInt(-170,170), RandomInt(-170, 170),vecSteam));	
+ 				::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.1, spinner, CryoSteam);
+ 				
+@@ -198,7 +198,7 @@
+ 				for(local i = 0; i < GroundSteam; ++i)
+ 				{
+ 					steam.effect_name = table[RandomInt(0, 1)];
+-					local CryoSteam = ::KirinCnCExt.SpawnLegacy("info_particle_system", steam,owner);
++					local CryoSteam = ::KirinCnCSpawn("info_particle_system", steam,owner);
+ 					CryoSteam.SetOrigin(launcher.GetOrigin() + Vector(RandomInt(-Radius,Radius), RandomInt(-Radius, Radius),4));	
+ 					::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.1, spinner, CryoSteam); 
+ 					::KirinCnCEntityFire("!self", "TurnOn", "", 0, null, CryoHurt); 
+@@ -347,12 +347,12 @@
+ 		renderamt = 190,
+ 		model = "sprites/light_glow03_nofog.vmt"
+ 	}
+-	local launcher = ::KirinCnCExt.SpawnLegacy("logic_relay", {},owner);
++	local launcher = ::KirinCnCSpawn("logic_relay", {},owner);
+ 	launcher.SetOrigin(g_ModeScript.GetGroundPosition(loc, launcher));
+ 	local smoke = clone CnCEffectTemp;
+ 	smoke.targetname = "scud_smoke" + UniqueString();
+ 	smoke.effect_name = "aircraft_destroy_fb_smoke1";
+-	local smtail = ::KirinCnCExt.SpawnLegacy("info_particle_system", smoke,owner);
++	local smtail = ::KirinCnCSpawn("info_particle_system", smoke,owner);
+ 	smtail.SetOrigin(launcher.GetOrigin());
+ 	::KirinCnCEntityFire("!self", "Kill", "", 5, null, smtail);
+ 	EmitSoundOn("Flaregun.Fire", launcher);
+@@ -378,15 +378,15 @@
+ 			mprop.model = "models/missiles/f18_agm65maverick.mdl";
+ 			mprop.angles = "90 0 0";
+ 			mprop.renderamt = 255;
+-			local missile = ::KirinCnCExt.SpawnLegacy("prop_dynamic", mprop,owner);
++			local missile = ::KirinCnCSpawn("prop_dynamic", mprop,owner);
+ 			missile.SetOrigin(pos);
+ 			NetProps.SetPropFloat(missile, "m_flModelScale", 1.4);
+ 			local tail = clone CnCEffectTemp;
+ 			tail.effect_name = "fire_large_01";
+ 			delete tail.cpoint1;
+-			local mtail = ::KirinCnCExt.SpawnLegacy("info_particle_system", tail,owner);
++			local mtail = ::KirinCnCSpawn("info_particle_system", tail,owner);
+ 			mtail.SetOrigin(missile.GetOrigin() + Vector(0,-3,2));
+-			local mlight = ::KirinCnCExt.SpawnLegacy("env_sprite", _spr,owner)
++			local mlight = ::KirinCnCSpawn("env_sprite", _spr,owner)
+ 			mlight.SetOrigin(mtail.GetOrigin());
+ 			::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.03, missile, mtail);
+ 			::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.03, missile, mlight);
+@@ -436,12 +436,12 @@
+ 		renderamt = 190,
+ 		model = "sprites/light_glow03_nofog.vmt"
+ 	}
+-	local launcher = ::KirinCnCExt.SpawnLegacy("logic_relay", {},owner);
++	local launcher = ::KirinCnCSpawn("logic_relay", {},owner);
+ 	launcher.SetOrigin(g_ModeScript.GetGroundPosition(loc, launcher));
+ 	local smoke = clone CnCEffectTemp;
+ 	smoke.targetname = "vac_smoke" + UniqueString();
+ 	smoke.effect_name = "aircraft_destroy_fb_smoke1";
+-	local smtail = ::KirinCnCExt.SpawnLegacy("info_particle_system", smoke,owner);
++	local smtail = ::KirinCnCSpawn("info_particle_system", smoke,owner);
+ 	smtail.SetOrigin(launcher.GetOrigin());
+ 	::KirinCnCEntityFire("!self", "Kill", "", 5, null, smtail);
+ 	EmitSoundOn("Flaregun.Fire", launcher);
+@@ -471,15 +471,15 @@
+ 				mprop.model = "models/missiles/f18_agm65maverick.mdl";
+ 				mprop.angles = "90 0 0";
+ 				mprop.renderamt = 255;
+-				local missile = ::KirinCnCExt.SpawnLegacy("prop_dynamic", mprop,owner);
++				local missile = ::KirinCnCSpawn("prop_dynamic", mprop,owner);
+ 				missile.SetOrigin(pos + Vector(0,0,70));
+ 				NetProps.SetPropFloat(missile, "m_flModelScale", 1.85);
+ 				local tail = clone CnCEffectTemp;
+ 				tail.effect_name = "fire_large_01";
+ 				delete tail.cpoint1;
+-				local mtail = ::KirinCnCExt.SpawnLegacy("info_particle_system", tail,owner);
++				local mtail = ::KirinCnCSpawn("info_particle_system", tail,owner);
+ 				mtail.SetOrigin(missile.GetOrigin() + Vector(0,-3,2));
+-				local mlight = ::KirinCnCExt.SpawnLegacy("env_sprite", _spr,owner)
++				local mlight = ::KirinCnCSpawn("env_sprite", _spr,owner)
+ 				mlight.SetOrigin(mtail.GetOrigin());
+ 				::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.03, missile, mtail);
+ 				::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.03, missile, mlight);
+@@ -515,7 +515,7 @@
+ 			bhlight.GlowProxySize = 22.5;
+ 			bhlight.HDRColorScale = 0.9;
+ 			bhlight.renderamt = 240;
+-			local blight = ::KirinCnCExt.SpawnLegacy("env_sprite", bhlight,owner)
++			local blight = ::KirinCnCSpawn("env_sprite", bhlight,owner)
+ 			blight.SetOrigin(self.GetOrigin() + Vector(0,0,130));
+ 			blight.ValidateScriptScope();
+ 			blight.GetScriptScope().BlackHoleThink <- function()
+@@ -543,7 +543,7 @@
+ 			hurt.DamageType = 72;
+ 			hurt.DamageDelay <- vac_inte;
+ 			hurt.DamageRadius = Radius;
+-			local bhurt = ::KirinCnCExt.SpawnLegacy("point_hurt", hurt,owner)
++			local bhurt = ::KirinCnCSpawn("point_hurt", hurt,owner)
+ 			bhurt.SetOrigin(blight.GetOrigin());
+ 			::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.03, blight, bhurt);
+ 			::KirinCnCEntityFire("!self", "TurnOn", "", vac_inte, null, bhurt);
+@@ -551,11 +551,11 @@
+ 			local rot = clone CnCFuncRot;
+ 			rot.fanfriction = Radius / 20;
+ 			rot.targetname = "vac_ring_spinner" + UniqueString();
+-			local spinner = ::KirinCnCExt.SpawnLegacy("func_rotating", rot,owner);
++			local spinner = ::KirinCnCSpawn("func_rotating", rot,owner);
+ 			spinner.SetOrigin(self.GetOrigin() + Vector(0,0,1000));
+ 			::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.03, blight, spinner);
+ 			::KirinCnCEntityFire("!self", "DisableCollision", "", 0, null, spinner);
+-			local ro_prop = ::KirinCnCExt.SpawnLegacy("prop_dynamic", CnCDynamicProp,owner)
++			local ro_prop = ::KirinCnCSpawn("prop_dynamic", CnCDynamicProp,owner)
+ 			ro_prop.SetOrigin(self.GetOrigin() + Vector(0,0,55));
+ 			::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.1, spinner, ro_prop);
+ 			::KirinCnCEntityFire("!self", "DisableCollision", "", 0, null, ro_prop);
+@@ -569,7 +569,7 @@
+ 				ground.targetname = "vac_ground" + UniqueString();
+ 				ground.effect_name = "gas_explosion_ground_wave";
+ 				delete ground.cpoint1;
+-				local wave = ::KirinCnCExt.SpawnLegacy("info_particle_system", ground,owner);
++				local wave = ::KirinCnCSpawn("info_particle_system", ground,owner);
+ 				wave.SetOrigin(launcher.GetOrigin());
+ 				::KirinCnCEntityFire("!self", "Kill", "", 0.2, null, wave);
+ 				return 0.3;
+@@ -586,7 +586,7 @@
+ 				fire.targetname = "vac_fire_ring" + UniqueString();
+ 				fire.effect_name = "fire_large_01";
+ 				delete fire.cpoint1;
+-				local fball = ::KirinCnCExt.SpawnLegacy("info_particle_system", fire,owner)
++				local fball = ::KirinCnCSpawn("info_particle_system", fire,owner)
+ 				fball.SetOrigin((self.GetOrigin() + Vector(0,0,55)) + g_ModeScript.GetLocFromQAng(self.GetAngles() + QAngle(0,ang,0), 64.0));
+ 				local pos = ((self.GetOrigin() + Vector(0,0,55)) + g_ModeScript.GetLocFromQAng(self.GetAngles() + QAngle(0,ang,0), Radius));
+ 				g_ModeScript.MoveEntityByStep(fball, pos, MoveSpeed);
+@@ -607,7 +607,7 @@
+ 					return 0.1;
+ 				}
+ 				AddThinkToEnt(fball, "RingThink");
+-				local fbhurt = ::KirinCnCExt.SpawnLegacy("point_hurt", fhurt,owner)
++				local fbhurt = ::KirinCnCSpawn("point_hurt", fhurt,owner)
+ 				fbhurt.SetOrigin(fball.GetOrigin());
+ 				::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.03, fball, fbhurt);
+ 				::KirinCnCEntityFire("!self", "TurnOn", "", 0, null, fbhurt);
+@@ -661,7 +661,7 @@
+ 	}
+ 	local pos = loc;
+ 	local lncprop = clone CnCDynamicProp;
+-	local launcher = ::KirinCnCExt.SpawnLegacy("prop_dynamic", lncprop,owner);
++	local launcher = ::KirinCnCSpawn("prop_dynamic", lncprop,owner);
+ 	::KirinCnCEntityFire("!self", "DisableCollision", "", 0, null, launcher);
+ 	launcher.SetHealth(99999);
+ 	launcher.ValidateScriptScope();
+@@ -677,7 +677,7 @@
+ 	{
+ 		if(LScope.PhaseA > 0)
+ 		{
+-			local sprite = ::KirinCnCExt.SpawnLegacy("env_sprite",_spr,owner)
++			local sprite = ::KirinCnCSpawn("env_sprite",_spr,owner)
+ 			sprite.SetOrigin(pos + Vector(RandomInt(-400, 400),RandomInt(-400, 400), RandomInt(0, 250)));
+ 			g_ModeScript.MoveEntityByStep(sprite, sprite.GetOrigin() + Vector(0,0,RandomInt(300, 600)), 1.8);
+ 			PhaseA -= 0.5
+@@ -685,15 +685,15 @@
+ 		}
+ 		if(LScope.PhaseA <= 0 && LScope.PhaseB < BeamPos.len())
+ 		{
+-			local sprite = ::KirinCnCExt.SpawnLegacy("env_sprite",_spr,owner)
++			local sprite = ::KirinCnCSpawn("env_sprite",_spr,owner)
+ 			sprite.SetOrigin(pos + Vector(RandomInt(-400, 400),RandomInt(-400, 400), RandomInt(0, 250)));
+ 			g_ModeScript.MoveEntityByStep(sprite, sprite.GetOrigin() + Vector(0,0,RandomInt(300, 600)), 1.8);
+ 			local Index = BeamPos[LScope.PhaseB];
+ 			local CenterPos = self.GetOrigin() + g_ModeScript.GetLocFromQAng(self.GetAngles() + QAngle(0, Index, 0), RandomFloat(250.0, 350.0));
+-			local b_dummy = ::KirinCnCExt.SpawnLegacy("info_target", {targetname = "Ion_Child_Target" + UniqueString()},owner);
++			local b_dummy = ::KirinCnCSpawn("info_target", {targetname = "Ion_Child_Target" + UniqueString()},owner);
+ 			b_dummy.SetOrigin(CenterPos + Vector(0,0,1300));
+ 			
+-			local IonParticle = ::KirinCnCExt.SpawnLegacy("beam", bm,owner);
++			local IonParticle = ::KirinCnCSpawn("beam", bm,owner);
+ 			IonParticle.SetOrigin(CenterPos + Vector(0,0,-20));
+ 			NetProps.SetPropEntity(IonParticle, "m_hEndEntity", b_dummy)
+ 			NetProps.SetPropVector(IonParticle, "m_vecEndPos", b_dummy.GetOrigin());
+@@ -712,7 +712,7 @@
+ 			ionspr.GlowProxySize = 2.5;
+ 			ionspr.renderamt = 240;
+ 			ionspr.HDRColorScale = 1.0;
+-			local IonChildSpr = ::KirinCnCExt.SpawnLegacy("env_sprite", ionspr,owner);
++			local IonChildSpr = ::KirinCnCSpawn("env_sprite", ionspr,owner);
+ 			IonChildSpr.SetOrigin(IonParticle.GetOrigin() + Vector(0,0,23));
+ 			::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.05, IonParticle, IonChildSpr);
+ 			if(!("IonGroundThink" in IonChildSpr.GetScriptScope()))
+@@ -720,7 +720,7 @@
+ 				IonChildSpr.ValidateScriptScope();
+ 				IonChildSpr.GetScriptScope().IonGroundThink <- function()
+ 				{
+-					local iground = ::KirinCnCExt.SpawnLegacy("info_particle_system", ionground,owner);
++					local iground = ::KirinCnCSpawn("info_particle_system", ionground,owner);
+ 					iground.SetOrigin(IonChildSpr.GetOrigin());
+ 					::KirinCnCEntityFire("!self", "Kill", "", 0.35, null, iground);
+ 					return 0.35
+@@ -747,7 +747,7 @@
+ 		if(("PhaseC" in LScope) && LScope.PhaseC)
+ 		{
+ 			delete LScope.PhaseC;
+-			local IonMark = ::KirinCnCExt.SpawnLegacy("light_dynamic",
++			local IonMark = ::KirinCnCSpawn("light_dynamic",
+ 			{	
+ 				_light = "0 100 255",
+ 				spotlight_radius = dmg_radius,
+@@ -755,11 +755,11 @@
+ 				brightness = 1, 
+ 				style = 6
+ 			},owner);
+-			local m_dummy = ::KirinCnCExt.SpawnLegacy("info_target", {targetname = "Ion_Child_Target"},owner);
++			local m_dummy = ::KirinCnCSpawn("info_target", {targetname = "Ion_Child_Target"},owner);
+ 			m_dummy.SetOrigin(launcher.GetOrigin() + Vector(0,0,1300));
+ 			bm.targetname = "Ion_Main_beam";
+ 			
+-			local MainIon = ::KirinCnCExt.SpawnLegacy("beam", bm,owner);
++			local MainIon = ::KirinCnCSpawn("beam", bm,owner);
+ 			MainIon.SetOrigin(m_dummy.GetOrigin());
+ 			IonMark.SetOrigin(launcher.GetOrigin() + Vector(0,0,4));
+ 			NetProps.SetPropEntity(MainIon, "m_hEndEntity", launcher);
+@@ -775,7 +775,7 @@
+ 			MainIon.ValidateScriptScope();
+ 			for(local i = 0; i < 2; ++i)
+ 			{
+-				local SubIon = ::KirinCnCExt.SpawnLegacy("beam", bm,owner);
++				local SubIon = ::KirinCnCSpawn("beam", bm,owner);
+ 				SubIon.SetOrigin(m_dummy.GetOrigin());
+ 				IonMark.SetOrigin(launcher.GetOrigin() + Vector(0,0,4));
+ 				NetProps.SetPropEntity(SubIon, "m_hEndEntity", launcher);
+@@ -805,9 +805,9 @@
+ 			misprite.renderamt = 255;
+ 			if(!("ExplodeThink" in MainIon.GetScriptScope()))
+ 			{
+-				local main_light = ::KirinCnCExt.SpawnLegacy("env_sprite", milight,owner);
++				local main_light = ::KirinCnCSpawn("env_sprite", milight,owner);
+ 				main_light.SetOrigin(m_dummy.GetOrigin());
+-				local bot_light = ::KirinCnCExt.SpawnLegacy("env_sprite", misprite,owner);
++				local bot_light = ::KirinCnCSpawn("env_sprite", misprite,owner);
+ 				bot_light.SetOrigin(launcher.GetOrigin() + Vector(0,0,4));
+ 				::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.1, MainIon, main_light);
+ 				::KirinCnCEntityFire("!self", "SetParent", "!activator", 0.1, MainIon, bot_light);
+@@ -815,7 +815,7 @@
+ 				MainIon.GetScriptScope().Launched <- false;
+ 				MainIon.GetScriptScope().ExplodeThink <- function()
+ 				{
+-					local ion_ground = ::KirinCnCExt.SpawnLegacy("info_particle_system", ionground,owner);
++					local ion_ground = ::KirinCnCSpawn("info_particle_system", ionground,owner);
+ 					ion_ground.SetOrigin(launcher.GetOrigin() + Vector(0,0,3));
+ 					if(MainIon.GetScriptScope().Explosion >= 14 && !MainIon.GetScriptScope().Launched)
+ 					{
+@@ -828,7 +828,7 @@
+ 							spawnflags = 1|4|8,
+ 							origin = "0 0 0"
+ 						}
+-						local IonShake = ::KirinCnCExt.SpawnLegacy("env_shake", shake,owner);
++						local IonShake = ::KirinCnCSpawn("env_shake", shake,owner);
+ 						MainIon.GetScriptScope().Launched = true;
+ 						local hurt = clone CnCHurtTemp;
+ 						hurt.DamageRadius = dmg_radius;
+@@ -838,11 +838,11 @@
+ 						Explosion.effect_name = "explosion_huge_d";
+ 						local explode = clone CnCEffectTemp;
+ 						explode.effect_name = "explosion_huge";
+-						local phurt = ::KirinCnCExt.SpawnLegacy("point_hurt", hurt,owner);
++						local phurt = ::KirinCnCSpawn("point_hurt", hurt,owner);
+ 						for(local i = 0; i < 2; ++i)
+ 						{
+-							local exp1 = ::KirinCnCExt.SpawnLegacy("info_particle_system", Explosion,owner);
+-							local exp2 = ::KirinCnCExt.SpawnLegacy("info_particle_system", explode,owner);
++							local exp1 = ::KirinCnCSpawn("info_particle_system", Explosion,owner);
++							local exp2 = ::KirinCnCSpawn("info_particle_system", explode,owner);
+ 							exp1.SetOrigin(launcher.GetOrigin() + Vector(0,0,3));
+ 							exp2.SetOrigin(launcher.GetOrigin() + Vector(0,0,3));
+ 							::KirinCnCEntityFire("!self", "Kill", "", 5.5, null, exp1);
+@@ -922,7 +922,7 @@
+ 	sprk.effect_name = "electrical_arc_01_system";
+ 	sprk.targetname = "sprk_effect" + UniqueString();
+ 	
+-	local Dummy = ::KirinCnCExt.SpawnLegacy("logic_script", {},owner);
++	local Dummy = ::KirinCnCSpawn("logic_script", {},owner);
+ 	Dummy.ValidateScriptScope();
+ 	local DScope = Dummy.GetScriptScope();
+ 	DScope.PhaseA <- Radius / 10;
+@@ -942,14 +942,14 @@
+ 			local StringTarget = "tdh_lgnt" + UniqueString();
+ 			lgtn.cpoint1 = StringTarget;
+ 			local orig = loc + Vector(RandomInt(-Radius, Radius),RandomInt(-Radius, Radius), 1200);
+-			local target = ::KirinCnCExt.SpawnLegacy("info_particle_target", {targetname = StringTarget, spawnflags = 0},owner);
++			local target = ::KirinCnCSpawn("info_particle_target", {targetname = StringTarget, spawnflags = 0},owner);
+ 			target.SetOrigin(g_ModeScript.GetGroundPosition(orig, target));
+-			local Hrt = ::KirinCnCExt.SpawnLegacy("point_hurt", phurt,owner);
++			local Hrt = ::KirinCnCSpawn("point_hurt", phurt,owner);
+ 			Hrt.SetOrigin(target.GetOrigin());
+ 			lgtn.effect_name = lighttable[RandomInt(0, 1)];
+-			local Light = ::KirinCnCExt.SpawnLegacy("info_particle_system",lgtn,owner);
++			local Light = ::KirinCnCSpawn("info_particle_system",lgtn,owner);
+ 			Light.SetOrigin(target.GetOrigin() + Vector(0,0,1600));
+-			local Spark = ::KirinCnCExt.SpawnLegacy("info_particle_system", sprk,owner);
++			local Spark = ::KirinCnCSpawn("info_particle_system", sprk,owner);
+ 			Spark.SetOrigin(target.GetOrigin());
+ 			EmitSoundOn(SoundTable[RandomInt(0, 5)], Spark);
+ 			::KirinCnCEntityFire("!self", "Hurt", "", 0, null, Hrt);
+@@ -960,7 +960,7 @@
+ 			return Interval;
+ 		}
+ 	}
+-	local Center = ::KirinCnCExt.SpawnLegacy("logic_relay", {},owner);
++	local Center = ::KirinCnCSpawn("logic_relay", {},owner);
+ 	Center.SetOrigin(loc);
+ 	Center.ValidateScriptScope();
+ 	Center.GetScriptScope().EyeOFStorm <- function()
+@@ -972,14 +972,14 @@
+ 			local StringTarget = "tdh_lgnt" + UniqueString();
+ 			lgtn.cpoint1 = StringTarget;
+ 			local orig = loc + Vector(0,0,1200);
+-			local target = ::KirinCnCExt.SpawnLegacy("info_particle_target", {targetname = StringTarget, spawnflags = 0},owner);
++			local target = ::KirinCnCSpawn("info_particle_target", {targetname = StringTarget, spawnflags = 0},owner);
+ 			target.SetOrigin(g_ModeScript.GetGroundPosition(orig, target));
+-			local Hrt = ::KirinCnCExt.SpawnLegacy("point_hurt", phurt,owner);
++			local Hrt = ::KirinCnCSpawn("point_hurt", phurt,owner);
+ 			Hrt.SetOrigin(target.GetOrigin());
+ 			lgtn.effect_name = lighttable[RandomInt(0, 1)];
+-			local Light = ::KirinCnCExt.SpawnLegacy("info_particle_system",lgtn,owner);
++			local Light = ::KirinCnCSpawn("info_particle_system",lgtn,owner);
+ 			Light.SetOrigin(target.GetOrigin() + Vector(0,0,1600));
+-			local Spark = ::KirinCnCExt.SpawnLegacy("info_particle_system", sprk,owner);
++			local Spark = ::KirinCnCSpawn("info_particle_system", sprk,owner);
+ 			Spark.SetOrigin(target.GetOrigin());
+ 			::KirinCnCEntityFire("!self", "Hurt", "", 0, null, Hrt);
+ 			::KirinCnCEntityFire("!self", "Kill", "", 0.2, null, Hrt);
+@@ -1076,6 +1076,7 @@
+         }
+     if (text==null || missing!="" || migrated)
+         StringToFile(path,(text==null ? "" : text+"\n")+missing);
++    if ("KirinCnCExt" in getroottable()) ::KirinCnCExt.EnsureDamageHook();
+ }
+ function LoadCnCSetting()
+ {
+@@ -1175,7 +1176,7 @@
+     if (!("KirinCnCSettingsEntity" in getroottable()) ||
+         !::KirinCnCExt.Valid(::KirinCnCSettingsEntity)) LoadCnCSetting();
+     else KirinCnCReadSettings();
+-    if (!::KirinCnCExt.EnsureController()) return false;
++    ::KirinCnCExt.EnsureDamageHook();
+     ::KirinCnCRuntimeStarted=true;
+     return true;
+ }
+@@ -1184,6 +1185,7 @@
+ 
+ // Stable trigger API used by Kirin Commands. Gameplay remains in the original
+ // CnC functions; this bridge only validates and dispatches an exact weapon.
+-IncludeScript("kirin_cnc_expansion");
++IncludeScript("kirin_cnc_native");
++IncludeScript("cncweapons_extra");
+ IncludeScript("kirin_cnc_bridge");
+ 
+--- v1.8.0/scripts/vscripts/cncweapons_extra.nut
++++ v1.9.0/scripts/vscripts/cncweapons_extra.nut
+@@ -0,0 +1,401 @@
++// CnC v1.9.0: satu fungsi dan launcher Think sendiri bagi setiap weapon.
++// Corak asal Everice: setting -> template entiti -> LScope.Phase -> AddThinkToEnt.
++
++function NuclearMissileStrike(loc,owner=null)
++{
++    local pos=CnCExtraGround(loc);
++    if(pos==null) return "no_target";
++    local top=pos+Vector(0,0,1400);
++    if(CnCExtraTrace(pos+Vector(0,0,16),top).hit) return "blocked_sky";
++    local Damage=CnCExtraValue("Nuclear_missile_damage",1,5000);
++    local Radius=CnCExtraValue("Nuclear_missile_radius",32,1500);
++    local RadDamage=CnCExtraValue("Nuclear_missile_radiation_damage",0,100);
++    local RadRadius=CnCExtraValue("Nuclear_missile_radiation_radius",32,900);
++    local RadDuration=CnCExtraValue("Nuclear_missile_radiation_duration",0,30);
++    local RadInterval=CnCExtraValue("Nuclear_missile_radiation_interval",0.1,5);
++    local launcher=CnCExtraLauncher(pos,owner,"cnc_nuclear_");
++    local LScope=launcher.GetScriptScope();
++    LScope.PhaseA <- Time()+CnCExtraValue("Nuclear_missile_countdown",0,15);
++    LScope.PhaseB <- false;
++    LScope.NuclearLauncherThink <- function()
++    {
++        if(!::KirinCnCExt.RoundActive) { self.Kill(); return 1; }
++        if(Time()<LScope.PhaseA) return 0.1;
++        if(!LScope.PhaseB)
++        {
++            LScope.PhaseB=true;
++            local prop=clone CnCDynamicProp;
++            prop.targetname="cnc_nuclear_missile_"+UniqueString();
++            prop.origin=top; prop.model="models/missiles/f18_agm65maverick.mdl";
++            prop.angles="90 0 0"; prop.renderamt=255;
++            local missile=::KirinCnCSpawn("prop_dynamic",prop,owner);
++            NetProps.SetPropFloat(missile,"m_flModelScale",1.85);
++            DoEntFire("!self","DisableCollision","",0,null,missile);
++            CnCExtraParticle(top,"fire_large_01",2,owner,missile);
++            EmitSoundOn("Flaregun.Fire",launcher);
++            missile.GetScriptScope().CnCOnArrival <- function() {
++                if(!missile.IsValid() || !::KirinCnCExt.RoundActive) return;
++                CnCExtraHurt(pos,Damage,Radius,64,0.1,owner,0.2);
++                CnCExtraParticle(pos,"explosion_huge",3,owner);
++                CnCExtraParticle(pos,"explosion_huge_d",3,owner);
++                EmitSoundOn("explode_1",missile);
++                if(RadDuration>0 && RadDamage>0) {
++                    CnCExtraHurt(pos,RadDamage,RadRadius,262144,RadInterval,owner,RadDuration,true);
++                    CnCExtraParticle(pos,"vomit_jar_c",RadDuration,owner);
++                }
++                missile.Kill();
++                if(launcher.IsValid()) launcher.Kill();
++            };
++            MoveEntityByStep(missile,pos,1.2);
++            self.Kill();
++        }
++        return 1;
++    };
++    AddThinkToEnt(launcher,"NuclearLauncherThink");
++    return "ok";
++}
++
++function CreateParticleCannon(loc,owner=null)
++{
++    local pos=CnCExtraGround(loc);
++    if(pos==null) return "no_target";
++    local Direction=CnCExtraDirection(owner);
++    local Length=CnCExtraValue("Particle_cannon_length",100,1600);
++    local start=CnCExtraGround(pos-Direction.Scale(Length*0.5));
++    if(start==null || CnCExtraTrace(pos+Vector(0,0,36),start+Vector(0,0,36)).hit) return "blocked_path";
++    local finish=start+Direction.Scale(Length);
++    local trace=CnCExtraTrace(start+Vector(0,0,36),finish+Vector(0,0,36));
++    if(trace.hit) finish=trace.pos-Vector(0,0,36);
++    local Duration=CnCExtraValue("Particle_cannon_duration",1,15);
++    local Damage=CnCExtraValue("Particle_cannon_damage",1,500);
++    local Radius=CnCExtraValue("Particle_cannon_radius",32,300);
++    local Interval=CnCExtraValue("Particle_cannon_interval",0.05,2);
++    local launcher=CnCExtraLauncher(start,owner,"cnc_particle_");
++    local LScope=launcher.GetScriptScope();
++    LScope.PhaseA <- Time()+CnCExtraValue("Particle_cannon_countdown",0,15);
++    LScope.PhaseB <- false;
++    LScope.ParticleLauncherThink <- function()
++    {
++        if(!::KirinCnCExt.RoundActive) { self.Kill(); return 1; }
++        if(Time()<LScope.PhaseA) return 0.1;
++        if(!LScope.PhaseB)
++        {
++            LScope.PhaseB=true;
++            local target=::KirinCnCSpawn("info_target",{origin=start,targetname="cnc_particle_target_"+UniqueString()},owner);
++            local hurt=CnCExtraHurt(start,Damage,Radius,8,Interval,owner,0,true);
++            DoEntFire("!self","SetParent","!activator",0,target,hurt);
++            local beam=CnCExtraBeam(start+Vector(0,0,1000),start,"255 80 20",24,0,owner);
++            NetProps.SetPropEntity(beam,"m_hEndEntity",target);
++            CnCExtraParticle(start,"fire_large_01",0,owner,target);
++            target.GetScriptScope().CnCOnArrival <- function() {
++                if(hurt.IsValid()) DoEntFire("!self","Hurt","",0,owner,hurt);
++                if(target.IsValid()) DoEntFire("!self","Kill","",0.1,null,target);
++                if(beam.IsValid()) DoEntFire("!self","Kill","",0.1,null,beam);
++            };
++            MoveEntityByStep(target,finish,Duration);
++            self.Kill();
++        }
++        return 1;
++    };
++    AddThinkToEnt(launcher,"ParticleLauncherThink");
++    return "ok";
++}
++
++function CreateSonicResonator(loc,owner=null)
++{
++    local pos=CnCExtraGround(loc);
++    if(pos==null) return "no_target";
++    local Direction=CnCExtraDirection(owner);
++    local Length=CnCExtraValue("Sonic_resonator_length",100,1600);
++    local start=CnCExtraGround(pos-Direction.Scale(Length*0.5));
++    if(start==null || CnCExtraTrace(pos+Vector(0,0,36),start+Vector(0,0,36)).hit) return "blocked_path";
++    local finish=start+Direction.Scale(Length), trace=CnCExtraTrace(start+Vector(0,0,36),start+Direction.Scale(Length)+Vector(0,0,36));
++    if(trace.hit) finish=trace.pos-Vector(0,0,36);
++    local Speed=CnCExtraValue("Sonic_resonator_speed",200,1200);
++    local Travel=(finish-start).Length()/Speed;
++    if(Travel<0.01) Travel=0.01;
++    local Damage=CnCExtraValue("Sonic_resonator_damage",1,1000);
++    local Radius=CnCExtraValue("Sonic_resonator_radius",32,400);
++    local Interval=CnCExtraValue("Sonic_resonator_interval",0.1,3);
++    local launcher=CnCExtraLauncher(start,owner,"cnc_sonic_");
++    local LScope=launcher.GetScriptScope();
++    LScope.PhaseA <- Time()+CnCExtraValue("Sonic_resonator_countdown",0,15);
++    LScope.PhaseB <- CnCExtraValue("Sonic_resonator_pulses",1,5).tointeger();
++    LScope.SonicLauncherThink <- function()
++    {
++        if(!::KirinCnCExt.RoundActive) { self.Kill(); return 1; }
++        if(Time()<LScope.PhaseA) return 0.1;
++        if(LScope.PhaseB>0)
++        {
++            LScope.PhaseB--;
++            local wave=::KirinCnCSpawn("info_target",{origin=start,targetname="cnc_sonic_wave_"+UniqueString()},owner);
++            local group={hits={},interval=0,start=Time()};
++            local hurt=CnCExtraHurt(start,Damage,Radius,512,0.05,owner,0,true,group);
++            DoEntFire("!self","SetParent","!activator",0,wave,hurt);
++            CnCExtraParticle(start,"tank_ground_pound",0,owner,wave);
++            CnCExtraGlow(start+Vector(0,0,24),"100 190 255",2,0,owner,wave);
++            wave.GetScriptScope().CnCOnArrival <- function() {
++                if(hurt.IsValid()) DoEntFire("!self","Hurt","",0,owner,hurt);
++                if(wave.IsValid()) DoEntFire("!self","Kill","",0.1,null,wave);
++            };
++            MoveEntityByStep(wave,finish,Travel);
++
++            LScope.PhaseA=Time()+Interval;
++            return Interval;
++        }
++        self.Kill();
++        return 1;
++    };
++    AddThinkToEnt(launcher,"SonicLauncherThink");
++    return "ok";
++}
++
++function CreateIronStorm(loc,owner=null)
++{
++    local pos=CnCExtraGround(loc);
++    if(pos==null) return "no_target";
++    local dir=CnCExtraDirection(owner), side=Vector(-dir.y,dir.x,0);
++    local Radius=CnCExtraValue("Iron_curtain_radius",64,800);
++    local Width=CnCExtraValue("Iron_curtain_width",32,250);
++    local Damage=CnCExtraValue("Iron_curtain_damage",1,500);
++    local Duration=CnCExtraValue("Iron_curtain_duration",1,15);
++    local Interval=CnCExtraValue("Iron_curtain_interval",0.1,2);
++    local left=pos-side.Scale(Radius), right=pos+side.Scale(Radius);
++    local tr=CnCExtraTrace(pos+Vector(0,0,36),left+Vector(0,0,36));
++    if(tr.hit) left=tr.pos-Vector(0,0,36);
++    tr=CnCExtraTrace(pos+Vector(0,0,36),right+Vector(0,0,36));
++    if(tr.hit) right=tr.pos-Vector(0,0,36);
++    local launcher=CnCExtraLauncher(pos,owner,"cnc_iron_");
++    local LScope=launcher.GetScriptScope();
++    LScope.PhaseA <- Time()+CnCExtraValue("Iron_curtain_countdown",0,15);
++    LScope.IronStormThink <- function()
++    {
++        if(!::KirinCnCExt.RoundActive) { self.Kill(); return 1; }
++        if(Time()<LScope.PhaseA) return 0.1;
++        local group={hits={},interval=Interval,start=Time()+0.1};
++        local count=ceil((right-left).Length()/(Width*1.5)).tointeger()+1;
++        if(count<2) count=2;
++        for(local i=0;i<count;++i)
++        {
++            local p=left+(right-left).Scale(i.tofloat()/(count-1));
++            CnCExtraHurt(p,Damage,Width,2,Interval,owner,Duration,true,group);
++            CnCExtraGlow(p+Vector(0,0,16),"255 60 60",0.65,Duration,owner);
++        }
++        CnCExtraBeam(left+Vector(0,0,12),right+Vector(0,0,12),"255 40 40",6,Duration,owner);
++        self.Kill();
++        return 1;
++    };
++    AddThinkToEnt(launcher,"IronStormThink");
++    return "ok";
++}
++
++function CreateTeslaOverload(loc,owner=null)
++{
++    local pos=CnCExtraGround(loc);
++    if(pos==null) return "no_target";
++    local target=CnCExtraFindTarget(pos,CnCExtraValue("Tesla_overload_radius",32,400));
++    if(target==null) return "no_enemy";
++    local Damage=CnCExtraValue("Tesla_overload_damage",1,1500);
++    local Range=CnCExtraValue("Tesla_overload_chain_radius",64,600);
++    local Falloff=CnCExtraValue("Tesla_overload_falloff",0.1,1);
++    local Interval=CnCExtraValue("Tesla_overload_interval",0.05,1);
++    local launcher=CnCExtraLauncher(pos,owner,"cnc_tesla_");
++    local LScope=launcher.GetScriptScope();
++    LScope.PhaseA <- Time()+CnCExtraValue("Tesla_overload_countdown",0,15);
++    LScope.PhaseB <- CnCExtraValue("Tesla_overload_targets",1,8).tointeger();
++    LScope.Visited <- {}; LScope.Anchor <- pos; LScope.First <- true;
++    LScope.TeslaLauncherThink <- function()
++    {
++        if(!::KirinCnCExt.RoundActive) { self.Kill(); return 1; }
++        if(Time()<LScope.PhaseA) return 0.05;
++        if(!LScope.First) target=CnCExtraFindTarget(LScope.Anchor,Range,LScope.Visited);
++        if(!CnCExtraIsTarget(target)) { self.Kill(); return 1; }
++        local point=target.GetOrigin();
++        if(LScope.First && ((point-pos).LengthSqr()>1200*1200 || CnCExtraTrace(pos+Vector(0,0,36),point+Vector(0,0,36)).hit))
++        { self.Kill(); return 1; }
++        CnCExtraBeam(LScope.Anchor+Vector(0,0,LScope.First?260:36),point+Vector(0,0,36),"110 190 255",6,0.3,owner);
++        CnCExtraParticle(point+Vector(0,0,32),"electrical_arc_01_system",0.4,owner);
++        LScope.Visited[target.GetEntityIndex()] <- target;
++        CnCExtraDirectDamage(target,launcher,Damage,256,owner);
++        if(!launcher.IsValid()) return 1;
++        LScope.Anchor=point; LScope.First=false; Damage*=Falloff;
++        LScope.PhaseB--; LScope.PhaseA=Time()+Interval;
++        if(LScope.PhaseB<=0) self.Kill();
++        return Interval;
++    };
++    AddThinkToEnt(launcher,"TeslaLauncherThink");
++    return "ok";
++}
++
++function CreateChronoRift(loc,owner=null)
++{
++    local pos=CnCExtraGround(loc);
++    if(pos==null) return "no_target";
++    local Damage=CnCExtraValue("Chronosphere_damage",1,1500);
++    local Radius=CnCExtraValue("Chronosphere_radius",64,600);
++    local Interval=CnCExtraValue("Chronosphere_interval",0.1,3);
++    local FinalMultiplier=CnCExtraValue("Chronosphere_final_multiplier",1,4);
++    local launcher=CnCExtraLauncher(pos,owner,"cnc_chrono_");
++    local LScope=launcher.GetScriptScope();
++    LScope.PhaseA <- Time()+CnCExtraValue("Chronosphere_countdown",0,15);
++    LScope.PhaseB <- CnCExtraValue("Chronosphere_pulses",1,5).tointeger();
++    LScope.ChronoRiftThink <- function()
++    {
++        if(!::KirinCnCExt.RoundActive) { self.Kill(); return 1; }
++        if(Time()<LScope.PhaseA) return 0.1;
++        LScope.PhaseB--;
++        CnCExtraHurt(pos,Damage*(LScope.PhaseB<=0?FinalMultiplier:1),Radius,1024,0.1,owner,0.2);
++        CnCExtraGlow(pos+Vector(0,0,32),"180 70 255",LScope.PhaseB<=0?4:2,0.5,owner);
++        CnCExtraParticle(pos+Vector(0,0,32),"electrical_arc_01_system",0.4,owner);
++        LScope.PhaseA=Time()+Interval;
++        if(LScope.PhaseB<=0) self.Kill();
++        return Interval;
++    };
++    AddThinkToEnt(launcher,"ChronoRiftThink");
++    return "ok";
++}
++
++function OrbitalDropStrike(loc,owner=null)
++{
++    local pos=CnCExtraGround(loc);
++    if(pos==null) return "no_target";
++    local Damage=CnCExtraValue("Orbital_drop_damage",1,1500);
++    local Radius=CnCExtraValue("Orbital_drop_radius",64,400);
++    local Spread=CnCExtraValue("Orbital_drop_spread",0,600);
++    local Interval=CnCExtraValue("Orbital_drop_interval",0.1,2);
++    local Count=CnCExtraValue("Orbital_drop_fragments",1,8).tointeger();
++    local points=[];
++    for(local i=0;i<Count;++i)
++    {
++        local angle=(i-1)*2*PI/(Count>1?Count-1:1);
++        local p=CnCExtraGround(pos+(i==0?Vector():Vector(cos(angle),sin(angle),0).Scale(Spread*0.7)));
++        if(p!=null && !CnCExtraTrace(p+Vector(0,0,16),p+Vector(0,0,1400)).hit) points.append(p);
++    }
++    if(points.len()==0) return "blocked_sky";
++    local launcher=CnCExtraLauncher(pos,owner,"cnc_orbital_");
++    local LScope=launcher.GetScriptScope();
++    LScope.PhaseA <- Time()+CnCExtraValue("Orbital_drop_countdown",0,15);
++    LScope.PhaseB <- 0;
++    LScope.OrbitalLauncherThink <- function()
++    {
++        if(!::KirinCnCExt.RoundActive) { self.Kill(); return 1; }
++        if(Time()<LScope.PhaseA) return 0.1;
++        if(LScope.PhaseB>=points.len()) { self.Kill(); return 1; }
++        local p=points[LScope.PhaseB++];
++        local prop=clone CnCDynamicProp;
++        prop.targetname="cnc_orbital_chunk_"+UniqueString();
++        prop.origin=p+Vector(0,0,1400); prop.angles="45 30 15"; prop.renderamt=255;
++        local chunk=::KirinCnCSpawn("prop_dynamic",prop,owner);
++        NetProps.SetPropFloat(chunk,"m_flModelScale",2.0);
++        DoEntFire("!self","DisableCollision","",0,null,chunk);
++        chunk.GetScriptScope().CnCOnArrival <- function() {
++            if(!chunk.IsValid() || !::KirinCnCExt.RoundActive) return;
++            CnCExtraHurt(p,Damage,Radius,64,0.1,owner,0.2);
++            CnCExtraParticle(p,"missile_hit1",1,owner);
++            EmitSoundOn("GrenadeLauncher.Explode",chunk);
++            chunk.Kill();
++        };
++        MoveEntityByStep(chunk,p,1.0);
++
++        LScope.PhaseA=Time()+Interval;
++        return Interval;
++    };
++    AddThinkToEnt(launcher,"OrbitalLauncherThink");
++    return "ok";
++}
++
++function CreateNaniteSwarm(loc,owner=null)
++{
++    local pos=CnCExtraGround(loc);
++    if(pos==null) return "no_target";
++    local target=CnCExtraFindTarget(pos,CnCExtraValue("Nanite_swarm_radius",32,400));
++    if(target==null) return "no_enemy";
++    local Damage=CnCExtraValue("Nanite_swarm_damage",1,200);
++    local Interval=CnCExtraValue("Nanite_swarm_interval",0.1,2);
++    local Duration=CnCExtraValue("Nanite_swarm_duration",1,20);
++    local Range=CnCExtraValue("Nanite_swarm_jump_radius",64,600);
++    local MaxJumps=CnCExtraValue("Nanite_swarm_jumps",0,4).tointeger();
++    local launcher=CnCExtraLauncher(pos,owner,"cnc_nanite_");
++    local LScope=launcher.GetScriptScope();
++    LScope.PhaseA <- Time()+CnCExtraValue("Nanite_swarm_countdown",0,15);
++    LScope.PhaseB <- 0; LScope.Visited <- {}; LScope.Anchor <- pos;
++    LScope.Finish <- LScope.PhaseA+Duration; LScope.Sprite <- null; LScope.Started <- false;
++    LScope.NaniteLauncherThink <- function()
++    {
++        if(!::KirinCnCExt.RoundActive || Time()>=LScope.Finish) {
++            if(LScope.Sprite!=null && LScope.Sprite.IsValid()) LScope.Sprite.Kill();
++            self.Kill(); return 1;
++        }
++        if(Time()<LScope.PhaseA) return 0.1;
++        if(!LScope.Started) {
++            if(!CnCExtraIsTarget(target) || CnCExtraTrace(pos+Vector(0,0,36),target.GetOrigin()+Vector(0,0,36)).hit)
++            { self.Kill(); return 1; }
++            LScope.Started=true;
++        }
++        if(target!=null && target.IsValid()) LScope.Anchor=target.GetOrigin();
++        if(!CnCExtraIsTarget(target)) {
++            if(LScope.Sprite!=null && LScope.Sprite.IsValid()) LScope.Sprite.Kill();
++            if(LScope.PhaseB>=MaxJumps) { self.Kill(); return 1; }
++            target=CnCExtraFindTarget(LScope.Anchor,Range,LScope.Visited);
++            if(target==null) { self.Kill(); return 1; }
++            CnCExtraBeam(LScope.Anchor+Vector(0,0,36),target.GetOrigin()+Vector(0,0,36),"80 255 80",3,0.3,owner);
++            LScope.PhaseB++;
++        }
++        LScope.Visited[target.GetEntityIndex()] <- target;
++        if(LScope.Sprite==null || !LScope.Sprite.IsValid())
++            LScope.Sprite=CnCExtraGlow(target.GetOrigin()+Vector(0,0,48),"80 255 80",0.25,LScope.Finish-Time(),owner,target);
++        CnCExtraDirectDamage(target,launcher,Damage,131072,owner);
++        LScope.PhaseA=Time()+Interval;
++        return Interval;
++    };
++    AddThinkToEnt(launcher,"NaniteLauncherThink");
++    return "ok";
++}
++
++function CreateEMPOverload(loc,owner=null)
++{
++    local pos=CnCExtraGround(loc);
++    if(pos==null) return "no_target";
++    local Damage=CnCExtraValue("EMP_field_damage",1,500);
++    local Radius=CnCExtraValue("EMP_field_radius",64,800);
++    local Duration=CnCExtraValue("EMP_field_duration",1,20);
++    local Interval=CnCExtraValue("EMP_field_interval",0.1,3);
++    local launcher=CnCExtraLauncher(pos,owner,"cnc_emp_");
++    local LScope=launcher.GetScriptScope();
++    LScope.PhaseA <- Time()+CnCExtraValue("EMP_field_countdown",0,15);
++    LScope.EMPLauncherThink <- function()
++    {
++        if(!::KirinCnCExt.RoundActive) { self.Kill(); return 1; }
++        if(Time()<LScope.PhaseA) return 0.1;
++        CnCExtraHurt(pos,Damage,Radius,256,Interval,owner,Duration,true);
++        CnCExtraGlow(pos+Vector(0,0,32),"100 160 255",2,Duration,owner);
++        CnCExtraParticle(pos+Vector(0,0,32),"electrical_arc_01_system",Duration,owner);
++        self.Kill(); return 1;
++    };
++    AddThinkToEnt(launcher,"EMPLauncherThink");
++    return "ok";
++}
++
++function CreatePlasmaIncinerator(loc,owner=null)
++{
++    local pos=CnCExtraGround(loc);
++    if(pos==null) return "no_target";
++    local Damage=CnCExtraValue("Plasma_incinerator_damage",1,500);
++    local Radius=CnCExtraValue("Plasma_incinerator_radius",64,800);
++    local Duration=CnCExtraValue("Plasma_incinerator_duration",1,20);
++    local Interval=CnCExtraValue("Plasma_incinerator_interval",0.1,3);
++    local launcher=CnCExtraLauncher(pos,owner,"cnc_plasma_");
++    local LScope=launcher.GetScriptScope();
++    LScope.PhaseA <- Time()+CnCExtraValue("Plasma_incinerator_countdown",0,15);
++    LScope.PlasmaLauncherThink <- function()
++    {
++        if(!::KirinCnCExt.RoundActive) { self.Kill(); return 1; }
++        if(Time()<LScope.PhaseA) return 0.1;
++        CnCExtraHurt(pos,Damage,Radius,8,Interval,owner,Duration,true);
++        CnCExtraParticle(pos,"fire_large_01",Duration,owner);
++        CnCExtraGlow(pos+Vector(0,0,24),"255 110 20",2,Duration,owner);
++        self.Kill(); return 1;
++    };
++    AddThinkToEnt(launcher,"PlasmaLauncherThink");
++    return "ok";
++}
+--- v1.8.0/scripts/vscripts/kirin_cnc_advanced.nut
++++ v1.9.0/scripts/vscripts/kirin_cnc_advanced.nut
+@@ -1,254 +0,0 @@
+-// Kirin CnC v1.6.0: empat kuasa tambahan, menggunakan helper Everice/Kirin.
+-local A = ::KirinCnCExt;
+-A.Version = 160;
+-local defaults = {
+-    Tesla_overload_enable=1, Tesla_overload_cooldown=90, Tesla_overload_countdown=2,
+-    Tesla_overload_radius=160, Tesla_overload_damage=240, Tesla_overload_targets=5,
+-    Tesla_overload_chain_radius=260, Tesla_overload_falloff=0.75, Tesla_overload_interval=0.15,
+-    Chronosphere_enable=1, Chronosphere_cooldown=120, Chronosphere_countdown=2,
+-    Chronosphere_radius=350,Chronosphere_damage=100,Chronosphere_pulses=3,Chronosphere_interval=0.9,Chronosphere_final_multiplier=2,
+-    Orbital_drop_enable=1, Orbital_drop_cooldown=150, Orbital_drop_countdown=5,
+-    Orbital_drop_radius=200, Orbital_drop_damage=180, Orbital_drop_fragments=5,
+-    Orbital_drop_spread=260, Orbital_drop_interval=0.6,
+-    Nanite_swarm_enable=1, Nanite_swarm_cooldown=75, Nanite_swarm_countdown=1,
+-    Nanite_swarm_radius=160, Nanite_swarm_damage=20, Nanite_swarm_interval=0.5,
+-    Nanite_swarm_duration=8, Nanite_swarm_jumps=2, Nanite_swarm_jump_radius=300
+-};
+-foreach (key,value in defaults) A.Defaults[key] <- value;
+-A.Descriptions["Tesla_overload_cooldown"] <- "Cooldown pelancar selepas Tesla Overload, dalam saat.";
+-A.Descriptions["Tesla_overload_countdown"] <- "Masa amaran sebelum sasaran Tesla diserang.";
+-A.Descriptions["Tesla_overload_radius"] <- "Radius carian sasaran pertama di sekitar crosshair.";
+-A.Descriptions["Tesla_overload_damage"] <- "Damage kejutan kepada sasaran pertama Tesla.";
+-A.Descriptions["Tesla_overload_targets"] <- "Had keseluruhan sasaran; setiap entiti hanya terkena sekali.";
+-A.Descriptions["Tesla_overload_chain_radius"] <- "Jarak maksimum lompatan elektrik antara dua sasaran.";
+-A.Descriptions["Tesla_overload_falloff"] <- "Pengganda damage setiap lompatan; 0.75 bermaksud 75 peratus damage sebelumnya.";
+-A.Descriptions["Tesla_overload_interval"] <- "Sela masa antara lompatan elektrik, dalam saat.";
+-A.Descriptions["Chronosphere_cooldown"] <- "Cooldown hanya bermula selepas destinasi Chronosphere disahkan.";
+-A.Descriptions["Chronosphere_countdown"] <- "Masa amaran selepas destinasi dipilih sebelum warp berlaku.";
+-A.Descriptions["Chronosphere_radius"] <- "Radius kawasan sumber yang mengandungi common infected.";
+-A.Descriptions["Orbital_drop_cooldown"] <- "Cooldown pelancar selepas Orbital Drop.";
+-A.Descriptions["Orbital_drop_countdown"] <- "Masa amaran sebelum serpihan satelit mula jatuh.";
+-A.Descriptions["Orbital_drop_radius"] <- "Radius damage setiap hentaman serpihan.";
+-A.Descriptions["Orbital_drop_damage"] <- "Damage setiap hentaman; beberapa hentaman boleh mengenai sasaran sama.";
+-A.Descriptions["Orbital_drop_fragments"] <- "Bilangan maksimum serpihan; lokasi di bawah bumbung diabaikan.";
+-A.Descriptions["Orbital_drop_spread"] <- "Radius penyebaran titik jatuhan di sekitar crosshair.";
+-A.Descriptions["Orbital_drop_interval"] <- "Sela masa pelepasan serpihan, dalam saat.";
+-A.Descriptions["Nanite_swarm_cooldown"] <- "Cooldown pelancar selepas Nanite Swarm.";
+-A.Descriptions["Nanite_swarm_countdown"] <- "Masa amaran sebelum nanite melekat pada sasaran pertama.";
+-A.Descriptions["Nanite_swarm_radius"] <- "Radius carian sasaran pertama di sekitar crosshair.";
+-A.Descriptions["Nanite_swarm_damage"] <- "Damage setiap tick nanite melalui engine game.";
+-A.Descriptions["Nanite_swarm_interval"] <- "Sela antara tick damage nanite, dalam saat.";
+-A.Descriptions["Nanite_swarm_duration"] <- "Jumlah hayat nanite termasuk semua lompatan; lompatan tidak mengulang tempoh ini.";
+-A.Descriptions["Nanite_swarm_jumps"] <- "Had perpindahan apabila sasaran mati; 0 mematikan perpindahan.";
+-A.Descriptions["Nanite_swarm_jump_radius"] <- "Jarak carian sasaran seterusnya selepas sasaran mati.";
+-A.Descriptions["Tesla_overload_enable"] <- "1 mengaktifkan Tesla Overload; 0 mematikannya.";
+-A.Descriptions["Chronosphere_enable"] <- "1 mengaktifkan Chronosphere; 0 mematikannya.";
+-A.Descriptions["Orbital_drop_enable"] <- "1 mengaktifkan Orbital Drop; 0 mematikannya.";
+-A.Descriptions["Nanite_swarm_enable"] <- "1 mengaktifkan Nanite Swarm; 0 mematikannya.";
+-foreach (weapon in [
+-    {id="Tesla_overload",name="Tesla Overload",fn="",extra=true},
+-    {id="Chronosphere",name="Chrono Rift",fn="",extra=true},
+-    {id="Orbital_drop",name="Orbital Drop",fn="",extra=true},
+-    {id="Nanite_swarm",name="Nanite Swarm",fn="",extra=true}
+-]) A.Weapons.append(weapon);
+-
+-A.NearestTarget <- function(origin, radius, friendly, visited=null)
+-{
+-    local best=null, distance=1.0e20;
+-    foreach (ent in this.Targets(origin,radius,friendly))
+-    {
+-        local idx=ent.GetEntityIndex();
+-        if (visited!=null && idx in visited && visited[idx]==ent) continue;
+-        local d=(ent.GetOrigin()-origin).LengthSqr();
+-        if (this.IsSurvivor(ent)) d+=1.0e12;
+-        if (d<distance && this.ClearLine(origin+Vector(0,0,36),ent.GetOrigin()+Vector(0,0,36),ent))
+-        { distance=d; best=ent; }
+-    }
+-    return best;
+-};
+-A.PrepareAdvanced <- function(job)
+-{
+-    local p=job.id+"_";
+-    if (job.id=="Tesla_overload")
+-    {
+-        job.radius=this.Value(p+"radius",32,400);
+-        job.target <- this.NearestTarget(job.pos,job.radius,job.friendly);
+-        if (job.target==null) return "no_enemy";
+-        job.damage <- this.Value(p+"damage",1,1500);
+-        job.targets <- this.Value(p+"targets",1,8).tointeger();
+-        job.range <- this.Value(p+"chain_radius",64,600);
+-        job.falloff <- this.Value(p+"falloff",0.1,1);
+-        job.interval <- this.Value(p+"interval",0.05,1);
+-        job.visited <- {}; job.hits <- 0; job.anchor <- job.pos;
+-        job.expire <- job.start+job.targets*job.interval+2;
+-    }
+-    else if (job.id=="Chronosphere")
+-    {
+-        job.radius=this.Value(p+"radius",64,600);
+-        job.damage <- this.Value(p+"damage",1,1500);
+-        job.pulses <- this.Value(p+"pulses",1,5).tointeger();
+-        job.interval <- this.Value(p+"interval",0.3,3);
+-        job.multiplier <- this.Value(p+"final_multiplier",1,4);
+-        job.hits <- 0;
+-        job.expire <- job.start+job.pulses*job.interval+2;
+-    }
+-    else if (job.id=="Orbital_drop")
+-    {
+-        job.radius=this.Value(p+"radius",64,400);
+-        job.damage <- this.Value(p+"damage",1,1500);
+-        job.spread <- this.Value(p+"spread",0,600);
+-        job.interval <- this.Value(p+"interval",0.2,2);
+-        job.fragments <- [];
+-        local count=this.Value(p+"fragments",1,8).tointeger();
+-        job.markerRadius <- job.spread+job.radius;
+-        for (local i=0;i<count;++i)
+-        {
+-            local angle=(i-1)*2.0*PI/(count>1 ? count-1 : 1);
+-            local offset=i==0 ? Vector() : Vector(cos(angle),sin(angle),0).Scale(job.spread*0.7);
+-            local pos=this.Ground(job.pos+offset);
+-            if (pos==null || this.Trace(pos+Vector(0,0,16),pos+Vector(0,0,1400)).hit) continue;
+-            job.fragments.append({pos=pos,top=pos+Vector(0,0,1400),previous=pos+Vector(0,0,1400),
+-                start=job.start+i*job.interval,phase=0,entity=null,born=0.0});
+-        }
+-        if (job.fragments.len()==0) return "blocked_sky";
+-        job.expire <- job.start+(count-1)*job.interval+4;
+-    }
+-    else if (job.id=="Nanite_swarm")
+-    {
+-        job.radius=this.Value(p+"radius",32,400);
+-        job.target <- this.NearestTarget(job.pos,job.radius,job.friendly);
+-        if (job.target==null) return "no_enemy";
+-        job.damage <- this.Value(p+"damage",1,200);
+-        job.interval <- this.Value(p+"interval",0.1,2);
+-        job.duration <- this.Value(p+"duration",1,20);
+-        job.maxJumps <- this.Value(p+"jumps",0,4).tointeger();
+-        job.range <- this.Value(p+"jump_radius",64,600);
+-        job.visited <- {}; job.jumps <- 0; job.anchor <- job.pos;
+-        job.sprite <- null; job.fx <- 0.0;
+-        job.finish <- job.start+job.duration;
+-        job.expire <- job.finish+1;
+-    }
+-    else return this.PrepareAssault(job);
+-    return "ok";
+-};
+-
+-A.TickTesla <- function(job,now)
+-{
+-    if (job.phase==2) return now<job.finish;
+-    if (now<job.next) return true;
+-    local target=job.phase==0 ? job.target : this.NearestTarget(job.anchor,job.range,job.friendly,job.visited);
+-    if (!this.IsTarget(target,job.friendly) ||
+-        (job.phase==0 && ((target.GetOrigin()-job.pos).LengthSqr()>1200*1200 ||
+-        !this.ClearLine(job.pos+Vector(0,0,36),target.GetOrigin()+Vector(0,0,36),target)))) return false;
+-    local pos=this.Copy(target.GetOrigin());
+-    local from=job.phase==0 ? job.pos+Vector(0,0,260) : job.anchor+Vector(0,0,36);
+-    if (job.phase==0)
+-    {
+-        local ceiling=this.Trace(job.pos+Vector(0,0,36),from);
+-        if (ceiling.hit) from=ceiling.pos;
+-    }
+-    this.Beam(job,from,pos+Vector(0,0,36),"110 190 255",job.light?3:6,0.3);
+-    if (!job.light) this.Particle(job,"electrical_arc_01_system",pos+Vector(0,0,32),0.4);
+-    if (job.phase==0) this.Sound(job,"Flaregun.Fire",pos);
+-    job.visited[target.GetEntityIndex()] <- target;
+-    this.Hurt(target,job.damage,256,job.owner);
+-    job.anchor=pos; job.damage*=job.falloff; job.hits++; job.phase=1;
+-    job.next=now+job.interval;
+-    if (job.hits>=job.targets) { job.phase=2; job.finish <- now+0.35; }
+-    return true;
+-};
+-A.TickChrono <- function(job,now)
+-{
+-    if (job.phase==2) return now<job.finish;
+-    if (now<job.next) return true;
+-    job.hits++;
+-    local final=job.hits>=job.pulses;
+-    this.DamageSphere(job,job.pos,job.radius,job.damage*(final?job.multiplier:1),1024);
+-    this.Ring(job,job.pos,job.radius,final?"255 100 255":"160 70 255",0.5);
+-    if (!job.light) this.Particle(job,"electrical_arc_01_system",job.pos+Vector(0,0,32),0.35);
+-    job.next=now+job.interval;
+-    if (final) { job.phase=2; job.finish <- now+0.55; }
+-    return true;
+-};
+-A.TickOrbital <- function(job,now)
+-{
+-    if (job.phase==2) return now<job.finish;
+-    local active=false;
+-    foreach (part in job.fragments)
+-    {
+-        if (part.phase==2) continue;
+-        active=true;
+-        if (now<part.start) continue;
+-        if (part.phase==0)
+-        {
+-            local kv=clone CnCDynamicProp;
+-            kv.origin=part.top; kv.model="models/props_debris/concrete_chunk01a.mdl";
+-            kv.angles="45 30 15"; kv.renderamt=255;
+-            part.entity=this.Spawn(job,"prop_dynamic",kv,1.5);
+-            if (this.Valid(part.entity))
+-            {
+-                NetProps.SetPropFloat(part.entity,"m_flModelScale",2.0);
+-                DoEntFire("!self","DisableCollision","",0,null,part.entity);
+-            }
+-            part.born=now; part.phase=1;
+-        }
+-        local progress=(now-part.born)/1.0;
+-        if (progress>1) progress=1;
+-        local desired=part.top+(part.pos-part.top).Scale(progress),trace=this.Trace(part.previous,desired);
+-        if (trace.hit) { desired=trace.pos+Vector(0,0,5); progress=1; }
+-        if (this.Valid(part.entity)) part.entity.SetOrigin(desired);
+-        if (!job.light) this.Beam(job,part.previous,desired,"255 150 40",3,0.15);
+-        part.previous=desired;
+-        if (progress<1) continue;
+-        if (this.Valid(part.entity)) part.entity.Kill();
+-        this.Particle(job,"missile_hit1",desired,1);
+-        this.Sound(job,"GrenadeLauncher.Explode",desired);
+-        this.DamageSphere(job,desired,job.radius,job.damage,64);
+-        part.phase=2;
+-    }
+-    if (!active) { job.phase=2; job.finish <- now+1; }
+-    return true;
+-};
+-A.NaniteVisual <- function(job,target,now)
+-{
+-    if (this.Valid(job.sprite)) job.sprite.Kill();
+-    local kv=clone CnCGlowSprite;
+-    kv.origin <- target.GetOrigin()+Vector(0,0,48);
+-    kv.rendercolor="80 255 80"; kv.scale=0.25; kv.renderamt=190;
+-    job.sprite=this.Spawn(job,"env_sprite",kv,job.finish-now);
+-    if (this.Valid(job.sprite)) DoEntFire("!self","SetParent","!activator",0,target,job.sprite);
+-};
+-A.TickNanite <- function(job,now)
+-{
+-    if (now>=job.finish) return false;
+-    if (job.phase==0)
+-    {
+-        if (!this.IsTarget(job.target,job.friendly) ||
+-            (job.target.GetOrigin()-job.pos).LengthSqr()>1200*1200 ||
+-            !this.ClearLine(job.pos+Vector(0,0,36),job.target.GetOrigin()+Vector(0,0,36),job.target)) return false;
+-        job.visited[job.target.GetEntityIndex()] <- job.target;
+-        this.NaniteVisual(job,job.target,now); job.phase=1;
+-    }
+-    if (this.Valid(job.target)) job.anchor=this.Copy(job.target.GetOrigin());
+-    if (!this.IsTarget(job.target,job.friendly))
+-    {
+-        if (job.jumps>=job.maxJumps) return false;
+-        local next=this.NearestTarget(job.anchor,job.range,job.friendly,job.visited);
+-        if (next==null) return false;
+-        this.Beam(job,job.anchor+Vector(0,0,36),next.GetOrigin()+Vector(0,0,36),"80 255 80",3,0.3);
+-        job.target=next; job.jumps++;
+-        job.visited[next.GetEntityIndex()] <- next;
+-        this.NaniteVisual(job,next,now);
+-    }
+-    if (now>=job.next)
+-    {
+-        job.next=now+job.interval;
+-        this.Hurt(job.target,job.damage,131072,job.owner);
+-    }
+-    if (!job.light && now>=job.fx)
+-    {
+-        job.fx=now+1;
+-        this.Particle(job,"electrical_arc_01_system",job.anchor+Vector(0,0,36),0.35);
+-    }
+-    return true;
+-};
+--- v1.8.0/scripts/vscripts/kirin_cnc_assault.nut
++++ v1.9.0/scripts/vscripts/kirin_cnc_assault.nut
+@@ -1,151 +0,0 @@
+-// Kirin CnC v1.8.0: semua kuasa berorientasikan damage, tanpa heal atau shield.
+-local A=::KirinCnCExt;
+-foreach (key,value in {
+-    Iron_curtain_enable=1,Iron_curtain_cooldown=75,Iron_curtain_countdown=1,
+-    Iron_curtain_radius=400,Iron_curtain_width=100,Iron_curtain_damage=55,
+-    Iron_curtain_interval=0.5,Iron_curtain_duration=6,
+-    EMP_field_enable=1,EMP_field_cooldown=100,EMP_field_countdown=2,
+-    EMP_field_radius=400,EMP_field_damage=45,EMP_field_interval=0.75,EMP_field_duration=8,
+-    Plasma_incinerator_enable=1,Plasma_incinerator_cooldown=90,Plasma_incinerator_countdown=2,
+-    Plasma_incinerator_radius=350,Plasma_incinerator_damage=25,
+-    Plasma_incinerator_interval=0.5,Plasma_incinerator_duration=10
+-}) A.Defaults[key] <- value;
+-A.Weapons.append({id="EMP_field",name="EMP Overload",fn="",extra=true});
+-A.Weapons.append({id="Plasma_incinerator",name="Plasma Incinerator",fn="",extra=true});
+-A.Descriptions["Expansion_max_active"] <- "Had serangan tambahan yang boleh aktif serentak.";
+-A.Descriptions["Nuclear_missile_cooldown"] <- "Cooldown pelancar selepas Nuclear Missile, dalam saat.";
+-A.Descriptions["Nuclear_missile_countdown"] <- "Masa amaran sebelum misil dilepaskan, dalam saat.";
+-A.Descriptions["Nuclear_missile_damage"] <- "Damage letupan awal Nuclear Missile.";
+-A.Descriptions["Nuclear_missile_radius"] <- "Radius letupan awal, dalam unit game.";
+-A.Descriptions["Nuclear_missile_radiation_damage"] <- "Damage setiap tick radiasi; 0 mematikan damage radiasi.";
+-A.Descriptions["Nuclear_missile_radiation_radius"] <- "Radius kawasan radiasi yang ditandakan hijau.";
+-A.Descriptions["Nuclear_missile_radiation_duration"] <- "Tempoh radiasi, dalam saat; 0 mematikannya.";
+-A.Descriptions["Nuclear_missile_radiation_interval"] <- "Sela masa antara tick radiasi, dalam saat.";
+-A.Descriptions["Particle_cannon_cooldown"] <- "Cooldown pelancar selepas Particle Uplink Cannon.";
+-A.Descriptions["Particle_cannon_countdown"] <- "Masa amaran sebelum laser menyapu laluan.";
+-A.Descriptions["Particle_cannon_damage"] <- "Damage laser setiap tick kepada sasaran dalam laluan.";
+-A.Descriptions["Particle_cannon_interval"] <- "Sela tick laser, dalam saat.";
+-A.Descriptions["Particle_cannon_radius"] <- "Lebar radius sapuan laser, dalam unit game.";
+-A.Descriptions["Particle_cannon_length"] <- "Panjang laluan laser mengikut arah pandangan ketika dilancar.";
+-A.Descriptions["Particle_cannon_duration"] <- "Tempoh sapuan laser, dalam saat.";
+-A.Descriptions["Sonic_resonator_cooldown"] <- "Cooldown pelancar selepas Sonic Resonator.";
+-A.Descriptions["Sonic_resonator_countdown"] <- "Masa amaran sebelum gelombang pertama.";
+-A.Descriptions["Sonic_resonator_damage"] <- "Damage kepada setiap sasaran, sekali bagi setiap gelombang.";
+-A.Descriptions["Sonic_resonator_radius"] <- "Lebar radius setiap gelombang bunyi.";
+-A.Descriptions["Sonic_resonator_length"] <- "Jarak perjalanan gelombang dari depan pemain.";
+-A.Descriptions["Sonic_resonator_pulses"] <- "Bilangan gelombang; setiap gelombang mempunyai senarai hit sendiri.";
+-A.Descriptions["Sonic_resonator_interval"] <- "Sela pelancaran antara gelombang, dalam saat.";
+-A.Descriptions["Sonic_resonator_speed"] <- "Kelajuan gelombang, dalam unit sesaat.";
+-A.Descriptions["Iron_curtain_cooldown"] <- "Cooldown selepas Iron Storm.";
+-A.Descriptions["Iron_curtain_countdown"] <- "Masa amaran sebelum Iron Storm menembak.";
+-A.Descriptions["Iron_curtain_radius"] <- "Separuh panjang garis tembakan Iron Storm.";
+-A.Descriptions["Iron_curtain_duration"] <- "Tempoh Iron Storm menembak sasaran dalam laluan.";
+-A.Descriptions["Tesla_overload_cooldown"] <- "Cooldown pelancar selepas Tesla Overload, dalam saat.";
+-A.Descriptions["Tesla_overload_countdown"] <- "Masa amaran sebelum sasaran Tesla diserang.";
+-A.Descriptions["Tesla_overload_radius"] <- "Radius carian sasaran pertama di sekitar crosshair.";
+-A.Descriptions["Tesla_overload_damage"] <- "Damage kejutan kepada sasaran pertama Tesla.";
+-A.Descriptions["Tesla_overload_targets"] <- "Had keseluruhan sasaran; setiap entiti hanya terkena sekali.";
+-A.Descriptions["Tesla_overload_chain_radius"] <- "Jarak maksimum lompatan elektrik antara dua sasaran.";
+-A.Descriptions["Tesla_overload_falloff"] <- "Pengganda damage setiap lompatan; 0.75 bermaksud 75 peratus damage sebelumnya.";
+-A.Descriptions["Tesla_overload_interval"] <- "Sela masa antara lompatan elektrik, dalam saat.";
+-A.Descriptions["Chronosphere_cooldown"] <- "Cooldown selepas Chrono Rift.";
+-A.Descriptions["Chronosphere_countdown"] <- "Masa amaran sebelum Chrono Rift memberi damage.";
+-A.Descriptions["Chronosphere_radius"] <- "Radius denyutan damage Chrono Rift.";
+-A.Descriptions["Orbital_drop_cooldown"] <- "Cooldown pelancar selepas Orbital Drop.";
+-A.Descriptions["Orbital_drop_countdown"] <- "Masa amaran sebelum serpihan satelit mula jatuh.";
+-A.Descriptions["Orbital_drop_radius"] <- "Radius damage setiap hentaman serpihan.";
+-A.Descriptions["Orbital_drop_damage"] <- "Damage setiap hentaman; beberapa hentaman boleh mengenai sasaran sama.";
+-A.Descriptions["Orbital_drop_fragments"] <- "Bilangan maksimum serpihan; lokasi di bawah bumbung diabaikan.";
+-A.Descriptions["Orbital_drop_spread"] <- "Radius penyebaran titik jatuhan di sekitar crosshair.";
+-A.Descriptions["Orbital_drop_interval"] <- "Sela masa pelepasan serpihan, dalam saat.";
+-A.Descriptions["Nanite_swarm_cooldown"] <- "Cooldown pelancar selepas Nanite Swarm.";
+-A.Descriptions["Nanite_swarm_countdown"] <- "Masa amaran sebelum nanite melekat pada sasaran pertama.";
+-A.Descriptions["Nanite_swarm_radius"] <- "Radius carian sasaran pertama di sekitar crosshair.";
+-A.Descriptions["Nanite_swarm_damage"] <- "Damage setiap tick nanite melalui engine game.";
+-A.Descriptions["Nanite_swarm_interval"] <- "Sela antara tick damage nanite, dalam saat.";
+-A.Descriptions["Nanite_swarm_duration"] <- "Jumlah hayat nanite termasuk semua lompatan; lompatan tidak mengulang tempoh ini.";
+-A.Descriptions["Nanite_swarm_jumps"] <- "Had perpindahan apabila sasaran mati; 0 mematikan perpindahan.";
+-A.Descriptions["Nanite_swarm_jump_radius"] <- "Jarak carian sasaran seterusnya selepas sasaran mati.";
+-A.Descriptions["EMP_field_cooldown"] <- "Cooldown selepas EMP Overload.";
+-A.Descriptions["EMP_field_countdown"] <- "Masa amaran sebelum EMP Overload memberi damage.";
+-A.Descriptions["EMP_field_radius"] <- "Radius damage elektrik EMP Overload.";
+-A.Descriptions["EMP_field_duration"] <- "Tempoh EMP Overload memberi damage, dalam saat.";
+-A.Descriptions["Expansion_infected_damage_percent"] <- "Peratus damage asas kepada Team 3/common infected/Witch. Team 2 menerima baki hingga 100 peratus.";
+-A.Descriptions["Iron_curtain_width"] <- "Radius ketebalan tembakan Iron Storm sepanjang garis sasaran.";
+-A.Descriptions["Iron_curtain_damage"] <- "Damage asas setiap tick Iron Storm sebelum pembahagian 90/10.";
+-A.Descriptions["Iron_curtain_interval"] <- "Sela tembakan Iron Storm, dalam saat.";
+-A.Descriptions["Chronosphere_damage"] <- "Damage asas setiap denyutan Chrono Rift.";
+-A.Descriptions["Chronosphere_pulses"] <- "Bilangan denyutan damage Chrono Rift.";
+-A.Descriptions["Chronosphere_interval"] <- "Sela antara denyutan Chrono Rift, dalam saat.";
+-A.Descriptions["Chronosphere_final_multiplier"] <- "Pengganda damage asas pada denyutan terakhir Chrono Rift.";
+-A.Descriptions["EMP_field_damage"] <- "Damage elektrik asas setiap tick EMP Overload.";
+-A.Descriptions["EMP_field_interval"] <- "Sela damage EMP Overload, dalam saat.";
+-A.Descriptions["Plasma_incinerator_cooldown"] <- "Cooldown selepas Plasma Incinerator.";
+-A.Descriptions["Plasma_incinerator_countdown"] <- "Masa amaran sebelum plasma membakar kawasan sasaran.";
+-A.Descriptions["Plasma_incinerator_radius"] <- "Radius kawasan damage Plasma Incinerator.";
+-A.Descriptions["Plasma_incinerator_damage"] <- "Damage plasma asas setiap tick, sebelum pembahagian pasukan.";
+-A.Descriptions["Plasma_incinerator_interval"] <- "Sela tick plasma, dalam saat.";
+-A.Descriptions["Plasma_incinerator_duration"] <- "Tempoh kawasan plasma memberi damage, dalam saat.";
+-A.Descriptions["Iron_curtain_enable"] <- "1 mengaktifkan Iron Storm; 0 mematikannya.";
+-A.Descriptions["Chronosphere_enable"] <- "1 mengaktifkan Chrono Rift; 0 mematikannya.";
+-A.Descriptions["EMP_field_enable"] <- "1 mengaktifkan EMP Overload; 0 mematikannya.";
+-A.Descriptions["Plasma_incinerator_enable"] <- "1 mengaktifkan Plasma Incinerator; 0 mematikannya.";
+-A.PrepareAssault <- function(job)
+-{
+-    local p=job.id+"_";
+-    if (job.id=="Iron_curtain")
+-    {
+-        job.radius=this.Value(p+"radius",64,800);
+-        job.width <- this.Value(p+"width",32,250);
+-        job.damage <- this.Value(p+"damage",1,500);
+-        job.interval <- this.Value(p+"interval",0.2,2);
+-        job.duration <- this.Value(p+"duration",1,15);
+-        local side=Vector(-job.dir.y,job.dir.x,0).Scale(job.radius);
+-        local left=this.Trace(job.pos+Vector(0,0,36),job.pos-side+Vector(0,0,36));
+-        local right=this.Trace(job.pos+Vector(0,0,36),job.pos+side+Vector(0,0,36));
+-        job.left <- left.hit ? left.pos-Vector(0,0,36) : job.pos-side;
+-        job.right <- right.hit ? right.pos-Vector(0,0,36) : job.pos+side;
+-    }
+-    else if (job.id=="EMP_field" || job.id=="Plasma_incinerator")
+-    {
+-        job.radius=this.Value(p+"radius",64,800);
+-        job.damage <- this.Value(p+"damage",1,500);
+-        job.interval <- this.Value(p+"interval",0.2,3);
+-        job.duration <- this.Value(p+"duration",1,20);
+-    }
+-    else return "invalid_weapon";
+-    job.finish <- job.start+job.duration;
+-    job.expire <- job.finish+1;
+-    return "ok";
+-};
+-A.TickIronStorm <- function(job,now)
+-{
+-    if (now>=job.finish) return false;
+-    if (now<job.next) return true;
+-    job.next=now+job.interval;
+-    this.DamageSegment(job,job.left,job.right,job.width,job.damage,2);
+-    local count=job.light?3:5;
+-    for (local i=0;i<count;++i)
+-    {
+-        local pos=job.left+(job.right-job.left).Scale(i.tofloat()/(count-1));
+-        local ceiling=this.Trace(pos+Vector(0,0,8),pos+Vector(0,0,220));
+-        this.Beam(job,pos+Vector(0,0,8),ceiling.hit?ceiling.pos:pos+Vector(0,0,220),"255 60 60",4,0.3);
+-    }
+-    return true;
+-};
+-A.TickAssaultField <- function(job,now)
+-{
+-    if (now>=job.finish) return false;
+-    local plasma=job.id=="Plasma_incinerator";
+-    if (job.phase==0)
+-    {
+-        this.Ring(job,job.pos,job.radius,plasma?"255 110 20":"100 160 255",job.finish-now);
+-        if (plasma && !job.light) this.Particle(job,"fire_large_01",job.pos,job.finish-now);
+-        job.phase=1;
+-    }
+-    if (now<job.next) return true;
+-    job.next=now+job.interval;
+-    this.DamageSphere(job,job.pos,job.radius,job.damage,plasma?8:256);
+-    if (!plasma && !job.light) this.Particle(job,"electrical_arc_01_system",job.pos+Vector(0,0,32),0.35);
+-    return true;
+-};
+--- v1.8.0/scripts/vscripts/kirin_cnc_balance.nut
++++ v1.9.0/scripts/vscripts/kirin_cnc_balance.nut
+@@ -1,129 +0,0 @@
+-// Kirin CnC v1.8.0: satu laluan damage untuk senjata asal dan tambahan.
+-// Default 90% damage asas kepada infected, baki 10% kepada survivor Team 2.
+-local B=::KirinCnCExt;
+-B.Version=180;
+-B.Defaults.Expansion_infected_damage_percent <- 90;
+-B.Descriptions.Expansion_infected_damage_percent <- "Peratus damage asas kepada Team 3/common infected/Witch; baki hingga 100 peratus untuk Team 2. Default 90/10. Kunci lama Expansion_friendly_fire tidak digunakan.";
+-B.LegacyHurts <- {};
+-B.LegacyEntities <- [];
+-B.DamageScale <- function(ent)
+-{
+-    if (!this.Valid(ent)) return 0.0;
+-    local enemy=this.Value("Expansion_infected_damage_percent",0,100)*0.01;
+-    local cls=ent.GetClassname();
+-    if (cls=="infected" || cls=="witch") return enemy;
+-    if (cls!="player") return 0.0;
+-    local team=NetProps.GetPropInt(ent,"m_iTeamNum");
+-    return team==3 ? enemy : (team==2 ? 1.0-enemy : 0.0);
+-};
+-B.LegacyOwnerOf <- function(entity)
+-{
+-    if (!this.Valid(entity)) return null;
+-    entity.ValidateScriptScope();
+-    local scope=entity.GetScriptScope();
+-    return "KirinCnCOwner" in scope ? scope.KirinCnCOwner : null;
+-};
+-B.CreateLegacyHurt <- function(kv,owner=null)
+-{
+-    if (!this.EnsureController()) throw "CnC damage controller unavailable";
+-    local ent=SpawnEntityFromTable("logic_script",{
+-        targetname="kirin_cnc_legacy_hurt_"+UniqueString(),
+-        origin="origin" in kv ? kv.origin : Vector(9999,9999,9999)
+-    });
+-    if (!this.Valid(ent)) throw "CnC damage emitter could not spawn";
+-    ent.ValidateScriptScope();
+-    ent.GetScriptScope().KirinCnCOwner <- owner;
+-    this.LegacyEntities.append(ent);
+-    local interval="DamageDelay" in kv ? kv.DamageDelay.tofloat() : 0.1;
+-    if (interval<0.05) interval=0.05;
+-    if (interval>10) interval=10;
+-    local damage="damage" in kv ? kv.damage.tofloat() : 0;
+-    local radius="DamageRadius" in kv ? kv.DamageRadius.tofloat() : 0;
+-    if (damage<0) damage=0; if (radius<0) radius=0;
+-    this.LegacyHurts[ent.GetEntityIndex()] <- {
+-        entity=ent,owner=owner,damage=damage,radius=radius,
+-        kind="DamageType" in kv ? kv.DamageType.tointeger() : 0,
+-        interval=interval,enabled=false,next=0.0,commands=[],
+-        killAt=Time()+120.0
+-    };
+-    // Jaring keselamatan jika runtime terhenti sebelum callback pembersihan.
+-    DoEntFire("!self","Kill","",120,null,ent);
+-    return ent;
+-};
+-B.SpawnLegacy <- function(classname,kv,owner=null)
+-{
+-    if (classname=="point_hurt") return this.CreateLegacyHurt(kv,owner);
+-    local ent=SpawnEntityFromTable(classname,kv);
+-    if (!this.Valid(ent)) throw "CnC entity could not spawn: "+classname;
+-    ent.ValidateScriptScope();
+-    ent.GetScriptScope().KirinCnCOwner <- owner;
+-    this.LegacyEntities.append(ent);
+-    return ent;
+-};
+-B.LegacyFire <- function(target,input,value,delay,activator,entity)
+-{
+-    if (entity!=null && "IsValid" in entity && entity.IsValid())
+-    {
+-        local idx=entity.GetEntityIndex();
+-        if (idx in this.LegacyHurts && this.LegacyHurts[idx].entity==entity)
+-        {
+-            local item=this.LegacyHurts[idx],when=Time()+(delay>0 ? delay : 0);
+-            local action=input.tolower();
+-            if (action=="hurt" || action=="turnon" || action=="turnoff" || action=="enable" || action=="disable")
+-            {
+-                if (item.commands.len()<128) item.commands.append({time=when,action=action});
+-                return;
+-            }
+-            if (action=="kill" && when<item.killAt) item.killAt=when;
+-        }
+-    }
+-    DoEntFire(target,input,value,delay,activator,entity);
+-};
+-B.LegacyPulse <- function(item)
+-{
+-    if (!this.RoundActive || !this.Valid(item.entity) || item.damage<=0 || item.radius<=0) return;
+-    this.DamageSphere({owner=item.owner,friendly=this.Value("Expansion_infected_damage_percent",0,100)<100},
+-        item.entity.GetOrigin(),item.radius,item.damage,item.kind);
+-};
+-B.TickBalance <- function()
+-{
+-    local now=Time();
+-    for (local i=this.LegacyEntities.len()-1;i>=0;--i)
+-        if (!this.Valid(this.LegacyEntities[i])) this.LegacyEntities.remove(i);
+-    foreach (idx,item in clone this.LegacyHurts)
+-    {
+-        if (!this.Valid(item.entity) || now>=item.killAt)
+-        {
+-            if (this.Valid(item.entity)) item.entity.Kill();
+-            if (idx in this.LegacyHurts) delete this.LegacyHurts[idx];
+-            continue;
+-        }
+-        local pending=[];
+-        foreach (command in item.commands)
+-        {
+-            if (command.time>now) { pending.append(command); continue; }
+-            if (command.action=="hurt") this.LegacyPulse(item);
+-            else if (command.action=="turnon" || command.action=="enable")
+-            {
+-                if (!item.enabled) { item.enabled=true; item.next=now; }
+-            }
+-            else item.enabled=false;
+-        }
+-        item.commands=pending;
+-        if (item.enabled && now>=item.next)
+-        {
+-            item.next=now+item.interval;
+-            this.LegacyPulse(item);
+-        }
+-    }
+-};
+-B.ResetBalance <- function()
+-{
+-    foreach (entity in this.LegacyEntities) if (this.Valid(entity)) entity.Kill();
+-    this.LegacyEntities.clear();
+-    this.LegacyHurts.clear();
+-};
+-::KirinCnCEntityFire <- function(target,input,value,delay,activator,entity)
+-{
+-    ::KirinCnCExt.LegacyFire(target,input,value,delay,activator,entity);
+-};
+--- v1.8.0/scripts/vscripts/kirin_cnc_bridge.nut
++++ v1.9.0/scripts/vscripts/kirin_cnc_bridge.nut
+@@ -1,7 +1,6 @@
+-// Kirin CnC Direct Launch Bridge v6 / Expansion v1.8.0
+-// Semua pelancar menggunakan semakan host, enable, sasaran dan cooldown sama.
+-::KirinCnCBridgeVersion <- 6;
+-::KirinCnCLaunch <- function(player, weaponId)
++// Laluan panggilan lama dikekalkan. Fail ini hanya menghantar pilihan weapon.
++::KirinCnCBridgeVersion <- 7;
++::KirinCnCLaunch <- function(player,weaponId)
+ {
+     if (!("KirinCnCExt" in getroottable())) return "not_ready_launch";
+     if (::KirinCnCExt.Settings==null) return "not_ready_settings";
+--- v1.8.0/scripts/vscripts/kirin_cnc_expansion.nut
++++ v1.9.0/scripts/vscripts/kirin_cnc_expansion.nut
+@@ -1,531 +0,0 @@
+-// Kirin CnC Expansion v1.8.0
+-// Asas senjata: CnC Superweapons oleh Everice. Semua aset daripada L4D2.
+-// Damage melalui engine supaya perlindungan Tank/addon lain tetap dipanggil.
+-// Tiada perubahan HP paksa, kelajuan, glow atau m_takedamage pada survivor.
+-if (!("KirinCnCExt" in getroottable()))
+-    ::KirinCnCExt <- {
+-        Version = 150, Core = null, Settings = null, Controller = null,
+-        Jobs = [], Bag = [], Serial = 0,
+-        RoundActive = true
+-    };
+-
+-local E = ::KirinCnCExt;
+-E.Defaults <- {
+-    Expansion_light_effects = 0, Expansion_max_active = 2,
+-    Nuclear_missile_enable = 1, Nuclear_missile_cooldown = 180,
+-    Nuclear_missile_countdown = 6, Nuclear_missile_damage = 800,
+-    Nuclear_missile_radius = 650, Nuclear_missile_radiation_damage = 8,
+-    Nuclear_missile_radiation_radius = 350, Nuclear_missile_radiation_duration = 12,
+-    Nuclear_missile_radiation_interval = 1,
+-    Particle_cannon_enable = 1, Particle_cannon_cooldown = 90,
+-    Particle_cannon_countdown = 3, Particle_cannon_damage = 35,
+-    Particle_cannon_interval = 0.2, Particle_cannon_radius = 90,
+-    Particle_cannon_length = 900, Particle_cannon_duration = 5,
+-    Sonic_resonator_enable = 1, Sonic_resonator_cooldown = 60,
+-    Sonic_resonator_countdown = 2, Sonic_resonator_damage = 80,
+-    Sonic_resonator_radius = 140, Sonic_resonator_length = 900,
+-    Sonic_resonator_pulses = 3, Sonic_resonator_interval = 0.65,
+-    Sonic_resonator_speed = 650,
+-};
+-E.Descriptions <- {
+-    Expansion_light_effects = "1 mengurangkan jumlah penanda dan efek; damage kekal sama.",
+-    Expansion_max_active = "Had serangan tambahan yang boleh aktif serentak.",
+-    Nuclear_missile_cooldown = "Cooldown pelancar selepas Nuclear Missile, dalam saat.",
+-    Nuclear_missile_countdown = "Masa amaran sebelum misil dilepaskan, dalam saat.",
+-    Nuclear_missile_damage = "Damage letupan awal Nuclear Missile.",
+-    Nuclear_missile_radius = "Radius letupan awal, dalam unit game.",
+-    Nuclear_missile_radiation_damage = "Damage setiap tick radiasi; 0 mematikan damage radiasi.",
+-    Nuclear_missile_radiation_radius = "Radius kawasan radiasi yang ditandakan hijau.",
+-    Nuclear_missile_radiation_duration = "Tempoh radiasi, dalam saat; 0 mematikannya.",
+-    Nuclear_missile_radiation_interval = "Sela masa antara tick radiasi, dalam saat.",
+-    Particle_cannon_cooldown = "Cooldown pelancar selepas Particle Uplink Cannon.",
+-    Particle_cannon_countdown = "Masa amaran sebelum laser menyapu laluan.",
+-    Particle_cannon_damage = "Damage laser setiap tick kepada sasaran dalam laluan.",
+-    Particle_cannon_interval = "Sela tick laser, dalam saat.",
+-    Particle_cannon_radius = "Lebar radius sapuan laser, dalam unit game.",
+-    Particle_cannon_length = "Panjang laluan laser mengikut arah pandangan ketika dilancar.",
+-    Particle_cannon_duration = "Tempoh sapuan laser, dalam saat.",
+-    Sonic_resonator_cooldown = "Cooldown pelancar selepas Sonic Resonator.",
+-    Sonic_resonator_countdown = "Masa amaran sebelum gelombang pertama.",
+-    Sonic_resonator_damage = "Damage kepada setiap sasaran, sekali bagi setiap gelombang.",
+-    Sonic_resonator_radius = "Lebar radius setiap gelombang bunyi.",
+-    Sonic_resonator_length = "Jarak perjalanan gelombang dari depan pemain.",
+-    Sonic_resonator_pulses = "Bilangan gelombang; setiap gelombang mempunyai senarai hit sendiri.",
+-    Sonic_resonator_interval = "Sela pelancaran antara gelombang, dalam saat.",
+-    Sonic_resonator_speed = "Kelajuan gelombang, dalam unit sesaat.",
+-    Nuclear_missile_enable = "1 mengaktifkan Nuclear Missile; 0 mematikannya.",
+-    Particle_cannon_enable = "1 mengaktifkan Particle Uplink Cannon; 0 mematikannya.",
+-    Sonic_resonator_enable = "1 mengaktifkan Sonic Resonator; 0 mematikannya.",
+-};
+-E.Weapons <- [
+-    { id="Vacuum_imploder", name="Vacuum Imploder", fn="VacuumImploderStrike", extra=false },
+-    { id="Ion_cannon", name="Ion Cannon", fn="CreateIonCannon", extra=false },
+-    { id="Scud_storm", name="Scud Storm", fn="ScudStormStrike", extra=false },
+-    { id="Cryoshot", name="Cryoshot", fn="Cryogeddon", extra=false },
+-    { id="Lightning_storm", name="Lightning Storm", fn="CreateLightningStorm", extra=false },
+-    { id="Nuclear_missile", name="Nuclear Missile", fn="", extra=true },
+-    { id="Particle_cannon", name="Particle Uplink Cannon", fn="", extra=true },
+-    { id="Sonic_resonator", name="Sonic Resonator", fn="", extra=true },
+-    { id="Iron_curtain", name="Iron Storm", fn="", extra=true }
+-];
+-
+-E.Valid <- function(ent) { return ent != null && ent.IsValid(); };
+-E.Copy <- function(v) { return Vector(v.x, v.y, v.z); };
+-E.Value <- function(key, low, high)
+-{
+-    local n = (key in this.Settings) ? this.Settings[key].tofloat() : this.Defaults[key].tofloat();
+-    if (n != n) n = this.Defaults[key].tofloat();
+-    return n < low ? low : (n > high ? high : n);
+-};
+-E.Find <- function(id)
+-{
+-    if (id == null) return null;
+-    foreach (w in this.Weapons) if (w.id.tolower() == id.tostring().tolower()) return w;
+-    return null;
+-};
+-E.Say <- function(owner, message)
+-{
+-    if (this.Valid(owner)) ClientPrint(owner, 5, "[CnC] " + message);
+-};
+-E.Trace <- function(a, b, ignore = null)
+-{
+-    // MASK_SOLID_BRUSHONLY: tembok/lantai menghalang, badan infected tidak.
+-    local tr = { start=a, end=b, ignore=ignore, mask=16395 };
+-    TraceLine(tr);
+-    return tr;
+-};
+-E.Ground <- function(pos)
+-{
+-    local tr = this.Trace(pos + Vector(0,0,96), pos - Vector(0,0,128));
+-    return tr.hit ? tr.pos + Vector(0,0,5) : null;
+-};
+-E.ClearLine <- function(a, b, victim = null)
+-{
+-    local tr = this.Trace(a, b);
+-    return !tr.hit || ("enthit" in tr && tr.enthit == victim) || (tr.pos-b).LengthSqr() < 16;
+-};
+-E.Direction <- function(player)
+-{
+-    local d = player.EyeAngles().Forward();
+-    d.z = 0;
+-    local n = d.Length();
+-    return n < 0.001 ? Vector(1,0,0) : d.Scale(1.0/n);
+-};
+-E.IsSurvivor <- function(ent)
+-{
+-    return this.Valid(ent) && ent.GetClassname() == "player" &&
+-        NetProps.GetPropInt(ent, "m_iTeamNum") == 2 && !ent.IsDead();
+-};
+-E.IsTarget <- function(ent, friendly)
+-{
+-    if (!this.Valid(ent) || ent.GetHealth() <= 0) return false;
+-    local cls = ent.GetClassname();
+-    if (cls == "infected" || cls == "witch") return this.DamageScale(ent)>0;
+-    if (cls != "player" || ent.IsDead()) return false;
+-    local team = NetProps.GetPropInt(ent, "m_iTeamNum");
+-    return (team==3 || (friendly && team==2)) && this.DamageScale(ent)>0;
+-};
+-E.Targets <- function(pos, radius, friendly = false)
+-{
+-    local out = [];
+-    foreach (cls in ["infected", "witch", "player"])
+-    {
+-        local ent = null;
+-        while ((ent = Entities.FindByClassname(ent, cls)) != null)
+-            if (this.IsTarget(ent, friendly) && (ent.GetOrigin()-pos).LengthSqr() <= radius*radius)
+-                out.append(ent);
+-    }
+-    return out;
+-};
+-E.Hurt <- function(ent, damage, kind, owner)
+-{
+-    if (!this.RoundActive || !this.Valid(ent) || damage <= 0) return;
+-    local scaled=damage.tofloat()*this.DamageScale(ent);
+-    if (scaled<=0) return;
+-    ent.TakeDamage(scaled,kind,this.Valid(owner)?owner:null);
+-};
+-E.DamageSphere <- function(job, pos, radius, damage, kind)
+-{
+-    foreach (ent in this.Targets(pos, radius, job.friendly))
+-        if (this.ClearLine(pos+Vector(0,0,36), ent.GetOrigin()+Vector(0,0,36), ent))
+-            this.Hurt(ent, damage, kind, job.owner);
+-};
+-E.DamageSegment <- function(job, a, b, width, damage, kind, hits = null)
+-{
+-    local delta = b-a, len2 = delta.LengthSqr();
+-    foreach (ent in this.Targets((a+b).Scale(0.5), delta.Length()*0.5+width, job.friendly))
+-    {
+-        local idx = ent.GetEntityIndex();
+-        if (hits != null && idx in hits && hits[idx] == ent) continue;
+-        local p = ent.GetOrigin(), t = 0.0;
+-        if (len2 > 0.001) t = ((p.x-a.x)*delta.x + (p.y-a.y)*delta.y + (p.z-a.z)*delta.z)/len2;
+-        if (t < 0) t = 0; else if (t > 1) t = 1;
+-        local nearest = a + delta.Scale(t);
+-        if ((p-nearest).LengthSqr() > width*width ||
+-            !this.ClearLine(nearest+Vector(0,0,36), p+Vector(0,0,36), ent)) continue;
+-        if (hits != null) hits[idx] <- ent;
+-        this.Hurt(ent, damage, kind, job.owner);
+-    }
+-};
+-
+-E.Spawn <- function(job, classname, kv, lifetime = 2.0)
+-{
+-    if (!this.RoundActive) return null;
+-    // Had keras mengelakkan efek terkumpul apabila server perlahan.
+-    for (local i=job.entities.len()-1; i>=0; --i)
+-        if (!this.Valid(job.entities[i])) job.entities.remove(i);
+-    if (job.entities.len() >= 96) return null;
+-    kv.targetname <- "kirin_cnc_" + job.serial + "_" + UniqueString();
+-    local ent = SpawnEntityFromTable(classname, kv);
+-    if (!this.Valid(ent)) return null;
+-    job.entities.append(ent);
+-    DoEntFire("!self", "Kill", "", lifetime, null, ent);
+-    return ent;
+-};
+-E.Beam <- function(job, a, b, color, width, lifetime = 0.3)
+-{
+-    local ent = this.Spawn(job, "beam", {origin=a, rendercolor=color, NoiseAmplitude=0}, lifetime);
+-    if (!this.Valid(ent)) return null;
+-    ent.SetModel("sprites/laserbeam.spr");
+-    NetProps.SetPropVector(ent, "m_vecEndPos", b);
+-    NetProps.SetPropFloat(ent, "m_fWidth", width);
+-    NetProps.SetPropFloat(ent, "m_fEndWidth", width);
+-    NetProps.SetPropFloat(ent, "m_fAmplitude", 0.0);
+-    NetProps.SetPropInt(ent, "m_nBeamFlags", 640);
+-    return ent;
+-};
+-E.Ring <- function(job, pos, radius, color, lifetime)
+-{
+-    local count = job.light ? 8 : 16, last = pos+Vector(radius,0,0);
+-    for (local i=1; i<=count; ++i)
+-    {
+-        local a = i*2.0*PI/count;
+-        local next = pos+Vector(cos(a)*radius, sin(a)*radius, 0);
+-        this.Beam(job, last, next, color, 2.0, lifetime);
+-        last = next;
+-    }
+-};
+-E.Particle <- function(job, name, pos, lifetime = 2.0)
+-{
+-    local kv = clone CnCEffectTemp;
+-    if ("cpoint1" in kv) delete kv.cpoint1;
+-    kv.origin = pos; kv.effect_name = name;
+-    return this.Spawn(job, "info_particle_system", kv, lifetime);
+-};
+-E.Sound <- function(job, name, pos)
+-{
+-    local ent = this.Spawn(job, "info_target", {origin=pos}, 3.0);
+-    if (this.Valid(ent)) EmitSoundOn(name, ent);
+-};
+-E.Cleanup <- function(job)
+-{
+-    foreach (ent in job.entities) if (this.Valid(ent)) ent.Kill();
+-    job.entities.clear();
+-};
+-E.Reset <- function()
+-{
+-    foreach (job in this.Jobs) this.Cleanup(job);
+-    this.Jobs.clear(); this.Bag.clear(); this.ResetBalance();
+-    ::Cooldown=0;
+-};
+-E.ForgetPlayer <- function(userid) {};
+-
+-E.Prepare <- function(owner, weapon, location)
+-{
+-    if (this.Jobs.len() >= this.Value("Expansion_max_active",1,4)) return "busy";
+-    local ground = this.Ground(location);
+-    if (ground == null) return "no_target";
+-    local job = {
+-        serial=++this.Serial, id=weapon.id, owner=owner, pos=ground,
+-        dir=this.Direction(owner), entities=[], phase=0, next=0.0,
+-        friendly=true,
+-        light=this.Value("Expansion_light_effects",0,1)>0,
+-        created=Time(), warning=-1, waves=[], last=null
+-    };
+-    local p = weapon.id+"_";
+-    job.start <- Time()+this.Value(p+"countdown",0,15);
+-    job.radius <- this.Value(p+"radius",32,1500);
+-    if (weapon.id == "Nuclear_missile")
+-    {
+-        local sky = this.Trace(ground+Vector(0,0,16), ground+Vector(0,0,1400));
+-        if (sky.hit) return "blocked_sky";
+-        job.top <- ground+Vector(0,0,1400);
+-        job.damage <- this.Value(p+"damage",1,5000);
+-        job.radDamage <- this.Value(p+"radiation_damage",0,100);
+-        job.radRadius <- this.Value(p+"radiation_radius",32,900);
+-        job.radDuration <- this.Value(p+"radiation_duration",0,30);
+-        job.radInterval <- this.Value(p+"radiation_interval",0.25,5);
+-        job.expire <- job.start+1.2+job.radDuration+2;
+-    }
+-    else if (weapon.id == "Particle_cannon")
+-    {
+-        job.radius=this.Value(p+"radius",32,300);
+-        job.damage <- this.Value(p+"damage",1,500);
+-        job.interval <- this.Value(p+"interval",0.1,2);
+-        job.length <- this.Value(p+"length",100,1600);
+-        job.duration <- this.Value(p+"duration",1,15);
+-        job.origin <- this.Ground(ground-job.dir.Scale(job.length*0.5));
+-        if (job.origin == null || !this.ClearLine(ground+Vector(0,0,36),job.origin+Vector(0,0,36)))
+-            return "blocked_path";
+-        job.last = job.origin;
+-        job.expire <- job.start+job.duration+1;
+-    }
+-    else if (weapon.id == "Sonic_resonator")
+-    {
+-        job.radius=this.Value(p+"radius",32,400);
+-        job.damage <- this.Value(p+"damage",1,1000);
+-        job.length <- this.Value(p+"length",100,1600);
+-        job.pulses <- this.Value(p+"pulses",1,5).tointeger();
+-        job.interval <- this.Value(p+"interval",0.3,3);
+-        job.speed <- this.Value(p+"speed",200,1200);
+-        job.origin <- this.Ground(owner.GetOrigin()+job.dir.Scale(48));
+-        if (job.origin == null) return "no_target";
+-        job.pos=job.origin;
+-        job.expire <- job.start+(job.pulses-1)*job.interval+job.length/job.speed+1;
+-        for (local i=0; i<job.pulses; ++i)
+-            job.waves.append({start=job.start+i*job.interval, distance=0.0,
+-                last=job.origin, hits={}, done=false, fx=0.0, sounded=false});
+-    }
+-    else
+-    {
+-        local result=this.PrepareAdvanced(job);
+-        if (result!="ok") return result;
+-    }
+-    // Entiti pengawal mesti tersedia sebelum cooldown dipotong.
+-    if (!this.EnsureController()) return "spawn_failed";
+-    try
+-    {
+-        local warningTime=job.start-Time()+0.1;
+-        this.Ring(job, job.pos, "markerRadius" in job ? job.markerRadius : job.radius, "255 160 30", warningTime);
+-        if (weapon.id=="Particle_cannon" || weapon.id=="Sonic_resonator")
+-        {
+-            local start=job.origin+Vector(0,0,8), end=start+job.dir.Scale(job.length);
+-            local trace=this.Trace(start,end);
+-            this.Beam(job,start,trace.hit?trace.pos:end,"255 160 30",3.0,warningTime);
+-        }
+-        this.Jobs.append(job);
+-    }
+-    catch (error) { this.Cleanup(job); throw error; }
+-    return "ok";
+-};
+-
+-E.TickNuke <- function(job, now)
+-{
+-    if (job.phase == 0)
+-    {
+-        local kv = clone CnCDynamicProp;
+-        kv.origin=job.top; kv.model="models/missiles/f18_agm65maverick.mdl";
+-        kv.angles="90 0 0"; kv.renderamt=255;
+-        job.missile <- this.Spawn(job,"prop_dynamic",kv,2.0);
+-        if (!this.Valid(job.missile)) return false;
+-        NetProps.SetPropFloat(job.missile,"m_flModelScale",1.85);
+-        DoEntFire("!self","DisableCollision","",0,null,job.missile);
+-        job.flight <- now; job.previous <- job.top; job.phase=1;
+-        this.Sound(job,"Flaregun.Fire",job.pos);
+-    }
+-    if (job.phase == 1)
+-    {
+-        local t=(now-job.flight)/1.2;
+-        if (t>1) t=1;
+-        local desired=job.top+(job.pos-job.top).Scale(t), tr=this.Trace(job.previous,desired);
+-        if (tr.hit) { desired=tr.pos+Vector(0,0,5); t=1; }
+-        if (this.Valid(job.missile)) job.missile.SetOrigin(desired);
+-        job.previous=desired;
+-        if (t<1) return true;
+-        job.pos=desired;
+-        if (this.Valid(job.missile)) job.missile.Kill();
+-        this.Particle(job,"explosion_huge",job.pos,3);
+-        if (!job.light) this.Particle(job,"explosion_huge_d",job.pos,3);
+-        this.Sound(job,"explode_1",job.pos);
+-        this.DamageSphere(job,job.pos,job.radius,job.damage,64);
+-        job.phase=2; job.next=now+job.radInterval; job.finish <- now+job.radDuration;
+-        this.Ring(job,job.pos,job.radRadius,"80 220 40",job.radDuration);
+-        if (job.radDuration>0) this.Particle(job,"vomit_jar_c",job.pos,job.radDuration);
+-    }
+-    if (job.phase == 2)
+-    {
+-        if (now>=job.finish) return false;
+-        if (now>=job.next)
+-        {
+-            // Tiada ledakan tick tertunggak ketika server lag.
+-            job.next=now+job.radInterval;
+-            this.DamageSphere(job,job.pos,job.radRadius,job.radDamage,262144);
+-        }
+-    }
+-    return true;
+-};
+-E.TickParticle <- function(job, now)
+-{
+-    local progress=(now-job.start)/job.duration;
+-    if (progress>1) progress=1;
+-    if (now<job.next && progress<1) return true;
+-    local desired=job.origin+job.dir.Scale(job.length*progress), ground=this.Ground(desired);
+-    if (ground==null || fabs(ground.z-job.last.z)>96 ||
+-        !this.ClearLine(job.last+Vector(0,0,36),ground+Vector(0,0,36))) return false;
+-    local sky=this.Trace(ground,ground+Vector(0,0,1300));
+-    this.Beam(job,sky.hit ? sky.pos : ground+Vector(0,0,1300),ground,"255 40 30",job.light?16.0:32.0,job.interval+0.1);
+-    // Laluan antara dua tick turut diperiksa supaya sasaran tidak terlangkau.
+-    this.DamageSegment(job,job.last,ground,job.radius,job.damage,1024);
+-    if (job.phase==0) { this.Sound(job,"Flaregun.Fire",ground); job.phase=1; }
+-    job.last=ground; job.next=now+job.interval;
+-    return progress<1;
+-};
+-E.TickSonic <- function(job, now)
+-{
+-    local active=false;
+-    foreach (wave in job.waves)
+-    {
+-        if (wave.done) continue;
+-        active=true;
+-        if (now<wave.start) continue;
+-        if (!wave.sounded)
+-        {
+-            wave.sounded=true;
+-            this.Particle(job,"tank_ground_pound",job.origin,1);
+-            this.Sound(job,"GrenadeLauncher.Explode",job.origin);
+-        }
+-        local distance=(now-wave.start)*job.speed;
+-        if (distance>job.length) distance=job.length;
+-        local ground=this.Ground(job.origin+job.dir.Scale(distance));
+-        if (ground==null || fabs(ground.z-wave.last.z)>96 ||
+-            !this.ClearLine(wave.last+Vector(0,0,36),ground+Vector(0,0,36)))
+-        { wave.done=true; continue; }
+-        this.DamageSegment(job,wave.last,ground,job.radius,job.damage,512,wave.hits);
+-        if (now>=wave.fx)
+-        {
+-            local side=Vector(-job.dir.y,job.dir.x,0).Scale(job.radius);
+-            this.Beam(job,ground-side+Vector(0,0,24),ground+side+Vector(0,0,24),"80 200 255",6,0.15);
+-            wave.fx=now+(job.light?0.2:0.1);
+-        }
+-        wave.last=ground; wave.distance=distance;
+-        if (distance>=job.length) wave.done=true;
+-    }
+-    return active;
+-};
+-
+-
+-E.Tick <- function()
+-{
+-    this.TickBalance();
+-    local now=Time();
+-    for (local i=this.Jobs.len()-1; i>=0; --i)
+-    {
+-        if (i>=this.Jobs.len()) continue;
+-        local job=this.Jobs[i], keep=true;
+-        try
+-        {
+-            if (now>=job.expire) keep=false;
+-            else if (now<job.start)
+-            {
+-                local seconds=ceil(job.start-now).tointeger();
+-                if (seconds!=job.warning)
+-                { job.warning=seconds; this.Say(job.owner,job.id+" dalam "+seconds+" saat."); }
+-            }
+-            else if (job.id=="Nuclear_missile") keep=this.TickNuke(job,now);
+-            else if (job.id=="Particle_cannon") keep=this.TickParticle(job,now);
+-            else if (job.id=="Sonic_resonator") keep=this.TickSonic(job,now);
+-            else if (job.id=="Iron_curtain") keep=this.TickIronStorm(job,now);
+-            else if (job.id=="Tesla_overload") keep=this.TickTesla(job,now);
+-            else if (job.id=="Chronosphere") keep=this.TickChrono(job,now);
+-            else if (job.id=="Orbital_drop") keep=this.TickOrbital(job,now);
+-            else if (job.id=="Nanite_swarm") keep=this.TickNanite(job,now);
+-            else if (job.id=="EMP_field" || job.id=="Plasma_incinerator") keep=this.TickAssaultField(job,now);
+-        }
+-        catch (error) { printl("[Kirin CnC] "+job.id+": "+error); keep=false; }
+-        if (!keep)
+-        {
+-            this.Cleanup(job);
+-            if (i<this.Jobs.len() && this.Jobs[i]==job) this.Jobs.remove(i);
+-        }
+-    }
+-    return 0.05;
+-};
+-E.EnsureController <- function()
+-{
+-    if (this.Valid(this.Controller)) return true;
+-    this.Controller=SpawnEntityFromTable("logic_script",{targetname="kirin_cnc_expansion_runtime"});
+-    if (!this.Valid(this.Controller)) return false;
+-    this.Controller.ValidateScriptScope();
+-    this.Controller.GetScriptScope().KirinCnCThink <- function() { return ::KirinCnCExt.Tick(); };
+-    AddThinkToEnt(this.Controller,"KirinCnCThink");
+-    return true;
+-};
+-E.IsHost <- function(player)
+-{
+-    if (this.Settings.HostOnly<1) return true;
+-    local manager=Entities.FindByClassname(null,"terror_player_manager");
+-    if (manager==null) return true;
+-    local size=NetProps.GetPropArraySize(manager,"m_listenServerHost");
+-    for (local i=1;i<size;++i)
+-        if (NetProps.GetPropIntArray(manager,"m_listenServerHost",i))
+-            return PlayerInstanceFromIndex(i)==player;
+-    return true; // Pelayan dedicated tiada listen-server host.
+-};
+-E.Launch <- function(player, id)
+-{
+-    if (!this.RoundActive) return "round_inactive";
+-    if (!this.Valid(player) || player.GetClassname()!="player" || IsPlayerABot(player) || player.IsDead())
+-        return "invalid_player";
+-    if (!this.IsHost(player)) return "host_only";
+-    local weapon=this.Find(id);
+-    if (weapon==null) return "invalid_weapon";
+-    if (this.Settings[weapon.id+"_enable"]<1) return "disabled";
+-    if (::Cooldown>0) return "cooldown_"+ceil(::Cooldown).tointeger();
+-    local location=this.Core.GetLookingLoc(player);
+-    if (location==null) return "no_target";
+-    local status="ok";
+-    if (weapon.extra) status=this.Prepare(player,weapon,location);
+-    else this.Core[weapon.fn].acall([this.Core,location,player]);
+-    if (status!="ok") return status;
+-    local cooldown=weapon.extra ? this.Value(weapon.id+"_cooldown",20,600) : this.Settings.Weapon_Cooldown;
+-    ::Cooldown=cooldown<20 ? 20 : cooldown;
+-    return "ok";
+-};
+-E.RandomLaunch <- function(player)
+-{
+-    for (local i=this.Bag.len()-1;i>=0;--i)
+-        if (this.Settings[this.Bag[i]+"_enable"]<1) this.Bag.remove(i);
+-    if (this.Bag.len()==0)
+-        foreach (w in this.Weapons) if (this.Settings[w.id+"_enable"]>0) this.Bag.append(w.id);
+-    if (this.Bag.len()==0) return "disabled";
+-    local n=RandomInt(0,this.Bag.len()-1),id=this.Bag[n],result=this.Launch(player,id);
+-    if (result=="ok") { this.Bag.remove(n); this.Say(player,"Melancarkan "+this.Find(id).name); }
+-    else this.Say(player,"Pelancaran gagal: "+result);
+-    return result;
+-};
+-E.Initialise <- function(core, settings)
+-{
+-    this.Core=core; this.Settings=settings;
+-    foreach (key,value in this.Defaults) if (!(key in settings)) settings[key] <- value;
+-};
+-IncludeScript("kirin_cnc_advanced");
+-IncludeScript("kirin_cnc_assault");
+-IncludeScript("kirin_cnc_balance");
+-E.Initialise(this, ::ModSettingTable);
+-
+-E.Events <- {
+-    OnGameEvent_round_start_post_nav = function(event) {
+-        ::KirinCnCExt.Reset(); ::KirinCnCExt.RoundActive=true; ::KirinCnCExt.EnsureController();
+-    },
+-    OnGameEvent_round_end = function(event) { ::KirinCnCExt.Reset(); ::KirinCnCExt.RoundActive=false; },
+-    OnGameEvent_map_transition = function(event) { ::KirinCnCExt.Reset(); ::KirinCnCExt.RoundActive=false; },
+-    OnGameEvent_mission_lost = function(event) { ::KirinCnCExt.Reset(); ::KirinCnCExt.RoundActive=false; },
+-    OnGameEvent_player_death = function(event) {
+-        if ("userid" in event) ::KirinCnCExt.ForgetPlayer(event.userid);
+-    },
+-    OnGameEvent_player_disconnect = function(event) {
+-        if ("userid" in event) ::KirinCnCExt.ForgetPlayer(event.userid);
+-    },
+-    OnGameEvent_player_team = function(event) {
+-        if ("userid" in event) ::KirinCnCExt.ForgetPlayer(event.userid);
+-    },
+-    OnGameEvent_player_bot_replace = function(event) {
+-        if ("player" in event) ::KirinCnCExt.ForgetPlayer(event.player);
+-        if ("bot" in event) ::KirinCnCExt.ForgetPlayer(event.bot);
+-    },
+-    OnGameEvent_bot_player_replace = function(event) {
+-        if ("player" in event) ::KirinCnCExt.ForgetPlayer(event.player);
+-        if ("bot" in event) ::KirinCnCExt.ForgetPlayer(event.bot);
+-    }
+-};
+-__CollectEventCallbacks(E.Events,"OnGameEvent_","GameEventCallbacks",RegisterScriptGameEventListener);
+--- v1.8.0/scripts/vscripts/kirin_cnc_native.nut
++++ v1.9.0/scripts/vscripts/kirin_cnc_native.nut
+@@ -0,0 +1,363 @@
++// CnC v1.9.0. Helpers sahaja: tiada Jobs, pengawal tick atau had serangan aktif.
++// Setiap senjata mempunyai launcher/Think sendiri, seperti lima senjata Everice.
++::KirinCnCExt <- {
++    Version=190, Core=this, Settings=::ModSettingTable,
++    RoundActive=true, OwnedEntities=[], Bag=[], DamageHook=null,
++    Defaults={}, Descriptions={}, Weapons=[]
++};
++local E=::KirinCnCExt;
++E.Defaults = {
++    Plasma_incinerator_duration=10,
++    Plasma_incinerator_interval=0.5,
++    Plasma_incinerator_damage=25,
++    Plasma_incinerator_radius=350,
++    Plasma_incinerator_countdown=2,
++    Plasma_incinerator_enable=1,
++    EMP_field_duration=8,
++    EMP_field_interval=0.75,
++    EMP_field_damage=45,
++    EMP_field_radius=400,
++    EMP_field_countdown=2,
++    EMP_field_enable=1,
++    Iron_curtain_duration=6,
++    Iron_curtain_interval=0.5,
++    Iron_curtain_damage=55,
++    Iron_curtain_width=100,
++    Iron_curtain_radius=400,
++    Iron_curtain_countdown=1,
++    Iron_curtain_enable=1,
++    Nuclear_missile_enable=1,
++    Nuclear_missile_countdown=6,
++    Nuclear_missile_damage=800,
++    Nuclear_missile_radius=650,
++    Nuclear_missile_radiation_damage=8,
++    Nuclear_missile_radiation_radius=350,
++    Nuclear_missile_radiation_duration=12,
++    Nuclear_missile_radiation_interval=1,
++    Particle_cannon_enable=1,
++    Particle_cannon_countdown=3,
++    Particle_cannon_damage=35,
++    Particle_cannon_interval=0.2,
++    Particle_cannon_radius=90,
++    Particle_cannon_length=900,
++    Particle_cannon_duration=5,
++    Sonic_resonator_enable=1,
++    Sonic_resonator_countdown=2,
++    Sonic_resonator_damage=80,
++    Sonic_resonator_radius=140,
++    Sonic_resonator_length=900,
++    Sonic_resonator_pulses=3,
++    Sonic_resonator_interval=0.65,
++    Sonic_resonator_speed=650,
++    Tesla_overload_enable=1,
++    Tesla_overload_countdown=2,
++    Tesla_overload_radius=160,
++    Tesla_overload_damage=240,
++    Tesla_overload_targets=5,
++    Tesla_overload_chain_radius=260,
++    Tesla_overload_falloff=0.75,
++    Tesla_overload_interval=0.15,
++    Chronosphere_enable=1,
++    Chronosphere_countdown=2,
++    Chronosphere_radius=350,
++    Chronosphere_damage=100,
++    Chronosphere_pulses=3,
++    Chronosphere_interval=0.9,
++    Chronosphere_final_multiplier=2,
++    Orbital_drop_enable=1,
++    Orbital_drop_countdown=5,
++    Orbital_drop_radius=200,
++    Orbital_drop_damage=180,
++    Orbital_drop_fragments=5,
++    Orbital_drop_spread=260,
++    Orbital_drop_interval=0.6,
++    Nanite_swarm_enable=1,
++    Nanite_swarm_countdown=1,
++    Nanite_swarm_radius=160,
++    Nanite_swarm_damage=20,
++    Nanite_swarm_interval=0.5,
++    Nanite_swarm_duration=8,
++    Nanite_swarm_jumps=2,
++    Nanite_swarm_jump_radius=300,
++    Expansion_infected_damage_percent=90,
++};
++foreach(key,value in E.Defaults) if(!(key in E.Settings)) E.Settings[key] <- value;
++E.Descriptions["Tesla_overload_countdown"] <- "Masa amaran sebelum sasaran Tesla diserang.";
++E.Descriptions["Tesla_overload_radius"] <- "Radius carian sasaran pertama di sekitar crosshair.";
++E.Descriptions["Tesla_overload_damage"] <- "Damage kejutan kepada sasaran pertama Tesla.";
++E.Descriptions["Tesla_overload_targets"] <- "Had keseluruhan sasaran; setiap entiti hanya terkena sekali.";
++E.Descriptions["Tesla_overload_chain_radius"] <- "Jarak maksimum lompatan elektrik antara dua sasaran.";
++E.Descriptions["Tesla_overload_falloff"] <- "Pengganda damage setiap lompatan; 0.75 bermaksud 75 peratus damage sebelumnya.";
++E.Descriptions["Tesla_overload_interval"] <- "Sela masa antara lompatan elektrik, dalam saat.";
++E.Descriptions["Chronosphere_countdown"] <- "Masa amaran selepas destinasi dipilih sebelum warp berlaku.";
++E.Descriptions["Chronosphere_radius"] <- "Radius kawasan sumber yang mengandungi common infected.";
++E.Descriptions["Orbital_drop_countdown"] <- "Masa amaran sebelum serpihan satelit mula jatuh.";
++E.Descriptions["Orbital_drop_radius"] <- "Radius damage setiap hentaman serpihan.";
++E.Descriptions["Orbital_drop_damage"] <- "Damage setiap hentaman; beberapa hentaman boleh mengenai sasaran sama.";
++E.Descriptions["Orbital_drop_fragments"] <- "Bilangan maksimum serpihan; lokasi di bawah bumbung diabaikan.";
++E.Descriptions["Orbital_drop_spread"] <- "Radius penyebaran titik jatuhan di sekitar crosshair.";
++E.Descriptions["Orbital_drop_interval"] <- "Sela masa pelepasan serpihan, dalam saat.";
++E.Descriptions["Nanite_swarm_countdown"] <- "Masa amaran sebelum nanite melekat pada sasaran pertama.";
++E.Descriptions["Nanite_swarm_radius"] <- "Radius carian sasaran pertama di sekitar crosshair.";
++E.Descriptions["Nanite_swarm_damage"] <- "Damage setiap tick nanite melalui engine game.";
++E.Descriptions["Nanite_swarm_interval"] <- "Sela antara tick damage nanite, dalam saat.";
++E.Descriptions["Nanite_swarm_duration"] <- "Jumlah hayat nanite termasuk semua lompatan; lompatan tidak mengulang tempoh ini.";
++E.Descriptions["Nanite_swarm_jumps"] <- "Had perpindahan apabila sasaran mati; 0 mematikan perpindahan.";
++E.Descriptions["Nanite_swarm_jump_radius"] <- "Jarak carian sasaran seterusnya selepas sasaran mati.";
++E.Descriptions["Tesla_overload_enable"] <- "1 mengaktifkan Tesla Overload; 0 mematikannya.";
++E.Descriptions["Chronosphere_enable"] <- "1 mengaktifkan Chronosphere; 0 mematikannya.";
++E.Descriptions["Orbital_drop_enable"] <- "1 mengaktifkan Orbital Drop; 0 mematikannya.";
++E.Descriptions["Nanite_swarm_enable"] <- "1 mengaktifkan Nanite Swarm; 0 mematikannya.";
++E.Descriptions["Nuclear_missile_countdown"] <- "Masa amaran sebelum misil dilepaskan, dalam saat.";
++E.Descriptions["Nuclear_missile_damage"] <- "Damage letupan awal Nuclear Missile.";
++E.Descriptions["Nuclear_missile_radius"] <- "Radius letupan awal, dalam unit game.";
++E.Descriptions["Nuclear_missile_radiation_damage"] <- "Damage setiap tick radiasi; 0 mematikan damage radiasi.";
++E.Descriptions["Nuclear_missile_radiation_radius"] <- "Radius kawasan radiasi yang ditandakan hijau.";
++E.Descriptions["Nuclear_missile_radiation_duration"] <- "Tempoh radiasi, dalam saat; 0 mematikannya.";
++E.Descriptions["Nuclear_missile_radiation_interval"] <- "Sela masa antara tick radiasi, dalam saat.";
++E.Descriptions["Particle_cannon_countdown"] <- "Masa amaran sebelum laser menyapu laluan.";
++E.Descriptions["Particle_cannon_damage"] <- "Damage laser setiap tick kepada sasaran dalam laluan.";
++E.Descriptions["Particle_cannon_interval"] <- "Sela tick laser, dalam saat.";
++E.Descriptions["Particle_cannon_radius"] <- "Lebar radius sapuan laser, dalam unit game.";
++E.Descriptions["Particle_cannon_length"] <- "Panjang laluan laser mengikut arah pandangan ketika dilancar.";
++E.Descriptions["Particle_cannon_duration"] <- "Tempoh sapuan laser, dalam saat.";
++E.Descriptions["Sonic_resonator_countdown"] <- "Masa amaran sebelum gelombang pertama.";
++E.Descriptions["Sonic_resonator_damage"] <- "Damage kepada setiap sasaran, sekali bagi setiap gelombang.";
++E.Descriptions["Sonic_resonator_radius"] <- "Lebar radius setiap gelombang bunyi.";
++E.Descriptions["Sonic_resonator_length"] <- "Jarak perjalanan gelombang dari depan pemain.";
++E.Descriptions["Sonic_resonator_pulses"] <- "Bilangan gelombang; setiap gelombang mempunyai senarai hit sendiri.";
++E.Descriptions["Sonic_resonator_interval"] <- "Sela pelancaran antara gelombang, dalam saat.";
++E.Descriptions["Sonic_resonator_speed"] <- "Kelajuan gelombang, dalam unit sesaat.";
++E.Descriptions["Tesla_overload_countdown"] <- "Masa amaran sebelum sasaran Tesla diserang.";
++E.Descriptions["Tesla_overload_radius"] <- "Radius carian sasaran pertama di sekitar crosshair.";
++E.Descriptions["Tesla_overload_damage"] <- "Damage kejutan kepada sasaran pertama Tesla.";
++E.Descriptions["Tesla_overload_targets"] <- "Had keseluruhan sasaran; setiap entiti hanya terkena sekali.";
++E.Descriptions["Tesla_overload_chain_radius"] <- "Jarak maksimum lompatan elektrik antara dua sasaran.";
++E.Descriptions["Tesla_overload_falloff"] <- "Pengganda damage setiap lompatan; 0.75 bermaksud 75 peratus damage sebelumnya.";
++E.Descriptions["Tesla_overload_interval"] <- "Sela masa antara lompatan elektrik, dalam saat.";
++E.Descriptions["Chronosphere_countdown"] <- "Masa amaran sebelum Chrono Rift memberi damage.";
++E.Descriptions["Chronosphere_radius"] <- "Radius denyutan damage Chrono Rift.";
++E.Descriptions["Orbital_drop_countdown"] <- "Masa amaran sebelum serpihan satelit mula jatuh.";
++E.Descriptions["Orbital_drop_radius"] <- "Radius damage setiap hentaman serpihan.";
++E.Descriptions["Orbital_drop_damage"] <- "Damage setiap hentaman; beberapa hentaman boleh mengenai sasaran sama.";
++E.Descriptions["Orbital_drop_fragments"] <- "Bilangan maksimum serpihan; lokasi di bawah bumbung diabaikan.";
++E.Descriptions["Orbital_drop_spread"] <- "Radius penyebaran titik jatuhan di sekitar crosshair.";
++E.Descriptions["Orbital_drop_interval"] <- "Sela masa pelepasan serpihan, dalam saat.";
++E.Descriptions["Nanite_swarm_countdown"] <- "Masa amaran sebelum nanite melekat pada sasaran pertama.";
++E.Descriptions["Nanite_swarm_radius"] <- "Radius carian sasaran pertama di sekitar crosshair.";
++E.Descriptions["Nanite_swarm_damage"] <- "Damage setiap tick nanite melalui engine game.";
++E.Descriptions["Nanite_swarm_interval"] <- "Sela antara tick damage nanite, dalam saat.";
++E.Descriptions["Nanite_swarm_duration"] <- "Jumlah hayat nanite termasuk semua lompatan; lompatan tidak mengulang tempoh ini.";
++E.Descriptions["Nanite_swarm_jumps"] <- "Had perpindahan apabila sasaran mati; 0 mematikan perpindahan.";
++E.Descriptions["Nanite_swarm_jump_radius"] <- "Jarak carian sasaran seterusnya selepas sasaran mati.";
++E.Descriptions["Expansion_infected_damage_percent"] <- "Peratus damage asas kepada Team 3/common infected/Witch. Team 2 menerima baki hingga 100 peratus.";
++E.Descriptions["Chronosphere_damage"] <- "Damage asas setiap denyutan Chrono Rift.";
++E.Descriptions["Chronosphere_pulses"] <- "Bilangan denyutan damage Chrono Rift.";
++E.Descriptions["Chronosphere_interval"] <- "Sela antara denyutan Chrono Rift, dalam saat.";
++E.Descriptions["Chronosphere_final_multiplier"] <- "Pengganda damage asas pada denyutan terakhir Chrono Rift.";
++E.Descriptions["Chronosphere_enable"] <- "1 mengaktifkan Chrono Rift; 0 mematikannya.";
++E.Descriptions.Expansion_infected_damage_percent <- "Damage asas 90 peratus kepada infected; baki 10 peratus kepada survivor Team 2.";
++E.Descriptions.Weapon_Cooldown <- "Cooldown bersama asal untuk semua 15 weapon. Kunci cooldown berasingan dan Expansion_max_active versi lama diabaikan.";
++
++E.Descriptions["Iron_curtain_countdown"] <- "Masa amaran sebelum Iron Storm menembak.";
++E.Descriptions["Iron_curtain_radius"] <- "Separuh panjang garis tembakan Iron Storm.";
++E.Descriptions["Iron_curtain_duration"] <- "Tempoh Iron Storm menembak sasaran dalam laluan.";
++E.Descriptions["EMP_field_countdown"] <- "Masa amaran sebelum EMP Overload memberi damage.";
++E.Descriptions["EMP_field_radius"] <- "Radius damage elektrik EMP Overload.";
++E.Descriptions["EMP_field_duration"] <- "Tempoh EMP Overload memberi damage, dalam saat.";
++E.Descriptions["Iron_curtain_width"] <- "Radius ketebalan tembakan Iron Storm sepanjang garis sasaran.";
++E.Descriptions["Iron_curtain_damage"] <- "Damage asas setiap tick Iron Storm sebelum pembahagian 90/10.";
++E.Descriptions["Iron_curtain_interval"] <- "Sela tembakan Iron Storm, dalam saat.";
++E.Descriptions["EMP_field_damage"] <- "Damage elektrik asas setiap tick EMP Overload.";
++E.Descriptions["EMP_field_interval"] <- "Sela damage EMP Overload, dalam saat.";
++E.Descriptions["Plasma_incinerator_countdown"] <- "Masa amaran sebelum plasma membakar kawasan sasaran.";
++E.Descriptions["Plasma_incinerator_radius"] <- "Radius kawasan damage Plasma Incinerator.";
++E.Descriptions["Plasma_incinerator_damage"] <- "Damage plasma asas setiap tick, sebelum pembahagian pasukan.";
++E.Descriptions["Plasma_incinerator_interval"] <- "Sela tick plasma, dalam saat.";
++E.Descriptions["Plasma_incinerator_duration"] <- "Tempoh kawasan plasma memberi damage, dalam saat.";
++E.Descriptions["Iron_curtain_enable"] <- "1 mengaktifkan Iron Storm; 0 mematikannya.";
++E.Descriptions["EMP_field_enable"] <- "1 mengaktifkan EMP Overload; 0 mematikannya.";
++E.Descriptions["Plasma_incinerator_enable"] <- "1 mengaktifkan Plasma Incinerator; 0 mematikannya.";
++E.Weapons = [
++    {id="Vacuum_imploder",name="Vacuum Imploder",fn="VacuumImploderStrike"},
++    {id="Ion_cannon",name="Ion Cannon",fn="CreateIonCannon"},
++    {id="Scud_storm",name="Scud Storm",fn="ScudStormStrike"},
++    {id="Cryoshot",name="Cryoshot",fn="Cryogeddon"},
++    {id="Lightning_storm",name="Lightning Storm",fn="CreateLightningStorm"},
++    {id="Nuclear_missile",name="Nuclear Missile",fn="NuclearMissileStrike"},
++    {id="Particle_cannon",name="Particle Uplink Cannon",fn="CreateParticleCannon"},
++    {id="Sonic_resonator",name="Sonic Resonator",fn="CreateSonicResonator"},
++    {id="Iron_curtain",name="Iron Storm",fn="CreateIronStorm"},
++    {id="Tesla_overload",name="Tesla Overload",fn="CreateTeslaOverload"},
++    {id="Chronosphere",name="Chrono Rift",fn="CreateChronoRift"},
++    {id="Orbital_drop",name="Orbital Drop",fn="OrbitalDropStrike"},
++    {id="Nanite_swarm",name="Nanite Swarm",fn="CreateNaniteSwarm"},
++    {id="EMP_field",name="EMP Overload",fn="CreateEMPOverload"},
++    {id="Plasma_incinerator",name="Plasma Incinerator",fn="CreatePlasmaIncinerator"}
++];
++
++
++E.Valid <- function(ent) { return ent!=null && ent.IsValid(); };
++E.Value <- function(key,low,high) {
++    local n=this.Settings[key].tofloat();
++    if (n!=n) n=low;
++    return n<low ? low : (n>high ? high : n);
++};
++E.Find <- function(id) {
++    if (id==null) return null;
++    foreach (weapon in this.Weapons)
++        if (weapon.id.tolower()==id.tostring().tolower()) return weapon;
++    return null;
++};
++E.Prune <- function() {
++    for(local i=this.OwnedEntities.len()-1;i>=0;--i)
++        if(!this.Valid(this.OwnedEntities[i])) this.OwnedEntities.remove(i);
++};
++E.Reset <- function() {
++    // Dipanggil pada pertukaran round/map sahaja; bukan satu loop gameplay.
++    foreach(ent in this.OwnedEntities) if(this.Valid(ent)) ent.Kill();
++    this.OwnedEntities.clear(); this.Bag.clear(); ::Cooldown=0;
++};
++E.DamageScale <- function(victim) {
++    if(!this.Valid(victim)) return 0.0;
++    local enemy=this.Value("Expansion_infected_damage_percent",0,100)*0.01;
++    local cls=victim.GetClassname();
++    if(cls=="infected" || cls=="witch") return enemy;
++    if(cls!="player") return 1.0;
++    local team=NetProps.GetPropInt(victim,"m_iTeamNum");
++    return team==3 ? enemy : (team==2 ? 1.0-enemy : 0.0);
++};
++E.IsDamageSource <- function(data) {
++    if (!("Inflictor" in data) || !this.Valid(data.Inflictor)) return false;
++    local scope=data.Inflictor.GetScriptScope();
++    return scope!=null && "CnCDamageSource" in scope;
++};
++E.ScaleNativeDamage <- function(data) {
++    if(!this.RoundActive) return false;
++    local scope=data.Inflictor.GetScriptScope(), victim=data.Victim;
++    if(!this.Valid(victim)) return true;
++    // Penapis ini hanya untuk Sonic (sekali setiap gelombang) dan Iron Storm
++    // (elak dua point_hurt bertindih dalam denyutan yang sama).
++    if("CnCHitGroup" in scope) {
++        local group=scope.CnCHitGroup, idx=victim.GetEntityIndex();
++        local pulse=group.interval>0 ? floor((Time()-group.start)/group.interval).tointeger() : 0;
++        if(idx in group.hits && group.hits[idx].entity==victim && group.hits[idx].pulse==pulse) return false;
++        group.hits[idx] <- {entity=victim,pulse=pulse};
++    }
++    local scale=this.DamageScale(victim);
++    if("CnCDamageCorrection" in scope) scale*=scope.CnCDamageCorrection;
++    data.DamageDone*=scale;
++    return data.DamageDone>0;
++};
++E.EnsureDamageHook <- function() {
++    local scope=this.Core;
++    if("AllowTakeDamage" in scope && scope.AllowTakeDamage==this.DamageHook) return;
++    local previous="AllowTakeDamage" in scope ? scope.AllowTakeDamage : null;
++    local api=this;
++    local hook=function(data) {
++        local owns=false, allowed=true, result=true;
++        // Tandaan sementara sahaja: Valve boleh guna semula table damage ini.
++        if(api.IsDamageSource(data) && !("_CnCHookActive" in data)) {
++            data._CnCHookActive <- true; owns=true;
++            allowed=api.ScaleNativeDamage(data);
++        }
++        try {
++            if(previous!=null) result=previous.call(scope,data);
++        }
++        catch(error) {
++            if(owns) delete data._CnCHookActive;
++            throw error;
++        }
++        if(owns) delete data._CnCHookActive;
++        return allowed && result!=false;
++    };
++    this.DamageHook=hook;
++    scope.AllowTakeDamage <- hook;
++};
++
++::KirinCnCOwnerOf <- function(ent) {
++    if(ent==null || !ent.IsValid()) return null;
++    ent.ValidateScriptScope();
++    local scope=ent.GetScriptScope();
++    return "KirinCnCOwner" in scope ? scope.KirinCnCOwner : null;
++};
++::KirinCnCSpawn <- function(classname,kv,owner=null) {
++    if(!::KirinCnCExt.RoundActive) return null;
++    local values=clone kv, correction=1.0;
++    if(classname=="point_hurt") {
++        local damage="damage" in values ? values.damage.tofloat() : 0.0;
++        local nativeDamage=damage>0 ? ceil(damage).tointeger() : 1;
++        values.damage <- nativeDamage;
++        correction=damage/nativeDamage;
++    }
++    // Entiti point_hurt sebenar. Hurt/TurnOn/TurnOff/SetParent/Kill dibuat enjin.
++    local ent=SpawnEntityFromTable(classname,values);
++    if(ent==null || !ent.IsValid()) throw "CnC gagal spawn: "+classname;
++    ent.ValidateScriptScope();
++    local scope=ent.GetScriptScope();
++    scope.KirinCnCOwner <- owner;
++    if(classname=="point_hurt") {
++        scope.CnCDamageSource <- true;
++        scope.CnCDamageCorrection <- correction;
++    }
++    ::KirinCnCExt.OwnedEntities.append(ent);
++    return ent;
++};
++::KirinCnCEntityFire <- function(target,input,value,delay,activator,entity) {
++    if(entity==null || !entity.IsValid()) return;
++    if(activator==null && (input=="Hurt" || input=="TurnOn")) activator=::KirinCnCOwnerOf(entity);
++    DoEntFire(target,input,value,delay,activator,entity);
++};
++
++E.IsHost <- function(player) {
++    if(this.Settings.HostOnly<1) return true;
++    local manager=Entities.FindByClassname(null,"terror_player_manager");
++    if(manager==null) return true;
++    for(local i=1;i<NetProps.GetPropArraySize(manager,"m_listenServerHost");++i)
++        if(NetProps.GetPropIntArray(manager,"m_listenServerHost",i)) return PlayerInstanceFromIndex(i)==player;
++    return true;
++};
++E.Launch <- function(player,id) {
++    if(!this.RoundActive) return "round_inactive";
++    if(!this.Valid(player) || player.GetClassname()!="player" || IsPlayerABot(player) || player.IsDead()) return "invalid_player";
++    if(!this.IsHost(player)) return "host_only";
++    local weapon=this.Find(id);
++    if(weapon==null) return "invalid_weapon";
++    if(this.Settings[weapon.id+"_enable"]<1) return "disabled";
++    if(::Cooldown>0) return "cooldown_"+ceil(::Cooldown).tointeger();
++    local pos=this.Core.GetLookingLoc(player);
++    if(pos==null) return "no_target";
++    this.Prune(); this.EnsureDamageHook();
++    local before=this.OwnedEntities.len(), status;
++    try { status=this.Core[weapon.fn].acall([this.Core,pos,player]); }
++    catch(error) {
++        while(this.OwnedEntities.len()>before) { local ent=this.OwnedEntities.pop(); if(this.Valid(ent)) ent.Kill(); }
++        printl("[CnC] "+error); return "spawn_failed";
++    }
++    if(status!=null && status!="ok") return status;
++    // Satu cooldown asal untuk SEMUA weapon, tanpa had serentak tambahan.
++    local cd=this.Settings.Weapon_Cooldown;
++    ::Cooldown=cd<20 ? 20 : cd;
++    return "ok";
++};
++E.RandomLaunch <- function(player) {
++    for(local i=this.Bag.len()-1;i>=0;--i)
++        if(this.Settings[this.Bag[i]+"_enable"]<1) this.Bag.remove(i);
++    if(this.Bag.len()==0)
++        foreach(weapon in this.Weapons) if(this.Settings[weapon.id+"_enable"]>0) this.Bag.append(weapon.id);
++    if(this.Bag.len()==0) return "disabled";
++    local index=RandomInt(0,this.Bag.len()-1),id=this.Bag[index],result=this.Launch(player,id);
++    if(result=="ok") this.Bag.remove(index);
++    if(this.Valid(player)) ClientPrint(player,5,result=="ok" ? "Launching "+this.Find(id).name : "Super weapon: "+result);
++    return result;
++};
++
++E.Events <- {
++    OnGameEvent_round_start_post_nav=function(event) {
++        ::KirinCnCExt.Reset(); ::KirinCnCExt.RoundActive=true; ::KirinCnCExt.EnsureDamageHook();
++    },
++    OnGameEvent_round_end=function(event) { ::KirinCnCExt.RoundActive=false; ::KirinCnCExt.Reset(); },
++    OnGameEvent_map_transition=function(event) { ::KirinCnCExt.RoundActive=false; ::KirinCnCExt.Reset(); },
++    OnGameEvent_mission_lost=function(event) { ::KirinCnCExt.RoundActive=false; ::KirinCnCExt.Reset(); }
++};
++__CollectEventCallbacks(E.Events,"OnGameEvent_","GameEventCallbacks",RegisterScriptGameEventListener);

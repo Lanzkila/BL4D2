@@ -1,0 +1,11 @@
+"Addoninfo"
+{
+	addontitle				"Kirin Crash"
+	addonversion			"2.4.0"
+	addondescription		"Kirin Crash: 3 original + 12 world events; native motion and hurt entities; cargo container; repeat spawning like originals"
+	AddonAuthor				"Sw1ft"
+	AddonAuthorSteamID		"http://steamcommunity.com/profiles/76561198397776991"
+	AddonURL0				"http://steamcommunity.com/profiles/76561198397776991"
+	AddonSteamAppID			550
+	AddonContent_Script		1
+}

@@ -1,0 +1,46 @@
+PASS syntax: 8 Squirrel scripts
+PASS fifteen launch functions and no central gameplay scheduler
+PASS invalid player bot dead and invalid weapon
+PASS host permission retained
+PASS disabled missing aim roof void and failed spawn do not spend cooldown
+PASS all fifteen weapons use original shared Weapon_Cooldown
+PASS old extra cap and per weapon cooldown keys cannot restrict launches
+PASS native point hurt retains exact fractional 90 10 and live ratio
+PASS regular weapon damage and props retain prior engine behavior
+PASS existing damage callback remains chained and can reject
+PASS reused damage table and nested wrappers never double scale
+PASS native input timing parenting turnoff and kill retained
+PASS original Cryoshot native full timeline and ratio
+PASS original Scud_storm native full timeline and ratio
+PASS original Vacuum_imploder native full timeline and ratio
+PASS original Ion_cannon native full timeline and ratio
+PASS original Lightning_storm native full timeline and ratio
+PASS extra Nuclear_missile native timeline ratio cleanup no script scans
+PASS extra Particle_cannon native timeline ratio cleanup no script scans
+PASS extra Sonic_resonator native timeline ratio cleanup no script scans
+PASS extra Iron_curtain native timeline ratio cleanup no script scans
+PASS extra Chronosphere native timeline ratio cleanup no script scans
+PASS extra Orbital_drop native timeline ratio cleanup no script scans
+PASS extra EMP_field native timeline ratio cleanup no script scans
+PASS extra Plasma_incinerator native timeline ratio cleanup no script scans
+PASS sonic hits each target once in each of three waves
+PASS iron overlapping native fields do not stack in same pulse
+PASS tesla chains with decreasing damage exactly once per target
+PASS tesla uses survivor remainder and rejects lost target
+PASS tesla cannot chain through walls
+PASS nanite attaches jumps on death and keeps total lifetime
+PASS nanite survivor damage and wall restrictions
+PASS no enemies and disabled weapons do not charge
+PASS all disabled random pool returns instead of recursion
+PASS random uses all fifteen before repeating
+PASS config preserves original toggles numeric values and ignores obsolete limits
+PASS round mission and map cleanup stop both original and extra attacks
+PASS unique bootstrap and public launch bridge stay compatible
+PASS original movement helper remains valid on slow frames: Nuclear_missile
+PASS original movement helper remains valid on slow frames: Particle_cannon
+PASS original movement helper remains valid on slow frames: Sonic_resonator
+PASS original movement helper remains valid on slow frames: Orbital_drop
+PASS nanite cannot jump through a wall and never extends lifetime
+PASS config reload keeps a later addon damage callback
+PASS launch again after original cooldown expires
+RESULT: 44 behavioral cases passed.

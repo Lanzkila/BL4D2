@@ -1,0 +1,11 @@
+"AddonInfo"
+{
+     addonSteamAppID          550
+     addontitle               "CnC Superweapons"
+     addonversion	          "1.9.0"
+     addonContent_Campaign    0
+	 addonContent_Script      1
+	 addonauthor              "Everice"
+     addonauthorSteamID       "everember"
+     addonDescription         "CnC Superweapons by Everice + Kirin Expansion: Nuclear, Particle, Sonic, Iron Storm, Tesla, Chrono Rift, Orbital, Nanite, EMP Overload, Plasma"
+}

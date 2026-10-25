@@ -1,0 +1,181 @@
+[Kirin Crash Control] Loaded. Persistent settings will initialize after addon startup.
+PASS: independent plugins and Kirin Menu bridge load
+PASS: added global concurrency and per-round budget removed
+PASS: tanker defaults follow repeat spawning style
+PASS: tanker starts effects immediately
+PASS: tanker can spawn a second time in the same frame
+PASS: tanker native damage entities execute effect
+PASS: tanker completed scenes remain without ongoing timers
+PASS: tanker does not scan player/infected/witch lists in script
+PASS: tanker clear removes its native entities
+PASS: tanker AllowDamage OFF disables all native damage
+PASS: pileup defaults follow repeat spawning style
+PASS: pileup starts effects immediately
+PASS: pileup can spawn a second time in the same frame
+PASS: pileup native damage entities execute effect
+PASS: pileup completed scenes remain without ongoing timers
+PASS: pileup does not scan player/infected/witch lists in script
+PASS: pileup clear removes its native entities
+PASS: pileup AllowDamage OFF disables all native damage
+PASS: cargo defaults follow repeat spawning style
+PASS: cargo starts effects immediately
+PASS: cargo can spawn a second time in the same frame
+PASS: cargo native damage entities execute effect
+PASS: cargo completed scenes remain without ongoing timers
+PASS: cargo does not scan player/infected/witch lists in script
+PASS: cargo clear removes its native entities
+PASS: cargo AllowDamage OFF disables all native damage
+PASS: collapse defaults follow repeat spawning style
+PASS: collapse starts effects immediately
+PASS: collapse can spawn a second time in the same frame
+PASS: collapse native damage entities execute effect
+PASS: collapse completed scenes remain without ongoing timers
+PASS: collapse does not scan player/infected/witch lists in script
+PASS: collapse clear removes its native entities
+PASS: collapse AllowDamage OFF disables all native damage
+PASS: generator defaults follow repeat spawning style
+PASS: generator starts effects immediately
+PASS: generator can spawn a second time in the same frame
+PASS: generator native damage entities execute effect
+PASS: generator completed scenes remain without ongoing timers
+PASS: generator does not scan player/infected/witch lists in script
+PASS: generator clear removes its native entities
+PASS: generator AllowDamage OFF disables all native damage
+PASS: steam defaults follow repeat spawning style
+PASS: steam starts effects immediately
+PASS: steam can spawn a second time in the same frame
+PASS: steam native damage entities execute effect
+PASS: steam completed scenes remain without ongoing timers
+PASS: steam does not scan player/infected/witch lists in script
+PASS: steam clear removes its native entities
+PASS: steam AllowDamage OFF disables all native damage
+PASS: pipeline defaults follow repeat spawning style
+PASS: pipeline starts effects immediately
+PASS: pipeline can spawn a second time in the same frame
+PASS: pipeline native damage entities execute effect
+PASS: pipeline completed scenes remain without ongoing timers
+PASS: pipeline does not scan player/infected/witch lists in script
+PASS: pipeline clear removes its native entities
+PASS: pipeline AllowDamage OFF disables all native damage
+PASS: depot defaults follow repeat spawning style
+PASS: depot starts effects immediately
+PASS: depot can spawn a second time in the same frame
+PASS: depot native damage entities execute effect
+PASS: depot completed scenes remain without ongoing timers
+PASS: depot does not scan player/infected/witch lists in script
+PASS: depot clear removes its native entities
+PASS: depot AllowDamage OFF disables all native damage
+PASS: quake defaults follow repeat spawning style
+PASS: quake starts effects immediately
+PASS: quake can spawn a second time in the same frame
+PASS: quake native damage entities execute effect
+PASS: quake completed scenes remain without ongoing timers
+PASS: quake does not scan player/infected/witch lists in script
+PASS: quake clear removes its native entities
+PASS: quake AllowDamage OFF disables all native damage
+PASS: storm defaults follow repeat spawning style
+PASS: storm starts effects immediately
+PASS: storm can spawn a second time in the same frame
+PASS: storm native damage entities execute effect
+PASS: storm completed scenes remain without ongoing timers
+PASS: storm does not scan player/infected/witch lists in script
+PASS: storm clear removes its native entities
+PASS: storm AllowDamage OFF disables all native damage
+PASS: airstrike defaults follow repeat spawning style
+PASS: airstrike starts effects immediately
+PASS: airstrike can spawn a second time in the same frame
+PASS: airstrike native damage entities execute effect
+PASS: airstrike completed scenes remain without ongoing timers
+PASS: airstrike does not scan player/infected/witch lists in script
+PASS: airstrike clear removes its native entities
+PASS: airstrike AllowDamage OFF disables all native damage
+PASS: toxic defaults follow repeat spawning style
+PASS: toxic starts effects immediately
+PASS: toxic can spawn a second time in the same frame
+PASS: toxic native damage entities execute effect
+PASS: toxic completed scenes remain without ongoing timers
+PASS: toxic does not scan player/infected/witch lists in script
+PASS: toxic clear removes its native entities
+PASS: toxic AllowDamage OFF disables all native damage
+PASS: cargo uses actual stock cargo container model
+PASS: cargo repeat spawn 1
+PASS: cargo repeat spawn 2
+PASS: cargo repeat spawn 3
+PASS: cargo repeat spawn 4
+PASS: cargo repeat spawn 5
+PASS: cargo repeat spawn 6
+PASS: cargo repeat spawn 7
+PASS: cargo repeat spawn 8
+PASS: cargo repeat spawn 9
+PASS: cargo repeat spawn 10
+PASS: ten cargo spawns create ten containers and no crates or warning beam rings
+PASS: ten moving containers need only ten end-position writes and zero scripted damage scans
+PASS: ten cargo scenes coexist
+PASS: Limit replaces oldest scene like originals rather than blocking spawn
+PASS: config Limit can exceed three and ten without hard cap
+PASS: tanker can coexist across all twelve types
+PASS: pileup can coexist across all twelve types
+PASS: cargo can coexist across all twelve types
+PASS: collapse can coexist across all twelve types
+PASS: generator can coexist across all twelve types
+PASS: steam can coexist across all twelve types
+PASS: pipeline can coexist across all twelve types
+PASS: depot can coexist across all twelve types
+PASS: quake can coexist across all twelve types
+PASS: storm can coexist across all twelve types
+PASS: airstrike can coexist across all twelve types
+PASS: toxic can coexist across all twelve types
+PASS: multiple native sequences do not break VSLU dispatcher
+PASS: native world damage reaches normal combat targets in mock engine
+PASS: mock native damage excludes noncombat and distant targets
+PASS: toxic native trigger is active
+PASS: live config disables existing native hurt trigger
+PASS: live config changes native trigger damage
+PASS: Allow OFF clears current event
+PASS: horde waits for original-style configured delay
+PASS: horde fires once for one scene
+PASS: chat command still checks host
+PASS: menu obeys original manual master switch
+PASS: menu can trigger repeatedly without cooldown
+PASS: Behind keeps original orientation logic
+PASS: Left keeps original orientation logic
+PASS: Right keeps original orientation logic
+PASS: SwitchMode keeps original near-player option
+PASS: three auto triggers can run immediately without added round budget or spacing
+PASS: fourth auto trigger also runs in same round
+PASS: landmark trigger consumes once like original; manual repeat spawning stays available
+PASS: manual repeat remains available after automatic trigger
+PASS: custom point cleanup still routes correctly
+PASS: old forced defaults migrate automatically while custom damage remains
+PASS: own parser preserves higher custom Limit and valid settings
+[Falling Cargo] Config dikembalikan ke nilai asal: expected ')'
+PASS: malformed config safely recovers
+PASS: tanker owns original-style map trigger
+PASS: tanker trigger starts matching class without cooldown
+PASS: pileup owns original-style map trigger
+PASS: pileup trigger starts matching class without cooldown
+PASS: cargo owns original-style map trigger
+PASS: cargo trigger starts matching class without cooldown
+PASS: collapse owns original-style map trigger
+PASS: collapse trigger starts matching class without cooldown
+PASS: generator owns original-style map trigger
+PASS: generator trigger starts matching class without cooldown
+PASS: steam owns original-style map trigger
+PASS: steam trigger starts matching class without cooldown
+PASS: pipeline owns original-style map trigger
+PASS: pipeline trigger starts matching class without cooldown
+PASS: depot owns original-style map trigger
+PASS: depot trigger starts matching class without cooldown
+PASS: quake owns original-style map trigger
+PASS: quake trigger starts matching class without cooldown
+PASS: storm owns original-style map trigger
+PASS: storm trigger starts matching class without cooldown
+PASS: airstrike owns original-style map trigger
+PASS: airstrike trigger starts matching class without cooldown
+PASS: toxic owns original-style map trigger
+PASS: toxic trigger starts matching class without cooldown
+PASS: round end cancels model movement and impact timers
+PASS: finale cleanup removes native hurt volumes
+PASS: all native event plugins unload cleanly
+PASS: original VSLU timer dispatcher has no watchdog errors
+RESULT: 178 checks passed
