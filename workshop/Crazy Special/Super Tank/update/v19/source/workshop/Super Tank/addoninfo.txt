@@ -1,0 +1,12 @@
+// The addoninfo.txt file is a metadata file that is required by all Source Engine Add-ons.
+"AddonInfo"
+{
+	addonSteamAppID			550
+	addontitle				"Super Tanks[Script]"
+	addonversion			7.1
+	addontagline			"Randomly gives Tank a special ability"
+	addonauthor				"Everice"
+	addonauthorSteamID		"everember"
+	addonURL0				"https://www.gamemaps.com/details/28881"
+	addonDescription		"Super Tanks 7.1 + Kirin bridge v16 bugfix + Custom89 + 15 Overlord power audit"
+}
