@@ -58,7 +58,7 @@ public int Handler_WarpSettings(Menu menu, MenuAction action, int client, int it
             Menu_WarpSurvivorTargets(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Command_SPMMain(client, 0);
     }
     else if (action == MenuAction_End) delete menu;
@@ -112,7 +112,7 @@ public int Handler_WarpSurvivorTargets(Menu menu, MenuAction action, int client,
         ApplyWarpTarget(client, g_sWarpTargetType[client], targetCode);
         Menu_WarpSurvivorTargets(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_WarpSettings(client);
     }
@@ -156,7 +156,7 @@ public int Handler_WarpCharacterList(Menu menu, MenuAction action, int client, i
         CPrintToChat(client, "{green}[SPM] {default}Warp dilaksanakan untuk: {olive}%s", charName);
         Menu_WarpSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_WarpSettings(client);
     }
     else if (action == MenuAction_End) {
@@ -236,7 +236,7 @@ public int Handler_InfectedWarpSettings(Menu menu, MenuAction action, int client
         
         Menu_InfectedWarpSettings(client); // Refresh menu
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_WarpSettings(client);
     }
     else if (action == MenuAction_End) delete menu;
@@ -269,7 +269,7 @@ public int Handler_TimeSettings(Menu menu, MenuAction action, int client, int it
         
         Menu_TimeSettings(client); // Refresh menu sub supaya user nampak perubahan
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_Spawn(client); // Kembali ke Infected Menu
     }
     else if (action == MenuAction_End) delete menu;
@@ -314,7 +314,7 @@ public int Handler_KickPlayer(Menu menu, MenuAction action, int client, int item
         
         Menu_KickPlayer(client); // Refresh senarai
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_VoteSystem(client);
     }
     else if (action == MenuAction_End) delete menu;
@@ -426,7 +426,7 @@ public int Handler_AddBotSettings(Menu menu, MenuAction action, int client, int 
         SetCommandFlags("sb_add", flags);
         Menu_AddBotSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_SurvivorBotManagement(client);
     }
     else if (action == MenuAction_End) {
@@ -481,7 +481,7 @@ public int Handler_KickBotByName(Menu menu, MenuAction action, int client, int i
 
         Menu_KickBotByName(client); // Refresh menu kick
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_SurvivorBotManagement(client);
     }
     else if (action == MenuAction_End) {
@@ -541,7 +541,7 @@ public int Handler_SurvivorActions(Menu menu, MenuAction action, int client, int
         else if (StrEqual(info, "speak_player"))
             Menu_SpeakPlayer(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Command_SPMMain(client, 0);
     }
@@ -627,7 +627,7 @@ public int Handler_SurvivorPowers(Menu menu, MenuAction action, int client, int 
             }
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorActions(client);
     }
@@ -692,7 +692,7 @@ public int Handler_SurvivorSupport(Menu menu, MenuAction action, int client, int
             Menu_CFSettings(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorActions(client);
     }
@@ -753,7 +753,7 @@ public int Handler_SurvivorActionCommands(Menu menu, MenuAction action, int clie
 
         Menu_SurvivorActionTargets(client, selected);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorActions(client);
     }
@@ -943,7 +943,7 @@ public int Handler_SurvivorPunishTargets(Menu menu, MenuAction action, int clien
         else
             Menu_SurvivorPunishTargets(client, "chase", "Chase Player");
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorActionCommands(client);
     }
@@ -1017,7 +1017,7 @@ public int Handler_SurvivorBotManagement(Menu menu, MenuAction action, int clien
             return 0;
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorActions(client);
     }
@@ -1103,7 +1103,7 @@ public int Handler_SurvivorActionTargets(Menu menu, MenuAction action, int clien
 
         Menu_SurvivorActionTargets(client, selected);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorActionCommands(client);
     }
@@ -1155,7 +1155,7 @@ public int Handler_InfectedActions(Menu menu, MenuAction action, int client, int
 
         Menu_InfectedActionTargets(client, selected);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Spawn(client);
     }
@@ -1268,7 +1268,7 @@ public int Handler_InfectedActionTargets(Menu menu, MenuAction action, int clien
 
         Menu_InfectedActionTargets(client, selected);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_InfectedActions(client);
     }
@@ -1315,7 +1315,7 @@ public int Handler_ReleaseVictim(Menu menu, MenuAction action, int client, int i
         CPrintToChat(client, "{olive}[Kirin]{default} Released pinned victims: {lightgreen}%d", released);
         Menu_ReleaseVictim(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Spawn(client);
     }
@@ -1372,7 +1372,7 @@ public int Handler_WitchAggroManager(Menu menu, MenuAction action, int client, i
             Menu_WitchAggroTargets(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Spawn(client);
     }
@@ -1424,7 +1424,7 @@ public int Handler_WitchAggroTargets(Menu menu, MenuAction action, int client, i
         }
         Menu_WitchAggroTargets(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_WitchAggroManager(client);
     }
@@ -1494,7 +1494,7 @@ public int Handler_HumanTankControl(Menu menu, MenuAction action, int client, in
 
         Menu_HumanTankControl(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Spawn(client);
     }
@@ -1587,7 +1587,7 @@ public int Handler_TankSwapTargets(Menu menu, MenuAction action, int client, int
 
         Menu_HumanTankControl(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_HumanTankControl(client);
     }
@@ -1679,7 +1679,7 @@ public int Handler_PlayableWitch(Menu menu, MenuAction action, int client, int i
 
         Menu_PlayableWitch(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Spawn(client);
     }
@@ -1742,7 +1742,7 @@ public int Handler_PlayableWitchDamage(Menu menu, MenuAction action, int client,
 
         Menu_PlayableWitch(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_PlayableWitch(client);
     }
@@ -1793,7 +1793,7 @@ public int Handler_SurvivorSettings(Menu menu, MenuAction action, int client, in
 
         Menu_SurvivorTargets(client, selected);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorActions(client);
     }
@@ -1914,7 +1914,7 @@ public int Handler_SurvivorTargets(Menu menu, MenuAction action, int client, int
 
         Menu_SurvivorTargets(client, selected);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorSettings(client);
     }
@@ -2690,7 +2690,7 @@ public int Handler_GascanFire(Menu menu, MenuAction action, int client, int item
 
         Menu_GascanFire(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_EventSettings(client);
     }
@@ -2736,7 +2736,7 @@ public int Handler_GascanFireColors(Menu menu, MenuAction action, int client, in
         }
         Menu_GascanFireColors(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_GascanFire(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_GascanFire(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -2765,7 +2765,7 @@ public int Handler_GascanFireGeometry(Menu menu, MenuAction action, int client, 
         else if (StrEqual(info, "height")) Menu_GascanFireHeight(client);
         else if (StrEqual(info, "duration")) Menu_GascanFireDuration(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_GascanFire(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_GascanFire(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -2798,7 +2798,7 @@ public int Handler_GascanFireRadius(Menu menu, MenuAction action, int client, in
         EventEffectsData_SaveGascan();
         Menu_GascanFireRadius(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_GascanFireGeometry(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_GascanFireGeometry(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -2831,7 +2831,7 @@ public int Handler_GascanFireHeight(Menu menu, MenuAction action, int client, in
         EventEffectsData_SaveGascan();
         Menu_GascanFireHeight(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_GascanFireGeometry(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_GascanFireGeometry(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -2865,7 +2865,7 @@ public int Handler_GascanFireDuration(Menu menu, MenuAction action, int client, 
         EventEffectsData_SaveGascan();
         Menu_GascanFireDuration(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_GascanFireGeometry(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_GascanFireGeometry(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -2897,7 +2897,7 @@ public int Handler_GascanFireConfig(Menu menu, MenuAction action, int client, in
         EventEffectsData_SaveGascan();
         Menu_GascanFireConfig(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_GascanFire(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_GascanFire(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -2925,7 +2925,7 @@ public int Handler_GascanFireTargets(Menu menu, MenuAction action, int client, i
         EventEffectsData_SaveGascan();
         Menu_GascanFireTargets(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_GascanFireConfig(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_GascanFireConfig(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -3319,7 +3319,7 @@ public int Handler_SmokerSmoke(Menu menu, MenuAction action, int client, int ite
 
         Menu_SmokerSmoke(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_EventSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_EventSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -3352,7 +3352,7 @@ public int Handler_SmokerSmokeSettings(Menu menu, MenuAction action, int client,
         else if (StrEqual(info, "duration")) { Menu_SmokerSmokeDuration(client); return 0; }
         else if (StrEqual(info, "tick")) { Menu_SmokerSmokeTickInterval(client); return 0; }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SmokerSmoke(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SmokerSmoke(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -3384,7 +3384,7 @@ public int Handler_SmokerSmokeDamage(Menu menu, MenuAction action, int client, i
         EventEffectsData_SaveSmoker();
         Menu_SmokerSmokeDamage(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SmokerSmokeSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SmokerSmokeSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -3416,7 +3416,7 @@ public int Handler_SmokerSmokeRadius(Menu menu, MenuAction action, int client, i
         EventEffectsData_SaveSmoker();
         Menu_SmokerSmokeRadius(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SmokerSmokeSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SmokerSmokeSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -3446,7 +3446,7 @@ public int Handler_SmokerSmokeHeight(Menu menu, MenuAction action, int client, i
         EventEffectsData_SaveSmoker();
         Menu_SmokerSmokeHeight(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SmokerSmokeSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SmokerSmokeSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -3478,7 +3478,7 @@ public int Handler_SmokerSmokeDuration(Menu menu, MenuAction action, int client,
         EventEffectsData_SaveSmoker();
         Menu_SmokerSmokeDuration(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SmokerSmokeSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SmokerSmokeSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -3510,7 +3510,7 @@ public int Handler_SmokerSmokeTickInterval(Menu menu, MenuAction action, int cli
         EventEffectsData_SaveSmoker();
         Menu_SmokerSmokeTickInterval(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SmokerSmokeSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SmokerSmokeSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -3551,7 +3551,7 @@ public int Handler_SmokerSmokeConfig(Menu menu, MenuAction action, int client, i
         EventEffectsData_SaveSmoker();
         Menu_SmokerSmokeConfig(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SmokerSmoke(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SmokerSmoke(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -3581,7 +3581,7 @@ public int Handler_SmokerSmokeTargets(Menu menu, MenuAction action, int client, 
         EventEffectsData_SaveSmoker();
         Menu_SmokerSmokeTargets(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SmokerSmokeConfig(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SmokerSmokeConfig(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -3969,7 +3969,7 @@ public int Handler_SpitterAcid(Menu menu, MenuAction action, int client, int ite
 
         Menu_SpitterAcid(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_EventSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_EventSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -4002,7 +4002,7 @@ public int Handler_SpitterAcidSettings(Menu menu, MenuAction action, int client,
         else if (StrEqual(info, "duration")) { Menu_SpitterAcidDuration(client); return 0; }
         else if (StrEqual(info, "tick")) { Menu_SpitterAcidTickInterval(client); return 0; }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SpitterAcid(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SpitterAcid(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -4034,7 +4034,7 @@ public int Handler_SpitterAcidDamage(Menu menu, MenuAction action, int client, i
         EventEffectsData_SaveSpitter();
         Menu_SpitterAcidDamage(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SpitterAcidSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SpitterAcidSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -4066,7 +4066,7 @@ public int Handler_SpitterAcidRadius(Menu menu, MenuAction action, int client, i
         EventEffectsData_SaveSpitter();
         Menu_SpitterAcidRadius(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SpitterAcidSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SpitterAcidSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -4096,7 +4096,7 @@ public int Handler_SpitterAcidHeight(Menu menu, MenuAction action, int client, i
         EventEffectsData_SaveSpitter();
         Menu_SpitterAcidHeight(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SpitterAcidSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SpitterAcidSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -4128,7 +4128,7 @@ public int Handler_SpitterAcidDuration(Menu menu, MenuAction action, int client,
         EventEffectsData_SaveSpitter();
         Menu_SpitterAcidDuration(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SpitterAcidSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SpitterAcidSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -4160,7 +4160,7 @@ public int Handler_SpitterAcidTickInterval(Menu menu, MenuAction action, int cli
         EventEffectsData_SaveSpitter();
         Menu_SpitterAcidTickInterval(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SpitterAcidSettings(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SpitterAcidSettings(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -4201,7 +4201,7 @@ public int Handler_SpitterAcidConfig(Menu menu, MenuAction action, int client, i
         EventEffectsData_SaveSpitter();
         Menu_SpitterAcidConfig(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SpitterAcid(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SpitterAcid(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -4231,7 +4231,7 @@ public int Handler_SpitterAcidTargets(Menu menu, MenuAction action, int client, 
         EventEffectsData_SaveSpitter();
         Menu_SpitterAcidTargets(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_SpitterAcidConfig(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_SpitterAcidConfig(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -4312,7 +4312,7 @@ public int Handler_EventSettings(Menu menu, MenuAction action, int client, int i
 
         Menu_EventSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_DisplaySettings(client);
     }
@@ -4567,7 +4567,7 @@ public int Handler_KirinManageAdmins(Menu menu, MenuAction action, int client, i
         else if (StrEqual(info, "ban"))
             Menu_KirinNativeAdminTargets(client, "ban", "Ban Player");
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_VoteSystem(client);
     }
@@ -4635,7 +4635,7 @@ public int Handler_KirinNativeAdminTargets(Menu menu, MenuAction action, int cli
 
         Menu_KirinManageAdmins(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinManageAdmins(client);
     }
@@ -4743,7 +4743,7 @@ public int Handler_SurvivorGameplaySettings(Menu menu, MenuAction action, int cl
 
         Menu_SurvivorGameplaySettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorActions(client);
     }
@@ -4786,7 +4786,7 @@ public int Handler_SurvivorFunControls(Menu menu, MenuAction action, int client,
         else if (StrEqual(info, "bash"))
             Menu_SurvivorBashMode(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorActions(client);
     }
@@ -4819,7 +4819,7 @@ public int Handler_SurvivorBashMode(Menu menu, MenuAction action, int client, in
         menu.GetItem(item, info, sizeof(info));
         Menu_SurvivorFunTargets(client, info, "Bash Target");
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorFunControls(client);
     }
@@ -4910,7 +4910,7 @@ public int Handler_SurvivorFunTargets(Menu menu, MenuAction action, int client, 
 
         Menu_SurvivorFunControls(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorFunControls(client);
     }
@@ -4978,7 +4978,7 @@ public int Handler_EventTimescale(Menu menu, MenuAction action, int client, int 
         CPrintToChat(client, "{olive}[Kirin]{default} Timescale -> {lightgreen}%sx", value);
         Menu_EventTimescale(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_EventSettings(client);
     }
@@ -5055,7 +5055,7 @@ public int Handler_EventFogPresets(Menu menu, MenuAction action, int client, int
 
         Menu_EventFogPresets(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_EventSettings(client);
     }

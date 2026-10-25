@@ -52,8 +52,9 @@ class HellwitchMenuTests(unittest.TestCase):
         self.assertIn('menu.AddItem(fromSettings ? "refresh_settings" : "refresh_main"', S)
         self.assertIn('"return_settings" : "return_main"', S)
         self.assertIn('Hellwitch_ReturnFromIntegration(client, menu);', S)
-        self.assertIn('else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)', S)
+        self.assertIn('else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))', S)
         self.assertIn("DisplayMenuRemembered(client, menu);", S)
 
 if __name__ == "__main__":
     unittest.main()
+

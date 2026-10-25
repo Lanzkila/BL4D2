@@ -25,7 +25,7 @@ void Movement_SetGravity(int client, float gravity)
 
 void Movement_SaveBhopConfig()
 {
-    // Simpan satu fail tanpa membuang tetapan Fallen dan Auto Clean.
+    // Simpan tetapan movement ke fail KirinMenu.cfg yang sama.
     KirinMenuConfig_SaveAll();
 }
 
@@ -47,13 +47,7 @@ void Movement_SetBhopConfigValue(int client, const char[] key, float value)
     CPrintToChat(client, "{olive}[KM]{default} Bhop config disimpan: {lightgreen}%s = %.1f", key, value);
 }
 
-bool Movement_IsHullFree(const float pos[3], int client)
-{
-    float mins[3] = {-16.0, -16.0, 0.0};
-    float maxs[3] = {16.0, 16.0, 72.0};
-    TR_TraceHullFilter(pos, pos, mins, maxs, MASK_PLAYERSOLID, TraceFilter_MovementIgnorePlayers, client);
-    return !TR_DidHit();
-}
+
 
 public bool TraceFilter_MovementIgnorePlayers(int entity, int contentsMask, any data)
 {
@@ -64,158 +58,18 @@ public bool TraceFilter_MovementIgnorePlayers(int entity, int contentsMask, any 
     return true;
 }
 
-bool Movement_IsFenceLikeProp(int entity)
-{
-    if (entity <= MaxClients || !IsValidEntity(entity))
-        return false;
 
-    char classname[64];
-    GetEntityClassname(entity, classname, sizeof(classname));
 
-    // Brush obstacle / breakable fence style entities.
-    if (StrEqual(classname, "func_brush", false) ||
-        StrEqual(classname, "func_breakable", false) ||
-        StrEqual(classname, "func_breakable_surf", false))
-        return true;
 
-    if (StrContains(classname, "prop_", false) != 0)
-        return false;
 
-    char model[PLATFORM_MAX_PATH];
-    if (HasEntProp(entity, Prop_Data, "m_ModelName"))
-        GetEntPropString(entity, Prop_Data, "m_ModelName", model, sizeof(model));
-    else
-        model[0] = '\0';
 
-    // Common fence/rail/gate naming used by official/custom-map props.
-    return StrContains(model, "fence", false) != -1 ||
-           StrContains(model, "chainlink", false) != -1 ||
-           StrContains(model, "chain_link", false) != -1 ||
-           StrContains(model, "railing", false) != -1 ||
-           StrContains(model, "railings", false) != -1 ||
-           StrContains(model, "gate", false) != -1 ||
-           StrContains(model, "barricade", false) != -1;
-}
-
-bool Movement_TracePhaseObstacle(const float startPos[3], const float endPos[3], int client, float hitPos[3], int &hitEntity)
-{
-    // Pertama ikut collision player untuk world/brush wall biasa.
-    TR_TraceRayFilter(startPos, endPos, MASK_PLAYERSOLID, RayType_EndPoint, TraceFilter_MovementIgnorePlayers, client);
-    if (TR_DidHit())
-    {
-        hitEntity = TR_GetEntityIndex();
-        TR_GetEndPosition(hitPos);
-        return true;
-    }
-
-    // Sesetengah chainlink/fence prop tidak masuk mask player-solid pada ray kecil.
-    // MASK_SHOT membantu detect permukaan prop itu, tetapi kita tapis class/model
-    // supaya bukan semua decorative prop dianggap sebagai phase target.
-    TR_TraceRayFilter(startPos, endPos, MASK_SHOT, RayType_EndPoint, TraceFilter_MovementIgnorePlayers, client);
-    if (!TR_DidHit())
-        return false;
-
-    hitEntity = TR_GetEntityIndex();
-    if (hitEntity > 0 && !Movement_IsFenceLikeProp(hitEntity))
-        return false;
-
-    TR_GetEndPosition(hitPos);
-    return true;
-}
-
-bool Movement_TryWallPhase(int client)
-{
-    if (client <= 0 || !IsClientInGame(client) || !IsPlayerAlive(client))
-        return false;
-
-    float eye[3], angles[3], vecForward[3];
-    GetClientEyePosition(client, eye);
-    GetClientEyeAngles(client, angles);
-    GetAngleVectors(angles, vecForward, NULL_VECTOR, NULL_VECTOR);
-    NormalizeVector(vecForward, vecForward);
-
-    // Scan lebih jauh daripada versi wall-only supaya pagar/jaring nipis
-    // dan prop gate di depan player lebih mudah dikesan.
-    float scanDistance = g_fWallPhaseDistance[client];
-    if (scanDistance > 192.0)
-        scanDistance = 192.0;
-    if (scanDistance < 96.0)
-        scanDistance = 96.0;
-
-    float obstacleEnd[3];
-    obstacleEnd[0] = eye[0] + vecForward[0] * scanDistance;
-    obstacleEnd[1] = eye[1] + vecForward[1] * scanDistance;
-    obstacleEnd[2] = eye[2] + vecForward[2] * scanDistance;
-
-    float hit[3];
-    int hitEntity = -1;
-    if (!Movement_TracePhaseObstacle(eye, obstacleEnd, client, hit, hitEntity))
-    {
-        CPrintToChat(client, "{olive}[KM]{default} Wall Phase: aim dekat dinding/pagar dulu.");
-        return false;
-    }
-
-    float origin[3];
-    GetClientAbsOrigin(client, origin);
-
-    float maxDist = g_fWallPhaseDistance[client];
-    float destination[3];
-    bool found = false;
-
-    // Thin fence boleh cuma beberapa unit tebal; wall boleh jauh lebih tebal.
-    // Mulakan dekat permukaan kemudian cari ruang valid di sebelah sana.
-    for (float dist = 12.0; dist <= maxDist; dist += 12.0)
-    {
-        float candidate[3];
-        candidate[0] = hit[0] + vecForward[0] * dist;
-        candidate[1] = hit[1] + vecForward[1] * dist;
-        candidate[2] = origin[2];
-
-        if (!Movement_IsHullFree(candidate, client))
-            continue;
-
-        // Pastikan ada ground di bawah supaya tak phase ke void/outside map.
-        float downStart[3], downEnd[3];
-        downStart[0] = candidate[0]; downStart[1] = candidate[1]; downStart[2] = candidate[2] + 24.0;
-        downEnd[0] = candidate[0]; downEnd[1] = candidate[1]; downEnd[2] = candidate[2] - 128.0;
-        TR_TraceRayFilter(downStart, downEnd, MASK_PLAYERSOLID, RayType_EndPoint, TraceFilter_MovementIgnorePlayers, client);
-        if (!TR_DidHit())
-            continue;
-
-        TR_GetEndPosition(destination);
-        destination[2] += 2.0;
-        if (!Movement_IsHullFree(destination, client))
-            continue;
-
-        // Confirm destination betul-betul berada selepas obstacle pada arah aim.
-        float delta[3];
-        MakeVectorFromPoints(hit, destination, delta);
-        if (GetVectorDotProduct(delta, vecForward) <= 4.0)
-            continue;
-
-        found = true;
-        break;
-    }
-
-    if (!found)
-    {
-        CPrintToChat(client, "{olive}[KM]{default} Wall Phase: tiada ruang selamat di belakang dinding/pagar.");
-        return false;
-    }
-
-    float zero[3] = {0.0, 0.0, 0.0};
-    TeleportEntity(client, destination, NULL_VECTOR, zero);
-
-    if (hitEntity > MaxClients && Movement_IsFenceLikeProp(hitEntity))
-        CPrintToChat(client, "{olive}[KM]{default} Fence Phase berjaya ({lightgreen}%.0f u max{default}).", maxDist);
-    else
-        CPrintToChat(client, "{olive}[KM]{default} Wall Phase berjaya ({lightgreen}%.0f u max{default}).", maxDist);
-    return true;
-}
 
 void Movement_Reset(int client)
 {
     if (client <= 0 || !IsClientInGame(client))
+        return;
+
+    if (!GhostWalk_Stop(client, false, true))
         return;
 
     g_bBhopEnabled[client] = false;
@@ -228,7 +82,6 @@ void Movement_Reset(int client)
     Movement_SetSpeed(client, 1.0);
     Movement_SetGravity(client, 1.0);
 
-    g_fWallPhaseDistance[client] = 192.0;
     CPrintToChat(client, "{olive}[KM]{default} Movement dikembalikan ke default.");
 }
 

@@ -1,8 +1,8 @@
+// v0.40.12.18: Automatic loose-item cleanup removed; manual cleanup retained.
 // Kirin Safezone visual index from ADL4D2 Single v0.40.12.16.
 // Keep selector and renderer aligned; 11-18 polygon/star, 19 upward firework, 20 Kirin Better Rest Area.
 #define KIRIN_SAFEZONE_VISUAL_MAX 20
 // v0.40.12.14: Restore automatic chat notices using one dropped-item total.
-// v0.40.12.8: Auto Clean uses item count + seconds, all modes, chat notifications and detached Fallen loot.
 // v0.40.1: Multi Core menu grouped into six compact categories; every category fits on one menu page.
 // v0.40.0: Safezone Core Effect is now multi-select (max 5), with per-map mark persistence and legacy API compatibility.
 // v0.40.12.7: Audit nested Back routes globally; fix campaign, Left4Bots, Safezone Actions, flashlight and map browser return paths.
@@ -17,7 +17,6 @@
 // v0.40.7: Flare Gun external menu remembers its 50-type page and returns through the exact Kirin parent path on Back.
 // v0.40.6: Flashlight bot OFF now hard-blocks stale creation, cleans entities/hooks on disconnect, and avoids unnecessary bot timers.
 // v0.40.5: Flashlight bot master moved into Flashlight.sp; bots default OFF with no waist model, and repeated spawn-sync timers removed to reduce entity/command churn.
-// v0.40.4: Loose-item cleanup removes dynamic weapons/items/bombs + Fallen loot while preserving held and map-authored items.
 // v0.40.3: Protect original LOTD Moria #2 and VIY #1 logic while retaining Core logic fixes.
 // v0.40.2: Safezone Core logic audit/fix: unique duplicate cores, true Stagger/Vomit, preset-safe multi-core runtime.
 // v0.39.8: Safezone status row now shows State | Preset ID | Core name | Integrity.

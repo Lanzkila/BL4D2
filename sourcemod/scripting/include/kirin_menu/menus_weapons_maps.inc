@@ -87,7 +87,7 @@ public int Handler_GunsMain(Menu menu, MenuAction action, int client, int item) 
             Menu_GrenadeHub(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Command_SPMMain(client, 0);
     }
     else if (action == MenuAction_End) delete menu;
@@ -120,7 +120,7 @@ public int Handler_WeaponGiveHub(Menu menu, MenuAction action, int client, int i
         else if (StrEqual(info, "meds")) Menu_SubItems(client);
         else if (StrEqual(info, "misc")) Menu_SubMisc(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_Guns(client);
     }
     else if (action == MenuAction_End) delete menu;
@@ -157,7 +157,7 @@ public int Handler_MountedWeaponsHub(Menu menu, MenuAction action, int client, i
             else CPrintToChat(client, "{olive}[Kirin]{default} sm_mgfire backend {red}MISSING");
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_Guns(client);
     }
     else if (action == MenuAction_End) delete menu;
@@ -353,7 +353,7 @@ public int Handler_GunsCat(Menu menu, MenuAction action, int client, int item) {
         else if (StrEqual(info, "pistols")) Menu_SubPistols(client); // Khusus Pistol
         else if (StrEqual(info, "special")) Menu_SubSpecial(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_WeaponGiveHub(client);
     }
     return 0;
@@ -471,7 +471,7 @@ public int Handler_GunsAction(Menu menu, MenuAction action, int client, int item
         else if (StrEqual(g_sCategory, "misc")) Menu_SubMisc(client);         // Tambah ni
 
     } 
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         // Keep the original action backend; only return through the new UI hierarchy.
         if (StrEqual(g_sCategory, "rifles") || StrEqual(g_sCategory, "shotguns") ||
             StrEqual(g_sCategory, "snipers") || StrEqual(g_sCategory, "smgs") ||
@@ -543,7 +543,7 @@ public int Handler_AmmoSpawn(Menu menu, MenuAction action, int client, int item)
         // Buka semula menu supaya pemain boleh terus menggunakan tool
         Menu_AmmoSpawn(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_Guns(client);
     }
     else if (action == MenuAction_End) {
@@ -590,7 +590,7 @@ public int Handler_UnlimitedWeapon(Menu menu, MenuAction action, int client, int
         else if (StrEqual(info, "unlimited_upgrades")) Menu_Unlimited_Upgrades(client);
         else if (StrEqual(info, "unlimited_misc")) Menu_Unlimited_Misc(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_Guns(client);
     }
     else if (action == MenuAction_End) {
@@ -750,7 +750,7 @@ public int Handler_GunsActionUnlimited(Menu menu, MenuAction action, int client,
         // Buka semula menu unlimited kategori semasa
         ReopenUnlimitedCategoryMenu(client, g_sCategory);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         // DIBAIKI: Kembali ke Menu Kategori Unlimited Items
         Menu_Unlimited(client);
     }
@@ -795,7 +795,7 @@ public int Handler_SubMinigun(Menu menu, MenuAction action, int client, int item
         // Buka semula menu mounted gun biasa selepas pilih item
         Menu_SubMinigun(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_MountedWeaponsHub(client);
     }
     else if (action == MenuAction_End) delete menu;
@@ -837,7 +837,7 @@ public int Handler_SubMinigunFire(Menu menu, MenuAction action, int client, int 
 
         Menu_SubMinigunFire(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_MountedWeaponsHub(client);
     }
     else if (action == MenuAction_End) delete menu;
@@ -941,7 +941,7 @@ public int Handler_RSCPSettings(Menu menu, MenuAction action, int client, int it
             Menu_RSCPSettings(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Maps(client);
     }
@@ -1111,7 +1111,7 @@ public int Handler_RSCPSaveSettings(Menu menu, MenuAction action, int client, in
 
         Menu_RSCPSaveSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_RSCPSettings(client);
     }
@@ -1248,7 +1248,7 @@ public int Handler_RSCPRestoreSettings(Menu menu, MenuAction action, int client,
 
         Menu_RSCPRestoreSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_RSCPSettings(client);
     }
@@ -1345,7 +1345,7 @@ public int Handler_RSCPNotifySettings(Menu menu, MenuAction action, int client, 
 
         Menu_RSCPNotifySettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_RSCPSettings(client);
     }
@@ -1439,7 +1439,7 @@ public int Handler_RSCPCheckpointLibrary(Menu menu, MenuAction action, int clien
             Menu_RSCPCheckpointDetail(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Maps(client);
     }
@@ -1498,7 +1498,7 @@ public int Handler_RSCPCheckpointDetail(Menu menu, MenuAction action, int client
             Menu_RSCPCheckpointDetail(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_RSCPCheckpointLibrary(client);
     }
@@ -1759,7 +1759,7 @@ public int Handler_MapsMain(Menu menu, MenuAction action, int client, int item)
             Menu_MapFavorites(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Command_SPMMain(client, 0);
     }
@@ -1795,7 +1795,7 @@ public int Handler_MapCampaignCategories(Menu menu, MenuAction action, int clien
         else if (StrEqual(info, "cat_l4d2"))
             Menu_SubL4D2(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Maps(client);
     }
@@ -1982,7 +1982,7 @@ public int Handler_MapResumeSettings(Menu menu, MenuAction action, int client, i
 
         Menu_MapResumeSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Maps(client);
     }
@@ -2076,7 +2076,7 @@ public int Handler_MapCheckpointLibrary(Menu menu, MenuAction action, int client
             Menu_MapCheckpointLibrary(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Maps(client);
     }
@@ -2214,7 +2214,7 @@ public int Handler_MapCheckpointDetail(Menu menu, MenuAction action, int client,
             Menu_MapCheckpointLibrary(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         g_iMapResumeMenuCheckpoint[client] = 0;
         Menu_MapCheckpointLibrary(client);
@@ -2302,7 +2302,7 @@ public int Handler_MapResumeAutoStep(Menu menu, MenuAction action, int client, i
 
         Menu_MapResumeAutoStep(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_MapResumeSettings(client);
     }
@@ -2417,7 +2417,7 @@ public int Handler_CurrentMap(Menu menu, MenuAction action, int client, int item
 
         Menu_CurrentMap(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Maps(client);
     }
@@ -2462,7 +2462,7 @@ public int Handler_MapFilter(Menu menu, MenuAction action, int client, int item)
         else if (StrEqual(info, "l4d2"))
             Menu_MapFilterList(client, -1, 2);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Maps(client);
     }
@@ -2519,7 +2519,7 @@ public int Handler_MapDirectSelection(Menu menu, MenuAction action, int client, 
 
         Map_ChangeTo(map);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_MapFilter(client);
     }
@@ -2568,7 +2568,7 @@ public int Handler_MapRandom(Menu menu, MenuAction action, int client, int item)
         if (Map_GetRandomOfficial(type, game, map, sizeof(map)))
             Map_ChangeTo(map);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Maps(client);
     }
@@ -2616,7 +2616,7 @@ public int Handler_MapRecent(Menu menu, MenuAction action, int client, int item)
         if (map[0] != '_')
             Map_ChangeTo(map);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Maps(client);
     }
@@ -2664,7 +2664,7 @@ public int Handler_MapFavorites(Menu menu, MenuAction action, int client, int it
         if (map[0] != '_')
             Map_ChangeTo(map);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Maps(client);
     }
@@ -2805,7 +2805,7 @@ public int Handler_L4D2Campaigns(Menu menu, MenuAction action, int client, int i
         else if (StrEqual(info, "map_pr"))    Menu_MapTheParish(client);
         else if (StrEqual(info, "map_cs"))    Menu_MapColdSteam(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_MapCampaignCategories(client);
     }
     else if (action == MenuAction_End) {
@@ -2904,7 +2904,7 @@ public int Handler_L4D1Campaigns(Menu menu, MenuAction action, int client, int i
         else if (StrEqual(info, "map_ts")) Menu_MapTheSacrifice(client);
         else if (StrEqual(info, "map_tls")) Menu_MapTheLastStand(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_MapCampaignCategories(client);
     }
     else if (action == MenuAction_End) delete menu;
@@ -2919,7 +2919,7 @@ public int Handler_MapsAction(Menu menu, MenuAction action, int client, int item
         
         Map_ChangeTo(map);
     } 
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         // Patah balik ke menu kategori map (L4D1/L4D2)
         if (g_iKirinCampaignMenuParent[client] == 1)
             Menu_SubL4D1(client);

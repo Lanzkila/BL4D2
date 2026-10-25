@@ -4,12 +4,14 @@ on:
     paths:
       - 'sourcemod/scripting/Kirin Menu 2.0 Modular.sp'
       - 'sourcemod/scripting/include/kirin_menu/**'
+      - 'sourcemod/scripting/include/kirin_*.inc'
+      - 'sourcemod/scripting/Kirin Menu 2.0 - Builder Menu.sp'
+      - 'tests/test_kirin_builder*.py'
       - 'tests/test_kirin_menu_visual_sync.py'
       - 'tests/test_kirin_menu_crazy_jockey_toggle.py'
       - 'tests/test_kirin_menu_hellwitch.py'
-      - 'tests/test_kirin_menu_hellwitch.py'
-      - 'tests/test_kirin_menu_hellwitch.py'
       - 'tests/test_kirin_menu_sleep_runtime.py'
+      - 'tests/test_kirin_auto_clean.py'
       - '.github/workflows/build-kirin-menu-modular.yml'
   workflow_dispatch:
 permissions:
@@ -22,8 +24,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: true
-      - name: Verify Modular visuals and six gameplay modules
-        run: python3 -m unittest discover -s tests -p 'test_kirin_menu*.py' -v
+      - name: Verify Modular, shared Builder and navigation
+        run: |
+          python3 -m unittest discover -s tests -p 'test_kirin_menu*.py' -v
+          python3 -m unittest discover -s tests -p 'test_kirin_builder*.py' -v
+          python3 -m unittest discover -s tests -p 'test_kirin_auto_clean.py' -v
       - name: Download SourceMod 1.12 compiler
         shell: bash
         run: |
@@ -31,7 +36,7 @@ jobs:
           curl --fail --location --retry 3 'https://www.sourcemod.net/latest.php?version=1.12&os=linux' -o /tmp/sourcemod.tar.gz
           mkdir -p /tmp/smtool
           tar -xzf /tmp/sourcemod.tar.gz -C /tmp/smtool
-      - name: Compile modular SMX with all six gameplay systems
+      - name: Compile Modular menu and shared Builder
         shell: bash
         run: |
           set -euo pipefail
@@ -42,6 +47,12 @@ jobs:
             -i ./include \
             "Kirin Menu 2.0 Modular.sp" \
             -o "../plugins/Kirin Menu 2.0 Modular.smx"
+          /tmp/smtool/addons/sourcemod/scripting/spcomp \
+            -i /tmp/smtool/addons/sourcemod/scripting/include \
+            -i ./include \
+            "Kirin Menu 2.0 - Builder Menu.sp" \
+            -o "../plugins/Kirin Menu 2.0 - Builder Menu.smx"
+          test -s "../plugins/Kirin Menu 2.0 - Builder Menu.smx"
           test -s "../plugins/Kirin Menu 2.0 Modular.smx"
           ls -lh "../plugins/Kirin Menu 2.0 Modular.smx"
       - name: Publish compiled Modular SMX back to BL4D2
@@ -50,11 +61,11 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "sourcemod/plugins/Kirin Menu 2.0 Modular.smx"
+          git add "sourcemod/plugins/Kirin Menu 2.0 Modular.smx" "sourcemod/plugins/Kirin Menu 2.0 - Builder Menu.smx"
           if git diff --cached --quiet; then
             echo "Binary unchanged"
           else
-            git commit -m "build: recompile Kirin Menu 2.0 Modular only [skip ci]"
+            git commit -m "build: compile Kirin Menu Modular and Builder [skip ci]"
             # Background tracker commits may race this build's binary push.
             # Rebase against the latest main and retry without force-pushing.
             for attempt in 1 2 3 4 5; do
@@ -68,3 +79,4 @@ jobs:
             echo "Failed to publish Modular SMX after five non-force attempts" >&2
             exit 1
           fi
+

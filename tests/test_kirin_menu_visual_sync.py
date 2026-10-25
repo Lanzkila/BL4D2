@@ -80,12 +80,17 @@ class SafezoneVisualSyncTests(unittest.TestCase):
         ):
             self.assertIn(code, self.logic)
 
-    def test_six_original_gameplay_modules_stay_in_modular(self):
-        for name in ("drum", "cars", "gift", "c4", "firezone", "generator"):
-            with self.subTest(module=name):
-                self.assertIn('#include "part2/%s.inc"' % name, self.all)
-                self.assertTrue((INC / "part2" / (name + ".inc")).is_file())
-        self.assertIn('#include "part2/menu_hub.inc"', self.all)
+    def test_gameplay_modules_are_owned_once_by_builder(self):
+        builder = (ROOT / "sourcemod/scripting/Kirin Menu 2.0 - Builder Menu.sp").read_text(encoding="utf-8")
+        for prefix in ("KMD", "KME", "KMGI", "KMC4", "KMFZ", "KMGEN"):
+            with self.subTest(module=prefix):
+                self.assertIn(prefix + "_OnPluginStart();", builder)
+                self.assertNotIn(prefix + "_OnPluginStart();", self.all)
+        self.assertNotIn('#include "part2/', self.all)
+        main = "\n".join(p.read_text(encoding="utf-8") for p in INC.glob("*.inc"))
+        self.assertNotIn("public void KM2_Integrated_OnPluginStart()", main)
+        self.assertIn('FakeClientCommand(client, "sm_kirinbuilder")', main)
 
 if __name__ == "__main__":
     unittest.main()
+

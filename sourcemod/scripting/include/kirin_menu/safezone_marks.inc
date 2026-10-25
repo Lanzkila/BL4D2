@@ -722,7 +722,7 @@ public int Handler_CreateMarkMenu(Menu menu, MenuAction action, int client, int 
             AddMarkHere(client, true);
         ShowCreateMarkMenu(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack && ValidMenuClient(client))
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item) && ValidMenuClient(client))
         ShowMainMenu(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -765,7 +765,7 @@ public int Handler_AutoRandomMenu(Menu menu, MenuAction action, int client, int 
         else if (StrEqual(info, "random"))
             ShowRandomMenu(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack && ValidMenuClient(client))
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item) && ValidMenuClient(client))
         ShowMainMenu(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -795,7 +795,7 @@ public int Handler_MainMenu(Menu menu, MenuAction action, int client, int item)
             ShowMainMenu(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack && ValidMenuClient(client))
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item) && ValidMenuClient(client))
     {
         if (CoreReady())
             KszCore_OpenMenu(client);
@@ -874,7 +874,7 @@ public int Handler_MarkList(Menu menu, MenuAction action, int client, int item)
         );
         ShowPreviewMenu(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack && ValidMenuClient(client))
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item) && ValidMenuClient(client))
         ShowMainMenu(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -946,7 +946,7 @@ public int Handler_PreviewMenu(Menu menu, MenuAction action, int client, int ite
         else
             ShowMarkList(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack && ValidMenuClient(client))
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item) && ValidMenuClient(client))
         ShowMarkList(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -1047,7 +1047,7 @@ public int Handler_RemoveMenu(Menu menu, MenuAction action, int client, int item
         else if (StrEqual(info, "clear"))
             ShowClearConfirm(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack && ValidMenuClient(client))
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item) && ValidMenuClient(client))
         ShowMainMenu(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -1084,7 +1084,7 @@ public int Handler_ClearConfirm(Menu menu, MenuAction action, int client, int it
         else
             ShowRemoveMenu(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack && ValidMenuClient(client))
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item) && ValidMenuClient(client))
         ShowRemoveMenu(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -1140,7 +1140,7 @@ public int Handler_AutoMenu(Menu menu, MenuAction action, int client, int item)
             AutoLoadSaved(client);
         ShowAutoMenu(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack && ValidMenuClient(client))
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item) && ValidMenuClient(client))
         ShowAutoRandomMenu(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -1472,7 +1472,7 @@ public int Handler_RandomMenu(Menu menu, MenuAction action, int client, int item
             PrintRandomInfo(client, g_LastRandom, g_iLastRandomMark, "Last Random");
         ShowRandomMenu(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack && ValidMenuClient(client))
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item) && ValidMenuClient(client))
         ShowAutoRandomMenu(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -1545,7 +1545,7 @@ public int Handler_RerollMenu(Menu menu, MenuAction action, int client, int item
             PrintToChat(client, "\x04[SafeZone Random]\x01 Reroll gagal; result sebelumnya dikekalkan.");
         ShowRerollMenu(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack && ValidMenuClient(client))
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item) && ValidMenuClient(client))
         ShowRandomMenu(client);
     else if (action == MenuAction_End)
         delete menu;

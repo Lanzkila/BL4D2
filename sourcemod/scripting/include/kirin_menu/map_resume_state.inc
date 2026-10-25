@@ -730,7 +730,7 @@ enum EvericeCustomMenuCategory
 EvericeTankMenuCategory g_eEvericeTankCategory[MAXPLAYERS + 1];
 EvericeCustomMenuCategory g_eEvericeCustomCategory[MAXPLAYERS + 1];
 char g_sEvericeSelectedTank[MAXPLAYERS + 1][64];
-EvericeExpansionCategory g_eEvericeExpansionMenuCategory[MAXPLAYERS + 1];
+
 
 bool g_bEvericeSpawnBusy = false;
 bool g_bEvericeIntegrationChecked = false;

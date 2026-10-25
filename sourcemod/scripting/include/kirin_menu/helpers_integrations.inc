@@ -1,3 +1,5 @@
+#pragma semicolon 1
+
 // ============================================================================
 
 // BLOCK 4 - HELPER / UTILITIES / INTEGRATION / LEGACY APPENDIX
@@ -14,6 +16,13 @@
 // Setiap menu menyimpan posisi halaman terakhir berdasarkan title menu.
 // Jadi bila masuk submenu dan tekan Back, parent menu dibuka semula pada
 // halaman yang sama. Sistem ini dipakai oleh semua menu dalam plugin.
+// Exit dan Back submenu kembali satu aras: C-B-A-B-C.
+// Timeout, gangguan menu dan disconnect tidak membuka parent menu.
+bool KirinMenu_IsParentReturn(int reason)
+{
+    return reason == MenuCancel_ExitBack || reason == MenuCancel_Exit;
+}
+
 void GetMenuPageMemoryKey(Menu menu, char[] key, int maxlen)
 {
     menu.GetTitle(key, maxlen);
@@ -1569,88 +1578,11 @@ bool Everice_CycleSpawnMode()
     return ok;
 }
 
-bool Everice_IsTankConfigEnabled(const char[] tankId)
-{
-    char value[32];
 
-    if (
-        !Everice_ReadSectionSetting(
-            EVERICE_ST_TANK_CONFIG,
-            tankId,
-            "Enable",
-            value,
-            sizeof(value)
-        )
-    )
-    {
-        return false;
-    }
 
-    return StrEqual(value, "true", false);
-}
 
-void Everice_ToggleTankConfigEnabled(
-    int client,
-    const char[] tankId
-)
-{
-    bool current = Everice_IsTankConfigEnabled(tankId);
 
-    if (
-        Everice_WriteSectionSetting(
-            EVERICE_ST_TANK_CONFIG,
-            tankId,
-            "Enable",
-            current ? "false" : "true"
-        )
-    )
-    {
-        Everice_RequestConfigReload(client);
 
-        if (current)
-        {
-            CPrintToChat(
-                client,
-                "{olive}[Everice]{default} %s: {red}OFF",
-                tankId
-            );
-        }
-        else
-        {
-            CPrintToChat(
-                client,
-                "{olive}[Everice]{default} %s: {lightgreen}ON",
-                tankId
-            );
-        }
-    }
-    else
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Everice]{default} {red}Tank config section tidak ditemui."
-        );
-    }
-}
-
-void Everice_RequestConfigReload(int client)
-{
-    if (client <= 0 || client > MaxClients || !IsClientInGame(client))
-        return;
-
-    bool ok = Everice_RunScriptCodeChecked(
-        client,
-        "if((\"KirinST3_ReloadConfigs\" in getroottable())&&KirinST3_ReloadConfigs())self.__KeyValueFromString(\"targetname\",\"kirin_everice_ok\");"
-    );
-
-    if (!ok)
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Everice]{default} {red}Runtime config reload gagal; cuba Reconnect SuperTank VPK."
-        );
-    }
-}
 
 void Everice_PrintConfigPaths(int client)
 {
@@ -1693,120 +1625,7 @@ void Everice_GetCustomConfigPath(
 }
 
 
-int Everice_AddCustomFileToMenuFiltered(
-    Menu menu,
-    int fileIndex,
-    EvericeCustomMenuCategory category
-)
-{
-    char path[PLATFORM_MAX_PATH];
-    Everice_GetCustomConfigPath(fileIndex, path, sizeof(path));
 
-    File file = OpenFile(path, "r");
-    if (file == null)
-        return 0;
-
-    char line[512];
-    char section[64];
-    char tankName[96];
-    char tankClass[32];
-    char powers[256];
-
-    section[0] = '\0';
-    tankName[0] = '\0';
-    tankClass[0] = '\0';
-    powers[0] = '\0';
-
-    int count = 0;
-
-    while (ReadFileLine(file, line, sizeof(line)))
-    {
-        ReplaceString(line, sizeof(line), "\r", "");
-        ReplaceString(line, sizeof(line), "\n", "");
-        TrimString(line);
-
-        if (line[0] == '\0' || line[0] == '#')
-            continue;
-
-        int sectionPos = StrContains(line, " = {", false);
-        if (sectionPos != -1)
-        {
-            strcopy(section, sizeof(section), line);
-            section[sectionPos] = '\0';
-            TrimString(section);
-
-            tankName[0] = '\0';
-            tankClass[0] = '\0';
-            powers[0] = '\0';
-            continue;
-        }
-
-        if (section[0] != '\0' && StrEqual(line, "}", false))
-        {
-            bool classCommon = StrEqual(tankClass, "common", false);
-            bool classVariant = StrEqual(tankClass, "variant", false);
-            bool classOverlord = StrEqual(tankClass, "overlord", false);
-            bool knownClass = classCommon || classVariant || classOverlord;
-
-            // Multi-power builds are separated from the single-power lineage.
-            // Kirin's own mixes (85-99) get their own compact submenu so the
-            // Legacy/Guide list does not become several pages long.
-            bool special = StrContains(powers, ",", false) != -1 || !knownClass;
-            bool kirinSpecial =
-                StrContains(section, "Kirin89_", false) == 0 ||
-                StrContains(section, "Kirin99_", false) == 0;
-            bool match = false;
-
-            if (category == EvericeCustomCat_KirinSpecial)
-                match = special && kirinSpecial;
-            else if (category == EvericeCustomCat_LegacyMix)
-                match = special && !kirinSpecial;
-            else if (!special && category == EvericeCustomCat_Common)
-                match = classCommon;
-            else if (!special && category == EvericeCustomCat_Variant)
-                match = classVariant;
-            else if (!special && category == EvericeCustomCat_Overlord)
-                match = classOverlord;
-
-            if (match && Everice_IsSafeCustomTankId(section))
-            {
-                char prettyName[96];
-                if (tankName[0] != '\0')
-                    strcopy(prettyName, sizeof(prettyName), tankName);
-                else
-                    strcopy(prettyName, sizeof(prettyName), section);
-
-                ReplaceString(prettyName, sizeof(prettyName), "_", " ");
-
-                char info[96];
-                Format(info, sizeof(info), "%d|%s", fileIndex, section);
-                menu.AddItem(info, prettyName);
-                count++;
-            }
-
-            section[0] = '\0';
-            continue;
-        }
-
-        if (section[0] != '\0')
-        {
-            char key[128];
-            char value[256];
-            if (!Everice_ParseSettingLine(line, key, sizeof(key), value, sizeof(value)))
-                continue;
-
-            if (StrEqual(key, "Tank_Name", false))
-                strcopy(tankName, sizeof(tankName), value);
-            else if (StrEqual(key, "Tank_Class", false))
-                strcopy(tankClass, sizeof(tankClass), value);
-            else if (StrEqual(key, "Powers", false))
-                strcopy(powers, sizeof(powers), value);
-        }
-    }
-
-    delete file;
-    return count;
-}
 
 
 

@@ -2,11 +2,11 @@
 import pathlib
 import unittest
 
-INC = pathlib.Path(__file__).resolve().parents[1] / "sourcemod/scripting/include/kirin_menu/part2"
+BUILDER = pathlib.Path(__file__).resolve().parents[1] / "sourcemod/scripting/Kirin Menu 2.0 - Builder Menu.sp"
 
 class LazyWorkersTests(unittest.TestCase):
     def read(self, name):
-        return (INC / name).read_text(encoding="utf-8")
+        return BUILDER.read_text(encoding="utf-8")
 
     def test_c4_has_three_independently_sleeping_workers(self):
         s = self.read("c4.inc")
@@ -36,3 +36,4 @@ class LazyWorkersTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

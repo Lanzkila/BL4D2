@@ -35,7 +35,7 @@ public APLRes AskPluginLoad2(Handle myself, bool late, char[] error, int err_max
     CreateNative("KirinSafezone_GetPresetName", Native_KirinSafezoneGetPresetName);
     CreateNative("KirinSafezone_IsCoreValid", Native_KirinSafezoneIsCoreValid);
 
-    return KM2_Integrated_AskPluginLoad2(myself, late, error, err_max);
+    return APLRes_Success;
 }
 
 public any Native_KirinShowWorldEvents(Handle plugin, int numParams)
@@ -388,9 +388,10 @@ public any Native_KirinSafezoneIsCoreValid(Handle plugin, int numParams)
 
 public void OnClientDisconnect(int client)
 {
-    KM2_Integrated_OnClientDisconnect(client);
+    if (client > 0 && client <= MaxClients) STX_ResetClient(client);
     if (client >= 1 && client <= MaxClients)
     {
+        GhostWalk_Clear(client);
         SafezoneRestoreCoreClient(client);
         g_iKirinCampaignMenuParent[client] = 0;
         g_iKirinBotTargetMenuParent[client] = 0;
@@ -430,9 +431,6 @@ public void OnClientDisconnect(int client)
 
 public void OnPluginEnd()
 {
-    KM2_Integrated_OnPluginEnd();
-    KirinFallenLoot_StopTimer();
-    KirinLooseCleanup_StopTimer();
     SafezoneForceStopRuntimeTimers();
     SafezoneRemoveDamageHooks();
     KirinDisplay_ForceSleep();
@@ -445,6 +443,7 @@ public void OnPluginEnd()
     SafezoneRestoreFirstAidDuration();
     for (int client = 1; client <= MaxClients; client++)
         SafezoneRestoreClient(client);
+    GhostWalk_ResetAll();
 }
 
 
@@ -1059,6 +1058,8 @@ void EventEffectsData_LoadCurrentMap()
 }
 
 public void OnPluginStart() {
+    STX_Init();
+    GhostWalk_Init();
     // v14: create the physical EMS path before Everice VScript writes defaults.
     Everice_EnsureEmsDirectories();
 
@@ -1090,6 +1091,7 @@ public void OnPluginStart() {
 
     RegAdminCmd("sm_spm", Command_SPMMain, ADMFLAG_SLAY);
     RegAdminCmd("sm_menu", Command_SPMMain, 0);
+    RegAdminCmd("sm_kirinmenu", Command_SPMMain, 0);
     RegAdminCmd("sm_kirinmenu_scan", Command_KirinMenuScan, 0);
     RegAdminCmd("sm_moriastatus", Command_MoriaStatus, ADMFLAG_SLAY);
     
@@ -1097,7 +1099,7 @@ public void OnPluginStart() {
     // are created here. Safezone activation and Display toggles wake them.
     // Safezone damage hooks are also attached only while a zone is active.
 
-    KirinFallenLoot_Init();
+    KirinManualCleanup_Init();
 
     // Damage Stats hurt-events are attached lazily only while Stats is ON.
     HookEvent("round_start", Event_Reset);
@@ -1132,12 +1134,12 @@ public void OnPluginStart() {
     }
 
     KszMarks_OnPluginStart();
-    KM2_Integrated_OnPluginStart();
 }
 
 public void OnMapStart() {
-    KM2_Integrated_OnMapStart();
-    KirinFallenLoot_OnMapStart();
+    GhostWalk_ResetAll(false);
+    STX_ResetMap();
+    KirinManualCleanup_OnMapStart();
     // Self-heal if the Everice folder was deleted between runs/maps.
     Everice_EnsureEmsDirectories();
 
@@ -1235,9 +1237,7 @@ public void OnMapStart() {
 
 public void OnMapEnd()
 {
-    KM2_Integrated_OnMapEnd();
-    KirinFallenLoot_StopTimer();
-    KirinLooseCleanup_StopTimer();
+    GhostWalk_ResetAll();
     SafezoneForceStopRuntimeTimers();
     SafezoneRemoveDamageHooks();
     KirinDisplay_ForceSleep();
@@ -1279,8 +1279,9 @@ public Action Timer_KirinIntegrationWarmup(Handle timer, any data)
 
 public void OnClientPutInServer(int client) 
 {
+    GhostWalk_Clear(client);
+    STX_ResetClient(client);
     ResetMenuPages(client);
-    KM2_Integrated_OnClientPutInServer(client);
     // Reset semua setting pergerakan
     g_bBhopEnabled[client] = false;
     g_bDJumpEnabled[client] = false;
@@ -1322,7 +1323,6 @@ public void OnClientPutInServer(int client)
     g_iAirJumpCount[client] = 0;       // Kiraan lompat kosong balik
     g_fMovementSpeedScale[client] = 1.0;
     g_fMovementGravity[client] = 1.0;
-    g_fWallPhaseDistance[client] = 192.0;
     g_sMovementCfgKey[client][0] = '\0';
     g_iLastButtons[client] = 0;
 
@@ -1344,9 +1344,8 @@ public void OnClientPutInServer(int client)
 }
 
 public Action OnClientSayCommand(int client, const char[] command, const char[] sArgs) {
-    Action km2Chat = KM2_Integrated_OnClientSayCommand(client, command, sArgs);
-    if (km2Chat != Plugin_Continue) return km2Chat;
     if (client <= 0 || !IsClientInGame(client)) return Plugin_Continue;
+    if (STX_Chat(client, sArgs)) return Plugin_Handled;
 
     if (strcmp(sArgs, "spm", false) == 0) {
         if (GetUserFlagBits(client) & ADMFLAG_SLAY) {
@@ -1685,15 +1684,15 @@ public Action OnClientSayCommand(int client, const char[] command, const char[] 
 }
 
 public Action OnPlayerRunCmd(int client, int &buttons, int &impulse, float vel[3], float angles[3], int &weapon, int &subtype, int &cmdnum, int &tickcount, int &seed, int mouse[2]) {
-    Action km2RunCmd = KM2_Integrated_OnPlayerRunCmd(client, buttons, impulse, vel, angles, weapon, subtype, cmdnum, tickcount, seed, mouse);
-    if (km2RunCmd == Plugin_Handled || km2RunCmd == Plugin_Stop) return km2RunCmd;
-    bool km2Changed = (km2RunCmd == Plugin_Changed);
     if (!IsClientInGame(client))
-        return km2Changed ? Plugin_Changed : Plugin_Continue;
+        return Plugin_Continue;
 
     bool safezoneCommandChanged = false;
     if (!IsPlayerAlive(client))
-        return (safezoneCommandChanged || km2Changed) ? Plugin_Changed : Plugin_Continue;
+    {
+        GhostWalk_Stop(client, true, false, false);
+        return safezoneCommandChanged ? Plugin_Changed : Plugin_Continue;
+    }
 
     if (
         g_bSafeZoneActive && !g_bSafezoneCollapsed &&
@@ -1723,6 +1722,22 @@ public Action OnPlayerRunCmd(int client, int &buttons, int &impulse, float vel[3
         if (currentTime - g_fLastMenuTime[client] > 1.2) {
             Command_SPMMain(client, 0);
             g_fLastMenuTime[client] = currentTime;
+        }
+    }
+
+    // Ghost Walk owns WASD, floor and jump while ON. Existing bhop/climb/
+    // air-jump/Fly settings remain selected and resume after Ghost Walk is OFF.
+    if (g_bGhostWalkEnabled[client])
+    {
+        int ghostButtons = buttons;
+        bool ghostChanged = GhostWalk_RunCmd(client, buttons, vel, angles, cmdnum);
+        if (!g_bGhostWalkEnabled[client] && g_bSafezoneFrozen[client] &&
+            g_iSafezonePreviousMoveType[client] == view_as<int>(MOVETYPE_NOCLIP))
+            g_iSafezonePreviousMoveType[client] = view_as<int>(MOVETYPE_WALK);
+        if (ghostChanged)
+        {
+            g_iLastButtons[client] = ghostButtons;
+            return Plugin_Changed;
         }
     }
 
@@ -1818,7 +1833,7 @@ public Action OnPlayerRunCmd(int client, int &buttons, int &impulse, float vel[3
     }
 
     g_iLastButtons[client] = buttons;
-    return (safezoneCommandChanged || km2Changed) ? Plugin_Changed : Plugin_Continue;
+    return safezoneCommandChanged ? Plugin_Changed : Plugin_Continue;
 }
 
 // ---Tutup Logik Menu

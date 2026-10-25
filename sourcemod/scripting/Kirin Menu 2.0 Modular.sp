@@ -8,7 +8,7 @@
 #include <float>
 #include <left4dhooks>
 
-// Integrated Kirin Menu Modular with six extra ADL4D2 gameplay systems.
+// Gameplay Addons are embedded in Kirin Builder. Main integrations remain here.
 #include <kirin_menu/kirin_menu_all>
 
 public Plugin myinfo =
@@ -16,5 +16,6 @@ public Plugin myinfo =
     name = "[SPM] Spawn Menu Master",
     author = "Kirin & Gemini AI",
     description = "Script Khas Untuk Menu - v16 Stable + v17 SuperTank100 Merge",
-    version = "73.68.30.22.5.7.0.40.12.17"
+    version = "73.68.30.22.5.7.0.40.12.21-supertankmenu1-ghostwalk1-anomaly55-menulabels1-buildertransfer1-navigation2-cbabc1-stsystemtoggle1-integration2-builderfacing1-reposync1"
 };
+

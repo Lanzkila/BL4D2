@@ -19,7 +19,6 @@ public Action Command_SPMMain(int client, int args) {
     // and forwards the command directly; diagnostics may still report whether
     // the external Builder plugin is loaded.
     menu.AddItem("builder_menu", "Builder Menu");
-    menu.AddItem("km2_integrated", "Gameplay Addons");
     menu.AddItem("map_control", "Map Control");
     menu.ExitButton = true;
     DisplayMenuRemembered(client, menu);
@@ -48,11 +47,11 @@ public int Handler_SPMMain(Menu menu, MenuAction action, int client, int item) {
             // only this command fails and the rest of Kirin Menu stays intact.
             FakeClientCommand(client, "sm_kirinbuilder");
         }
-        else if (StrEqual(info, "km2_integrated")) KM2_Main(client);
         else if (StrEqual(info, "map_control")) Menu_MapControl(client);
 
     } else if (action == MenuAction_Cancel) {
-        if (item == MenuCancel_Timeout || item == MenuCancel_Interrupted) {
+        // Interrupted means another menu owns the display; let it stay open.
+        if (item == MenuCancel_Timeout) {
             Command_SPMMain(client, 0);
         }
     } 
@@ -268,7 +267,7 @@ public int Handler_KirinDiagnostics(Menu menu, MenuAction action, int client, in
 
         Menu_KirinDiagnostics(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_VoteSystem(client);
     }
@@ -343,7 +342,7 @@ public int Handler_VoteSystem(Menu menu, MenuAction action, int client, int item
             return 0;
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Command_SPMMain(client, 0);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Command_SPMMain(client, 0);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -395,7 +394,7 @@ public int Handler_AdminVoteManagement(Menu menu, MenuAction action, int client,
             return 0;
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_VoteSystem(client);
     }
@@ -444,7 +443,7 @@ public int Handler_AdminVoteMapList(Menu menu, MenuAction action, int client, in
 
         Admin_StartMapVote(client, mapCode, mapName);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_AdminVoteManagement(client);
     }
@@ -561,7 +560,7 @@ public int Handler_AdminRoundManagement(Menu menu, MenuAction action, int client
             return 0;
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_VoteSystem(client);
     }
@@ -635,7 +634,7 @@ public int Handler_AdminPlayerStatus(Menu menu, MenuAction action, int client, i
 
         Menu_AdminPlayerStatus(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_VoteSystem(client);
     }
@@ -689,7 +688,7 @@ void Menu_AdminPlayerStatusDetail(int client, int target)
 
 public int Handler_AdminPlayerStatusDetail(Menu menu, MenuAction action, int client, int item)
 {
-    if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_AdminPlayerStatus(client);
     }
@@ -733,7 +732,7 @@ public int Handler_AdminServer(Menu menu, MenuAction action, int client, int ite
             return 0;
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_VoteSystem(client);
     }
@@ -798,7 +797,7 @@ void Menu_AdminServerStatus(int client)
 
 public int Handler_AdminServerStatus(Menu menu, MenuAction action, int client, int item)
 {
-    if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_AdminServer(client);
     }
@@ -846,7 +845,7 @@ public int Handler_AdminIntegrationOverview(Menu menu, MenuAction action, int cl
 
         // Actionable integration entries can be handled here when required.
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_AdminServer(client);
     }
@@ -896,7 +895,7 @@ public int Handler_AdminCleanup(Menu menu, MenuAction action, int client, int it
 
         Menu_AdminCleanup(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_VoteSystem(client);
     }
@@ -1013,7 +1012,7 @@ public int Handler_HellwitchIntegration(Menu menu, MenuAction action, int client
         else
             Hellwitch_ReturnFromIntegration(client, menu);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Hellwitch_ReturnFromIntegration(client, menu);
     else if (action == MenuAction_End)
         delete menu;
@@ -1061,7 +1060,7 @@ public int Handler_Hellwitch(Menu menu, MenuAction action, int client, int item)
         }
         Menu_Hellwitch(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Menu_Spawn(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -1150,7 +1149,7 @@ public int Handler_HellwitchSpawn(Menu menu, MenuAction action, int client, int 
         }
         Menu_HellwitchSpawn(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Menu_Hellwitch(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -1211,7 +1210,7 @@ public int Handler_HellwitchVariantGroup(Menu menu, MenuAction action, int clien
         else
             Menu_HellwitchSpawn(client);
     }
-    else if(action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if(action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Menu_HellwitchSpawn(client);
     else if(action == MenuAction_End)
         delete menu;
@@ -1288,7 +1287,7 @@ public int Handler_HellwitchSettings(Menu menu, MenuAction action, int client, i
         }
         Menu_HellwitchSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Menu_Hellwitch(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -1326,7 +1325,7 @@ public int Handler_HellwitchNaturalChance(Menu menu, MenuAction action, int clie
             chance.SetInt(StringToInt(info));
         Menu_HellwitchSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Menu_HellwitchSettings(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -1360,7 +1359,7 @@ public int Handler_HellwitchChance(Menu menu, MenuAction action, int client, int
             chance.SetInt(StringToInt(info));
         Menu_HellwitchSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Menu_HellwitchSettings(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -1545,7 +1544,7 @@ public int Handler_Cat(Menu menu, MenuAction action, int client, int item) {
             Menu_Names(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Command_SPMMain(client, 0);
     }
     else if (action == MenuAction_End) {
@@ -2102,7 +2101,7 @@ public int Handler_KirinSpawnHub(Menu menu, MenuAction action, int client, int i
             Menu_KirinSpawnHub(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Spawn(client);
     }
@@ -2154,7 +2153,7 @@ public int Handler_KirinQuickSpawn(Menu menu, MenuAction action, int client, int
 
         Menu_KirinQuickSpawn(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinSpawnHub(client);
     }
@@ -2186,7 +2185,7 @@ public int Handler_KirinRandomSpawn(Menu menu, MenuAction action, int client, in
         menu.GetItem(item, g_sKirinRandomSpawnMode[client], KIRIN_SPAWN_MODE_LEN);
         Menu_KirinRandomSpawnAmount(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinSpawnHub(client);
     }
@@ -2243,7 +2242,7 @@ public int Handler_KirinRandomSpawnAmount(Menu menu, MenuAction action, int clie
 
         Menu_KirinRandomSpawnAmount(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinRandomSpawn(client);
     }
@@ -2314,7 +2313,7 @@ public int Handler_KirinSpecialPlus(Menu menu, MenuAction action, int client, in
             Menu_Names(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinSpawnHub(client);
     }
@@ -2411,7 +2410,7 @@ public int Handler_KirinCommonPlus(Menu menu, MenuAction action, int client, int
             Menu_KirinCommonPlus(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinSpawnHub(client);
     }
@@ -2452,7 +2451,7 @@ public int Handler_KirinCommonOccupation(Menu menu, MenuAction action, int clien
         KirinSpawn_SetPending(client, "model_exact", code, name, "occupation");
         Menu_KirinPendingAmount(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinCommonPlus(client);
     }
@@ -2487,7 +2486,7 @@ public int Handler_KirinCommonEnvironment(Menu menu, MenuAction action, int clie
         KirinSpawn_SetPending(client, "theme", code, name, "environment");
         Menu_KirinPendingAmount(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinCommonPlus(client);
     }
@@ -2556,7 +2555,7 @@ public int Handler_KirinUncommonPlus(Menu menu, MenuAction action, int client, i
             Menu_KirinUncommonPlus(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinSpawnHub(client);
     }
@@ -2624,7 +2623,7 @@ public int Handler_KirinPendingAmount(Menu menu, MenuAction action, int client, 
 
         KirinSpawn_ReturnPending(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         KirinSpawn_ReturnPending(client);
     }
@@ -2674,7 +2673,7 @@ public int Handler_KirinSpawnSettings(Menu menu, MenuAction action, int client, 
             Menu_KirinSpawnSettings(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinSpawnHub(client);
     }
@@ -2711,7 +2710,7 @@ public int Handler_KirinSpawnDefaultAmount(Menu menu, MenuAction action, int cli
         g_iKirinSpawnDefaultAmount[client] = StringToInt(info);
         Menu_KirinSpawnSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinSpawnSettings(client);
     }
@@ -2750,7 +2749,7 @@ public int Handler_KirinSpawnSpread(Menu menu, MenuAction action, int client, in
 
         Menu_KirinSpawnSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinSpawnSettings(client);
     }
@@ -2789,7 +2788,7 @@ public int Handler_KirinSpawnPlacement(Menu menu, MenuAction action, int client,
 
         Menu_KirinSpawnSettings(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinSpawnSettings(client);
     }
@@ -2818,8 +2817,7 @@ void Menu_KirinRecentSpawn(int client)
             Format(
                 label,
                 sizeof(label),
-                "%d. %s x%d",
-                i + 1,
+                "%s x%d",
                 g_sKirinSpawnHistoryName[client][i],
                 g_iKirinSpawnHistoryAmount[client][i]
             );
@@ -2842,7 +2840,7 @@ public int Handler_KirinRecentSpawn(Menu menu, MenuAction action, int client, in
         KirinSpawn_ReplayHistory(client, historyIndex);
         Menu_KirinRecentSpawn(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinSpawnHub(client);
     }
@@ -2918,7 +2916,7 @@ public int Handler_Gacha(Menu menu, MenuAction action, int client, int item) {
             Menu_Gacha(client); 
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_Spawn(client); // Patah balik ke menu utama tadi
     }
     else if (action == MenuAction_End) {
@@ -2969,7 +2967,7 @@ public int Handler_InfectedPopulation(Menu menu, MenuAction action, int client, 
             Menu_KirinUncommonPopulation(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Spawn(client);
     }
@@ -3032,7 +3030,7 @@ public int Handler_KirinUncommonPopulation(Menu menu, MenuAction action, int cli
         }
         Menu_KirinUncommonPopulation(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) Menu_InfectedPopulation(client);
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) Menu_InfectedPopulation(client);
     else if (action == MenuAction_End) delete menu;
     return 0;
 }
@@ -3042,16 +3040,16 @@ void Menu_KirinUncommonSpecialSpawn(int client)
     bool ready = KirinUncommon_RuntimeReady(true);
     Menu menu = new Menu(Handler_KirinUncommonSpecialSpawn);
     menu.SetTitle("== Kirin Uncommon | Spawn Zombie Special ==\nPilih 1 daripada 10 jenis");
-    menu.AddItem("arsonist", "1. Arsonist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("cultist", "2. Cultist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("corpse_eater", "3. Corpse Eater", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("kamikaze", "4. Kamikaze", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("paramedic", "5. Paramedic", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("park_ranger", "6. Park Ranger", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("prisoner", "7. Prisoner", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("scientist", "8. Scientist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("sewer_worker", "9. Sewer Worker", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("soldier", "10. Soldier", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("arsonist", "Arsonist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("cultist", "Cultist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("corpse_eater", "Corpse Eater", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("kamikaze", "Kamikaze", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("paramedic", "Paramedic", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("park_ranger", "Park Ranger", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("prisoner", "Prisoner", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("scientist", "Scientist", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("sewer_worker", "Sewer Worker", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("soldier", "Soldier", ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
 }
@@ -3066,7 +3064,7 @@ public int Handler_KirinUncommonSpecialSpawn(Menu menu, MenuAction action, int c
         KirinUncommon_RunAction(client, "spawn", kind);
         Menu_KirinUncommonSpecialSpawn(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinUncommonPopulation(client);
     }
@@ -3295,7 +3293,7 @@ public int Handler_Name(Menu menu, MenuAction action, int client, int item) {
             Menu_Amount(client);
         }
     } 
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         // Back mesti ikut parent sebenar tempat menu ini dibuka.
         // Contoh: Spawn Infected -> Special Plus -> Original Special -> Back
         //          akan kembali ke Special Plus, bukan melompat ke Infected Menu.
@@ -3325,7 +3323,7 @@ public int Handler_Final_Sub(Menu menu, MenuAction action, int client, int item)
         menu.GetItem(item, g_sTargetCode, sizeof(g_sTargetCode), _, g_sTargetName, sizeof(g_sTargetName));
         Menu_Amount(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         if (StrEqual(g_sKirinSpawnLegacyReturn[client], "common_plus"))
         {
             g_sKirinSpawnLegacyReturn[client][0] = '\0';
@@ -3444,7 +3442,7 @@ public int Handler_Final(Menu menu, MenuAction action, int client, int item) {
 
         CPrintToChatAll("{olive}[SPM]{default} Berjaya spawn %d Infected %s!", count, g_sTargetName);
         ReturnToLastSubMenu(client); 
-    } else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    } else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         ReturnToLastSubMenu(client);
 
     } else if (action == MenuAction_End) {
@@ -3738,7 +3736,7 @@ public int Handler_Horde(Menu menu, MenuAction action, int client, int item)
 
         Menu_Horde(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_Spawn(client);
     }
@@ -3817,7 +3815,7 @@ public int Handler_ExtCommonNav(Menu menu, MenuAction action, int client, int it
             Menu_ExtendedCommon(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         if (StrEqual(g_sKirinSpawnLegacyReturn[client], "population"))
         {
@@ -3854,7 +3852,7 @@ public int Handler_ExtSpawnAction(Menu menu, MenuAction action, int client, int 
             Menu_ExtCommonFemale(client);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack) {
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item)) {
         Menu_ExtendedCommon(client);
     }
     else if (action == MenuAction_End) {
@@ -3868,1792 +3866,7 @@ public int Handler_ExtSpawnAction(Menu menu, MenuAction action, int client, int 
 // 03B. EVERICE SUPER TANKS [SCRIPT] v8.0
 // -----------------------------------------------------------------------------
 
-void Menu_EvericeSuperTanks(int client)
-{
-    Everice_EnsureEmsDirectories();
-    bool ready = g_bEvericeIntegrationChecked && Everice_IsLoaded();
-
-    Menu menu = new Menu(Handler_EvericeSuperTanks);
-
-    menu.SetTitle(ready ? "Supertank | Ready" : "Supertank | Not Ready");
-
-    int access = ready ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED;
-
-    // Main structure: built-in classes, original Hidden trio, Custom,
-    // random-by-ability, native/original, then Config and Integration.
-    menu.AddItem("eve_common", "Common Tanks", access);
-    menu.AddItem("eve_variant", "Variant Tanks", access);
-    menu.AddItem("eve_overlord", "Overlord Tanks", access);
-    menu.AddItem("eve_hidden", "Hidden Tank", access);
-    menu.AddItem("eve_custom", "Custom Tanks", access);
-    menu.AddItem("eve_random_ability", "Random Tank by Ability", access);
-    menu.AddItem("eve_native_original", "Native / Original Tank", access);
-    menu.AddItem("eve_config", "Config", access);
-
-    char integrationLabel[64];
-    Format(
-        integrationLabel,
-        sizeof(integrationLabel),
-        "Check Integration [%s]",
-        ready ? "READY" : "CONNECT"
-    );
-    menu.AddItem("eve_check", integrationLabel);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeSuperTanks(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-
-        ClientCommand(client, "play buttons/button14");
-
-        if (StrEqual(info, "eve_check"))
-        {
-            Everice_CheckIntegration(client);
-            Menu_EvericeSuperTanks(client);
-            return 0;
-        }
-
-        if (!g_bEvericeIntegrationChecked || !Everice_IsLoaded())
-        {
-            CPrintToChat(
-                client,
-                "{olive}[Everice]{default} Tekan {lightgreen}Check Integration{default} dahulu."
-            );
-            Menu_EvericeSuperTanks(client);
-            return 0;
-        }
-
-        if (StrEqual(info, "eve_common"))
-        {
-            g_eEvericeTankCategory[client] = EvericeTankCat_Common;
-            Menu_EvericeTankBrowser(client);
-            return 0;
-        }
-        else if (StrEqual(info, "eve_variant"))
-        {
-            g_eEvericeTankCategory[client] = EvericeTankCat_Variant;
-            Menu_EvericeTankBrowser(client);
-            return 0;
-        }
-        else if (StrEqual(info, "eve_overlord"))
-        {
-            g_eEvericeTankCategory[client] = EvericeTankCat_Overlord;
-            Menu_EvericeTankBrowser(client);
-            return 0;
-        }
-        else if (StrEqual(info, "eve_hidden"))
-        {
-            Menu_EvericeHiddenTanks(client);
-            return 0;
-        }
-        else if (StrEqual(info, "eve_custom"))
-        {
-            Menu_EvericeCustomTanks(client);
-            return 0;
-        }
-        else if (StrEqual(info, "eve_random_ability"))
-        {
-            Menu_EvericeRandomAbility(client);
-            return 0;
-        }
-        else if (StrEqual(info, "eve_native_original"))
-        {
-            Menu_EvericeNativeOriginal(client);
-            return 0;
-        }
-        else if (StrEqual(info, "eve_config"))
-        {
-            Menu_EvericeConfig(client);
-            return 0;
-        }
-
-        Menu_EvericeSuperTanks(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_Spawn(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeHiddenTanks(int client)
-{
-    Menu menu = new Menu(Handler_EvericeHiddenTanks);
-    menu.SetTitle("== Hidden Tank ==");
-
-    // The three ORIGINAL Everice hidden tanks. VPK bridge v17 can force each
-    // one for manual spawn while Random Hidden keeps the original SpecialTank RNG.
-    menu.AddItem("authority", "Authority Tank");
-    menu.AddItem("arcana", "Arcana Tank");
-    menu.AddItem("everice", "Everice Tank");
-    menu.AddItem("random", "Random Hidden Tank");
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeHiddenTanks(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-
-        if (StrEqual(info, "authority"))
-            Everice_RequestSpawn(client, "authority", Everice_Hidden);
-        else if (StrEqual(info, "arcana"))
-            Everice_RequestSpawn(client, "arcana", Everice_Hidden);
-        else if (StrEqual(info, "everice"))
-            Everice_RequestSpawn(client, "everice", Everice_Hidden);
-        else if (StrEqual(info, "random"))
-            Everice_RequestSpawn(client, "", Everice_Hidden);
-
-        Menu_EvericeHiddenTanks(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeSuperTanks(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeRandomAbility(int client)
-{
-    Menu menu = new Menu(Handler_EvericeRandomAbility);
-    menu.SetTitle("== Random Tank by Ability ==");
-
-    menu.AddItem("rand_common", "Random Common Ability");
-    menu.AddItem("rand_variant", "Random Variant Ability");
-    menu.AddItem("rand_overlord", "Random Overlord Ability");
-    menu.AddItem("rand_any", "Random Any Ability (No Custom)");
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeRandomAbility(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-
-        if (StrEqual(info, "rand_common"))
-            Everice_RequestRandomTank(client, 0);
-        else if (StrEqual(info, "rand_variant"))
-            Everice_RequestRandomTank(client, 1);
-        else if (StrEqual(info, "rand_overlord"))
-            Everice_RequestRandomTank(client, 2);
-        else if (StrEqual(info, "rand_any"))
-            Everice_RequestRandomTank(client, 4);
-
-        Menu_EvericeRandomAbility(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeSuperTanks(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeNativeOriginal(int client)
-{
-    Menu menu = new Menu(Handler_EvericeNativeOriginal);
-    menu.SetTitle("== Native / Original Tank ==");
-
-    menu.AddItem("spawn_native", "Native Random Super Tank");
-    menu.AddItem("spawn_original", "Original Tank (No Ability)");
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeNativeOriginal(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-
-        if (StrEqual(info, "spawn_native"))
-            Everice_RequestSpawn(client, "", Everice_NativeRandom);
-        else if (StrEqual(info, "spawn_original"))
-            Everice_RequestSpawn(client, "", Everice_Original);
-
-        Menu_EvericeNativeOriginal(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeSuperTanks(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-
-
-void Menu_EvericeTankBrowser(int client)
-{
-    Menu menu = new Menu(Handler_EvericeTankBrowser);
-
-    if (g_eEvericeTankCategory[client] == EvericeTankCat_Common)
-        menu.SetTitle("== Everice Common Tanks ==\n31 base classes");
-    else if (g_eEvericeTankCategory[client] == EvericeTankCat_Variant)
-        menu.SetTitle("== Everice Variant Tanks ==\n31 variant classes");
-    else
-        menu.SetTitle("== Everice Overlord Tanks ==\n15 addon-implemented classes");
-
-    for (int i = 0; i < sizeof(g_sEvericeTankIds); i++)
-    {
-        if (
-            g_eEvericeTankCategory[client] == EvericeTankCat_Overlord &&
-            !g_bEvericeOverlordSupported[i]
-        )
-        {
-            continue;
-        }
-
-        char label[96];
-
-        // v14: browser is a spawn picker, not an enable-state dashboard.
-        // Keep only the Tank name here; enable/disable remains in Super Tank Config.
-        if (g_eEvericeTankCategory[client] == EvericeTankCat_Common)
-            strcopy(label, sizeof(label), g_sEvericeTankNames[i]);
-        else if (g_eEvericeTankCategory[client] == EvericeTankCat_Variant)
-            strcopy(label, sizeof(label), g_sEvericeVariantNames[i]);
-        else
-            strcopy(label, sizeof(label), g_sEvericeOverlordNames[i]);
-
-        menu.AddItem(g_sEvericeTankIds[i], label);
-    }
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeTankBrowser(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char tankId[48];
-        menu.GetItem(item, tankId, sizeof(tankId));
-
-        strcopy(
-            g_sEvericeSelectedTank[client],
-            sizeof(g_sEvericeSelectedTank[]),
-            tankId
-        );
-
-        Menu_EvericeTankActions(client);
-        return 0;
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeSuperTanks(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeTankActions(int client)
-{
-    char tankId[48];
-    strcopy(
-        tankId,
-        sizeof(tankId),
-        g_sEvericeSelectedTank[client]
-    );
-
-    int index = Everice_FindTankIndex(tankId);
-
-    if (index == -1)
-    {
-        Menu_EvericeTankBrowser(client);
-        return;
-    }
-
-    Menu menu = new Menu(Handler_EvericeTankActions);
-    char actionLabel[112];
-
-    if (g_eEvericeTankCategory[client] == EvericeTankCat_Common)
-    {
-        menu.SetTitle(
-            "== Common: %s ==\nBase Everice class",
-            g_sEvericeTankNames[index]
-        );
-
-        Format(
-            actionLabel,
-            sizeof(actionLabel),
-            "Spawn Common: %s",
-            g_sEvericeTankNames[index]
-        );
-        menu.AddItem("spawn_common", actionLabel);
-
-        menu.AddItem(
-            "spawn_rules",
-            "Spawn Original Chances"
-        );
-    }
-    else if (g_eEvericeTankCategory[client] == EvericeTankCat_Variant)
-    {
-        menu.SetTitle(
-            "== Variant: %s ==\nBase: %s",
-            g_sEvericeVariantNames[index],
-            g_sEvericeTankNames[index]
-        );
-
-        Format(
-            actionLabel,
-            sizeof(actionLabel),
-            "Spawn Variant: %s",
-            g_sEvericeVariantNames[index]
-        );
-        menu.AddItem("spawn_variant", actionLabel);
-
-        menu.AddItem(
-            "spawn_rules",
-            "Spawn Original Chances"
-        );
-    }
-    else
-    {
-        menu.SetTitle(
-            "== Overlord: %s ==\nBase: %s",
-            g_sEvericeOverlordNames[index],
-            g_sEvericeTankNames[index]
-        );
-
-        Format(
-            actionLabel,
-            sizeof(actionLabel),
-            "Spawn Overlord: %s",
-            g_sEvericeOverlordNames[index]
-        );
-        menu.AddItem("spawn_overlord", actionLabel);
-    }
-
-    menu.AddItem("ability_info", "Ability / Class Info");
-    menu.AddItem("config_info", "Tank Config / Chances");
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeTankActions(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char actionName[32];
-        menu.GetItem(item, actionName, sizeof(actionName));
-
-        char tankId[48];
-        strcopy(
-            tankId,
-            sizeof(tankId),
-            g_sEvericeSelectedTank[client]
-        );
-
-        if (StrEqual(actionName, "spawn_common"))
-            Everice_RequestSpawn(client, tankId, Everice_Common);
-        else if (StrEqual(actionName, "spawn_variant"))
-            Everice_RequestSpawn(client, tankId, Everice_Variant);
-        else if (StrEqual(actionName, "spawn_rules"))
-            Everice_RequestSpawn(client, tankId, Everice_Rules);
-        else if (StrEqual(actionName, "spawn_overlord"))
-            Everice_RequestSpawn(client, tankId, Everice_Overlord);
-        else if (StrEqual(actionName, "ability_info"))
-            Everice_PrintAbilityInfo(client, tankId);
-        else if (StrEqual(actionName, "config_info"))
-        {
-            Menu_EvericeTankConfigDetail(client);
-            return 0;
-        }
-        else if (StrEqual(actionName, "toggle_enable"))
-            Everice_ToggleTankConfigEnabled(client, tankId);
-
-        Menu_EvericeTankActions(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeTankBrowser(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeTankConfigDetail(int client)
-{
-    char tankId[48];
-    strcopy(
-        tankId,
-        sizeof(tankId),
-        g_sEvericeSelectedTank[client]
-    );
-
-    int index = Everice_FindTankIndex(tankId);
-
-    if (index == -1)
-    {
-        Menu_EvericeTankBrowser(client);
-        return;
-    }
-
-    char enabled[16];
-    char variantChanceText[32];
-    char overlordChanceText[32];
-    char fireImmune[16];
-    char variantFireText[16];
-    char finaleOnlyText[16];
-    char health[32];
-    char healthMultiplyText[32];
-    char damage[32];
-
-    Everice_ReadSectionSetting(
-        EVERICE_ST_TANK_CONFIG,
-        tankId,
-        "Enable",
-        enabled,
-        sizeof(enabled)
-    );
-    Everice_ReadSectionSetting(
-        EVERICE_ST_TANK_CONFIG,
-        tankId,
-        "Variant_Chance",
-        variantChanceText,
-        sizeof(variantChanceText)
-    );
-    Everice_ReadSectionSetting(
-        EVERICE_ST_TANK_CONFIG,
-        tankId,
-        "Overlord_Chance",
-        overlordChanceText,
-        sizeof(overlordChanceText)
-    );
-    Everice_ReadSectionSetting(
-        EVERICE_ST_TANK_CONFIG,
-        tankId,
-        "Fire_Immune",
-        fireImmune,
-        sizeof(fireImmune)
-    );
-    Everice_ReadSectionSetting(
-        EVERICE_ST_TANK_CONFIG,
-        tankId,
-        "Variant_Fire_Immune",
-        variantFireText,
-        sizeof(variantFireText)
-    );
-    Everice_ReadSectionSetting(
-        EVERICE_ST_TANK_CONFIG,
-        tankId,
-        "Finale_Only",
-        finaleOnlyText,
-        sizeof(finaleOnlyText)
-    );
-    Everice_ReadSectionSetting(
-        EVERICE_ST_TANK_CONFIG,
-        tankId,
-        "Base_Health",
-        health,
-        sizeof(health)
-    );
-    Everice_ReadSectionSetting(
-        EVERICE_ST_TANK_CONFIG,
-        tankId,
-        "Health_Multiply",
-        healthMultiplyText,
-        sizeof(healthMultiplyText)
-    );
-    Everice_ReadSectionSetting(
-        EVERICE_ST_TANK_CONFIG,
-        tankId,
-        "Base_Damage",
-        damage,
-        sizeof(damage)
-    );
-
-    Menu menu = new Menu(Handler_EvericeTankConfigDetail);
-
-    menu.SetTitle(
-        "== %s Config ==\nOriginal tank_setting.txt",
-        g_sEvericeTankNames[index]
-    );
-
-    char label[112];
-
-    Format(
-        label,
-        sizeof(label),
-        "Enable: %s",
-        StrEqual(enabled, "true", false) ? "ON" : "OFF"
-    );
-    menu.AddItem("cfg_enable", label);
-
-    Format(
-        label,
-        sizeof(label),
-        "Variant Chance: %s%% [select +10]",
-        variantChanceText[0] != '\0' ? variantChanceText : "0"
-    );
-    menu.AddItem("cfg_variant", label);
-
-    if (g_bEvericeOverlordSupported[index])
-    {
-        Format(
-            label,
-            sizeof(label),
-            "Overlord Chance: %s%% [select +10]",
-            overlordChanceText[0] != '\0' ? overlordChanceText : "0"
-        );
-        menu.AddItem("cfg_overlord", label);
-    }
-    else
-    {
-        menu.AddItem(
-            "cfg_overlord",
-            "Overlord Chance: N/A [no addon implementation]",
-            ITEMDRAW_DISABLED
-        );
-    }
-
-    Format(
-        label,
-        sizeof(label),
-        "Fire Immune: %s",
-        StrEqual(fireImmune, "true", false) ? "ON" : "OFF"
-    );
-    menu.AddItem("cfg_fire", label);
-
-    Format(
-        label,
-        sizeof(label),
-        "Variant Fire Immune: %s",
-        StrEqual(variantFireText, "true", false) ? "ON" : "OFF"
-    );
-    menu.AddItem("cfg_vfire", label);
-
-    Format(
-        label,
-        sizeof(label),
-        "Finale Only: %s",
-        StrEqual(finaleOnlyText, "true", false) ? "ON" : "OFF"
-    );
-    menu.AddItem("cfg_finale", label);
-
-    Format(
-        label,
-        sizeof(label),
-        "Base HP: %s | Health Multiply: %s",
-        health[0] != '\0' ? health : "-",
-        healthMultiplyText[0] != '\0' ? healthMultiplyText : "-"
-    );
-    menu.AddItem("info_hp", label, ITEMDRAW_DISABLED);
-
-    Format(
-        label,
-        sizeof(label),
-        "Base Damage: %s%%",
-        damage[0] != '\0' ? damage : "-"
-    );
-    menu.AddItem("info_damage", label, ITEMDRAW_DISABLED);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeTankConfigDetail(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char actionName[32];
-        menu.GetItem(item, actionName, sizeof(actionName));
-
-        char tankId[48];
-        strcopy(
-            tankId,
-            sizeof(tankId),
-            g_sEvericeSelectedTank[client]
-        );
-
-        int index = Everice_FindTankIndex(tankId);
-
-        if (index == -1)
-        {
-            Menu_EvericeTankBrowser(client);
-            return 0;
-        }
-
-        bool changed = false;
-
-        if (StrEqual(actionName, "cfg_enable"))
-        {
-            char current[16];
-            Everice_ReadSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Enable",
-                current,
-                sizeof(current)
-            );
-
-            changed = Everice_WriteSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Enable",
-                StrEqual(current, "true", false) ? "false" : "true"
-            );
-        }
-        else if (StrEqual(actionName, "cfg_variant"))
-        {
-            char current[32];
-            Everice_ReadSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Variant_Chance",
-                current,
-                sizeof(current)
-            );
-
-            int chance = StringToInt(current) + 10;
-
-            if (chance > 100)
-                chance = 0;
-
-            char value[16];
-            IntToString(chance, value, sizeof(value));
-
-            changed = Everice_WriteSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Variant_Chance",
-                value
-            );
-        }
-        else if (
-            StrEqual(actionName, "cfg_overlord") &&
-            g_bEvericeOverlordSupported[index]
-        )
-        {
-            char current[32];
-            Everice_ReadSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Overlord_Chance",
-                current,
-                sizeof(current)
-            );
-
-            int chance = StringToInt(current) + 10;
-
-            if (chance > 100)
-                chance = 0;
-
-            char value[16];
-            IntToString(chance, value, sizeof(value));
-
-            changed = Everice_WriteSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Overlord_Chance",
-                value
-            );
-        }
-        else if (StrEqual(actionName, "cfg_fire"))
-        {
-            char current[16];
-            Everice_ReadSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Fire_Immune",
-                current,
-                sizeof(current)
-            );
-
-            changed = Everice_WriteSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Fire_Immune",
-                StrEqual(current, "true", false) ? "false" : "true"
-            );
-        }
-        else if (StrEqual(actionName, "cfg_vfire"))
-        {
-            char current[16];
-            Everice_ReadSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Variant_Fire_Immune",
-                current,
-                sizeof(current)
-            );
-
-            changed = Everice_WriteSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Variant_Fire_Immune",
-                StrEqual(current, "true", false) ? "false" : "true"
-            );
-        }
-        else if (StrEqual(actionName, "cfg_finale"))
-        {
-            char current[16];
-            Everice_ReadSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Finale_Only",
-                current,
-                sizeof(current)
-            );
-
-            changed = Everice_WriteSectionSetting(
-                EVERICE_ST_TANK_CONFIG,
-                tankId,
-                "Finale_Only",
-                StrEqual(current, "true", false) ? "false" : "true"
-            );
-        }
-
-        if (changed)
-        {
-            Everice_RequestConfigReload(client);
-
-            CPrintToChat(
-                client,
-                "{olive}[Everice]{default} Tank config updated: {lightgreen}%s",
-                tankId
-            );
-        }
-        else
-        {
-            CPrintToChat(
-                client,
-                "{olive}[Everice]{default} {red}Tank config tidak berubah."
-            );
-        }
-
-        Menu_EvericeTankConfigDetail(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeTankActions(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeAbilityGuide(int client)
-{
-    Menu menu = new Menu(Handler_EvericeAbilityGuide);
-    menu.SetTitle("== Everice Ability Guide ==\n31 base powers + variants");
-
-    for (int i = 0; i < sizeof(g_sEvericeTankIds); i++)
-        menu.AddItem(g_sEvericeTankIds[i], g_sEvericeTankNames[i]);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeAbilityGuide(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char tankId[48];
-        menu.GetItem(item, tankId, sizeof(tankId));
-
-        Everice_PrintAbilityInfo(client, tankId);
-        Menu_EvericeAbilityGuide(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeConfig(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeConfig(int client)
-{
-    Menu menu = new Menu(Handler_EvericeConfig);
-
-    menu.SetTitle(
-        "== Everice Super Tank Config ==\nOriginal EMS files"
-    );
-
-    menu.AddItem("cfg_general", "General Settings");
-    menu.AddItem("cfg_tanks", "Tank Enable / Disable");
-    menu.AddItem("cfg_abilities", "Ability Guide");
-    menu.AddItem("cfg_paths", "Config Paths / Apply Info");
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeConfig(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-
-        if (StrEqual(info, "cfg_general"))
-        {
-            Menu_EvericeGeneralConfig(client);
-            return 0;
-        }
-        else if (StrEqual(info, "cfg_tanks"))
-        {
-            Menu_EvericeTankEnableConfig(client);
-            return 0;
-        }
-        else if (StrEqual(info, "cfg_abilities"))
-        {
-            Menu_EvericeAbilityGuide(client);
-            return 0;
-        }
-        else if (StrEqual(info, "cfg_paths"))
-        {
-            Everice_PrintConfigPaths(client);
-        }
-
-        Menu_EvericeConfig(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeSuperTanks(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeGeneralConfig(int client)
-{
-    Menu menu = new Menu(Handler_EvericeGeneralConfig);
-
-    int disablePowers = Everice_GetGeneralInt("Disable_All_Powers", 0);
-    int healthBar = Everice_GetGeneralInt("Tank_Health_Bar", 1);
-    int rewardType = Everice_GetGeneralInt("Tank_Rewards_Type", 1);
-    int spawner = Everice_GetGeneralInt("Tank_Spawner", 0);
-    int notify = Everice_GetGeneralInt("Tank_Spawn_Notify", 3);
-    int hidden = Everice_GetGeneralInt("Hidden_Tank_Enable", 1);
-    int hiddenChance = Everice_GetGeneralInt("Hidden_Tank_Chance", 1);
-    int hiddenVariantChance = Everice_GetGeneralInt("Hidden_Tank_Variant_Chance", 30);
-    int hiddenHealth = Everice_GetGeneralInt("Hidden_Tank_Health", 4000);
-    float hiddenHealthMultiply = Everice_GetGeneralFloat("Hidden_Tank_Health_Multiply", 0.0);
-    int godmode = Everice_GetGeneralInt("Godmode", 0);
-    int godbots = Everice_GetGeneralInt("Godmode_Bots", 0);
-    int overlordLimit = Everice_GetGeneralInt("Overlord_Tank_Limit", 1);
-    int hiddenLimit = Everice_GetGeneralInt("Hidden_Tank_Limit", 1);
-    int hiddenRetryBlock = Everice_GetGeneralInt("No_Hidden_Tank_After_Restart_Times", 1);
-    int customFiles = Everice_GetGeneralInt("Number_Custom_Tank_File", 5);
-
-    char spawnMode[32];
-    Everice_GetSpawnModeName(spawnMode, sizeof(spawnMode));
-
-    char rewardName[48];
-    Everice_GetRewardTypeName(rewardType, rewardName, sizeof(rewardName));
-
-    menu.SetTitle(
-        "== Super Tank General Config ==\nCustom files: %d",
-        customFiles
-    );
-
-    char label[112];
-
-    Format(label, sizeof(label), "Tank Powers: %s", disablePowers > 0 ? "OFF" : "ON");
-    menu.AddItem("gen_powers", label);
-
-    Format(label, sizeof(label), "Health Bar: %s", healthBar > 0 ? "ON" : "OFF");
-    menu.AddItem("gen_healthbar", label);
-
-    Format(label, sizeof(label), "Tank Reward Type: %d - %s", rewardType, rewardName);
-    menu.AddItem("gen_reward", label);
-
-    Format(label, sizeof(label), "Tank Spawner: %s", spawner > 0 ? "ON" : "OFF");
-    menu.AddItem("gen_spawner", label);
-
-    Format(label, sizeof(label), "Spawn Notify Level: %d", notify);
-    menu.AddItem("gen_notify", label);
-
-    Format(label, sizeof(label), "Hidden Tank: %s", hidden > 0 ? "ON" : "OFF");
-    menu.AddItem("gen_hidden", label);
-
-    Format(label, sizeof(label), "Hidden Chance: %d%%", hiddenChance);
-    menu.AddItem("gen_hiddenchance", label);
-
-    Format(label, sizeof(label), "Hidden Variant: %d%%", hiddenVariantChance);
-    menu.AddItem("gen_hiddenvariant", label);
-
-    Format(label, sizeof(label), "Hidden HP: %d", hiddenHealth);
-    menu.AddItem("gen_hiddenhealth", label);
-
-    Format(label, sizeof(label), "Hidden HP Mult: %.1f", hiddenHealthMultiply);
-    menu.AddItem("gen_hiddenmult", label);
-
-    Format(label, sizeof(label), "Spawn Mode: %s", spawnMode);
-    menu.AddItem("gen_spawnmode", label);
-
-    Format(label, sizeof(label), "Godmode: %s", godmode > 0 ? "ON" : "OFF");
-    menu.AddItem("gen_godmode", label);
-
-    Format(label, sizeof(label), "Godmode Bots: %s", godbots > 0 ? "ON" : "OFF");
-    menu.AddItem("gen_godbots", label);
-
-    Format(label, sizeof(label), "Overlord Limit: %d", overlordLimit);
-    menu.AddItem("gen_overlordlimit", label);
-
-    Format(label, sizeof(label), "Hidden Limit: %d", hiddenLimit);
-    menu.AddItem("gen_hiddenlimit", label);
-
-    Format(label, sizeof(label), "Hidden Retry Block: %d", hiddenRetryBlock);
-    menu.AddItem("gen_hiddenretry", label);
-
-    Format(label, sizeof(label), "Custom Tank Files: %d", customFiles);
-    menu.AddItem("gen_customfiles", label);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeGeneralConfig(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-
-        bool changed = false;
-
-        if (StrEqual(info, "gen_powers"))
-            changed = Everice_ToggleGeneral01("Disable_All_Powers");
-        else if (StrEqual(info, "gen_healthbar"))
-            changed = Everice_ToggleGeneral01("Tank_Health_Bar");
-        else if (StrEqual(info, "gen_reward"))
-        {
-            int rewardType = Everice_GetGeneralInt("Tank_Rewards_Type", 1);
-            rewardType++;
-
-            if (rewardType > 3)
-                rewardType = 0;
-
-            char value[8];
-            IntToString(rewardType, value, sizeof(value));
-            changed = Everice_WriteFlatSetting(
-                EVERICE_ST_GENERAL_CONFIG,
-                "Tank_Rewards_Type",
-                value
-            );
-        }
-        else if (StrEqual(info, "gen_spawner"))
-            changed = Everice_ToggleGeneral01("Tank_Spawner");
-        else if (StrEqual(info, "gen_hidden"))
-            changed = Everice_ToggleGeneral01("Hidden_Tank_Enable");
-        else if (StrEqual(info, "gen_godmode"))
-            changed = Everice_ToggleGeneral01("Godmode");
-        else if (StrEqual(info, "gen_godbots"))
-            changed = Everice_ToggleGeneral01("Godmode_Bots");
-        else if (StrEqual(info, "gen_notify"))
-        {
-            int notify = Everice_GetGeneralInt("Tank_Spawn_Notify", 3);
-            notify++;
-
-            if (notify > 3)
-                notify = 0;
-
-            char value[8];
-            IntToString(notify, value, sizeof(value));
-            changed = Everice_WriteFlatSetting(
-                EVERICE_ST_GENERAL_CONFIG,
-                "Tank_Spawn_Notify",
-                value
-            );
-        }
-        else if (StrEqual(info, "gen_spawnmode"))
-        {
-            changed = Everice_CycleSpawnMode();
-        }
-        else if (StrEqual(info, "gen_hiddenchance"))
-        {
-            Menu_EvericeGeneralNumberEditor(client, "Hidden_Tank_Chance");
-            return 0;
-        }
-        else if (StrEqual(info, "gen_hiddenvariant"))
-        {
-            Menu_EvericeGeneralNumberEditor(client, "Hidden_Tank_Variant_Chance");
-            return 0;
-        }
-        else if (StrEqual(info, "gen_hiddenhealth"))
-        {
-            Menu_EvericeGeneralNumberEditor(client, "Hidden_Tank_Health");
-            return 0;
-        }
-        else if (StrEqual(info, "gen_hiddenmult"))
-        {
-            Menu_EvericeGeneralNumberEditor(client, "Hidden_Tank_Health_Multiply");
-            return 0;
-        }
-        else if (StrEqual(info, "gen_overlordlimit"))
-        {
-            Menu_EvericeGeneralNumberEditor(client, "Overlord_Tank_Limit");
-            return 0;
-        }
-        else if (StrEqual(info, "gen_hiddenlimit"))
-        {
-            Menu_EvericeGeneralNumberEditor(client, "Hidden_Tank_Limit");
-            return 0;
-        }
-        else if (StrEqual(info, "gen_hiddenretry"))
-        {
-            Menu_EvericeGeneralNumberEditor(client, "No_Hidden_Tank_After_Restart_Times");
-            return 0;
-        }
-        else if (StrEqual(info, "gen_customfiles"))
-        {
-            Menu_EvericeGeneralNumberEditor(client, "Number_Custom_Tank_File");
-            return 0;
-        }
-
-        if (changed)
-        {
-            Everice_RequestConfigReload(client);
-
-            CPrintToChat(
-                client,
-                "{olive}[Everice]{default} Config updated. Disimpan tanpa reload Everice asal."
-            );
-        }
-        else
-        {
-            CPrintToChat(
-                client,
-                "{olive}[Everice]{default} {red}Config tidak dapat dikemas kini."
-            );
-        }
-
-        Menu_EvericeGeneralConfig(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeConfig(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeGeneralNumberEditor(int client, const char[] key)
-{
-    char settingName[64];
-    bool isFloat;
-    float minValue;
-    float maxValue;
-    float smallStep;
-    float largeStep;
-    float defaultValue;
-
-    if (!Everice_GetGeneralNumericMeta(
-        key,
-        settingName,
-        sizeof(settingName),
-        isFloat,
-        minValue,
-        maxValue,
-        smallStep,
-        largeStep,
-        defaultValue
-    ))
-    {
-        Menu_EvericeGeneralConfig(client);
-        return;
-    }
-
-    Menu menu = new Menu(Handler_EvericeGeneralNumberEditor);
-
-    if (isFloat)
-    {
-        float current = Everice_GetGeneralFloat(key, defaultValue);
-        menu.SetTitle(
-            "== %s ==\nCurrent: %.1f",
-            settingName,
-            current
-        );
-    }
-    else
-    {
-        int current = Everice_GetGeneralInt(key, RoundToNearest(defaultValue));
-        menu.SetTitle(
-            "== %s ==\nCurrent: %d",
-            settingName,
-            current
-        );
-    }
-
-    char info[96];
-    char label[64];
-
-    Format(info, sizeof(info), "decsmall|%s", key);
-    if (isFloat)
-        Format(label, sizeof(label), "- %.1f", smallStep);
-    else
-        Format(label, sizeof(label), "- %d", RoundToNearest(smallStep));
-    menu.AddItem(info, label);
-
-    Format(info, sizeof(info), "incsmall|%s", key);
-    if (isFloat)
-        Format(label, sizeof(label), "+ %.1f", smallStep);
-    else
-        Format(label, sizeof(label), "+ %d", RoundToNearest(smallStep));
-    menu.AddItem(info, label);
-
-    Format(info, sizeof(info), "declarge|%s", key);
-    if (isFloat)
-        Format(label, sizeof(label), "- %.1f", largeStep);
-    else
-        Format(label, sizeof(label), "- %d", RoundToNearest(largeStep));
-    menu.AddItem(info, label);
-
-    Format(info, sizeof(info), "inclarge|%s", key);
-    if (isFloat)
-        Format(label, sizeof(label), "+ %.1f", largeStep);
-    else
-        Format(label, sizeof(label), "+ %d", RoundToNearest(largeStep));
-    menu.AddItem(info, label);
-
-    Format(info, sizeof(info), "reset|%s", key);
-    if (isFloat)
-        Format(label, sizeof(label), "Reset Default: %.1f", defaultValue);
-    else
-        Format(label, sizeof(label), "Reset Default: %d", RoundToNearest(defaultValue));
-    menu.AddItem(info, label);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeGeneralNumberEditor(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[96];
-        menu.GetItem(item, info, sizeof(info));
-
-        char parts[2][64];
-
-        if (ExplodeString(info, "|", parts, 2, 64) != 2)
-        {
-            Menu_EvericeGeneralConfig(client);
-            return 0;
-        }
-
-        char settingName[64];
-        bool isFloat;
-        float minValue;
-        float maxValue;
-        float smallStep;
-        float largeStep;
-        float defaultValue;
-
-        if (!Everice_GetGeneralNumericMeta(
-            parts[1],
-            settingName,
-            sizeof(settingName),
-            isFloat,
-            minValue,
-            maxValue,
-            smallStep,
-            largeStep,
-            defaultValue
-        ))
-        {
-            Menu_EvericeGeneralConfig(client);
-            return 0;
-        }
-
-        float currentValue;
-
-        if (isFloat)
-            currentValue = Everice_GetGeneralFloat(parts[1], defaultValue);
-        else
-            currentValue = float(Everice_GetGeneralInt(parts[1], RoundToNearest(defaultValue)));
-
-        float newValue = currentValue;
-
-        if (StrEqual(parts[0], "decsmall"))
-            newValue -= smallStep;
-        else if (StrEqual(parts[0], "incsmall"))
-            newValue += smallStep;
-        else if (StrEqual(parts[0], "declarge"))
-            newValue -= largeStep;
-        else if (StrEqual(parts[0], "inclarge"))
-            newValue += largeStep;
-        else if (StrEqual(parts[0], "reset"))
-            newValue = defaultValue;
-
-        if (newValue < minValue)
-            newValue = minValue;
-
-        if (maxValue >= 0.0 && newValue > maxValue)
-            newValue = maxValue;
-
-        char value[32];
-
-        if (isFloat)
-            Format(value, sizeof(value), "%.1f", newValue);
-        else
-            IntToString(RoundToNearest(newValue), value, sizeof(value));
-
-        bool changed = Everice_WriteFlatSetting(
-            EVERICE_ST_GENERAL_CONFIG,
-            parts[1],
-            value
-        );
-
-        if (changed)
-        {
-            Everice_RequestConfigReload(client);
-
-            CPrintToChat(
-                client,
-                "{olive}[Everice]{default} %s = {lightgreen}%s",
-                settingName,
-                value
-            );
-        }
-        else
-        {
-            CPrintToChat(
-                client,
-                "{olive}[Everice]{default} {red}Config tidak dapat dikemas kini."
-            );
-        }
-
-        Menu_EvericeGeneralNumberEditor(client, parts[1]);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeGeneralConfig(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeTankEnableConfig(int client)
-{
-    Menu menu = new Menu(Handler_EvericeTankEnableConfig);
-    menu.SetTitle("== Everice Tank Enable / Disable ==");
-
-    for (int i = 0; i < sizeof(g_sEvericeTankIds); i++)
-    {
-        char label[96];
-
-        Format(
-            label,
-            sizeof(label),
-            "%s: [%s]",
-            g_sEvericeTankNames[i],
-            Everice_IsTankConfigEnabled(g_sEvericeTankIds[i]) ? "ON" : "OFF"
-        );
-
-        menu.AddItem(g_sEvericeTankIds[i], label);
-    }
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeTankEnableConfig(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char tankId[48];
-        menu.GetItem(item, tankId, sizeof(tankId));
-
-        Everice_ToggleTankConfigEnabled(client, tankId);
-        Menu_EvericeTankEnableConfig(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeConfig(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeCustomTanks(int client)
-{
-    Menu menu = new Menu(Handler_EvericeCustomTanks);
-    menu.SetTitle("== Custom Tanks ==");
-
-    menu.AddItem("custom_common", "Common Customs");
-    menu.AddItem("custom_variant", "Variant Customs");
-    menu.AddItem("custom_overlord", "Overlord Customs");
-    menu.AddItem("custom_legacy", "Legacy / Guide Mixes");
-    menu.AddItem("custom_kirin", "Kirin Specials");
-    menu.AddItem("custom_expansion", "Kirin Custom Expansion");
-    menu.AddItem("custom_random", "Random Custom Tank");
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeCustomTanks(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-
-        if (StrEqual(info, "custom_common"))
-            g_eEvericeCustomCategory[client] = EvericeCustomCat_Common;
-        else if (StrEqual(info, "custom_variant"))
-            g_eEvericeCustomCategory[client] = EvericeCustomCat_Variant;
-        else if (StrEqual(info, "custom_overlord"))
-            g_eEvericeCustomCategory[client] = EvericeCustomCat_Overlord;
-        else if (StrEqual(info, "custom_legacy"))
-            g_eEvericeCustomCategory[client] = EvericeCustomCat_LegacyMix;
-        else if (StrEqual(info, "custom_kirin"))
-            g_eEvericeCustomCategory[client] = EvericeCustomCat_KirinSpecial;
-        else if (StrEqual(info, "custom_expansion"))
-        {
-            Menu_EvericeExpansionGroups(client);
-            return 0;
-        }
-        else if (StrEqual(info, "custom_random"))
-        {
-            Everice_RequestRandomTank(client, 3);
-            Menu_EvericeCustomTanks(client);
-            return 0;
-        }
-        else
-        {
-            Menu_EvericeCustomTanks(client);
-            return 0;
-        }
-
-        Menu_EvericeCustomTankBrowser(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeSuperTanks(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-void Menu_EvericeCustomTankBrowser(int client)
-{
-    Menu menu = new Menu(Handler_EvericeCustomTankBrowser);
-
-    if (g_eEvericeCustomCategory[client] == EvericeCustomCat_Common)
-        menu.SetTitle("== Custom: Common ==");
-    else if (g_eEvericeCustomCategory[client] == EvericeCustomCat_Variant)
-        menu.SetTitle("== Custom: Variant ==");
-    else if (g_eEvericeCustomCategory[client] == EvericeCustomCat_Overlord)
-        menu.SetTitle("== Custom: Overlord ==");
-    else if (g_eEvericeCustomCategory[client] == EvericeCustomCat_LegacyMix)
-        menu.SetTitle("== Custom: Legacy / Guide ==");
-    else
-        menu.SetTitle("== Custom: Kirin Specials ==");
-
-    int fileCount = Everice_GetGeneralInt("Number_Custom_Tank_File", 6);
-    if (fileCount < 6)
-        fileCount = 6;
-    else if (fileCount > 20)
-        fileCount = 20;
-
-    int count = 0;
-    for (int i = 1; i <= fileCount; i++)
-        count += Everice_AddCustomFileToMenuFiltered(menu, i, g_eEvericeCustomCategory[client]);
-
-    if (count == 0)
-        menu.AddItem("none", "(No Custom Tanks Found)", ITEMDRAW_DISABLED);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeCustomTankBrowser(
-    Menu menu,
-    MenuAction action,
-    int client,
-    int item
-)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-
-        char info[96];
-        menu.GetItem(item, info, sizeof(info));
-
-        char parts[2][64];
-        if (ExplodeString(info, "|", parts, 2, 64) != 2)
-        {
-            Menu_EvericeCustomTankBrowser(client);
-            return 0;
-        }
-
-        int fileIndex = StringToInt(parts[0]);
-        if (fileIndex <= 0 || parts[1][0] == '\0')
-        {
-            Menu_EvericeCustomTankBrowser(client);
-            return 0;
-        }
-
-        Everice_RequestSpawn(client, parts[1], Everice_Custom);
-        Menu_EvericeCustomTankBrowser(client);
-        return 0;
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeCustomTanks(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-
-    return 0;
-}
-
-
-
-
-// -----------------------------------------------------------------------------
-// KIRIN v17 EXPANSION 81-100
-// Kept under Custom so the v16 main-menu structure and original Hidden trio
-// (Authority / Arcana / Everice via SpecialTank) remain unchanged.
-// -----------------------------------------------------------------------------
-void Menu_EvericeExpansionGroups(int client)
-{
-    Menu menu = new Menu(Handler_EvericeExpansionGroups);
-    menu.SetTitle("== Kirin Custom Expansion ==");
-
-    menu.AddItem("exp_common", "Control / Utility");
-    menu.AddItem("exp_variant", "Assault / Curse");
-    menu.AddItem("exp_overlord", "Heavy / Overlord Mix");
-    menu.AddItem("exp_hidden", "Dark / Special Mix");
-    menu.AddItem("exp_owner", "Lanz Magick");
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeExpansionGroups(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char info[32];
-        menu.GetItem(item, info, sizeof(info));
-
-        if (StrEqual(info, "exp_common"))
-            g_eEvericeExpansionMenuCategory[client] = EvericeExpansion_Common;
-        else if (StrEqual(info, "exp_variant"))
-            g_eEvericeExpansionMenuCategory[client] = EvericeExpansion_Variant;
-        else if (StrEqual(info, "exp_overlord"))
-            g_eEvericeExpansionMenuCategory[client] = EvericeExpansion_Overlord;
-        else if (StrEqual(info, "exp_hidden"))
-            g_eEvericeExpansionMenuCategory[client] = EvericeExpansion_Hidden;
-        else if (StrEqual(info, "exp_owner"))
-            g_eEvericeExpansionMenuCategory[client] = EvericeExpansion_Owner;
-        else
-        {
-            Menu_EvericeExpansionGroups(client);
-            return 0;
-        }
-
-        Menu_EvericeExpansionBrowser(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeCustomTanks(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-    return 0;
-}
-
-void Menu_EvericeExpansionBrowser(int client)
-{
-    Menu menu = new Menu(Handler_EvericeExpansionBrowser);
-    char category[24];
-    Everice_GetExpansionCategoryName(
-        g_eEvericeExpansionMenuCategory[client],
-        category,
-        sizeof(category)
-    );
-
-    char title[96];
-    Format(title, sizeof(title), "== Custom: %s ==", category);
-    menu.SetTitle(title);
-
-    int count = 0;
-    for (int i = 0; i < sizeof(g_sEvericeExpansionIds); i++)
-    {
-        if (g_eEvericeExpansionCategories[i] != g_eEvericeExpansionMenuCategory[client])
-            continue;
-
-        char label[96];
-        Format(label, sizeof(label), "%s", g_sEvericeExpansionNames[i]);
-        menu.AddItem(g_sEvericeExpansionIds[i], label);
-        count++;
-    }
-
-    if (count == 0)
-        menu.AddItem("none", "(No Custom Tanks)", ITEMDRAW_DISABLED);
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeExpansionBrowser(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char tankId[64];
-        menu.GetItem(item, tankId, sizeof(tankId));
-
-        if (Everice_FindExpansionIndex(tankId) == -1)
-        {
-            Menu_EvericeExpansionBrowser(client);
-            return 0;
-        }
-
-        strcopy(g_sEvericeSelectedTank[client], sizeof(g_sEvericeSelectedTank[]), tankId);
-        Menu_EvericeExpansionActions(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeExpansionGroups(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-    return 0;
-}
-
-void Menu_EvericeExpansionActions(int client)
-{
-    int index = Everice_FindExpansionIndex(g_sEvericeSelectedTank[client]);
-    if (index == -1)
-    {
-        Menu_EvericeExpansionGroups(client);
-        return;
-    }
-
-    char category[24];
-    Everice_GetExpansionCategoryName(g_eEvericeExpansionCategories[index], category, sizeof(category));
-
-    Menu menu = new Menu(Handler_EvericeExpansionActions);
-    menu.SetTitle("== %s ==\n%s", g_sEvericeExpansionNames[index], category);
-
-    char label[112];
-    Format(label, sizeof(label), "Spawn %s", g_sEvericeExpansionNames[index]);
-    menu.AddItem("spawn_expansion", label);
-    menu.AddItem("ability_info", "Ability / Class Info");
-
-    menu.ExitBackButton = true;
-    DisplayMenuRemembered(client, menu);
-}
-
-public int Handler_EvericeExpansionActions(Menu menu, MenuAction action, int client, int item)
-{
-    if (action == MenuAction_Select)
-    {
-        RememberMenuPage(client, menu, item);
-        char actionName[32];
-        menu.GetItem(item, actionName, sizeof(actionName));
-
-        int index = Everice_FindExpansionIndex(g_sEvericeSelectedTank[client]);
-        if (index == -1)
-        {
-            Menu_EvericeExpansionGroups(client);
-            return 0;
-        }
-
-        if (StrEqual(actionName, "spawn_expansion"))
-        {
-            // Spawn through the normal Everice Custom Tank path. The Powers are read
-            // from custom_tank_6.txt exactly like the black-metal custom tanks.
-            Everice_RequestSpawn(client, g_sEvericeExpansionIds[index], Everice_Custom);
-        }
-        else if (StrEqual(actionName, "ability_info"))
-        {
-            char category[24];
-            Everice_GetExpansionCategoryName(g_eEvericeExpansionCategories[index], category, sizeof(category));
-            CPrintToChat(client, "{olive}[Kirin]{default} {lightgreen}%s{default} | %s",
-                g_sEvericeExpansionNames[index], category);
-            CPrintToChat(client, "{olive}[Ability]{default} %s", g_sEvericeExpansionInfo[index]);
-        }
-
-        Menu_EvericeExpansionActions(client);
-    }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
-    {
-        Menu_EvericeExpansionBrowser(client);
-    }
-    else if (action == MenuAction_End)
-    {
-        delete menu;
-    }
-    return 0;
-}
+#include <kirin_supertank_menu>
 
 // -----------------------------------------------------------------------------
 // 03C. EVERICE CnC SUPERWEAPONS - KNOWN CONFIG INTEGRATION
@@ -5737,7 +3950,7 @@ public int Handler_EvericeCnCWeapons(
 
         Menu_EvericeCnCWeapons(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_WorldEvents(client);
     }
@@ -5804,7 +4017,7 @@ public int Handler_EvericeCnCGeneral(
 
         Menu_EvericeCnCGeneral(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_EvericeCnCWeapons(client);
     }
@@ -5943,7 +4156,7 @@ public int Handler_EvericeCnCWeaponConfig(
 
         Menu_EvericeCnCWeaponConfig(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_EvericeCnCWeapons(client);
     }
@@ -6105,7 +4318,7 @@ public int Handler_EvericeCnCNumberEditor(
 
         Menu_EvericeCnCNumberEditor(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         EvericeCnC_ReturnFromEditor(client);
     }
@@ -6279,7 +4492,7 @@ public int Handler_KirinCrash(
 
         Menu_KirinCrash(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_DisplaySettings(client);
     }
@@ -6400,7 +4613,7 @@ public int Handler_KirinCrashConfig(
         Menu_KirinCrashNumberEditor(client);
         return 0;
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_KirinCrash(client);
     }
@@ -6551,7 +4764,7 @@ public int Handler_KirinCrashNumberEditor(
 
         Menu_KirinCrashNumberEditor(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         g_eKirinCrashSelectedEvent[client] = g_eKirinCrashEditEvent[client];
         Menu_KirinCrashConfig(client);
@@ -6565,3 +4778,4 @@ public int Handler_KirinCrashNumberEditor(
 }
 
 // -----------------------------------------------------------------------------
+

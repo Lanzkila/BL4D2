@@ -1347,7 +1347,7 @@ public int Handler_SpeakPlayer(Menu menu, MenuAction action, int client, int ite
             Menu_SpeakPair(client, pair);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SurvivorActions(client);
     }
@@ -1404,7 +1404,7 @@ public int Handler_SpeakPair(Menu menu, MenuAction action, int client, int item)
             Menu_SpeakCharacter(client, characterId);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SpeakPlayer(client);
     }
@@ -1465,7 +1465,7 @@ public int Handler_SpeakCharacter(Menu menu, MenuAction action, int client, int 
             Menu_SpeakCharacter(client, characterId);
         }
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         // Character IDs are paired in the same order as the root menu.
         int characterId = g_iSpeakSelectedChar[client];
@@ -1514,7 +1514,7 @@ public int Handler_SpeakAll(Menu menu, MenuAction action, int client, int item)
         Speak_PlayAllAction(client, actionIndex);
         Menu_SpeakAll(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SpeakPlayer(client);
     }
@@ -1557,7 +1557,7 @@ public int Handler_SpeakBots(Menu menu, MenuAction action, int client, int item)
         Speak_PlayBotsAction(client, actionIndex);
         Menu_SpeakBots(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         Menu_SpeakPlayer(client);
     }
@@ -1948,7 +1948,7 @@ public int Handler_KirinTurretValueEditor(Menu menu, MenuAction action, int clie
         KirinTurret_SetValue(client, family, key, next, true);
         Menu_KirinTurretValueEditor(client, family, key);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
         if (StrEqual(g_sKirinTurretEditFamily[client], "kuro"))
             Menu_KirinCrashKuroTurret(client);
@@ -2060,7 +2060,7 @@ public int Handler_KirinCrashKuroTurret(Menu menu, MenuAction action, int client
 
         Menu_KirinCrashKuroTurret(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Menu_KirinCrash(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -2245,7 +2245,7 @@ public int Handler_KirinCrashTurret(Menu menu, MenuAction action, int client, in
 
         Menu_KirinCrashTurret(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Menu_KirinCrash(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -2285,7 +2285,7 @@ public int Handler_KirinCrashTurretWeapon(Menu menu, MenuAction action, int clie
         CPrintToChat(client, "{olive}[Kirin Crash Turret]{default} Weapon: %s", ok ? "{lightgreen}UPDATED" : "{yellow}WAITING");
         Menu_KirinCrashTurretWeapon(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Menu_KirinCrashTurret(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -2313,7 +2313,7 @@ public int Handler_KirinCrashTurretAmmoType(Menu menu, MenuAction action, int cl
         FakeClientCommand(client, "say !kctammo %s", id);
         Menu_KirinCrashTurretAmmoType(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Menu_KirinCrashTurret(client);
     else if (action == MenuAction_End)
         delete menu;
@@ -2355,7 +2355,7 @@ public int Handler_KirinCrashSelfie(Menu menu, MenuAction action, int client, in
         else if (StrEqual(info, "d100")) FakeClientCommand(client, "say !sc_dist 100");
         Menu_KirinCrashSelfie(client);
     }
-    else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         Menu_KirinCrash(client);
     else if (action == MenuAction_End)
         delete menu;

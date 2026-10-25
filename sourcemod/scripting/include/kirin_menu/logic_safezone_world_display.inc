@@ -2373,7 +2373,6 @@ bool SafezoneIsCommon(int entity)
 
 public void OnEntityCreated(int entity, const char[] classname)
 {
-    KM2_Integrated_OnEntityCreated(entity, classname);
     KirinLooseCleanup_OnEntityCreated(entity, classname);
     if (!g_bSafeZoneActive)
         return;
@@ -2386,7 +2385,6 @@ public void OnEntityCreated(int entity, const char[] classname)
 
 public void OnEntityDestroyed(int entity)
 {
-    KM2_Integrated_OnEntityDestroyed(entity);
     if (entity == g_iSafezoneGuardianEntity)
     {
         g_iSafezoneGuardianEntity = -1;
@@ -5647,6 +5645,7 @@ void StringToLowerCase(char[] str)
 
 // Logik Damage Stat B
 public void Event_Reset(Event event, const char[] name, bool db) {
+    GhostWalk_ResetAll();
     for (int i = 1; i <= MaxClients; i++) {
         g_iMeS[i] = 0; 
         g_iMeI[i] = 0; 

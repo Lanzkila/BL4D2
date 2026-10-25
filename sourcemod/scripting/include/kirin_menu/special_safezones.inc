@@ -1904,7 +1904,7 @@ bool g_bClimbEnabled[MAXPLAYERS+1] = {false, ...};
 bool g_bAirJumpEnabled[MAXPLAYERS + 1] = {false, ...};
 float g_fMovementSpeedScale[MAXPLAYERS + 1] = {1.0, ...};
 float g_fMovementGravity[MAXPLAYERS + 1] = {1.0, ...};
-float g_fWallPhaseDistance[MAXPLAYERS + 1] = {192.0, ...};
+#include <kirin_ghost_walk>
 
 // Guard Cat original VScript default: GC_DMG_FACTOR <- 0.5
 float g_fGuardCatDamageFactor = 0.50;

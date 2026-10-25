@@ -1,3 +1,5 @@
+#pragma semicolon 1
+
 // 01. MAIN MENU LOGIC
 // -----------------------------------------------------------------------------
 
@@ -234,93 +236,15 @@ void Admin_ClearWitches(int client)
     CPrintToChat(client, "{olive}[Admin Cleanup]{default} Witch/Witch Bride dibersihkan: {lightgreen}%d{default}.", removed);
 }
 
-// Loose-item cleanup mode filter. "*" includes every L4D2 mode and mutation.
-// The legacy CVar name remains compatible with existing server commands.
-ConVar g_cvKirinFallenLootModes = null;
-ConVar g_cvKirinCurrentGameMode = null;
-bool g_bKirinFallenLootEnabled = false;
-ConVar g_cvKirinLooseCleanupAuto = null;
-ConVar g_cvKirinLooseCleanupCount = null;
-ConVar g_cvKirinLooseCleanupDelay = null;
-Handle g_hKirinLooseCleanupTimer = null;
-bool g_bKirinLooseCleanupPending = false;
-float g_fKirinLooseCleanupAt = 0.0;
+// Shared Fallen loot tracking for the manual cleanup action.
 #define KIRIN_LOOSE_ENTITY_LIMIT 8192
 int g_iKirinFallenLootRefs[KIRIN_LOOSE_ENTITY_LIMIT];
 
-void KirinFallenLoot_Init()
+void KirinManualCleanup_Init()
 {
-    g_cvKirinFallenLootModes = CreateConVar(
-        "kirin_fallen_loot_modes", "*",
-        "Loose-item auto cleanup modes (comma-separated, *=all L4D2 modes/mutations, off=disabled).",
-        FCVAR_NOTIFY);
-    g_cvKirinCurrentGameMode = FindConVar("mp_gamemode");
-
-    g_cvKirinLooseCleanupAuto = CreateConVar(
-        "kirin_loose_cleanup_auto", "1",
-        "Enable count-triggered automatic loose-item cleanup; manual cleanup stays available.",
-        FCVAR_NOTIFY, true, 0.0, true, 1.0);
-    g_cvKirinLooseCleanupCount = CreateConVar(
-        "kirin_loose_cleanup_count", "10",
-        "Minimum eligible loose items before the automatic cleanup countdown starts (1-8192).",
-        FCVAR_NOTIFY, true, 1.0, true, 8192.0);
-    g_cvKirinLooseCleanupDelay = CreateConVar(
-        "kirin_loose_cleanup_delay", "30",
-        "Seconds to wait after reaching the loose-item count before cleanup (0=immediate, max 3600).",
-        FCVAR_NOTIFY, true, 0.0, true, 3600.0);
-
-    g_cvKirinFallenLootModes.AddChangeHook(KirinFallenLoot_ModeChanged);
-    g_cvKirinLooseCleanupAuto.AddChangeHook(KirinLooseCleanup_Changed);
-    g_cvKirinLooseCleanupCount.AddChangeHook(KirinLooseCleanup_Changed);
-    g_cvKirinLooseCleanupDelay.AddChangeHook(KirinLooseCleanup_Changed);
-    if (g_cvKirinCurrentGameMode != null)
-        g_cvKirinCurrentGameMode.AddChangeHook(KirinFallenLoot_ModeChanged);
-
-    // Retain loot identity across the carrier's death/detachment/removal.
+    // Tracking supports the explicit manual action; it never schedules deletion.
     KirinLooseCleanup_ResetLootTracking();
-    KirinLooseCleanup_EnsureConfig();
-    KirinFallenLoot_RefreshMode();
-}
-
-public void KirinFallenLoot_ModeChanged(ConVar convar, const char[] oldValue, const char[] newValue)
-{
-    KirinFallenLoot_RefreshMode();
-}
-
-void KirinFallenLoot_RefreshMode()
-{
-    char currentMode[64], allowedModes[256];
-    currentMode[0] = '\0';
-    allowedModes[0] = '\0';
-    if (g_cvKirinCurrentGameMode != null)
-        g_cvKirinCurrentGameMode.GetString(currentMode, sizeof(currentMode));
-    if (g_cvKirinFallenLootModes != null)
-        g_cvKirinFallenLootModes.GetString(allowedModes, sizeof(allowedModes));
-
-    TrimString(currentMode);
-    char parts[32][64];
-    int count = ExplodeString(allowedModes, ",", parts, sizeof(parts), sizeof(parts[]));
-    bool enabled = false;
-    for (int i = 0; i < count; i++)
-    {
-        TrimString(parts[i]);
-        if (parts[i][0] == '\0' || StrEqual(parts[i], "off", false))
-            continue;
-        if (StrEqual(parts[i], "*", false) ||
-            (currentMode[0] != '\0' && StrEqual(parts[i], currentMode, false)))
-        {
-            enabled = true;
-            break;
-        }
-    }
-
-    g_bKirinFallenLootEnabled = enabled;
-    KirinLooseCleanup_RefreshTimer();
-}
-
-void KirinFallenLoot_StopTimer()
-{
-    g_bKirinFallenLootEnabled = false;
+    KirinMenuConfig_EnsureConfig();
 }
 
 void KirinMenuConfig_SaveAll()
@@ -331,12 +255,10 @@ void KirinMenuConfig_SaveAll()
     BuildPath(Path_SM, configPath, sizeof(configPath), "../../cfg/sourcemod/KirinMenu.cfg");
     File config = OpenFile(configPath, "w");
     if (config == null) { LogError("[Kirin Menu] Gagal menulis KirinMenu.cfg."); return; }
-    char modes[256];
-    g_cvKirinFallenLootModes.GetString(modes, sizeof(modes));
     config.WriteLine("// KIRIN MENU 2.0 - SATU CFG UNTUK SEMUA CVAR PLUGIN");
     config.WriteLine("// Lokasi: left4dead2/cfg/sourcemod/KirinMenu.cfg");
     config.WriteLine("// Setiap CVar ditanda dengan pemilik fungsi dan kegunaannya.");
-    config.WriteLine("// CFG lama diimport; backup sebelum migrasi: KirinMenu.cfg.pre-item-count.bak.");
+    config.WriteLine("// CFG lama diimport; backup sebelum migrasi: KirinMenu.cfg.pre-manual-cleanup.bak.");
     config.WriteLine("");
     config.WriteLine("// =======================================================");
     config.WriteLine("// [AUTO BHOP]");
@@ -370,31 +292,6 @@ void KirinMenuConfig_SaveAll()
     config.WriteLine("// Default: 40.0");
     config.WriteLine("l4d2_movement_climb_distance \"%.1f\"", g_hCvarClimbDistance.FloatValue);
     config.WriteLine("");
-    config.WriteLine("// =======================================================");
-    config.WriteLine("// [FALLEN SURVIVOR / CLEANUP MODE]");
-    config.WriteLine("// Auto Clean mengira item tambahan, termasuk loot Fallen; item asal map dilindungi.");
-    config.WriteLine("// =======================================================");
-    config.WriteLine("// Pemilik: Auto Clean. * = semua mode L4D2 termasuk mutation/custom; off = mati.");
-    config.WriteLine("// Default: *");
-    config.WriteLine("kirin_fallen_loot_modes \"%s\"", modes);
-    config.WriteLine("");
-    config.WriteLine("// =======================================================");
-    config.WriteLine("// [AUTO CLEAN DROPPED ITEMS]");
-    config.WriteLine("// Bila jumlah item cukup, tunggu tempoh ditetapkan lalu padam item tambahan itu.");
-    config.WriteLine("// Countdown batal jika jumlah turun bawah ambang; notis item drop keluar di chat.");
-    config.WriteLine("// =======================================================");
-    config.WriteLine("// Pemilik: Auto Clean item tambahan. 1 hidup; 0 mati. Manual tidak terjejas.");
-    config.WriteLine("// Default: 1");
-    config.WriteLine("kirin_loose_cleanup_auto \"%d\"", g_cvKirinLooseCleanupAuto.IntValue);
-    config.WriteLine("");
-    config.WriteLine("// Pemilik: Auto Clean. Jumlah minimum item tambahan untuk mula countdown (1-8192).");
-    config.WriteLine("// Default: 10");
-    config.WriteLine("kirin_loose_cleanup_count \"%d\"", g_cvKirinLooseCleanupCount.IntValue);
-    config.WriteLine("");
-    config.WriteLine("// Pemilik: Auto Clean. Tempoh menunggu dalam saat (0-3600); 0 = terus padam.");
-    config.WriteLine("// Default: 30");
-    config.WriteLine("kirin_loose_cleanup_delay \"%.2f\"", g_cvKirinLooseCleanupDelay.FloatValue);
-    config.WriteLine("");
     delete config;
 }
 
@@ -422,11 +319,7 @@ void KirinMenuConfig_ImportLegacy(const char[] oldName)
             StrEqual(key, "l4d2_movement_bhop_maxspeed") ||
             StrEqual(key, "l4d2_movement_djump_height") ||
             StrEqual(key, "l4d2_movement_climb_speed") ||
-            StrEqual(key, "l4d2_movement_climb_distance") ||
-            StrEqual(key, "kirin_fallen_loot_modes") ||
-            StrEqual(key, "kirin_loose_cleanup_auto") ||
-            StrEqual(key, "kirin_loose_cleanup_count") ||
-            StrEqual(key, "kirin_loose_cleanup_delay");
+            StrEqual(key, "l4d2_movement_climb_distance");
         if (!owned) continue;
         ConVar cvar = FindConVar(key);
         if (cvar != null) cvar.SetString(value);
@@ -434,30 +327,36 @@ void KirinMenuConfig_ImportLegacy(const char[] oldName)
     delete oldFile;
 }
 
-bool KirinMenuConfig_NeedsCleanupUpgrade(const char[] configPath)
+bool KirinMenuConfig_HasLegacyCleanup(const char[] configPath)
 {
     File config = OpenFile(configPath, "r");
     if (config == null) return false;
     char line[512], key[96];
-    bool hasCount = false, hasDelay = false, hasMinutes = false;
+    bool found = false;
     while (config.ReadLine(line, sizeof(line)))
     {
         TrimString(line);
         if (line[0] == '\0' || line[0] == '/' || line[0] == ';' || line[0] == '#')
             continue;
         if (BreakString(line, key, sizeof(key)) < 0) continue;
-        if (StrEqual(key, "kirin_loose_cleanup_count")) hasCount = true;
-        if (StrEqual(key, "kirin_loose_cleanup_delay")) hasDelay = true;
-        if (StrEqual(key, "kirin_loose_cleanup_minutes")) hasMinutes = true;
+        if (StrEqual(key, "kirin_fallen_loot_modes") ||
+            StrEqual(key, "kirin_loose_cleanup_auto") ||
+            StrEqual(key, "kirin_loose_cleanup_count") ||
+            StrEqual(key, "kirin_loose_cleanup_delay") ||
+            StrEqual(key, "kirin_loose_cleanup_minutes"))
+        {
+            found = true;
+            break;
+        }
     }
     delete config;
-    return !hasCount || !hasDelay || hasMinutes;
+    return found;
 }
 
 bool KirinMenuConfig_BackupLegacy(const char[] configPath)
 {
     char backupPath[PLATFORM_MAX_PATH];
-    Format(backupPath, sizeof(backupPath), "%s.pre-item-count.bak", configPath);
+    Format(backupPath, sizeof(backupPath), "%s.pre-manual-cleanup.bak", configPath);
     if (FileExists(backupPath)) return true;
     File source = OpenFile(configPath, "r");
     if (source == null) return false;
@@ -475,34 +374,25 @@ bool KirinMenuConfig_BackupLegacy(const char[] configPath)
     return success;
 }
 
-void KirinLooseCleanup_EnsureConfig()
+void KirinMenuConfig_EnsureConfig()
 {
     char configPath[PLATFORM_MAX_PATH];
     BuildPath(Path_SM, configPath, sizeof(configPath), "../../cfg/sourcemod/KirinMenu.cfg");
     if (!FileExists(configPath))
     {
         KirinMenuConfig_ImportLegacy("KirinBhop.cfg");
-        KirinMenuConfig_ImportLegacy("KirinMenuCleanup.cfg");
-        g_cvKirinFallenLootModes.SetString("*");
         KirinMenuConfig_SaveAll();
     }
-    else if (KirinMenuConfig_NeedsCleanupUpgrade(configPath))
+    else if (KirinMenuConfig_HasLegacyCleanup(configPath))
     {
-        // Retain movement/on-off values and any already-added count/delay.
-        // The old minutes-based schema switches to all modes once, as requested.
+        // Preserve movement values and back up the old auto-cleaner config once.
         KirinMenuConfig_ImportLegacy("KirinMenu.cfg");
-        g_cvKirinFallenLootModes.SetString("*");
         if (KirinMenuConfig_BackupLegacy(configPath))
             KirinMenuConfig_SaveAll();
         else
-            LogError("[Kirin Auto Clean] Gagal backup CFG lama; fail asal dikekalkan.");
+            LogError("[Kirin Menu] Gagal backup CFG lama; fail asal dikekalkan.");
     }
     ServerCommand("exec sourcemod/KirinMenu.cfg");
-}
-
-public void KirinLooseCleanup_Changed(ConVar convar, const char[] oldValue, const char[] newValue)
-{
-    KirinLooseCleanup_RefreshTimer();
 }
 
 void KirinLooseCleanup_ResetLootTracking()
@@ -527,7 +417,7 @@ bool KirinLooseCleanup_IsTrackedFallenLoot(int entity)
 
 void KirinLooseCleanup_OnEntityCreated(int entity, const char[] classname)
 {
-    if (g_cvKirinLooseCleanupCount != null && entity > MaxClients &&
+    if (entity > MaxClients &&
         entity < KIRIN_LOOSE_ENTITY_LIMIT && Admin_IsLooseItemClass(classname))
         SDKHook(entity, SDKHook_SpawnPost, KirinLooseCleanup_OnItemSpawnPost);
 }
@@ -550,86 +440,9 @@ public void KirinLooseCleanup_TrackItemFrame(any itemRef)
             Admin_GetLooseItemCarrier(entity), Admin_GetLooseItemParent(entity));
 }
 
-void KirinLooseCleanup_ResetPending()
-{
-    g_bKirinLooseCleanupPending = false;
-    g_fKirinLooseCleanupAt = 0.0;
-}
-
-void KirinLooseCleanup_StopTimer()
-{
-    if (g_hKirinLooseCleanupTimer != null)
-    {
-        delete g_hKirinLooseCleanupTimer;
-        g_hKirinLooseCleanupTimer = null;
-    }
-    KirinLooseCleanup_ResetPending();
-}
-
-void KirinLooseCleanup_RefreshTimer()
-{
-    KirinLooseCleanup_StopTimer();
-    if (!g_bKirinFallenLootEnabled || g_cvKirinLooseCleanupAuto == null ||
-        !g_cvKirinLooseCleanupAuto.BoolValue || g_cvKirinLooseCleanupCount == null ||
-        g_cvKirinLooseCleanupDelay == null)
-        return;
-    g_hKirinLooseCleanupTimer = CreateTimer(1.0, KirinLooseCleanup_Timer,
-        _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
-}
-
-int KirinLooseCleanup_CountItems()
-{
-    int count = 0;
-    int maxEntities = GetMaxEntities();
-    for (int entity = MaxClients + 1; entity < maxEntities; entity++)
-    {
-        if (Admin_CanAutoCleanLooseItem(entity)) count++;
-    }
-    return count;
-}
-
-public Action KirinLooseCleanup_Timer(Handle timer)
-{
-    if (!g_bKirinFallenLootEnabled || !g_cvKirinLooseCleanupAuto.BoolValue)
-    {
-        g_hKirinLooseCleanupTimer = null;
-        KirinLooseCleanup_ResetPending();
-        return Plugin_Stop;
-    }
-
-    int count = KirinLooseCleanup_CountItems();
-    int threshold = g_cvKirinLooseCleanupCount.IntValue;
-    if (count < threshold)
-    {
-        if (g_bKirinLooseCleanupPending)
-            CPrintToChatAll("{olive}[Auto Clean]{default} Countdown dibatalkan: item drop tinggal {lightgreen}%d{default}, bawah ambang {lightgreen}%d{default}.", count, threshold);
-        KirinLooseCleanup_ResetPending();
-        return Plugin_Continue;
-    }
-
-    float now = GetGameTime();
-    if (!g_bKirinLooseCleanupPending)
-    {
-        g_bKirinLooseCleanupPending = true;
-        float delay = g_cvKirinLooseCleanupDelay.FloatValue;
-        g_fKirinLooseCleanupAt = now + delay;
-        CPrintToChatAll("{olive}[Auto Clean]{default} Ada {lightgreen}%d{default} item drop. Pembersihan dalam {lightgreen}%d saat{default}.", count, RoundToCeil(delay));
-    }
-    if (now >= g_fKirinLooseCleanupAt)
-    {
-        // Recheck each entity at deletion time; pickups/inventory remain safe.
-        Admin_ClearLooseDroppedItems(0);
-        KirinLooseCleanup_ResetPending();
-    }
-    return Plugin_Continue;
-}
-
-void KirinFallenLoot_OnMapStart()
+void KirinManualCleanup_OnMapStart()
 {
     KirinLooseCleanup_ResetLootTracking();
-    KirinFallenLoot_StopTimer();
-    KirinLooseCleanup_StopTimer();
-    KirinFallenLoot_RefreshMode();
 }
 
 bool Admin_IsLooseItemClass(const char[] classname)
@@ -734,38 +547,21 @@ bool Admin_CanCleanLooseItem(int entity, bool includeFallenCarried = false)
     return true;
 }
 
-bool Admin_CanAutoCleanLooseItem(int entity)
-{
-    // Match the manual floor-item filter while preserving live carriers.
-    // Include all eligible extra items, whether or not their origin was Fallen loot.
-    return Admin_CanCleanLooseItem(entity);
-}
-
 void Admin_ClearLooseDroppedItems(int client)
 {
+    // Deletion is available only through a real in-game manual action.
+    if (client <= 0 || client > MaxClients || !IsClientInGame(client))
+        return;
+
     int removed = 0;
     int maxEntities = GetMaxEntities();
-    bool manual = client > 0;
     for (int entity = MaxClients + 1; entity < maxEntities; entity++)
     {
-        if (manual)
-        {
-            if (!Admin_CanCleanLooseItem(entity, true)) continue;
-        }
-        else if (!Admin_CanAutoCleanLooseItem(entity)) continue;
+        if (!Admin_CanCleanLooseItem(entity, true)) continue;
         if (AcceptEntityInput(entity, "Kill"))
-        {
             removed++;
-        }
     }
-    KirinLooseCleanup_ResetPending();
-    if (client > 0 && client <= MaxClients && IsClientInGame(client))
-        CPrintToChat(client, "{olive}[Admin Cleanup]{default} Item drop dibersihkan: {lightgreen}%d{default}.", removed);
-    else if (removed > 0)
-    {
-        CPrintToChatAll("{olive}[Auto Clean]{default} Selesai: {lightgreen}%d{default} item drop dipadam.", removed);
-        PrintToServer("[Kirin Auto Clean] Item drop dipadam: %d.", removed);
-    }
+    CPrintToChat(client, "{olive}[Admin Cleanup]{default} Item drop dibersihkan: {lightgreen}%d{default}.", removed);
 }
 
 bool Admin_IsTemporaryEffectClass(const char[] classname)
@@ -2954,6 +2750,9 @@ bool Everice_ModeAllowsBootstrap()
 
 bool Everice_ProbeRuntime()
 {
+    bool enabled;
+    if (STX_GetSystemEnabled(0, enabled) && !enabled) return false;
+
     int script = CreateEntityByName("logic_script");
     if (script == -1)
         return false;
@@ -2980,6 +2779,13 @@ bool Everice_ProbeRuntime()
 
 bool Everice_BootstrapRuntime(char[] output, int maxlen)
 {
+    bool enabled;
+    if (STX_GetSystemEnabled(0, enabled) && !enabled)
+    {
+        strcopy(output, maxlen, "kirin_st_bootstrap_disabled");
+        g_bEvericeIntegrationChecked = false;
+        return false;
+    }
     Everice_EnsureEmsDirectories();
 
     // Same one-file bootstrap/status contract used by the working CnC bridge.
@@ -2999,6 +2805,15 @@ bool Everice_BootstrapRuntime(char[] output, int maxlen)
 
 bool Everice_IsLoaded()
 {
+    // With the toggle protocol, current connection state overrides any old Ready latch.
+    bool enabled;
+    if (STX_GetSystemEnabled(0, enabled))
+    {
+        bool ready = enabled && Everice_ProbeRuntime();
+        if (ready) KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, true);
+        return ready;
+    }
+
     // PASSIVE PROBE ONLY. Never IncludeScript from menu/status redraws.
     // This avoids re-entering Everice scripts while a map is establishing its VScript scope.
     if (KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, false))
@@ -3010,6 +2825,13 @@ bool Everice_IsLoaded()
 
 bool Everice_ForceReconnect()
 {
+    bool enabled;
+    bool hasToggle = STX_GetSystemEnabled(0, enabled);
+    if (hasToggle && !enabled)
+    {
+        g_bEvericeIntegrationChecked = false;
+        return false;
+    }
     if (Everice_ProbeRuntime())
         return KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, true);
 
@@ -3019,83 +2841,15 @@ bool Everice_ForceReconnect()
     char result[64];
     bool ready = Everice_BootstrapRuntime(result, sizeof(result));
     g_bEvericeIntegrationChecked = ready;
+    if (hasToggle)
+    {
+        if (ready) KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, true);
+        return ready;
+    }
     return KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, ready);
 }
 
-bool Everice_CheckIntegration(int client)
-{
-    char status[64];
-    bool ready = Everice_BootstrapRuntime(status, sizeof(status));
-    g_bEvericeIntegrationChecked = ready;
 
-    if (ready)
-    {
-        KirinVpkGuard_Runtime(KirinVpkGuard_EvericeSuperTanks, true);
-        CPrintToChat(
-            client,
-            "{olive}[Everice]{default} Integration: {lightgreen}READY"
-        );
-        CPrintToChat(
-            client,
-            "{olive}[Everice]{default} Bridge v17 READY. 20 Custom Tank Workshop Powers loaded."
-        );
-        return true;
-    }
-
-    if (StrEqual(status, "kirin_st_bootstrap_core_missing", false))
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Everice]{default} {red}Core SuperTank tidak dapat dimuatkan daripada VPK."
-        );
-    }
-    else if (StrEqual(status, "kirin_st_bootstrap_events_missing", false))
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Everice]{default} {red}spgameevents SuperTank tidak dapat dimuatkan."
-        );
-    }
-    else if (StrEqual(status, "kirin_st_bootstrap_bridge_missing", false))
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Everice]{default} {red}Bridge Kirin SuperTank tidak dijumpai dalam VPK."
-        );
-    }
-    else if (StrEqual(status, "kirin_st_bootstrap_expansion_missing", false))
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Everice]{default} {red}Custom expansion file belum dimuatkan. Semak custom_tank_6.txt."
-        );
-    }
-    else if (StrEqual(status, "kirin_st_bootstrap_config_not_ready", false))
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Everice]{default} {red}Config EMS belum siap. Semak izin tulis folder left4dead2/ems."
-        );
-    }
-    else if (StrEqual(status, "kirin_st_bootstrap_query_failed", false))
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Everice]{default} {red}Mode VScript belum siap. Tunggu sebentar dan tekan Check Integration lagi."
-        );
-    }
-    else
-    {
-        CPrintToChat(
-            client,
-            "{olive}[Everice]{default} {red}Bootstrap gagal: %s",
-            status
-        );
-    }
-
-    LogError("[Everice SuperTank] Bootstrap gagal dengan status: %s", status);
-    return false;
-}
 
 
 void Everice_PrintIntegrationStatus(int client)
@@ -3495,6 +3249,8 @@ void Everice_RequestSpawn(
     EvericeTankMode mode
 )
 {
+    if (g_bSTXRestoring) return;
+
     if (
         client <= 0 ||
         client > MaxClients ||
@@ -3522,6 +3278,8 @@ void Everice_RequestSpawn(
         );
         return;
     }
+
+    if (!STX_RequireSystemOn(client)) return;
 
     Everice_MarkExistingTanks();
 
@@ -3563,6 +3321,17 @@ public Action Timer_EvericeFinishSpawn(Handle timer, any data)
 {
     if (!g_bEvericeSpawnBusy)
         return Plugin_Stop;
+
+    bool systemEnabled;
+    if (STX_GetSystemEnabled(0, systemEnabled) && !systemEnabled)
+    {
+        Everice_RestoreAutomaticPower(GetClientOfUserId(g_iEvericeRequesterUserId));
+        g_bEvericeSpawnBusy = false;
+        g_iEvericeRequesterUserId = 0;
+        g_iEvericeSpawnChecks = 0;
+        g_sEvericePendingTank[0] = '\0';
+        return Plugin_Stop;
+    }
 
     g_iEvericeSpawnChecks++;
 
