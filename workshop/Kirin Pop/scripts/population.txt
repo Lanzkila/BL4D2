@@ -30,7 +30,7 @@ default
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 4
 }
 
@@ -57,7 +57,7 @@ c1streets
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 4
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -84,7 +84,7 @@ whisperingoaks
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 4
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -111,7 +111,7 @@ defaultswamp
     common_male_biker 4
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -136,7 +136,7 @@ deepswamp
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -161,7 +161,7 @@ deepswamp_parachutist
     common_male_biker 5
 	common_male_parachutist 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -186,7 +186,7 @@ gatorpark
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -213,7 +213,7 @@ defaultmilltown
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -238,7 +238,7 @@ defaultmilltown_mob
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -263,7 +263,7 @@ defaultsugarmill
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -288,7 +288,7 @@ defaultsugarmill_mob
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -313,7 +313,7 @@ defaultmilltown_rain
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -338,7 +338,7 @@ defaultmilltown_rain_mob
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -363,7 +363,7 @@ defaultsugarmill_rain
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -388,7 +388,7 @@ defaultsugarmill_rain_mob
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -415,7 +415,7 @@ crescentcity
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -440,7 +440,7 @@ busstation
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -465,7 +465,7 @@ defaultcemetery
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -490,7 +490,7 @@ frenchquarter
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 		
@@ -515,7 +515,7 @@ ceda
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -743,7 +743,7 @@ defaultrural
     common_male_mud_l4d1 5
     common_male_riot_l4d1 4
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -768,7 +768,7 @@ ruralsewer_l4d1
     common_male_mud_l4d1 4
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -793,7 +793,7 @@ Ruralstreet_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -818,7 +818,7 @@ Police_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -843,7 +843,7 @@ Riotpolice_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -868,7 +868,7 @@ Constructionzone_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -893,7 +893,7 @@ Military_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -918,7 +918,7 @@ Maintenance_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -943,7 +943,7 @@ Maintenancesewer_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -968,7 +968,7 @@ Maintenancestreet_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -1019,7 +1019,7 @@ riverbank
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 
   survivor_biker_light	0
@@ -1047,7 +1047,7 @@ riverbank_police
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 4
 }
 
@@ -1072,7 +1072,7 @@ riverbank_wedding
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 4
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -1097,7 +1097,7 @@ redlight
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 4
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 }
 
@@ -1121,7 +1121,7 @@ redlight_bikers
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 4
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
     common_female_biker 5
 }
@@ -1147,7 +1147,7 @@ port
     common_male_biker 5
 	common_male_fallen_survivor 1
     common_male_clown 5
-	common_male_jimmy 5
+	common_male_jimmy 1
 	common_male_riot 5
 
   survivor_teenangst 0
@@ -1421,7 +1421,7 @@ junkyardrural_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 4
     common_male_tankTop_overalls 5
@@ -1446,7 +1446,7 @@ junkyard_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 4
     common_male02 5
     common_male_tankTop_overalls 5
@@ -1471,7 +1471,7 @@ junkyardroad_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 4
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -1496,7 +1496,7 @@ estuary_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 4
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -1521,7 +1521,7 @@ lighthouserural_l4d1
     common_male_mud_l4d1 5
     common_male_riot_l4d1 4
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
@@ -1546,7 +1546,7 @@ lighthouse_l4d1
     common_male_mud_l4d1 4
     common_male_riot_l4d1 5
     common_male_ceda_l4d1 5
-    common_male_jimmy 5
+    common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
