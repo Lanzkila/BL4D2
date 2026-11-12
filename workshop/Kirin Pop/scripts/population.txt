@@ -16,22 +16,22 @@ default
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 4
+	common_male_riot 1
 }
 
 // Adding CEDA guys to Campaign 1 - Dead Center
@@ -43,22 +43,22 @@ c1streets
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 // Adding Clown guys to Campaign 2 - Dark Carnival
@@ -70,22 +70,22 @@ whisperingoaks
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 4
+    common_male_clown 1
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 // Adding Parachutist at Campaign 3 - Swamp Fever
@@ -97,22 +97,22 @@ defaultswamp
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
-    common_male_biker 4
+    common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 deepswamp
@@ -122,22 +122,22 @@ deepswamp
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
-    common_male_pilot 4
+    common_male_ceda 2
+    common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 deepswamp_parachutist
@@ -147,22 +147,22 @@ deepswamp_parachutist
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 4
+    common_male_ceda 1
     common_male_pilot 5
     common_male_biker 5
 	common_male_parachutist 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 gatorpark
@@ -172,22 +172,22 @@ gatorpark
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
-	common_female_tshirt_skirt_swamp 4
-    common_male_ceda 5
+	common_female_tshirt_skirt_swamp 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 // Add Roadcrew in Campaign 4 - Hard Rain
@@ -199,22 +199,22 @@ defaultmilltown
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
-	common_police_male01 4
+	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 defaultmilltown_mob
@@ -224,22 +224,22 @@ defaultmilltown_mob
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
-    common_worker_male01 4
+    common_male_mud 2
+    common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 defaultsugarmill
@@ -249,22 +249,22 @@ defaultsugarmill
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 4
+    common_male_mud 1
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 defaultsugarmill_mob
@@ -274,22 +274,22 @@ defaultsugarmill_mob
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
-	common_military_male01 4
-    common_male_mud 5
+	common_military_male01 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 defaultmilltown_rain
@@ -299,22 +299,22 @@ defaultmilltown_rain
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
-	common_female_tankTop_jeans_rain 4
+	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 defaultmilltown_rain_mob
@@ -324,22 +324,22 @@ defaultmilltown_rain_mob
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
-    common_male_tankTop_jeans_rain 4
+    common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 defaultsugarmill_rain
@@ -349,22 +349,22 @@ defaultsugarmill_rain
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
-    common_female_nurse01 4
+    common_male_roadcrew 2
+    common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 defaultsugarmill_rain_mob
@@ -374,22 +374,22 @@ defaultsugarmill_rain_mob
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 4
+    common_male_roadcrew 1
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 // Adding CEDA and Riot for Campaign 5 - The Parish
@@ -400,23 +400,23 @@ crescentcity
 	common_female_formal 5
 	common_male_formal 5
 	common_female_tankTop_jeans	5
-	common_female_tshirt_skirt	4 
-    common_male_roadcrew 5
+	common_female_tshirt_skirt	5 
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 busstation
@@ -424,99 +424,99 @@ busstation
 	common_male_tshirt_cargos 5
 	common_female_formal 5
 	common_male_formal 5
-	common_female_tankTop_jeans	4
+	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 defaultcemetery
 {
 	common_male_tshirt_cargos 5
 	common_female_formal 5
-	common_male_formal 4
+	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 frenchquarter
 {
 	common_male_tshirt_cargos 5
-	common_female_formal 4
-	common_male_formal 5
-	common_female_tankTop_jeans	5
-	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
-    common_female_nurse01 5
-    common_male_tankTop_jeans_rain 5
-	common_female_tankTop_jeans_rain 5
-	common_military_male01 5
-    common_male_mud 5
-    common_worker_male01 5
-	common_police_male01 5
-	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
-    common_male_pilot 5
-    common_male_biker 5
-	common_male_fallen_survivor 1
-    common_male_clown 5
-	common_male_jimmy 1
-	common_male_riot 5
-}
-		
-ceda
-{
-	common_male_tshirt_cargos 4
 	common_female_formal 5
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
+}
+		
+ceda
+{
+	common_male_tshirt_cargos 5
+	common_female_formal 5
+	common_male_formal 5
+	common_female_tankTop_jeans	5
+	common_female_tshirt_skirt	5 
+    common_male_roadcrew 2
+    common_female_nurse01 5
+    common_male_tankTop_jeans_rain 5
+	common_female_tankTop_jeans_rain 5
+	common_military_male01 5
+    common_male_mud 2
+    common_worker_male01 5
+	common_police_male01 5
+	common_female_tshirt_skirt_swamp 5
+    common_male_ceda 2
+    common_male_pilot 5
+    common_male_biker 5
+	common_male_fallen_survivor 1
+    common_male_clown 2
+	common_male_jimmy 1
+	common_male_riot 2
 }
 
 // Urban Populations and sub-populations
@@ -543,7 +543,7 @@ defaulturban
    common_tsaagent_male01 5
    common_male_pilot 5
    common_female_tshirt_skirt 5
-   common_male_riot_l4d1 4
+   common_male_riot_l4d1 1
 }
 
 police
@@ -567,8 +567,8 @@ police
    common_male_baggagehandler_01 5
    common_tsaagent_male01 5
    common_male_pilot 5
-   common_female_tshirt_skirt 4
-   common_male_riot_l4d1 5
+   common_female_tshirt_skirt 5
+   common_male_riot_l4d1 2
 }
 
 maintenance
@@ -591,9 +591,9 @@ maintenance
    common_patient_male01 5
    common_male_baggagehandler_01 5
    common_tsaagent_male01 5
-   common_male_pilot 4
+   common_male_pilot 5
    common_female_tshirt_skirt 5
-   common_male_riot_l4d1 5
+   common_male_riot_l4d1 2
 }
 
 //C8 - No Mercy L4D1 Maps
@@ -617,10 +617,10 @@ hospitalgrounds
    common_female_nurse01 5
    common_patient_male01 5
    common_male_baggagehandler_01 5
-   common_tsaagent_male01 4
+   common_tsaagent_male01 5
    common_male_pilot 5
    common_female_tshirt_skirt 5
-   common_male_riot_l4d1 5
+   common_male_riot_l4d1 2
 }
 
 hospital
@@ -641,11 +641,11 @@ hospital
    common_surgeon_male01 5
    common_female_nurse01 5
    common_patient_male01 5
-   common_male_baggagehandler_01 4
+   common_male_baggagehandler_01 5
    common_tsaagent_male01 5
    common_male_pilot 5
    common_female_tshirt_skirt 5
-   common_male_riot_l4d1 5
+   common_male_riot_l4d1 2
 }
 
 hospitalconstruction
@@ -665,12 +665,12 @@ hospitalconstruction
    common_worker_male01 5
    common_surgeon_male01 5
    common_female_nurse01 5
-   common_patient_male01 4
+   common_patient_male01 5
    common_male_baggagehandler_01 5
    common_tsaagent_male01 5
    common_male_pilot 5
    common_female_tshirt_skirt 5
-   common_male_riot_l4d1 5
+   common_male_riot_l4d1 2
 }
 
 // Campaign 11 - Dead Air L4D1 Maps
@@ -691,13 +691,13 @@ airport
    common_male_suit 5
    common_worker_male01 5
    common_surgeon_male01 5
-   common_female_nurse01 4
+   common_female_nurse01 5
    common_patient_male01 5
    common_male_baggagehandler_01 5
    common_tsaagent_male01 5
    common_male_pilot 5
    common_female_tshirt_skirt 5
-   common_male_riot_l4d1 5
+   common_male_riot_l4d1 2
 }
 
 airportfinale
@@ -715,14 +715,14 @@ airportfinale
    common_military_male01 5
    common_male_suit 5
    common_worker_male01 5
-   common_surgeon_male01 4
+   common_surgeon_male01 5
    common_female_nurse01 5
    common_patient_male01 5
    common_male_baggagehandler_01 5
    common_tsaagent_male01 5
    common_male_pilot 5
    common_female_tshirt_skirt 5
-   common_male_riot_l4d1 5
+   common_male_riot_l4d1 2
 }	
 
 // Rural Populations and sub-populations
@@ -740,15 +740,15 @@ defaultrural
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 4
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
-    common_male_roadcrew_l4d1 5
-    common_male_clown 5
+    common_male_roadcrew_l4d1 2
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -765,15 +765,15 @@ ruralsewer_l4d1
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 4
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
-    common_male_roadcrew_l4d1 5
-    common_male_clown 5
+    common_male_roadcrew_l4d1 2
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -788,17 +788,17 @@ Ruralstreet_l4d1
     common_female_rural01 5
     common_police_male01 5
     common_worker_male01 5
-    common_military_male01 4
+    common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
-    common_male_roadcrew_l4d1 5
-    common_male_clown 5
+    common_male_roadcrew_l4d1 2
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -812,18 +812,18 @@ Police_l4d1
     common_male_rural01 5
     common_female_rural01 5
     common_police_male01 5
-    common_worker_male01 4
+    common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
-    common_male_roadcrew_l4d1 5
-    common_male_clown 5
+    common_male_roadcrew_l4d1 2
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -836,19 +836,19 @@ Riotpolice_l4d1
 	common_female_tshirt_skirt 5 
     common_male_rural01 5
     common_female_rural01 5
-    common_police_male01 4
+    common_police_male01 5
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
-    common_male_roadcrew_l4d1 5
-    common_male_clown 5
+    common_male_roadcrew_l4d1 2
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -860,20 +860,20 @@ Constructionzone_l4d1
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt 5 
     common_male_rural01 5
-    common_female_rural01 4
+    common_female_rural01 5
     common_police_male01 5
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
-    common_male_roadcrew_l4d1 5
-    common_male_clown 5
+    common_male_roadcrew_l4d1 2
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -884,21 +884,21 @@ Military_l4d1
 	common_male_dressShirt_jeans 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt 5 
-    common_male_rural01 4
+    common_male_rural01 5
     common_female_rural01 5
     common_police_male01 5
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
-    common_male_roadcrew_l4d1 5
-    common_male_clown 5
+    common_male_roadcrew_l4d1 2
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -908,22 +908,22 @@ Maintenance_l4d1
 	common_male_tankTop_jeans 5
 	common_male_dressShirt_jeans 5
 	common_female_tankTop_jeans	5
-	common_female_tshirt_skirt 4 
+	common_female_tshirt_skirt 5 
     common_male_rural01 5
     common_female_rural01 5
     common_police_male01 5
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
-    common_male_roadcrew_l4d1 5
-    common_male_clown 5
+    common_male_roadcrew_l4d1 2
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -932,31 +932,6 @@ Maintenancesewer_l4d1
     common_male_tshirt_cargos 5
 	common_male_tankTop_jeans 5
 	common_male_dressShirt_jeans 5
-	common_female_tankTop_jeans	4
-	common_female_tshirt_skirt 5 
-    common_male_rural01 5
-    common_female_rural01 5
-    common_police_male01 5
-    common_worker_male01 5
-    common_military_male01 5
-    common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
-    common_male_jimmy 1
-    common_male01 5
-    common_male02 5
-    common_male_tankTop_overalls 5
-    common_male_roadcrew_l4d1 5
-    common_male_clown 5
-    common_male_tankTop_jeans_rain 5
-}
-
-Maintenancestreet_l4d1
-{
-    common_male_tshirt_cargos 5
-	common_male_tankTop_jeans 5
-	common_male_dressShirt_jeans 4
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt 5 
     common_male_rural01 5
@@ -965,15 +940,40 @@ Maintenancestreet_l4d1
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
-    common_male_roadcrew_l4d1 5
-    common_male_clown 5
+    common_male_roadcrew_l4d1 2
+    common_male_clown 2
+    common_male_tankTop_jeans_rain 5
+}
+
+Maintenancestreet_l4d1
+{
+    common_male_tshirt_cargos 5
+	common_male_tankTop_jeans 5
+	common_male_dressShirt_jeans 5
+	common_female_tankTop_jeans	5
+	common_female_tshirt_skirt 5 
+    common_male_rural01 5
+    common_female_rural01 5
+    common_police_male01 5
+    common_worker_male01 5
+    common_military_male01 5
+    common_male_fallen_survivor_l4d1 1
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
+    common_male_jimmy 1
+    common_male01 5
+    common_male02 5
+    common_male_tankTop_overalls 5
+    common_male_roadcrew_l4d1 2
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -1000,27 +1000,27 @@ church
 
 riverbank
 {
-	common_male_tshirt_cargos 4
+	common_male_tshirt_cargos 5
 	common_female_formal 5
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 
   survivor_biker_light	0
   survivor_teenangst_light	0
@@ -1033,22 +1033,22 @@ riverbank_police
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 4
+	common_male_riot 1
 }
 
 riverbank_wedding
@@ -1058,22 +1058,22 @@ riverbank_wedding
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 redlight
@@ -1083,22 +1083,22 @@ redlight
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 4
+    common_male_clown 1
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 }
 
 redlight_bikers
@@ -1108,21 +1108,21 @@ redlight_bikers
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
+    common_male_ceda 2
     common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 4
+    common_male_clown 1
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
     common_female_biker 5
 }
 
@@ -1133,22 +1133,22 @@ port
 	common_male_formal 5
 	common_female_tankTop_jeans	5
 	common_female_tshirt_skirt	5 
-    common_male_roadcrew 5
+    common_male_roadcrew 2
     common_female_nurse01 5
     common_male_tankTop_jeans_rain 5
 	common_female_tankTop_jeans_rain 5
 	common_military_male01 5
-    common_male_mud 5
+    common_male_mud 2
     common_worker_male01 5
 	common_police_male01 5
 	common_female_tshirt_skirt_swamp 5
-    common_male_ceda 5
-    common_male_pilot 4
+    common_male_ceda 2
+    common_male_pilot 5
     common_male_biker 5
 	common_male_fallen_survivor 1
-    common_male_clown 5
+    common_male_clown 2
 	common_male_jimmy 1
-	common_male_riot 5
+	common_male_riot 2
 
   survivor_teenangst 0
   survivor_biker 0
@@ -1418,15 +1418,15 @@ junkyardrural_l4d1
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
-    common_male02 4
+    common_male02 5
     common_male_tankTop_overalls 5
     common_male_biker 5
-    common_male_clown 5
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -1443,15 +1443,15 @@ junkyard_l4d1
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
-    common_male01 4
+    common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
     common_male_biker 5
-    common_male_clown 5
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -1468,15 +1468,15 @@ junkyardroad_l4d1
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
     common_male_biker 5
-    common_male_clown 5
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -1493,15 +1493,15 @@ estuary_l4d1
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 4
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 1
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
     common_male_biker 5
-    common_male_clown 5
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -1518,15 +1518,15 @@ lighthouserural_l4d1
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 5
-    common_male_riot_l4d1 4
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 2
+    common_male_riot_l4d1 1
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
     common_male_biker 5
-    common_male_clown 5
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 
@@ -1543,15 +1543,15 @@ lighthouse_l4d1
     common_worker_male01 5
     common_military_male01 5
     common_male_fallen_survivor_l4d1 1
-    common_male_mud_l4d1 4
-    common_male_riot_l4d1 5
-    common_male_ceda_l4d1 5
+    common_male_mud_l4d1 1
+    common_male_riot_l4d1 2
+    common_male_ceda_l4d1 2
     common_male_jimmy 1
     common_male01 5
     common_male02 5
     common_male_tankTop_overalls 5
     common_male_biker 5
-    common_male_clown 5
+    common_male_clown 2
     common_male_tankTop_jeans_rain 5
 }
 	
