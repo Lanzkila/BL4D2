@@ -79,12 +79,30 @@ int main(){
 '''
 
 class ManualCleanupTests(unittest.TestCase):
+    def _cleanup_is_temporarily_disabled(self):
+        return '// SEMENTARA DIMATIKAN: semua tracking, hook dan logic Clear Loose Dropped Items.' in SOURCE
+
+    def _assert_disabled_wiring_is_commented(self):
+        menu_source = (ROOT / 'sourcemod/scripting/include/kirin_menu/menus_admin_infected.inc').read_text()
+        hook_source = (ROOT / 'sourcemod/scripting/include/kirin_menu/logic_safezone_world_display.inc').read_text()
+        self.assertRegex(menu_source, r'(?m)^\s*//\s*menu\.AddItem\("cleanup_loose_items", "Clear Loose Dropped Items"\);')
+        self.assertRegex(menu_source, r'(?m)^\s*//\s*else if \(StrEqual\(info, "cleanup_loose_items"\)\)')
+        self.assertRegex(hook_source, r'(?m)^\s*//\s*KirinLooseCleanup_OnEntityCreated\(entity, classname\);')
+        for name in FUNCTIONS:
+            self.assertNotRegex(SOURCE, r'(?m)^(?:public )?\w+ '+re.escape(name)+r'\(', msg=name)
+
     def test_automatic_scheduler_is_absent(self):
         for name in ('KirinLooseCleanup_Timer', 'KirinLooseCleanup_RefreshTimer', 'Admin_CanAutoCleanLooseItem'):
             self.assertNotRegex(SOURCE, r'(?m)^(?:public )?\w+ '+name+r'\(', msg=name)
-        self.assertIn('void Admin_ClearLooseDroppedItems(int client)', SOURCE)
+        if self._cleanup_is_temporarily_disabled():
+            self._assert_disabled_wiring_is_commented()
+        else:
+            self.assertIn('void Admin_ClearLooseDroppedItems(int client)', SOURCE)
 
     def test_manual_entity_protection(self):
+        if self._cleanup_is_temporarily_disabled():
+            self._assert_disabled_wiring_is_commented()
+            self.skipTest('Clear Loose Dropped Items is intentionally disabled with // comments')
         prototypes, bodies = [], []
         for name in FUNCTIONS:
             body = extract(name)
