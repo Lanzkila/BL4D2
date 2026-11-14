@@ -12,7 +12,8 @@ void Menu_Guns(int client) {
     bool ammoSpawnReady = KirinExternal_CommandReady("sm_ammo_spawn");
     bool mountedReady = KirinExternal_CommandReady("sm_mg") || KirinExternal_CommandReady("sm_mgfire");
     bool cabinetReady = KirinExternal_NativeReady("GunCabinet_ShowMenu");
-    bool healthCabinetReady = KirinExternal_CommandReady("sm_cabinet") || KirinExternal_CommandReady("sm_cabinetsave");
+    // Sementara dimatikan: Health Cabinet.
+    // bool healthCabinetReady = KirinExternal_CommandReady("sm_cabinet") || KirinExternal_CommandReady("sm_cabinetsave");
     bool flareGunReady = KirinExternal_NativeReady("FlareGun_ShowMenu");
 
     menu.AddItem(
@@ -28,7 +29,8 @@ void Menu_Guns(int client) {
 
     // v0.28: weapon/item placement tools moved from World Events.
     menu.AddItem("cabinet", cabinetReady ? "Gun Cabinet" : "Gun Cabinet [MISSING]", cabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("health_cabinet", healthCabinetReady ? "Health Cabinet" : "Health Cabinet [MISSING]", healthCabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    // Sementara dimatikan: Health Cabinet.
+    // menu.AddItem("health_cabinet", healthCabinetReady ? "Health Cabinet" : "Health Cabinet [MISSING]", healthCabinetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("flaregun", flareGunReady ? "Flare Gun" : "Flare Gun [MISSING]", flareGunReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("grenade", "Grenade");
 
@@ -64,15 +66,16 @@ public int Handler_GunsMain(Menu menu, MenuAction action, int client, int item) 
                 Menu_Guns(client);
             }
         }
-        else if (StrEqual(info, "health_cabinet"))
-        {
-            if (KirinExternal_CommandReady("sm_cabinet") || KirinExternal_CommandReady("sm_cabinetsave")) Menu_HealthCabinetManager(client);
-            else
-            {
-                CPrintToChat(client, "{olive}[Kirin]{default} Health Cabinet plugin: {red}MISSING");
-                Menu_Guns(client);
-            }
-        }
+        // Sementara dimatikan: handler Health Cabinet.
+        // else if (StrEqual(info, "health_cabinet"))
+        // {
+        //     if (KirinExternal_CommandReady("sm_cabinet") || KirinExternal_CommandReady("sm_cabinetsave")) Menu_HealthCabinetManager(client);
+        //     else
+        //     {
+        //         CPrintToChat(client, "{olive}[Kirin]{default} Health Cabinet plugin: {red}MISSING");
+        //         Menu_Guns(client);
+        //     }
+        // }
         else if (StrEqual(info, "flaregun"))
         {
             if (KirinExternal_NativeReady("FlareGun_ShowMenu")) Menu_FlareGunManager(client);
