@@ -819,13 +819,16 @@ void Menu_AdminIntegrationOverview(int client)
     Admin_AddIntegrationStatus(menu, "Everice Super Tanks", Everice_IsLoaded());
     Admin_AddIntegrationStatus(menu, "Crazy Jockeys", CrazyJockey_IsLoaded());
     Admin_AddIntegrationStatus(menu, "Strong Uncommon", StrongUncommon_IsLoaded());
-    Admin_AddIntegrationStatus(menu, "Playable Witch", PlayableWitch_IsLoaded());
+    // Sementara dimatikan: Playable Witch.
+    // Admin_AddIntegrationStatus(menu, "Playable Witch", PlayableWitch_IsLoaded());
     Admin_AddIntegrationStatus(menu, "Kirin Crash", KirinCrash_IsLoaded());
     Admin_AddIntegrationStatus(menu, "CnC Superweapons", EvericeCnC_IsLoaded());
     // Admin_AddIntegrationStatus(menu, "Gnome Turret", GnomeTurretIntegration_IsLoaded()); // Kurochama turret .bak
     // Admin_AddIntegrationStatus(menu, "Turret Core", TurretCoreIntegration_IsLoaded()); // Kurochama turret .bak
-    Admin_AddIntegrationStatus(menu, "Super Shove", SuperShoveIntegration_IsLoaded());
-    Admin_AddIntegrationStatus(menu, "Undead Survivors", UndeadSurvivorsIntegration_IsLoaded());
+    // Sementara dimatikan: Super Shove.
+    // Admin_AddIntegrationStatus(menu, "Super Shove", SuperShoveIntegration_IsLoaded());
+    // Sementara dimatikan: Undead Survivors.
+    // Admin_AddIntegrationStatus(menu, "Undead Survivors", UndeadSurvivorsIntegration_IsLoaded());
     Admin_AddIntegrationStatus(menu, "RSCP", RSCP_IsLoaded());
     Admin_AddIntegrationStatus(menu, "Universal Downpour", UniversalDownpour_IsLoaded());
     Admin_AddIntegrationStatus(menu, "Gas Pour", GasPour_IsLoaded());
@@ -866,7 +869,8 @@ void Menu_AdminCleanup(int client)
     menu.AddItem("cleanup_common", "Clear Common / Uncommon");
     menu.AddItem("cleanup_si", "Clear Special Infected");
     menu.AddItem("cleanup_witch", "Clear Witches");
-    menu.AddItem("cleanup_loose_items", "Clear Loose Dropped Items");
+    // Sementara dimatikan: Clear Loose Dropped Items.
+    // menu.AddItem("cleanup_loose_items", "Clear Loose Dropped Items");
     menu.AddItem("cleanup_temp", "Clear Temporary Effects");
 
     menu.ExitBackButton = true;
@@ -888,8 +892,9 @@ public int Handler_AdminCleanup(Menu menu, MenuAction action, int client, int it
             Admin_ClearSpecialInfected(client);
         else if (StrEqual(info, "cleanup_witch"))
             Admin_ClearWitches(client);
-        else if (StrEqual(info, "cleanup_loose_items"))
-            Admin_ClearLooseDroppedItems(client);
+        // Sementara dimatikan: handler Clear Loose Dropped Items.
+        // else if (StrEqual(info, "cleanup_loose_items"))
+        //     Admin_ClearLooseDroppedItems(client);
         else if (StrEqual(info, "cleanup_temp"))
             Admin_ClearTemporaryEffects(client);
 
@@ -1399,11 +1404,12 @@ void Menu_Spawn(int client) {
     menu.AddItem("hellwitch", "Hellwitch");
     menu.AddItem("human_tank", "Human Tank Control");
 
-    menu.AddItem(
-        "playable_witch",
-        "Playable Witch",
-        PlayableWitch_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
+    // SEMENTARA DIMATIKAN: Playable Witch menu item
+    //     menu.AddItem(
+    //         "playable_witch",
+    //         "Playable Witch",
+    //         PlayableWitch_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    //     );
 
     // v0.28: infected-specific display/control entries moved here from Display/World Events.
     char infectedCameraLabel[64];
@@ -1418,12 +1424,13 @@ void Menu_Spawn(int client) {
     Format(tankControlLabel, sizeof(tankControlLabel), "Tank Control: %s", tankControlOn ? "ON" : "OFF");
     menu.AddItem("tank_control", tankControlLabel);
 
-    bool mutantReady = KirinExternal_CommandReady("sm_mutantbomb") || KirinExternal_CommandReady("sm_mutants");
-    menu.AddItem(
-        "mutants",
-        mutantReady ? "Mutant" : "Mutant [MISSING]",
-        mutantReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
+    // SEMENTARA DIMATIKAN: Mutant menu item
+    //     bool mutantReady = KirinExternal_CommandReady("sm_mutantbomb") || KirinExternal_CommandReady("sm_mutants");
+    //     menu.AddItem(
+    //         "mutants",
+    //         mutantReady ? "Mutant" : "Mutant [MISSING]",
+    //         mutantReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    //     );
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -1491,16 +1498,17 @@ public int Handler_Cat(Menu menu, MenuAction action, int client, int item) {
             Menu_HumanTankControl(client);
             return 0;
         }
-        if (StrEqual(info, "playable_witch")) {
-            if (PlayableWitch_IsLoaded())
-                Menu_PlayableWitch(client);
-            else
-            {
-                PlayableWitch_PrintStatus(client);
-                Menu_Spawn(client);
-            }
-            return 0;
-        }
+    // SEMENTARA DIMATIKAN: Playable Witch handler
+    //         if (StrEqual(info, "playable_witch")) {
+    //             if (PlayableWitch_IsLoaded())
+    //                 Menu_PlayableWitch(client);
+    //             else
+    //             {
+    //                 PlayableWitch_PrintStatus(client);
+    //                 Menu_Spawn(client);
+    //             }
+    //             return 0;
+    //         }
         if (StrEqual(info, "infected_camera")) {
             ConVar cvar = FindConVar("z_view_distance");
             if (cvar != null) {
@@ -1520,16 +1528,17 @@ public int Handler_Cat(Menu menu, MenuAction action, int client, int item) {
             Menu_Spawn(client);
             return 0;
         }
-        if (StrEqual(info, "mutants")) {
-            if (KirinExternal_CommandReady("sm_mutantbomb") || KirinExternal_CommandReady("sm_mutants"))
-                Menu_MutantHub(client);
-            else
-            {
-                CPrintToChat(client, "{olive}[Kirin]{default} Mutant backend: {red}MISSING");
-                Menu_Spawn(client);
-            }
-            return 0;
-        }
+    // SEMENTARA DIMATIKAN: Mutant handler
+    //         if (StrEqual(info, "mutants")) {
+    //             if (KirinExternal_CommandReady("sm_mutantbomb") || KirinExternal_CommandReady("sm_mutants"))
+    //                 Menu_MutantHub(client);
+    //             else
+    //             {
+    //                 CPrintToChat(client, "{olive}[Kirin]{default} Mutant backend: {red}MISSING");
+    //                 Menu_Spawn(client);
+    //             }
+    //             return 0;
+    //         }
 
         strcopy(g_sCategory, sizeof(g_sCategory), info);
 
