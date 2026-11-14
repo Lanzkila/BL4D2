@@ -1139,7 +1139,7 @@ public void OnPluginStart() {
 public void OnMapStart() {
     GhostWalk_ResetAll(false);
     STX_ResetMap();
-    KirinManualCleanup_OnMapStart();
+    // KirinManualCleanup_OnMapStart(); // sementara dimatikan bersama Clear Loose Dropped Items.
     // Self-heal if the Everice folder was deleted between runs/maps.
     Everice_EnsureEmsDirectories();
 
