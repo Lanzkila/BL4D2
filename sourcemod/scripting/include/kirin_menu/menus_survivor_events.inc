@@ -578,11 +578,12 @@ void Menu_SurvivorPowers(int client)
     Format(label, sizeof(label), "Open Fire: %s", openFireOn ? "ON" : "OFF");
     menu.AddItem("toggle_sb_fire", label);
 
-    menu.AddItem(
-        "supershove",
-        "Super Shove",
-        SuperShoveIntegration_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
+    // SEMENTARA DIMATIKAN: Super Shove menu item
+    //     menu.AddItem(
+    //         "supershove",
+    //         "Super Shove",
+    //         SuperShoveIntegration_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    //     );
 
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
@@ -616,16 +617,17 @@ public int Handler_SurvivorPowers(Menu menu, MenuAction action, int client, int 
                 SetConVarInt(cvar, (cvar.IntValue == 1) ? 0 : 1);
             Menu_SurvivorPowers(client);
         }
-        else if (StrEqual(info, "supershove"))
-        {
-            if (SuperShoveIntegration_IsLoaded())
-                Menu_SuperShoveIntegration(client);
-            else
-            {
-                SuperShoveIntegration_PrintStatus(client);
-                Menu_SurvivorPowers(client);
-            }
-        }
+    // SEMENTARA DIMATIKAN: Super Shove handler
+    //         else if (StrEqual(info, "supershove"))
+    //         {
+    //             if (SuperShoveIntegration_IsLoaded())
+    //                 Menu_SuperShoveIntegration(client);
+    //             else
+    //             {
+    //                 SuperShoveIntegration_PrintStatus(client);
+    //                 Menu_SurvivorPowers(client);
+    //             }
+    //         }
     }
     else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
     {
@@ -648,11 +650,12 @@ void Menu_SurvivorSupport(int client)
         "Guard Cat Drone",
         GuardCat_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
     );
-    menu.AddItem(
-        "undeadsurvivors",
-        "Undead Survivors",
-        UndeadSurvivorsIntegration_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
-    );
+    // SEMENTARA DIMATIKAN: Undead Survivors menu item
+    //     menu.AddItem(
+    //         "undeadsurvivors",
+    //         "Undead Survivors",
+    //         UndeadSurvivorsIntegration_IsLoaded() ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED
+    //     );
     menu.AddItem("cfmenu", "Finale Soldiers");
 
     menu.ExitBackButton = true;
@@ -677,16 +680,17 @@ public int Handler_SurvivorSupport(Menu menu, MenuAction action, int client, int
                 Menu_SurvivorSupport(client);
             }
         }
-        else if (StrEqual(info, "undeadsurvivors"))
-        {
-            if (UndeadSurvivorsIntegration_IsLoaded())
-                Menu_UndeadSurvivorsIntegration(client);
-            else
-            {
-                UndeadSurvivorsIntegration_PrintStatus(client);
-                Menu_SurvivorSupport(client);
-            }
-        }
+    // SEMENTARA DIMATIKAN: Undead Survivors handler
+    //         else if (StrEqual(info, "undeadsurvivors"))
+    //         {
+    //             if (UndeadSurvivorsIntegration_IsLoaded())
+    //                 Menu_UndeadSurvivorsIntegration(client);
+    //             else
+    //             {
+    //                 UndeadSurvivorsIntegration_PrintStatus(client);
+    //                 Menu_SurvivorSupport(client);
+    //             }
+    //         }
         else if (StrEqual(info, "cfmenu"))
         {
             Menu_CFSettings(client);
