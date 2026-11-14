@@ -1324,29 +1324,41 @@ void Menu_WorldEvents(int client) {
     bool fireFlareReady = KirinExternal_CommandReady("sm_flare");
     bool barricadeReady = KirinExternal_CommandReady("sm_barricade_add");
     bool closetReady = KirinExternal_CommandReady("sm_closet");
-    bool micReady = KirinExternal_CommandReady("sm_mic") || KirinExternal_CommandReady("sm_micstand");
-    bool giftTreeReady = KirinExternal_CommandReady("sm_tree_spawn") || KirinExternal_CommandReady("sm_tree_save");
-    bool airstrikeReady = KirinExternal_CommandReady("sm_strike") || KirinExternal_CommandReady("sm_strikes") || KirinExternal_CommandReady("sm_strike_triggers");
-    bool strongmanReady = KirinExternal_CommandReady("sm_strong") || KirinExternal_CommandReady("sm_strongman");
-    bool mustachioReady = KirinExternal_CommandReady("sm_must") || KirinExternal_CommandReady("sm_mustachio");
-    bool weatherReady = KirinWeather_IsLoaded();
+    // Sementara dimatikan: Mic Stand readiness.
+    // bool micReady = KirinExternal_CommandReady("sm_mic") || KirinExternal_CommandReady("sm_micstand");
+    // Sementara dimatikan: Christmas Tree readiness.
+    // bool giftTreeReady = KirinExternal_CommandReady("sm_tree_spawn") || KirinExternal_CommandReady("sm_tree_save");
+    // Sementara dimatikan: Airstrike readiness.
+    // bool airstrikeReady = KirinExternal_CommandReady("sm_strike") || KirinExternal_CommandReady("sm_strikes") || KirinExternal_CommandReady("sm_strike_triggers");
+    // Sementara dimatikan: Strongman readiness.
+    // bool strongmanReady = KirinExternal_CommandReady("sm_strong") || KirinExternal_CommandReady("sm_strongman");
+    // Sementara dimatikan: Mustachio readiness.
+    // bool mustachioReady = KirinExternal_CommandReady("sm_must") || KirinExternal_CommandReady("sm_mustachio");
+    // Sementara dimatikan: Weather readiness.
+    // bool weatherReady = KirinWeather_IsLoaded();
 
     menu.AddItem("everice_cnc", "CnC Superweapons", cncReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("bridge", "Bridge Destruction", crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("gas", "Gas Station", crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("plane", "Plane Crash", crashReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("mic_manager", micReady ? "Mic Stand" : "Mic Stand [MISSING]", micReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("gift_tree", giftTreeReady ? "Christmas Tree" : "Christmas Tree [MISSING]", giftTreeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("airstrike", airstrikeReady ? "Airstrike" : "Airstrike [MISSING]", airstrikeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    // Sementara dimatikan: Mic Stand.
+    // menu.AddItem("mic_manager", micReady ? "Mic Stand" : "Mic Stand [MISSING]", micReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    // Sementara dimatikan: Christmas Tree.
+    // menu.AddItem("gift_tree", giftTreeReady ? "Christmas Tree" : "Christmas Tree [MISSING]", giftTreeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    // Sementara dimatikan: Airstrike.
+    // menu.AddItem("airstrike", airstrikeReady ? "Airstrike" : "Airstrike [MISSING]", airstrikeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("flare", "Flare", fireFlareReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("barricade", barricadeReady ? "Barricade" : "Barricade [MISSING]", barricadeReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("lamp", "Lamp", lampReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("locker", "Footlocker");
     menu.AddItem("barrel", "Barrel");
-    menu.AddItem("storm", weatherReady ? "Weather Control" : "Weather Control [MISSING]", weatherReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    // Sementara dimatikan: Weather Control.
+    // menu.AddItem("storm", weatherReady ? "Weather Control" : "Weather Control [MISSING]", weatherReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("anomaly", "Anomaly");
-    menu.AddItem("strongman", strongmanReady ? "Strongman" : "Strongman [MISSING]", strongmanReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-    menu.AddItem("mustachio", mustachioReady ? "Mustachio" : "Mustachio [MISSING]", mustachioReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    // Sementara dimatikan: Strongman.
+    // menu.AddItem("strongman", strongmanReady ? "Strongman" : "Strongman [MISSING]", strongmanReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    // Sementara dimatikan: Mustachio.
+    // menu.AddItem("mustachio", mustachioReady ? "Mustachio" : "Mustachio [MISSING]", mustachioReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("closet", closetReady ? "Rescue Closet" : "Rescue Closet [MISSING]", closetReady ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
 
     menu.ExitBackButton = true;
@@ -1411,24 +1423,30 @@ public int Handler_WorldEvents(Menu menu, MenuAction action, int client, int ite
                 Menu_WorldEvents(client);
             }
         }
-        else if (StrEqual(info, "mic_manager")) Menu_MicManager(client);
-        else if (StrEqual(info, "gift_tree")) Menu_GiftTreeManager(client);
-        else if (StrEqual(info, "airstrike")) Menu_AirstrikeManager(client);
+    // SEMENTARA DIMATIKAN: Mic Stand handler
+    //         else if (StrEqual(info, "mic_manager")) Menu_MicManager(client);
+    // SEMENTARA DIMATIKAN: Christmas Tree handler
+    //         else if (StrEqual(info, "gift_tree")) Menu_GiftTreeManager(client);
+    // SEMENTARA DIMATIKAN: Airstrike handler
+    //         else if (StrEqual(info, "airstrike")) Menu_AirstrikeManager(client);
         else if (StrEqual(info, "locker")) Menu_LockerManager(client);
         else if (StrEqual(info, "barrel")) Menu_BarrelManager(client);
-        else if (StrEqual(info, "storm"))
-        {
-            if (KirinWeather_IsLoaded())
-                Menu_StormHub(client);
-            else
-            {
-                CPrintToChat(client, "{olive}[Weather]{default} Weather Control addon/commands {red}MISSING{default}.");
-                Menu_WorldEvents(client);
-            }
-        }
+    // SEMENTARA DIMATIKAN: Weather Control handler
+    //         else if (StrEqual(info, "storm"))
+    //         {
+    //             if (KirinWeather_IsLoaded())
+    //                 Menu_StormHub(client);
+    //             else
+    //             {
+    //                 CPrintToChat(client, "{olive}[Weather]{default} Weather Control addon/commands {red}MISSING{default}.");
+    //                 Menu_WorldEvents(client);
+    //             }
+    //         }
         else if (StrEqual(info, "anomaly")) Menu_AnomalyControl(client);
-        else if (StrEqual(info, "strongman")) Menu_StrongmanManager(client);
-        else if (StrEqual(info, "mustachio")) Menu_MustachioManager(client);
+    // SEMENTARA DIMATIKAN: Strongman handler
+    //         else if (StrEqual(info, "strongman")) Menu_StrongmanManager(client);
+    // SEMENTARA DIMATIKAN: Mustachio handler
+    //         else if (StrEqual(info, "mustachio")) Menu_MustachioManager(client);
         else if (StrEqual(info, "closet"))
         {
             if (KirinExternal_CommandReady("sm_closet")) Menu_ClosetControl(client);
