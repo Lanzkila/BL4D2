@@ -243,7 +243,8 @@ int g_iKirinFallenLootRefs[KIRIN_LOOSE_ENTITY_LIMIT];
 void KirinManualCleanup_Init()
 {
     // Tracking supports the explicit manual action; it never schedules deletion.
-    KirinLooseCleanup_ResetLootTracking();
+    // Sementara dimatikan: Clear Loose Dropped Items tracking.
+    // KirinLooseCleanup_ResetLootTracking();
     KirinMenuConfig_EnsureConfig();
 }
 
@@ -395,176 +396,177 @@ void KirinMenuConfig_EnsureConfig()
     ServerCommand("exec sourcemod/KirinMenu.cfg");
 }
 
-void KirinLooseCleanup_ResetLootTracking()
-{
-    for (int entity = 0; entity < KIRIN_LOOSE_ENTITY_LIMIT; entity++)
-        g_iKirinFallenLootRefs[entity] = INVALID_ENT_REFERENCE;
-}
-
-void KirinLooseCleanup_RememberFallenLoot(int entity, int carrier, int parent)
-{
-    if (entity <= MaxClients || entity >= KIRIN_LOOSE_ENTITY_LIMIT || !IsValidEntity(entity))
-        return;
-    if (Admin_IsFallenCarrier(carrier) || Admin_IsFallenCarrier(parent))
-        g_iKirinFallenLootRefs[entity] = EntIndexToEntRef(entity);
-}
-
-bool KirinLooseCleanup_IsTrackedFallenLoot(int entity)
-{
-    return entity > MaxClients && entity < KIRIN_LOOSE_ENTITY_LIMIT &&
-        IsValidEntity(entity) && g_iKirinFallenLootRefs[entity] == EntIndexToEntRef(entity);
-}
-
-void KirinLooseCleanup_OnEntityCreated(int entity, const char[] classname)
-{
-    if (entity > MaxClients &&
-        entity < KIRIN_LOOSE_ENTITY_LIMIT && Admin_IsLooseItemClass(classname))
-        SDKHook(entity, SDKHook_SpawnPost, KirinLooseCleanup_OnItemSpawnPost);
-}
-
-public void KirinLooseCleanup_OnItemSpawnPost(int entity)
-{
-    // The engine assigns a carried item's parent after its Spawn call.
-    if (IsValidEntity(entity))
-        RequestFrame(KirinLooseCleanup_TrackItemFrame, EntIndexToEntRef(entity));
-}
-
-public void KirinLooseCleanup_TrackItemFrame(any itemRef)
-{
-    int entity = EntRefToEntIndex(itemRef);
-    if (entity <= MaxClients || !IsValidEntity(entity)) return;
-    char classname[64];
-    GetEntityClassname(entity, classname, sizeof(classname));
-    if (Admin_IsLooseItemClass(classname))
-        KirinLooseCleanup_RememberFallenLoot(entity,
-            Admin_GetLooseItemCarrier(entity), Admin_GetLooseItemParent(entity));
-}
-
-void KirinManualCleanup_OnMapStart()
-{
-    KirinLooseCleanup_ResetLootTracking();
-}
-
-bool Admin_IsLooseItemClass(const char[] classname)
-{
-    if (StrContains(classname, "weapon_", false) == 0)
-    {
-        // Map/director spawn points and live thrown projectiles are protected.
-        if (StrContains(classname, "_spawn", false) != -1 ||
-            StrContains(classname, "_projectile", false) != -1)
-            return false;
-        return true;
-    }
-    return
-        StrEqual(classname, "ammo_spawn", false) ||
-        StrEqual(classname, "upgrade_laser_sight", false) ||
-        StrEqual(classname, "upgrade_ammo_incendiary", false) ||
-        StrEqual(classname, "upgrade_ammo_explosive", false);
-}
-
-int Admin_GetLooseItemParent(int entity)
-{
-    if (HasEntProp(entity, Prop_Data, "m_hMoveParent"))
-        return GetEntPropEnt(entity, Prop_Data, "m_hMoveParent");
-    if (HasEntProp(entity, Prop_Send, "m_hMoveParent"))
-        return GetEntPropEnt(entity, Prop_Send, "m_hMoveParent");
-    return -1;
-}
-
-int Admin_GetLooseItemCarrier(int entity)
-{
-    PropType ownerType = HasEntProp(entity, Prop_Send, "m_hOwnerEntity") ? Prop_Send : Prop_Data;
-    if (HasEntProp(entity, ownerType, "m_hOwnerEntity"))
-    {
-        int owner = GetEntPropEnt(entity, ownerType, "m_hOwnerEntity");
-        if (owner > 0) return owner;
-    }
-    return Admin_GetLooseItemParent(entity);
-}
-
-bool Admin_IsFallenCarrier(int entity)
-{
-    if (entity <= MaxClients || !IsValidEntity(entity)) return false;
-    char classname[64];
-    GetEntityClassname(entity, classname, sizeof(classname));
-    if (!StrEqual(classname, "infected", false)) return false;
-    char model[PLATFORM_MAX_PATH];
-    model[0] = '\0';
-    if (HasEntProp(entity, Prop_Data, "m_ModelName"))
-        GetEntPropString(entity, Prop_Data, "m_ModelName", model, sizeof(model));
-    return StrContains(model, "fallen_survivor", false) != -1;
-}
-
-bool Admin_IsDeadFallenCarrier(int entity)
-{
-    if (!Admin_IsFallenCarrier(entity)) return false;
-    PropType healthType = HasEntProp(entity, Prop_Data, "m_iHealth") ? Prop_Data : Prop_Send;
-    if (HasEntProp(entity, healthType, "m_iHealth") &&
-        GetEntProp(entity, healthType, "m_iHealth") <= 0)
-        return true;
-    PropType lifeType = HasEntProp(entity, Prop_Data, "m_lifeState") ? Prop_Data : Prop_Send;
-    return HasEntProp(entity, lifeType, "m_lifeState") &&
-        GetEntProp(entity, lifeType, "m_lifeState") != 0;
-}
-
-bool Admin_IsOriginalMapItem(int entity)
-{
-    if (HasEntProp(entity, Prop_Data, "m_iHammerID"))
-        return GetEntProp(entity, Prop_Data, "m_iHammerID") > 0;
-    return false;
-}
-
-bool Admin_CanCleanLooseItem(int entity, bool includeFallenCarried = false)
-{
-    if (entity <= MaxClients || !IsValidEntity(entity)) return false;
-    char classname[64];
-    GetEntityClassname(entity, classname, sizeof(classname));
-    if (!Admin_IsLooseItemClass(classname)) return false;
-    int carrier = Admin_GetLooseItemCarrier(entity);
-    int parent = Admin_GetLooseItemParent(entity);
-
-    KirinLooseCleanup_RememberFallenLoot(entity, carrier, parent);
-    // Check both handles: an owner must never hide a player move-parent.
-    if ((carrier >= 1 && carrier <= MaxClients) ||
-        (parent >= 1 && parent <= MaxClients))
-        return false;
-    bool fallenOwned = Admin_IsFallenCarrier(carrier) || Admin_IsFallenCarrier(parent);
-    if (carrier > MaxClients && IsValidEntity(carrier) &&
-        (!Admin_IsFallenCarrier(carrier) ||
-            (!includeFallenCarried && !Admin_IsDeadFallenCarrier(carrier))))
-        return false;
-    if (parent > MaxClients && IsValidEntity(parent) &&
-        (!Admin_IsFallenCarrier(parent) ||
-            (!includeFallenCarried && !Admin_IsDeadFallenCarrier(parent))))
-        return false;
-
-    // A dead Fallen may retain its loot handles: those items count immediately.
-    // Reference tracking preserves their identity when the corpse is removed,
-    // including a copied HammerID, without marking a reused map-item slot.
-    if (!fallenOwned && !KirinLooseCleanup_IsTrackedFallenLoot(entity) &&
-        Admin_IsOriginalMapItem(entity))
-        return false;
-    return true;
-}
-
-void Admin_ClearLooseDroppedItems(int client)
-{
-    // Deletion is available only through a real in-game manual action.
-    if (client <= 0 || client > MaxClients || !IsClientInGame(client))
-        return;
-
-    int removed = 0;
-    int maxEntities = GetMaxEntities();
-    for (int entity = MaxClients + 1; entity < maxEntities; entity++)
-    {
-        if (!Admin_CanCleanLooseItem(entity, true)) continue;
-        if (AcceptEntityInput(entity, "Kill"))
-            removed++;
-    }
-    CPrintToChat(client, "{olive}[Admin Cleanup]{default} Item drop dibersihkan: {lightgreen}%d{default}.", removed);
-}
-
-bool Admin_IsTemporaryEffectClass(const char[] classname)
+// SEMENTARA DIMATIKAN: semua tracking, hook dan logic Clear Loose Dropped Items.
+// void KirinLooseCleanup_ResetLootTracking()
+// {
+//     for (int entity = 0; entity < KIRIN_LOOSE_ENTITY_LIMIT; entity++)
+//         g_iKirinFallenLootRefs[entity] = INVALID_ENT_REFERENCE;
+// }
+// 
+// void KirinLooseCleanup_RememberFallenLoot(int entity, int carrier, int parent)
+// {
+//     if (entity <= MaxClients || entity >= KIRIN_LOOSE_ENTITY_LIMIT || !IsValidEntity(entity))
+//         return;
+//     if (Admin_IsFallenCarrier(carrier) || Admin_IsFallenCarrier(parent))
+//         g_iKirinFallenLootRefs[entity] = EntIndexToEntRef(entity);
+// }
+// 
+// bool KirinLooseCleanup_IsTrackedFallenLoot(int entity)
+// {
+//     return entity > MaxClients && entity < KIRIN_LOOSE_ENTITY_LIMIT &&
+//         IsValidEntity(entity) && g_iKirinFallenLootRefs[entity] == EntIndexToEntRef(entity);
+// }
+// 
+// void KirinLooseCleanup_OnEntityCreated(int entity, const char[] classname)
+// {
+//     if (entity > MaxClients &&
+//         entity < KIRIN_LOOSE_ENTITY_LIMIT && Admin_IsLooseItemClass(classname))
+//         SDKHook(entity, SDKHook_SpawnPost, KirinLooseCleanup_OnItemSpawnPost);
+// }
+// 
+// public void KirinLooseCleanup_OnItemSpawnPost(int entity)
+// {
+//     // The engine assigns a carried item's parent after its Spawn call.
+//     if (IsValidEntity(entity))
+//         RequestFrame(KirinLooseCleanup_TrackItemFrame, EntIndexToEntRef(entity));
+// }
+// 
+// public void KirinLooseCleanup_TrackItemFrame(any itemRef)
+// {
+//     int entity = EntRefToEntIndex(itemRef);
+//     if (entity <= MaxClients || !IsValidEntity(entity)) return;
+//     char classname[64];
+//     GetEntityClassname(entity, classname, sizeof(classname));
+//     if (Admin_IsLooseItemClass(classname))
+//         KirinLooseCleanup_RememberFallenLoot(entity,
+//             Admin_GetLooseItemCarrier(entity), Admin_GetLooseItemParent(entity));
+// }
+// 
+// void KirinManualCleanup_OnMapStart()
+// {
+//     KirinLooseCleanup_ResetLootTracking();
+// }
+// 
+// bool Admin_IsLooseItemClass(const char[] classname)
+// {
+//     if (StrContains(classname, "weapon_", false) == 0)
+//     {
+//         // Map/director spawn points and live thrown projectiles are protected.
+//         if (StrContains(classname, "_spawn", false) != -1 ||
+//             StrContains(classname, "_projectile", false) != -1)
+//             return false;
+//         return true;
+//     }
+//     return
+//         StrEqual(classname, "ammo_spawn", false) ||
+//         StrEqual(classname, "upgrade_laser_sight", false) ||
+//         StrEqual(classname, "upgrade_ammo_incendiary", false) ||
+//         StrEqual(classname, "upgrade_ammo_explosive", false);
+// }
+// 
+// int Admin_GetLooseItemParent(int entity)
+// {
+//     if (HasEntProp(entity, Prop_Data, "m_hMoveParent"))
+//         return GetEntPropEnt(entity, Prop_Data, "m_hMoveParent");
+//     if (HasEntProp(entity, Prop_Send, "m_hMoveParent"))
+//         return GetEntPropEnt(entity, Prop_Send, "m_hMoveParent");
+//     return -1;
+// }
+// 
+// int Admin_GetLooseItemCarrier(int entity)
+// {
+//     PropType ownerType = HasEntProp(entity, Prop_Send, "m_hOwnerEntity") ? Prop_Send : Prop_Data;
+//     if (HasEntProp(entity, ownerType, "m_hOwnerEntity"))
+//     {
+//         int owner = GetEntPropEnt(entity, ownerType, "m_hOwnerEntity");
+//         if (owner > 0) return owner;
+//     }
+//     return Admin_GetLooseItemParent(entity);
+// }
+// 
+// bool Admin_IsFallenCarrier(int entity)
+// {
+//     if (entity <= MaxClients || !IsValidEntity(entity)) return false;
+//     char classname[64];
+//     GetEntityClassname(entity, classname, sizeof(classname));
+//     if (!StrEqual(classname, "infected", false)) return false;
+//     char model[PLATFORM_MAX_PATH];
+//     model[0] = '\0';
+//     if (HasEntProp(entity, Prop_Data, "m_ModelName"))
+//         GetEntPropString(entity, Prop_Data, "m_ModelName", model, sizeof(model));
+//     return StrContains(model, "fallen_survivor", false) != -1;
+// }
+// 
+// bool Admin_IsDeadFallenCarrier(int entity)
+// {
+//     if (!Admin_IsFallenCarrier(entity)) return false;
+//     PropType healthType = HasEntProp(entity, Prop_Data, "m_iHealth") ? Prop_Data : Prop_Send;
+//     if (HasEntProp(entity, healthType, "m_iHealth") &&
+//         GetEntProp(entity, healthType, "m_iHealth") <= 0)
+//         return true;
+//     PropType lifeType = HasEntProp(entity, Prop_Data, "m_lifeState") ? Prop_Data : Prop_Send;
+//     return HasEntProp(entity, lifeType, "m_lifeState") &&
+//         GetEntProp(entity, lifeType, "m_lifeState") != 0;
+// }
+// 
+// bool Admin_IsOriginalMapItem(int entity)
+// {
+//     if (HasEntProp(entity, Prop_Data, "m_iHammerID"))
+//         return GetEntProp(entity, Prop_Data, "m_iHammerID") > 0;
+//     return false;
+// }
+// 
+// bool Admin_CanCleanLooseItem(int entity, bool includeFallenCarried = false)
+// {
+//     if (entity <= MaxClients || !IsValidEntity(entity)) return false;
+//     char classname[64];
+//     GetEntityClassname(entity, classname, sizeof(classname));
+//     if (!Admin_IsLooseItemClass(classname)) return false;
+//     int carrier = Admin_GetLooseItemCarrier(entity);
+//     int parent = Admin_GetLooseItemParent(entity);
+// 
+//     KirinLooseCleanup_RememberFallenLoot(entity, carrier, parent);
+//     // Check both handles: an owner must never hide a player move-parent.
+//     if ((carrier >= 1 && carrier <= MaxClients) ||
+//         (parent >= 1 && parent <= MaxClients))
+//         return false;
+//     bool fallenOwned = Admin_IsFallenCarrier(carrier) || Admin_IsFallenCarrier(parent);
+//     if (carrier > MaxClients && IsValidEntity(carrier) &&
+//         (!Admin_IsFallenCarrier(carrier) ||
+//             (!includeFallenCarried && !Admin_IsDeadFallenCarrier(carrier))))
+//         return false;
+//     if (parent > MaxClients && IsValidEntity(parent) &&
+//         (!Admin_IsFallenCarrier(parent) ||
+//             (!includeFallenCarried && !Admin_IsDeadFallenCarrier(parent))))
+//         return false;
+// 
+//     // A dead Fallen may retain its loot handles: those items count immediately.
+//     // Reference tracking preserves their identity when the corpse is removed,
+//     // including a copied HammerID, without marking a reused map-item slot.
+//     if (!fallenOwned && !KirinLooseCleanup_IsTrackedFallenLoot(entity) &&
+//         Admin_IsOriginalMapItem(entity))
+//         return false;
+//     return true;
+// }
+// 
+// void Admin_ClearLooseDroppedItems(int client)
+// {
+//     // Deletion is available only through a real in-game manual action.
+//     if (client <= 0 || client > MaxClients || !IsClientInGame(client))
+//         return;
+// 
+//     int removed = 0;
+//     int maxEntities = GetMaxEntities();
+//     for (int entity = MaxClients + 1; entity < maxEntities; entity++)
+//     {
+//         if (!Admin_CanCleanLooseItem(entity, true)) continue;
+//         if (AcceptEntityInput(entity, "Kill"))
+//             removed++;
+//     }
+//     CPrintToChat(client, "{olive}[Admin Cleanup]{default} Item drop dibersihkan: {lightgreen}%d{default}.", removed);
+// }
+// 
+// bool Admin_IsTemporaryEffectClass(const char[] classname)
 {
     return
         StrEqual(classname, "inferno", false) ||
