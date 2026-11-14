@@ -566,7 +566,7 @@ void KirinMenuConfig_EnsureConfig()
 //     CPrintToChat(client, "{olive}[Admin Cleanup]{default} Item drop dibersihkan: {lightgreen}%d{default}.", removed);
 // }
 // 
-// bool Admin_IsTemporaryEffectClass(const char[] classname)
+bool Admin_IsTemporaryEffectClass(const char[] classname)
 {
     return
         StrEqual(classname, "inferno", false) ||
