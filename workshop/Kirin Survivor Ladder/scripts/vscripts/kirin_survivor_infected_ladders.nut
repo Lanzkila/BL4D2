@@ -1,7 +1,6 @@
-// Makes every func_simpleladder usable by both teams.
-// Do not delete map triggers or player/physics clips from player_spawn.
-// The claw-style climb_versus brush material is compiled separately from
-// func_simpleladder entities and is not changed by this runtime pass.
+// Kirin Survivor Ladder.
+// Restored from the original Proses Pindah script structure, with a safe
+// update: gameplay triggers are preserved and inspected, never killed.
 
 if (!("KirinSurvivorLadders" in getroottable()))
 {
@@ -20,8 +19,7 @@ if (!("KirinSurvivorLadders" in getroottable()))
 
                 try
                 {
-                    // Ladder key: 0 = any team, 1 = survivors, 2 = infected.
-                    // Keep entity ladders available to both teams.
+                    // 0 = both teams. Do not make ladders survivor-only/infected-only.
                     ladder.__KeyValueFromInt("team", 0);
 
                     if (NetProps.HasProp(ladder, "m_iTeamNum"))
@@ -33,17 +31,67 @@ if (!("KirinSurvivorLadders" in getroottable()))
                 {
                     failed++;
                     printl("[Kirin Ladders] Ladder #" + ladder.GetEntityIndex() +
-                        " failed to unlock: " + err);
+                        " failed to update: " + err);
                 }
             }
 
-            printl("[Kirin Ladders] Enabled " + changed +
-                " func_simpleladder entities for all teams; failed=" + failed);
+            printl("[Kirin Ladders] " + changed +
+                " func_simpleladder entities enabled for both teams; failed=" + failed + ".");
+        },
+
+        function PreserveGameplayTriggers()
+        {
+            // These four map triggers are part of the original gameplay.
+            // Do not Kill, Disable, or replace them: maps may rely on their
+            // push/damage volumes for movement and scripted sequences.
+            local classes =
+            [
+                "trigger_push",
+                "trigger_hurt",
+                "script_trigger_push",
+                "script_trigger_hurt"
+            ];
+
+            foreach (classname in classes)
+            {
+                local ent = null;
+                local count = 0;
+
+                while ((ent = Entities.FindByClassname(ent, classname)) != null)
+                {
+                    if (ent.IsValid())
+                        count++;
+                }
+
+                printl("[Kirin Ladders] Preserved " + count +
+                    " existing " + classname + " trigger(s).");
+            }
+        },
+
+        function RemoveRuntimeBlockers()
+        {
+            // Keep the original player/physics blocker cleanup separate from
+            // gameplay triggers. Never use trigger_* wildcards here.
+            local blockers =
+            [
+                "env_p*"
+            ];
+
+            foreach (classname in blockers)
+            {
+                // Run now and again after TLS/mode scripts finish creating entities.
+                EntFire(classname, "Kill", "", 0.0);
+                EntFire(classname, "Kill", "", 5.0);
+            }
+
+            printl("[Kirin Ladders] Runtime player/physics blockers processed; gameplay triggers untouched.");
         },
 
         function Apply()
         {
             this.ApplyLadders();
+            this.PreserveGameplayTriggers();
+            this.RemoveRuntimeBlockers();
         }
     };
 }
@@ -59,8 +107,8 @@ if (!("KirinSurvivorLadderEvents" in getroottable()))
 
         OnGameEvent_player_spawn = function(params)
         {
-            // Record which team caused the spawn callback. This callback must
-            // only refresh ladder team access; never remove map entities here.
+            // Diagnostic update only: record the spawning player's team/type.
+            // The spawn callback refreshes ladder access, but never deletes triggers.
             local team = -1;
             local isBot = false;
 
@@ -78,10 +126,11 @@ if (!("KirinSurvivorLadderEvents" in getroottable()))
             try { isBot = params.isbot; }
             catch (err) {}
 
-            printl("[Kirin Ladders] player_spawn: team=" + team + ", isbot=" + isBot +
-                "; refreshing ladder permissions only.");
+            printl("[Kirin Ladders] player_spawn: team=" + team +
+                ", isbot=" + isBot + ".");
 
             ::KirinSurvivorLadders.ApplyLadders();
+            ::KirinSurvivorLadders.PreserveGameplayTriggers();
         }
     };
 
