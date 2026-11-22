@@ -1,11 +1,21 @@
 UnlitGeneric
 {
-    $basetexture "tools\\climb"
+    $basetexture "tools\climb"
     $additive 1
-    "%compilenodraw" 1
-    // 0 = both teams; keep Coop access enabled.
+
+    // Coop: both teams may climb and the claw surface remains visible.
     "%compileTeam" 0
     "%compilepassbullets" 1
     "%compileladder" 1
-    $alpha 0
+    $alpha 1
+
+    Proxies
+    {
+        TextureScroll
+        {
+            texturescrollvar $baseTextureTransform
+            texturescrollrate 1
+            texturescrollangle 90.00
+        }
+    }
 }
