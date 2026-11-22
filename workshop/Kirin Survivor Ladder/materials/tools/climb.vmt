@@ -3,40 +3,9 @@ UnlitGeneric
     $basetexture "tools\\climb"
     $additive 1
     "%compilenodraw" 1
-    // 0 = Both teams; keep the ladder climbable in Coop.
+    // 0 = both teams; keep Coop access enabled.
     "%compileTeam" 0
     "%compilepassbullets" 1
     "%compileladder" 1
-
-    // Show the claw marker to Survivor players in Coop.
-    $proxRange 0.0
-    $proxTeam 1.0
-    $one 1.0
-
-    Proxies
-    {
-        PlayerTeam
-        {
-            team 2
-            resultVar $proxTeam
-        }
-        Subtract
-        {
-            srcVar1 $one
-            srcVar2 $proxRange
-            resultVar $alpha
-        }
-        Multiply
-        {
-            srcVar1 $alpha
-            srcVar2 $proxTeam
-            resultVar $alpha
-        }
-        TextureScroll
-        {
-            texturescrollvar $baseTextureTransform
-            texturescrollrate 1
-            texturescrollangle 90.00
-        }
-    }
+    $alpha 0
 }
