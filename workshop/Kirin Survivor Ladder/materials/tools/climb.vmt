@@ -1,0 +1,11 @@
+UnlitGeneric
+{
+    $basetexture "tools\\climb"
+    $additive 1
+    "%compilenodraw" 1
+    // 0 = Both teams; allow Survivor players in Coop to use the ladder.
+    "%compileTeam" 0
+    "%compilepassbullets" 1
+    "%compileladder" 1
+    $alpha 0
+}
