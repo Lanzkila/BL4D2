@@ -1,13 +1,11 @@
 UnlitGeneric
 {
-    $basetexture "tools\climb"
+    $basetexture "tools\\climb"
     $additive 1
 
-    // Both teams can climb this surface and see its claw texture.
-    "%compileTeam" 0
+    "%compileTeam" 2
     "%compilepassbullets" 1
     "%compileladder" 1
-    $alpha 1
 
     Proxies
     {
