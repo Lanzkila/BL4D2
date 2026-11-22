@@ -1,6 +1,7 @@
-// Makes every func_simpleladder usable by both teams and removes the
-// infected-only clip entities that can physically block human Infected.
-// Map brush/clip patches are handled by the included LMPs.
+// Makes every func_simpleladder usable by both teams.
+// Do not delete map triggers or player/physics clips from player_spawn.
+// The claw-style climb_versus brush material is compiled separately from
+// func_simpleladder entities and is not changed by this runtime pass.
 
 if (!("KirinSurvivorLadders" in getroottable()))
 {
@@ -20,7 +21,7 @@ if (!("KirinSurvivorLadders" in getroottable()))
                 try
                 {
                     // Ladder key: 0 = any team, 1 = survivors, 2 = infected.
-                    // Keep it open to both survivor bots and human Infected.
+                    // Keep entity ladders available to both teams.
                     ladder.__KeyValueFromInt("team", 0);
 
                     if (NetProps.HasProp(ladder, "m_iTeamNum"))
@@ -37,53 +38,12 @@ if (!("KirinSurvivorLadders" in getroottable()))
             }
 
             printl("[Kirin Ladders] Enabled " + changed +
-                " ladders for all teams; failed=" + failed);
-        },
-
-        function RemoveInfectedClips()
-        {
-            // These invisible brush entities block human Infected movement.
-            // Survivor bots can still follow their nav route, which is why
-            // they may reach a ladder that a human Infected cannot.
-            local classes =
-            [
-                "func_playerinfected_clip",
-                "func_playerghostinfected_clip"
-            ];
-            local removed = 0;
-            local failed = 0;
-
-            foreach (classname in classes)
-            {
-                local clip = null;
-
-                while ((clip = Entities.FindByClassname(clip, classname)) != null)
-                {
-                    if (!clip.IsValid())
-                        continue;
-
-                    try
-                    {
-                        DoEntFire("!self", "Kill", "", 0.0, null, clip);
-                        removed++;
-                    }
-                    catch (err)
-                    {
-                        failed++;
-                        printl("[Kirin Ladders] Could not remove " + classname +
-                            ": " + err);
-                    }
-                }
-            }
-
-            printl("[Kirin Ladders] Removed " + removed +
-                " infected-only clip blockers; failed=" + failed);
+                " func_simpleladder entities for all teams; failed=" + failed);
         },
 
         function Apply()
         {
             this.ApplyLadders();
-            this.RemoveInfectedClips();
         }
     };
 }
@@ -99,8 +59,29 @@ if (!("KirinSurvivorLadderEvents" in getroottable()))
 
         OnGameEvent_player_spawn = function(params)
         {
-            // Re-apply for ladders and clips when players enter/re-enter.
-            ::KirinSurvivorLadders.Apply();
+            // Record which team caused the spawn callback. This callback must
+            // only refresh ladder team access; never remove map entities here.
+            local team = -1;
+            local isBot = false;
+
+            try
+            {
+                local player = GetPlayerFromUserID(params.userid);
+                if (player != null && player.IsValid())
+                    team = NetProps.GetPropInt(player, "m_iTeamNum");
+            }
+            catch (err)
+            {
+                printl("[Kirin Ladders] Could not read spawning player's team: " + err);
+            }
+
+            try { isBot = params.isbot; }
+            catch (err) {}
+
+            printl("[Kirin Ladders] player_spawn: team=" + team + ", isbot=" + isBot +
+                "; refreshing ladder permissions only.");
+
+            ::KirinSurvivorLadders.ApplyLadders();
         }
     };
 
