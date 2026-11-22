@@ -1,6 +1,6 @@
 UnlitGeneric
 {
-    $basetexture "tools\\climb"
+    $basetexture "tools\climb"
     $additive 1
 
     "%compileTeam" 2
