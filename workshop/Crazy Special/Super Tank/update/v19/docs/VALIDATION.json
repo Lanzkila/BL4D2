@@ -1,8 +1,8 @@
 {
   "name": "Kirin_SuperTank_v19_Integration_Toggle.vpk",
-  "size": 1537194,
-  "sha256": "6dc7b95c79d2ebabebd1f4d33b2d5b0deaa2dc93cc875cab431c1f3374be8a02",
-  "git_blob_sha": "d6179ce8cc04017ce2ab2f6a1fc0a7eb54bbe3b8",
+  "size": 1539127,
+  "sha256": "9514a4147912f46234475380beb598ce4090f5cac199cfbe358102599daafce3",
+  "git_blob_sha": "25d5950a10ac2381cacd75c2ecb6b7be59b76c56",
   "vpk_version": 1,
   "entries": [
     {
@@ -127,8 +127,8 @@
     },
     {
       "path": "scripts/vscripts/kirin_supertank_auto.nut",
-      "size": 8482,
-      "crc32": "285ee447"
+      "size": 10415,
+      "crc32": "75ec2b40"
     }
   ],
   "crc_all_valid": true,

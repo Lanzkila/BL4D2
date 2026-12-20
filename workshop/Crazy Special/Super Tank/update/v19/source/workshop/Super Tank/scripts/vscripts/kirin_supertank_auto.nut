@@ -1,7 +1,7 @@
 // ============================================================================
 // KIRIN SUPERTANK AUTO SPAWN v1
-// Isolates automatic Tank initialization from the Kirin Menu manual bridge.
-// Manual calls keep using the original RandomTankSkill functions unchanged.
+// Isolates automatic standard/custom Tank initialization from the Kirin Menu manual bridge.
+// Original selectors retain the Tank/ability rules; manual calls remain unchanged.
 // ============================================================================
 if (!("KirinSTAutoSpawnVersion" in getroottable()))
 {
@@ -20,7 +20,7 @@ if (!("KirinSTAutoSpawnVersion" in getroottable()))
         if (!("Tanks" in state) || !(entity in state.Tanks)) return;
 
         local tankState = state.Tanks[entity];
-        foreach (key in ["KirinSTAutoToken", "KirinSTAutoPending", "KirinSTAutoApplied"])
+        foreach (key in ["KirinSTAutoToken", "KirinSTAutoPending", "KirinSTAutoApplied", "KirinSTAutoCustomRetryCount"])
         {
             if (key in tankState)
                 delete tankState[key];
@@ -157,7 +157,7 @@ if (!("KirinSTAutoSpawnVersion" in getroottable()))
         local state = ::KirinSuperTankToggle;
         local tankState = state.Tanks[entity];
         tankState.KirinSTAutoPending = false;
-        tankState.KirinSTAutoApplied = true;
+        tankState.KirinSTAutoApplied = false;
 
         // Call the original selector directly. The guard also protects against
         // any same-frame re-entry through the wrapped global functions.
@@ -165,12 +165,52 @@ if (!("KirinSTAutoSpawnVersion" in getroottable()))
         try
         {
             if (args.kind == "custom")
+            {
                 KirinSTAutoOriginalRandomCustomTankSkill(entity);
+
+                // RandomCustomTankSkill retries internally when an Overlord
+                // custom entry is blocked by the configured Overlord limit.
+                // That callback resolves to our wrapper, so only mark this
+                // Tank applied after the original selector actually assigns
+                // its custom class. Otherwise its bounded retry can re-enter.
+                local customApplied = false;
+                if (entity != null && entity.IsValid())
+                {
+                    entity.ValidateScriptScope();
+                    local tankScope = entity.GetScriptScope();
+                    customApplied = tankScope != null &&
+                                    ("CustomType" in tankScope) &&
+                                    ("TankClassString" in tankScope);
+                }
+
+                if (customApplied)
+                {
+                    tankState.KirinSTAutoApplied = true;
+                    tankState.KirinSTAutoCustomRetryCount = 0;
+                }
+                else
+                {
+                    tankState.KirinSTAutoCustomRetryCount++;
+                    if (tankState.KirinSTAutoCustomRetryCount >= 12)
+                    {
+                        tankState.KirinSTAutoApplied = true;
+                        printl("[SuperTank Auto] Custom Tank selection stopped after 12 retries; no eligible custom entry was applied.");
+                    }
+                    else
+                    {
+                        tankState.KirinSTAutoApplied = false;
+                    }
+                }
+            }
             else
+            {
                 KirinSTAutoOriginalRandomTankSkill(entity);
+                tankState.KirinSTAutoApplied = true;
+            }
         }
         catch (error)
         {
+            tankState.KirinSTAutoApplied = true;
             printl("[SuperTank Auto] Original Tank selector failed: " + error);
         }
         ::KirinSTAutoExecuting = false;
@@ -201,6 +241,9 @@ if (!("KirinSTAutoSpawnVersion" in getroottable()))
             return original(entity);
 
         local tankState = state.Tanks[entity];
+        if (kind == "custom" && !("KirinSTAutoCustomRetryCount" in tankState))
+            tankState.KirinSTAutoCustomRetryCount <- 0;
+
         if (("KirinSTAutoPending" in tankState) && tankState.KirinSTAutoPending)
             return true;
         if (("KirinSTAutoApplied" in tankState) && tankState.KirinSTAutoApplied)
