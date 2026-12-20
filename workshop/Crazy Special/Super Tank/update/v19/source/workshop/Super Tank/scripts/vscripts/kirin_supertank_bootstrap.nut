@@ -1,13 +1,13 @@
 // ============================================================================
-// KIRIN SUPERTANK BOOTSTRAP v2 - CUSTOM20
+// KIRIN SUPERTANK BOOTSTRAP v3 - CUSTOM20
 // One explicit integration path for Kirin Menu, matching the CnC contract.
 // Status values: ready, core_missing, events_missing, bridge_missing,
-// config_not_ready, exception.
+// config_not_ready, exception. Auto module failure falls back to the original selectors.
 // ============================================================================
 if ("KirinSuperTankBootstrapVersion" in getroottable())
-    KirinSuperTankBootstrapVersion = 2;
+    KirinSuperTankBootstrapVersion = 3;
 else
-    ::KirinSuperTankBootstrapVersion <- 2;
+    ::KirinSuperTankBootstrapVersion <- 3;
 
 if (!("KirinSuperTankBootstrapStatus" in getroottable()))
     ::KirinSuperTankBootstrapStatus <- "not_run";
@@ -69,6 +69,19 @@ if (!("KirinSuperTankBootstrapStatus" in getroottable()))
         !("KirinST3_RuntimeReady" in root))
     {
         return "bridge_missing";
+    }
+
+    // Install the isolated automatic Tank dispatcher without changing the
+    // original VScript event body or the Kirin Menu manual bridge.
+    try
+    {
+        if (!("KirinSTAutoSpawnVersion" in root) || KirinSTAutoSpawnVersion < 1)
+            IncludeScript("kirin_supertank_auto", root);
+    }
+    catch (error)
+    {
+        printl("Kirin SuperTank bootstrap auto module: " + error);
+        printl("Kirin SuperTank auto module unavailable; original selectors remain active.");
     }
 
     // Keep the control endpoint loaded while the gameplay integration is OFF.
