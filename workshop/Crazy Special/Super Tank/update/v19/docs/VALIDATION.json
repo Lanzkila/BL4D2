@@ -1,8 +1,8 @@
 {
   "name": "Kirin_SuperTank_v19_Integration_Toggle.vpk",
-  "size": 1528122,
-  "sha256": "358df575ecf1e99358205ee897d3cfb8c3358121144500b79f00307dab00250d",
-  "git_blob_sha": "0c9baae26502cd642d659d2d9e933b0f5f9eb378",
+  "size": 1537194,
+  "sha256": "6dc7b95c79d2ebabebd1f4d33b2d5b0deaa2dc93cc875cab431c1f3374be8a02",
+  "git_blob_sha": "d6179ce8cc04017ce2ab2f6a1fc0a7eb54bbe3b8",
   "vpk_version": 1,
   "entries": [
     {
@@ -22,8 +22,8 @@
     },
     {
       "path": "scripts/vscripts/kirin_supertank_bootstrap.nut",
-      "size": 2762,
-      "crc32": "bf244037"
+      "size": 3313,
+      "crc32": "86889535"
     },
     {
       "path": "scripts/vscripts/kirin_supertank_bridge.nut",
@@ -124,11 +124,16 @@
       "path": "addoninfo.txt",
       "size": 458,
       "crc32": "fa4d8679"
+    },
+    {
+      "path": "scripts/vscripts/kirin_supertank_auto.nut",
+      "size": 8482,
+      "crc32": "285ee447"
     }
   ],
   "crc_all_valid": true,
   "product_version": 19,
   "source_extracted_byte_for_byte": true,
-  "rebuilt": false,
+  "rebuilt": true,
   "in_game_tested": false
 }

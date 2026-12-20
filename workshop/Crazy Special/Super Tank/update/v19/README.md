@@ -1,13 +1,19 @@
 # Kirin SuperTank v19 — Integration Toggle
 
-Pakej v19 disimpan berasingan; fail Super Tank asal kekal di folder induk.
+Pakej v19 kekal berasingan daripada source Super Tank asal di folder induk. Branch ini mengandungi pakej ujian untuk pembaikan auto-spawn.
 
-- **VPK siap pasang:** [Kirin_SuperTank_v19_Integration_Toggle.vpk](install/left4dead2/addons/Kirin_SuperTank_v19_Integration_Toggle.vpk)
-- **Source asal dalam VPK:** [source/workshop/Super Tank](source/workshop/Super%20Tank)
-- **Semakan checksum:** [SHA256SUMS.txt](SHA256SUMS.txt)
+- **VPK ujian:** [Kirin_SuperTank_v19_Integration_Toggle.vpk](install/left4dead2/addons/Kirin_SuperTank_v19_Integration_Toggle.vpk)
+- **Source dalam VPK:** [source/workshop/Super Tank](source/workshop/Super%20Tank)
+- **Checksum dan CRC:** [SHA256SUMS.txt](SHA256SUMS.txt) dan [docs/VALIDATION.json](docs/VALIDATION.json)
 
-Salin VPK ke `left4dead2/addons` untuk menggantikan VPK SuperTank versi lama dalam pemasangan game.
+## Auto-spawn berasingan
 
-Versi ini menyertakan `kirin_supertank_toggle.nut` dan bridge versi 19. Toggle Integration berasingan daripada tetapan asal kuasa Tank, untuk dipadankan dengan Kirin Menu.
+kirin_supertank_auto.nut memegang laluan automatic Tank setup. Ia menunggu runtime/config dan Director.IsTankInPlay() stabil sebelum memanggil selector asal, menggunakan retry yang mempunyai had.
 
-VPK asal disimpan tanpa dibina semula. Struktur arkib dan CRC semua 24 fail di dalamnya disahkan; source diekstrak tanpa mengubah kandungan. Nama versi asal dalam `addoninfo.txt` dikekalkan. Belum diuji dalam game dalam sesi pemindahan ini.
+Laluan manual Kirin Menu kekal menggunakan kirin_supertank_bridge.nut. Apabila KirinManualSuperTankApply aktif, wrapper auto terus menyerahkan panggilan kepada fungsi asal. Fail bridge, spgameevents.nut dan include menu SourceMod tidak diubah dalam pembaikan ini.
+
+## Pakej ujian
+
+VPK dibina semula daripada arkib asal dengan 25 fail. CRC32 setiap entri disemak semula, termasuk bootstrap baharu dan fail auto-spawn. Nama dan metadata addon asal dikekalkan.
+
+**Belum diuji dalam game.** Pasang VPK daripada branch ini untuk ujian L4D2. Jangan anggap pembaikan lulus sehingga auto variant dan spawn manual Kirin Menu diuji dalam game.
