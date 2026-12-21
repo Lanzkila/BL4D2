@@ -16,10 +16,25 @@ if (!("KirinSTAutoSpawnVersion" in getroottable()) ||
         ? KirinSTAutoOriginalRandomCustomTankSkill
         : RandomCustomTankSkill;
 
-    ::KirinSTAutoSpawnVersion <- 2;
-    ::KirinSTAutoExecuting <- false;
-    ::KirinSTAutoOriginalRandomTankSkill <- originalDefault;
-    ::KirinSTAutoOriginalRandomCustomTankSkill <- originalCustom;
+    if ("KirinSTAutoSpawnVersion" in getroottable())
+        ::KirinSTAutoSpawnVersion = 2;
+    else
+        ::KirinSTAutoSpawnVersion <- 2;
+
+    if ("KirinSTAutoExecuting" in getroottable())
+        ::KirinSTAutoExecuting = false;
+    else
+        ::KirinSTAutoExecuting <- false;
+
+    if ("KirinSTAutoOriginalRandomTankSkill" in getroottable())
+        ::KirinSTAutoOriginalRandomTankSkill = originalDefault;
+    else
+        ::KirinSTAutoOriginalRandomTankSkill <- originalDefault;
+
+    if ("KirinSTAutoOriginalRandomCustomTankSkill" in getroottable())
+        ::KirinSTAutoOriginalRandomCustomTankSkill = originalCustom;
+    else
+        ::KirinSTAutoOriginalRandomCustomTankSkill <- originalCustom;
 
     // Do not add a second readiness gate here. RandomTankSkill and
     // RandomCustomTankSkill already schedule their own retry when the Director
