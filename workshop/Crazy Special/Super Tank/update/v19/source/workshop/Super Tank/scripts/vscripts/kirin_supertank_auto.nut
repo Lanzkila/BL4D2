@@ -1,11 +1,11 @@
 // ============================================================================
-// KIRIN SUPERTANK AUTO SPAWN v2
+// KIRIN SUPERTANK AUTO SPAWN v3
 // Automatic selector adapter. The original Everice selectors own readiness,
 // delayed retries, Tank selection, abilities and notifications.
 // Manual Kirin Menu calls pass through without being queued or modified.
 // ============================================================================
 if (!("KirinSTAutoSpawnVersion" in getroottable()) ||
-    KirinSTAutoSpawnVersion < 2)
+    KirinSTAutoSpawnVersion < 3)
 {
     // Preserve the original selectors if this module is refreshed in the same
     // VScript VM after an earlier dispatcher version was installed.
@@ -17,9 +17,9 @@ if (!("KirinSTAutoSpawnVersion" in getroottable()) ||
         : RandomCustomTankSkill;
 
     if ("KirinSTAutoSpawnVersion" in getroottable())
-        ::KirinSTAutoSpawnVersion = 2;
+        ::KirinSTAutoSpawnVersion = 3;
     else
-        ::KirinSTAutoSpawnVersion <- 2;
+        ::KirinSTAutoSpawnVersion <- 3;
 
     if ("KirinSTAutoExecuting" in getroottable())
         ::KirinSTAutoExecuting = false;

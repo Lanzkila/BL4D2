@@ -75,7 +75,7 @@ if (!("KirinSuperTankBootstrapStatus" in getroottable()))
     // ownership to the original Everice functions and preserve the manual bridge.
     try
     {
-        if (!("KirinSTAutoSpawnVersion" in root) || KirinSTAutoSpawnVersion < 2)
+        if (!("KirinSTAutoSpawnVersion" in root) || KirinSTAutoSpawnVersion < 3)
             IncludeScript("kirin_supertank_auto", root);
     }
     catch (error)

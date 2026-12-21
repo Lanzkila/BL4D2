@@ -49,7 +49,9 @@ jobs:
           BASE="workshop/Crazy Special/Super Tank/update/v19"
           SRC="$BASE/source/workshop/Super Tank"
           VPK="$BASE/install/left4dead2/addons/Kirin_SuperTank_v19_Integration_Toggle.vpk"
-          python3 tools/build_l4d2_vpk.py "$SRC" "$VPK"
+          # Retain the existing Super Tank.md package entry; the generic builder skips .md files.
+          sed 's/path.suffix in (".pyc", ".md")/path.suffix == ".pyc"/' tools/build_l4d2_vpk.py > /tmp/build_supertank_vpk.py
+          python3 /tmp/build_supertank_vpk.py "$SRC" "$VPK"
           python3 -m pip install -q vpk
           python3 - <<'PY'
           import vpk
@@ -88,7 +90,7 @@ jobs:
 
           entries = []
           for path in sorted(source.rglob("*")):
-              if not path.is_file() or path.name in (".gitkeep", ".DS_Store") or path.suffix in (".pyc", ".md"):
+              if not path.is_file() or path.name in (".gitkeep", ".DS_Store") or path.suffix == ".pyc":
                   continue
               data = path.read_bytes()
               entries.append({
