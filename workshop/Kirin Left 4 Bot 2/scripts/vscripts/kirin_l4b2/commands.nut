@@ -298,6 +298,104 @@
 
 	return best;
 }
+// Finds the next map-required scavenge item without changing L4B2's native
+// Cmd_scavenge or its automatic Scavenge task. The candidate list and
+// validity/reservation rules are supplied by the original L4B2 helpers.
+::KirinL4B2.FindScavengeOrderItem <- function (origin)
+{
+	if (!origin)
+		return null;
+
+	if (!IsValid(::Left4Bots.ScavengeUseTarget) || !::Left4Bots.ScavengeUseTargetPos)
+	{
+		if (!::Left4Bots.SetScavengeUseTarget())
+			return null;
+	}
+
+	local items = ::Left4Bots.GetAvailableScavengeItems();
+	if (!items || items.len() == 0)
+		return null;
+
+	local useFlowDistance = ::Left4Bots.Settings.scavenge_items_flow_distance != 0;
+	local fromPourTarget = ::Left4Bots.Settings.scavenge_items_from_pourtarget != 0;
+	local farthestFirst = ::Left4Bots.Settings.scavenge_items_farthest_first != 0;
+	local measureOrigin = fromPourTarget ? ::Left4Bots.ScavengeUseTargetPos : origin;
+	local originFlow = useFlowDistance ? GetFlowDistanceForPosition(measureOrigin) : 0.0;
+	local bestItem = null;
+	local bestScore = farthestFirst ? -1.0 : 999999999.0;
+	local bestEntityIndex = 2147483647;
+
+	foreach (id, entry in items)
+	{
+		if (!entry || !("ent" in entry) || !IsValid(entry.ent))
+			continue;
+
+		local item = entry.ent;
+		local score = useFlowDistance
+			? abs(entry.flow - originFlow)
+			: (item.GetOrigin() - measureOrigin).Length();
+		local entityIndex = item.GetEntityIndex();
+
+		local better = farthestFirst ? (score > bestScore) : (score < bestScore);
+		local tied = abs(score - bestScore) <= 0.01;
+		if (bestItem == null || better || (tied && entityIndex < bestEntityIndex))
+		{
+			bestItem = item;
+			bestScore = score;
+			bestEntityIndex = entityIndex;
+		}
+	}
+
+	return bestItem;
+}
+
+// Kirin manual scavenge order: choose a map-valid gascan/cola globally,
+// then assign exactly one bot as the stock L4B2 command does.
+// 'start'/'stop' are passed through unchanged to preserve native semantics.
+::KirinL4B2.CommandScavenge <- function (player, actor, allBots, targetBot, param)
+{
+	if (param)
+	{
+		::Left4Bots.Cmd_scavenge(actor, allBots, targetBot, param);
+		return;
+	}
+
+	local anchor = GetCommandAnchor(player);
+	if (!IsAliveSurvivor(anchor))
+	{
+		Feedback(player, "Tiada survivor hidup untuk dijadikan rujukan scavenge.", true);
+		return;
+	}
+
+	local searchOrigin = IsMovableBot(targetBot) ? targetBot.GetOrigin() : anchor.GetOrigin();
+	local item = FindScavengeOrderItem(searchOrigin);
+	if (!IsValid(item))
+	{
+		if (!IsValid(::Left4Bots.ScavengeUseTarget))
+			Feedback(player, "Objektif scavenge gascan/cola tidak dijumpai pada map ini.", true);
+		else
+			Feedback(player, "Tiada gascan/cola yang masih boleh diambil untuk objektif ini.", true);
+		return;
+	}
+
+	if (!IsMovableBot(targetBot) || allBots)
+		targetBot = ::Left4Bots.GetFirstAvailableBotForOrder("scavenge", null, item.GetCenter());
+
+	if (!IsMovableBot(targetBot))
+	{
+		Feedback(player, "Tiada bot tersedia untuk tugasan scavenge.", true);
+		return;
+	}
+
+	local orderResult = ::Left4Bots.BotOrderAdd(targetBot, "scavenge", actor, item);
+	if (orderResult >= 0)
+	{
+		local itemName = ::Left4Bots.ScavengeUseType == SCAV_TYPE_COLA ? "cola bottles" : "gascan";
+		Feedback(player, targetBot.GetPlayerName() + " sedang mencari dan mengambil " + itemName + ".");
+	}
+	else
+		Feedback(player, "Tugasan scavenge tidak dapat dimasukkan ke queue bot.", true);
+}
 ::KirinL4B2.CommandFetch <- function (player, bots)
 {
 	local receiver = GetCommandAnchor(player);
@@ -1023,6 +1121,12 @@
 		}
 	}
 
+	if (command == "scavenge")
+	{
+		local actor = (!IsAliveSurvivor(player) && anchor) ? anchor : player;
+		CommandScavenge(player, actor, allBots, targetBot, param);
+		return true;
+	}
 	// Alive humans remain the order owner. A dead spectator uses the observed
 	// survivor as the viewpoint/position while the selected targetBot remains
 	// unchanged.
