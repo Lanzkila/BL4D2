@@ -367,21 +367,21 @@
 		return;
 	}
 
-	local searchOrigin = IsMovableBot(targetBot) ? targetBot.GetOrigin() : anchor.GetOrigin();
+	local searchOrigin = IsAliveSurvivor(targetBot) ? targetBot.GetOrigin() : anchor.GetOrigin();
 	local item = FindScavengeOrderItem(searchOrigin);
 	if (!IsValid(item))
 	{
-		if (!IsValid(::Left4Bots.ScavengeUseTarget))
+		if (!IsValid(::Left4Bots.ScavengeUseTarget) || !::Left4Bots.ScavengeUseTargetPos)
 			Feedback(player, "Objektif scavenge gascan/cola tidak dijumpai pada map ini.", true);
 		else
 			Feedback(player, "Tiada gascan/cola yang masih boleh diambil untuk objektif ini.", true);
 		return;
 	}
 
-	if (!IsMovableBot(targetBot) || allBots)
+	if (!IsAliveSurvivor(targetBot) || allBots)
 		targetBot = ::Left4Bots.GetFirstAvailableBotForOrder("scavenge", null, item.GetCenter());
 
-	if (!IsMovableBot(targetBot))
+	if (!IsAliveSurvivor(targetBot))
 	{
 		Feedback(player, "Tiada bot tersedia untuk tugasan scavenge.", true);
 		return;
@@ -1123,8 +1123,8 @@
 
 	if (command == "scavenge")
 	{
-		local actor = (!IsAliveSurvivor(player) && anchor) ? anchor : player;
-		CommandScavenge(player, actor, allBots, targetBot, param);
+		local scavengeActor = (!IsAliveSurvivor(player) && anchor) ? anchor : player;
+		CommandScavenge(player, scavengeActor, allBots, targetBot, param);
 		return true;
 	}
 	// Alive humans remain the order owner. A dead spectator uses the observed
