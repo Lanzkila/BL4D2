@@ -1,0 +1,14 @@
+Kirin Left 4 Bot 2 — Roadmap
+
+[WIP]
+- Add aim-direction target selection to the native L4B2 carry command and Kirin fetch.
+- Validate target selection, navigation around obstructions, pickup, and fetch delivery in an actual L4D2 session.
+- Confirm no regression to the normal visible-item carry/fetch paths.
+
+[TODO]
+- Consider extending the same target-selection behavior to scavenge only in a separate task; scavenge is intentionally unchanged here.
+
+[NOTES]
+- The aim resolver considers only carriable weapon slot 5 items: gascan, cola, gnome, propane tank, oxygen tank, and fireworks crate.
+- Target acquisition does not require player-to-item line of sight. Bot movement and pickup still obey normal L4B2 navigation, collision, and game-use rules.
+- Maximum aim search distance: 4096 units. Lateral aim corridor: 64–112 units depending on distance.
