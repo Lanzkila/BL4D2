@@ -3,16 +3,21 @@ Kirin Left 4 Bot 2 — Roadmap
 [DONE]
 - Added a shared aim-ray resolver for the six carriable slot-5 item types.
 - Connected the resolver to native L4B2 carry and Kirin fetch while retaining their normal visible-target paths.
-- Left the native scavenge command and scavenge AI flow unchanged.
+- Added Kirin-only manual scavenge selection: a scavenge order now searches available map-required gascan/cola items and assigns one item to one bot.
+- Kept the original L4B2 Cmd_scavenge, BotOrderPrepare, AI scavenge handling, and automatic Scavenge task unchanged.
 
 [WIP]
-- Validate in an actual L4D2 session: item selection through walls/doors, all six carriable types, bot navigation, pickup, and fetch delivery.
-- Confirm no regression to ordinary visible-item carry and fetch.
+- Validate in an actual L4D2 session: carry/fetch through walls, manual scavenge global item search, bot navigation, pickup, pour/drop, and delivery.
+- Confirm repeated scavenge orders skip items already reserved by current/queued orders.
+- Confirm standard visible-item carry/fetch/scavenge behavior remains intact.
 
 [TODO]
 - Consider extending aim-ray selection to scavenge only in a separate task; it is intentionally out of scope here.
+- Review the native scavenge start/stop stubs separately; they remain unchanged.
 
 [NOTES]
-- Aim search range: 4096 units.
-- Lateral aim corridor: 64–112 units depending on distance.
+- The scavenge target type is read from the map's point_prop_use_target: gascan or cola.
+- Scavenge candidates reuse L4B2 GetAvailableScavengeItems(), including valid-pickup checks, already-ordered item filtering, pour/drop radius rules, and map item model selection.
+- Bot/item selection follows existing scavenge settings for flow distance, nearest/farthest ordering, and origin-from-pour-target.
+- Aim search range for carry/fetch: 4096 units. Lateral aim corridor: 64–112 units depending on distance.
 - Target acquisition does not require player-to-item line of sight. Bot movement and pickup still obey normal L4B2 navigation, collision, and game-use rules.
