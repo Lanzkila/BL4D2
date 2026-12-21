@@ -343,7 +343,14 @@ function PrecacheParticles()
 			}
 			local settings = split(settingList, "\n");
 			settings.sort();
-			StringToFile("kirincrash/hlightning/modsetting.txt", join(settings, "\n"));
+			local sortedList = "";
+			foreach(setting in settings)
+			{
+				if(sortedList != "")
+					sortedList += "\n";
+				sortedList += setting;
+			}
+			StringToFile("kirincrash/hlightning/modsetting.txt", sortedList);
 		}
 		return 1;
 	}
