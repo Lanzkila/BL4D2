@@ -1,0 +1,3 @@
+# Kirin SuperTank integration: 1 = ON, 0 = OFF.
+# Stored with Everice SuperTank EMS settings. Tank Powers remains separate.
+Enabled = 1

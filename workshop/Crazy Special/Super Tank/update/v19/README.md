@@ -17,3 +17,7 @@ Laluan manual Kirin Menu kekal menggunakan kirin_supertank_bridge.nut. Apabila K
 VPK dibina semula daripada arkib asal dengan 25 fail. CRC32 setiap entri disemak semula, termasuk bootstrap baharu dan fail auto-spawn. Nama dan metadata addon asal dikekalkan.
 
 **Belum diuji dalam game.** Pasang VPK daripada branch ini untuk ujian L4D2. Jangan anggap pembaikan lulus sehingga auto variant dan spawn manual Kirin Menu diuji dalam game.
+
+## Toggle setting location
+
+The toggle state is a plain `.txt` file stored with Everice's original settings at `left4dead2/ems/evericemod/super_tanks/kirin_supertank_toggle.txt`. The VScript loader remains in `scripts/vscripts` inside the VPK. On first launch, an existing `left4dead2/ems/kirin_supertank_toggle.txt` value is migrated to the new location; the legacy file is preserved.
