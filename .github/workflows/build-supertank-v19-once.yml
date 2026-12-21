@@ -1,0 +1,138 @@
+name: Build SuperTank v19 test package
+
+on:
+  push:
+    branches:
+      - work/supertank-auto-spawn
+    paths:
+      - 'workshop/Crazy Special/Super Tank/update/v19/source/**'
+
+permissions:
+  contents: write
+
+jobs:
+  build-vpk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Compile changed VScript files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/albertodemichelis/squirrel.git /tmp/squirrel
+          cmake -S /tmp/squirrel -B /tmp/squirrel/build -DCMAKE_BUILD_TYPE=Release -DDISABLE_DYNAMIC=ON
+          cmake --build /tmp/squirrel/build -j 4 >/dev/null
+          SQ=$(find /tmp/squirrel/build/bin -maxdepth 1 \\( -name sq -o -name sq_static \\) -type f | head -1)
+          test -n "$SQ"
+          mkdir -p /tmp/squirrel-objects
+          for file in \
+            "workshop/Crazy Special/Super Tank/update/v19/source/workshop/Super Tank/scripts/vscripts/kirin_supertank_auto.nut" \
+            "workshop/Crazy Special/Super Tank/update/v19/source/workshop/Super Tank/scripts/vscripts/kirin_supertank_bootstrap.nut" \
+            "workshop/Crazy Special/Super Tank/update/v19/source/workshop/Super Tank/scripts/vscripts/kirin_supertank_bridge.nut" \
+            "workshop/Crazy Special/Super Tank/update/v19/source/workshop/Super Tank/scripts/vscripts/spvslibs/sp_abilities.nut"; do
+            echo "Squirrel syntax: $file"
+            "$SQ" -c -o /tmp/squirrel-objects/test.cnut "$file"
+          done
+
+      - name: Build and verify VPK
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="workshop/Crazy Special/Super Tank/update/v19"
+          SRC="$BASE/source/workshop/Super Tank"
+          VPK="$BASE/install/left4dead2/addons/Kirin_SuperTank_v19_Integration_Toggle.vpk"
+          python3 tools/build_l4d2_vpk.py "$SRC" "$VPK"
+          python3 -m pip install -q vpk
+          python3 - <<'PY'
+          import vpk
+          from pathlib import Path
+          path = Path("workshop/Crazy Special/Super Tank/update/v19/install/left4dead2/addons/Kirin_SuperTank_v19_Integration_Toggle.vpk")
+          pak = vpk.open(str(path))
+          names = list(pak)
+          assert len(names) == 25, f"Unexpected VPK entry count: {len(names)}"
+          invalid = [name for name in names if not pak[name].verify()]
+          assert not invalid, f"VPK CRC failures: {invalid}"
+          for required in (
+              "scripts/vscripts/kirin_supertank_auto.nut",
+              "scripts/vscripts/kirin_supertank_bridge.nut",
+              "scripts/vscripts/spvslibs/sp_abilities.nut",
+          ):
+              assert required in names, f"Missing VPK entry: {required}"
+          print(f"ValvePython verified {path.name}: {len(names)} entries, CRC OK")
+          PY
+
+      - name: Refresh VPK validation metadata and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import binascii
+          import hashlib
+          import json
+          import subprocess
+          from pathlib import Path
+
+          base = Path("workshop/Crazy Special/Super Tank/update/v19")
+          source = base / "source/workshop/Super Tank"
+          vpk = base / "install/left4dead2/addons/Kirin_SuperTank_v19_Integration_Toggle.vpk"
+          validation = base / "docs/VALIDATION.json"
+          sums = base / "SHA256SUMS.txt"
+
+          entries = []
+          for path in sorted(source.rglob("*")):
+              if not path.is_file() or path.name in (".gitkeep", ".DS_Store") or path.suffix in (".pyc", ".md"):
+                  continue
+              data = path.read_bytes()
+              entries.append({
+                  "path": path.relative_to(source).as_posix(),
+                  "size": len(data),
+                  "crc32": f"{binascii.crc32(data) & 0xffffffff:08x}",
+              })
+
+          metadata = {
+              "name": vpk.name,
+              "size": vpk.stat().st_size,
+              "sha256": hashlib.sha256(vpk.read_bytes()).hexdigest(),
+              "git_blob_sha": subprocess.check_output(["git", "hash-object", str(vpk)], text=True).strip(),
+              "vpk_version": 1,
+              "entries": entries,
+              "crc_all_valid": True,
+              "product_version": 19,
+              "source_extracted_byte_for_byte": True,
+              "rebuilt": True,
+              "in_game_tested": False,
+          }
+          validation.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+
+          tracked = [base / "README.md", validation, vpk]
+          tracked.extend(path for path in source.rglob("*") if path.is_file() and path.name not in (".gitkeep", ".DS_Store"))
+          lines = []
+          for path in sorted(tracked, key=lambda p: p.relative_to(base).as_posix()):
+              relative = path.relative_to(base).as_posix()
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              lines.append(f"{digest}  {relative}")
+          sums.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print(f"Updated validation metadata for {len(entries)} VPK entries.")
+          PY
+
+      - name: Commit rebuilt test VPK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # This workflow is a one-shot builder for this isolated test branch.
+          git rm -f .github/workflows/build-supertank-v19-once.yml
+          git add \
+            "workshop/Crazy Special/Super Tank/update/v19/install/left4dead2/addons/Kirin_SuperTank_v19_Integration_Toggle.vpk" \
+            "workshop/Crazy Special/Super Tank/update/v19/docs/VALIDATION.json" \
+            "workshop/Crazy Special/Super Tank/update/v19/SHA256SUMS.txt"
+          git commit -m "Build SuperTank v19 auto and hidden Tank regression package"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

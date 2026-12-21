@@ -2336,7 +2336,7 @@
 		return;
 	}
 }
-::SpecialTank <- function(ent)
+::SpecialTank <- function(ent, forcedType = 0)
 {
 	// Kirin system gate; original body and Tank Powers setting are retained.
 	if (!::KirinSuperTankToggle.Enabled) return false;
@@ -2360,11 +2360,16 @@
 			ent.SetMaxHealth(health);
 		}
 		local TankID = 1;
-		if(RandomInt(0, 99) < TankSettingOption.Hidden_Tank_Variant_Chance)
-			TankID = 2;
-		
-		if(RandomInt(0, 99) == 50)
-			TankID = 3;
+		if(forcedType >= 1 && forcedType <= 3)
+			TankID = forcedType;
+		else
+		{
+			if(RandomInt(0, 99) < TankSettingOption.Hidden_Tank_Variant_Chance)
+				TankID = 2;
+			
+			if(RandomInt(0, 99) == 50)
+				TankID = 3;
+		}
 		
 		if(TankID == 1)
 		{

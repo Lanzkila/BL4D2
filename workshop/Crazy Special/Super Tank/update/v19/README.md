@@ -8,9 +8,9 @@ Pakej v19 kekal berasingan daripada source Super Tank asal di folder induk. Bran
 
 ## Auto-spawn berasingan
 
-kirin_supertank_auto.nut memegang laluan automatic untuk selector Tank biasa dan custom. Ia menunggu runtime/config dan Director.IsTankInPlay() stabil sebelum memanggil selector asal. Laluan custom turut mengekalkan retry Overlord asal dengan had 12 cubaan. Data custom dibundel melalui kirin_supertank_custom_defaults.nut dan hanya digunakan untuk menjana fail custom yang belum wujud.
+kirin_supertank_auto.nut ialah adapter pasif untuk selector automatik Tank biasa dan custom. Ia terus memanggil selector asal tanpa menambah gate RuntimeReady/Director atau menandakan Tank selesai terlalu awal. Retry readiness dan pemilihan ability kekal dimiliki RandomTankSkill(), RandomCustomTankSkill() dan SpecialTank() asal; ini mengelakkan callback retry asal tersekat. Panggilan manual Kirin Menu kekal pass-through.
 
-Laluan manual Kirin Menu kekal menggunakan kirin_supertank_bridge.nut. Apabila KirinManualSuperTankApply aktif, wrapper auto terus menyerahkan panggilan kepada fungsi asal. Fail bridge, spgameevents.nut dan include menu SourceMod tidak diubah dalam pembaikan ini.
+Bridge v20 turut menyediakan KirinST3_ApplyHiddenType() untuk tiga jenis hidden manual. Ia menggunakan initializer asal SpecialTank() dengan jenis dipilih secara deterministik: Authority, Arcana atau Everice. Data custom dibundel melalui kirin_supertank_custom_defaults.nut dan hanya digunakan untuk menjana fail custom yang belum wujud.
 
 ## Pakej ujian
 

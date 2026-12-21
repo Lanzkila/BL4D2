@@ -1,13 +1,13 @@
 // ============================================================================
-// KIRIN SUPERTANK BOOTSTRAP v3 - CUSTOM20
+// KIRIN SUPERTANK BOOTSTRAP v4 - CUSTOM20
 // One explicit integration path for Kirin Menu, matching the CnC contract.
 // Status values: ready, core_missing, events_missing, bridge_missing,
 // config_not_ready, exception. Auto module failure falls back to the original selectors.
 // ============================================================================
 if ("KirinSuperTankBootstrapVersion" in getroottable())
-    KirinSuperTankBootstrapVersion = 3;
+    KirinSuperTankBootstrapVersion = 4;
 else
-    ::KirinSuperTankBootstrapVersion <- 3;
+    ::KirinSuperTankBootstrapVersion <- 4;
 
 if (!("KirinSuperTankBootstrapStatus" in getroottable()))
     ::KirinSuperTankBootstrapStatus <- "not_run";
@@ -53,7 +53,7 @@ if (!("KirinSuperTankBootstrapStatus" in getroottable()))
     try
     {
         if (!("KirinSuperTankBridgeVersion" in root) ||
-            KirinSuperTankBridgeVersion < 17 ||
+            KirinSuperTankBridgeVersion < 20 ||
             !("KirinST3_RuntimeReady" in root))
         {
             IncludeScript("kirin_supertank_bridge", root);
@@ -71,11 +71,11 @@ if (!("KirinSuperTankBootstrapStatus" in getroottable()))
         return "bridge_missing";
     }
 
-    // Install the isolated automatic Tank dispatcher without changing the
-    // original VScript event body or the Kirin Menu manual bridge.
+    // Install the automatic selector adapter. It must pass readiness and retry
+    // ownership to the original Everice functions and preserve the manual bridge.
     try
     {
-        if (!("KirinSTAutoSpawnVersion" in root) || KirinSTAutoSpawnVersion < 1)
+        if (!("KirinSTAutoSpawnVersion" in root) || KirinSTAutoSpawnVersion < 2)
             IncludeScript("kirin_supertank_auto", root);
     }
     catch (error)
