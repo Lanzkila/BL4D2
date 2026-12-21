@@ -1,19 +1,24 @@
 {
   "name": "Kirin_SuperTank_v19_Integration_Toggle.vpk",
-  "size": 1528122,
-  "sha256": "358df575ecf1e99358205ee897d3cfb8c3358121144500b79f00307dab00250d",
-  "git_blob_sha": "0c9baae26502cd642d659d2d9e933b0f5f9eb378",
+  "size": 1534365,
+  "sha256": "b78528f740ca557ae4da2a0209d740ab88257ca7ab4da625ee39be94bce5781c",
+  "git_blob_sha": "8060aaee6454993d545423757046c95f7f01d7cf",
   "vpk_version": 1,
   "entries": [
+    {
+      "path": "Super Tank.md",
+      "size": 49492,
+      "crc32": "39507348"
+    },
     {
       "path": "addonimage.jpg",
       "size": 9015,
       "crc32": "460d7bad"
     },
     {
-      "path": "Super Tank.md",
-      "size": 49492,
-      "crc32": "39507348"
+      "path": "addoninfo.txt",
+      "size": 458,
+      "crc32": "fa4d8679"
     },
     {
       "path": "scripts/vscripts/director_base_addon.nut",
@@ -21,14 +26,19 @@
       "crc32": "99768903"
     },
     {
+      "path": "scripts/vscripts/kirin_supertank_auto.nut",
+      "size": 3342,
+      "crc32": "df421b2a"
+    },
+    {
       "path": "scripts/vscripts/kirin_supertank_bootstrap.nut",
-      "size": 2762,
-      "crc32": "bf244037"
+      "size": 3333,
+      "crc32": "4d624011"
     },
     {
       "path": "scripts/vscripts/kirin_supertank_bridge.nut",
-      "size": 22520,
-      "crc32": "0b12c0f1"
+      "size": 23963,
+      "crc32": "4b1ce540"
     },
     {
       "path": "scripts/vscripts/kirin_supertank_custom_defaults.nut",
@@ -37,8 +47,8 @@
     },
     {
       "path": "scripts/vscripts/kirin_supertank_toggle.nut",
-      "size": 17265,
-      "crc32": "b839eeda"
+      "size": 18012,
+      "crc32": "081a45d1"
     },
     {
       "path": "scripts/vscripts/scriptedmode_addon.nut",
@@ -62,8 +72,8 @@
     },
     {
       "path": "scripts/vscripts/spvslibs/sp_abilities.nut",
-      "size": 105945,
-      "crc32": "565a2479"
+      "size": 106046,
+      "crc32": "931c7ebc"
     },
     {
       "path": "scripts/vscripts/spvslibs/sp_config.nut",
@@ -119,16 +129,12 @@
       "path": "scripts/vscripts/spvslibs/sp_utils.nut",
       "size": 173116,
       "crc32": "6dc65320"
-    },
-    {
-      "path": "addoninfo.txt",
-      "size": 458,
-      "crc32": "fa4d8679"
     }
   ],
   "crc_all_valid": true,
   "product_version": 19,
   "source_extracted_byte_for_byte": true,
-  "rebuilt": false,
-  "in_game_tested": false
+  "rebuilt": true,
+  "in_game_tested": true,
+  "in_game_tested_at": "2026-12-21"
 }

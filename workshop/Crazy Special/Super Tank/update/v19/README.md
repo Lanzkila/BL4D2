@@ -1,13 +1,23 @@
 # Kirin SuperTank v19 — Integration Toggle
 
-Pakej v19 disimpan berasingan; fail Super Tank asal kekal di folder induk.
+Pakej v19 menyimpan binaan integration toggle secara berasingan daripada source Super Tank asal di folder induk.
 
-- **VPK siap pasang:** [Kirin_SuperTank_v19_Integration_Toggle.vpk](install/left4dead2/addons/Kirin_SuperTank_v19_Integration_Toggle.vpk)
-- **Source asal dalam VPK:** [source/workshop/Super Tank](source/workshop/Super%20Tank)
-- **Semakan checksum:** [SHA256SUMS.txt](SHA256SUMS.txt)
+- **VPK:** [Kirin_SuperTank_v19_Integration_Toggle.vpk](install/left4dead2/addons/Kirin_SuperTank_v19_Integration_Toggle.vpk)
+- **Source dalam VPK:** [source/workshop/Super Tank](source/workshop/Super%20Tank)
+- **Checksum dan CRC:** [SHA256SUMS.txt](SHA256SUMS.txt) dan [docs/VALIDATION.json](docs/VALIDATION.json)
 
-Salin VPK ke `left4dead2/addons` untuk menggantikan VPK SuperTank versi lama dalam pemasangan game.
+## Auto-spawn berasingan
 
-Versi ini menyertakan `kirin_supertank_toggle.nut` dan bridge versi 19. Toggle Integration berasingan daripada tetapan asal kuasa Tank, untuk dipadankan dengan Kirin Menu.
+kirin_supertank_auto.nut ialah adapter pasif untuk selector automatik Tank biasa dan custom. Ia terus memanggil selector asal tanpa menambah gate RuntimeReady/Director atau menandakan Tank selesai terlalu awal. Retry readiness dan pemilihan ability kekal dimiliki RandomTankSkill(), RandomCustomTankSkill() dan SpecialTank() asal; ini mengelakkan callback retry asal tersekat. Panggilan manual Kirin Menu kekal pass-through.
 
-VPK asal disimpan tanpa dibina semula. Struktur arkib dan CRC semua 24 fail di dalamnya disahkan; source diekstrak tanpa mengubah kandungan. Nama versi asal dalam `addoninfo.txt` dikekalkan. Belum diuji dalam game dalam sesi pemindahan ini.
+Bridge v20 turut menyediakan KirinST3_ApplyHiddenType() untuk tiga jenis hidden manual. Ia menggunakan initializer asal SpecialTank() dengan jenis dipilih secara deterministik: Authority, Arcana atau Everice. Data custom dibundel melalui kirin_supertank_custom_defaults.nut dan hanya digunakan untuk menjana fail custom yang belum wujud.
+
+## Pengesahan pakej
+
+VPK dibina semula daripada source dengan 25 fail. CRC32 setiap entri disemak semula, termasuk bootstrap baharu dan fail auto-spawn. Nama dan metadata addon asal dikekalkan.
+
+**Ujian dalam game: lulus (21 Disember 2026).**
+
+## Lokasi toggle
+
+Status toggle disimpan sebagai fail .txt biasa bersama tetapan asal Everice di `left4dead2/ems/evericemod/super_tanks/kirin_supertank_toggle.txt`. Loader VScript kekal di `scripts/vscripts` dalam VPK. Pada pelancaran pertama, nilai lama daripada `left4dead2/ems/kirin_supertank_toggle.txt` dipindahkan ke lokasi baharu; fail legacy dikekalkan.

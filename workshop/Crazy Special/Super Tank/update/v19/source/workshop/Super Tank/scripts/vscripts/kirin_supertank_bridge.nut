@@ -621,6 +621,48 @@ if (!("KirinSuperTankOptionalInitialized" in getroottable()))
     return ok;
 }
 
+::KirinST3_ApplyHiddenType <- function(ent, hiddenType)
+{
+    if (!::KirinSuperTankToggle.Enabled) return false;
+    if(!KirinST3_EnsureReady() || ent == null || !ent.IsValid() ||
+       hiddenType < 1 || hiddenType > 3)
+        return false;
+
+    local oldDisable = TankSettingOption.Disable_All_Powers;
+    local oldHidden = TankSettingOption.Hidden_Tank_Limit;
+    local oldManual = KirinManualSuperTankApply;
+    local ok = true;
+
+    TankSettingOption.Disable_All_Powers = 0;
+    TankSettingOption.Hidden_Tank_Limit = 999;
+    KirinManualSuperTankApply = true;
+    try { SpecialTank(ent, hiddenType); }
+    catch(error) { printl("Kirin ST3 hidden type apply: " + error); ok = false; }
+    KirinManualSuperTankApply = oldManual;
+    TankSettingOption.Hidden_Tank_Limit = oldHidden;
+    TankSettingOption.Disable_All_Powers = oldDisable;
+
+    if(!ok || ent == null || !ent.IsValid())
+        return false;
+
+    ent.ValidateScriptScope();
+    local scope = ent.GetScriptScope();
+    if(scope == null)
+        return false;
+
+    local markerReady = false;
+    if(hiddenType == 1)
+        markerReady = ("dheadtank" in scope) && ("autholive" in scope);
+    else if(hiddenType == 2)
+        markerReady = ("ovlclass" in scope) && ("ArcanaTank" in scope);
+    else if(hiddenType == 3)
+        markerReady = ("ovlclass" in scope) && ("EvericeTank" in scope);
+
+    if(!markerReady)
+        printl("Kirin ST3 hidden type marker missing: " + hiddenType.tostring());
+    return markerReady;
+}
+
 ::KirinST3_ApplyRandom <- function(ent)
 {
 	// Kirin system gate; original body and Tank Powers setting are retained.
@@ -638,8 +680,6 @@ if (!("KirinSuperTankOptionalInitialized" in getroottable()))
     return ok;
 }
 
-// Kirin v18 adds a separate system switch; the complete v17 bridge stays intact.
-KirinSuperTankBridgeVersion = 18;
-
-// v19: the integration switch is independent from the original ability setting.
-KirinSuperTankBridgeVersion = 19;
+// v18/v19 keep the integration switch independent from original Tank Powers.
+// v20 adds the deterministic Authority / Arcana / Everice manual endpoint.
+KirinSuperTankBridgeVersion = 20;

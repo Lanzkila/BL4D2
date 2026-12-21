@@ -8,7 +8,8 @@ if (!("KirinSuperTankToggle" in getroottable()))
         HasPowerSnapshot = false,
         Enabled = true,
         Loaded = false,
-        FILE = "kirin_supertank_toggle.txt",
+        FILE = "evericemod/super_tanks/kirin_supertank_toggle.txt",
+        LEGACY_FILE = "kirin_supertank_toggle.txt",
         Epoch = 1,
         Serial = 0,
         Activity = 0,
@@ -45,7 +46,17 @@ if (!("KirinSuperTankToggle" in getroottable()))
         if (::KirinSuperTankToggle.Loaded) return ::KirinSuperTankToggle.Enabled;
         ::KirinSuperTankToggle.Loaded = true;
         local contents = null;
+        local migrated = false;
         try { contents = FileToString(::KirinSuperTankToggle.FILE); } catch (e) {}
+
+        // Move the previous left4dead2/ems root file into Everice settings.
+        // Keep the old file untouched so a failed write never loses the value.
+        if (contents == null)
+        {
+            try { contents = FileToString(::KirinSuperTankToggle.LEGACY_FILE); } catch (e) {}
+            migrated = contents != null;
+        }
+
         if (contents == null)
         {
             ::KirinSuperTankToggle.Save();
@@ -62,6 +73,13 @@ if (!("KirinSuperTankToggle" in getroottable()))
             if (comment != null) value = strip(value.slice(0, comment));
             ::KirinSuperTankToggle.Enabled = (value != "0" && value != "false" && value != "off");
             break;
+        }
+        if (migrated)
+        {
+            if (::KirinSuperTankToggle.Save())
+                printl("[SuperTank] Migrated toggle setting to EMS Everice settings folder.");
+            else
+                printl("[SuperTank] Toggle migration pending; legacy setting was preserved.");
         }
         return ::KirinSuperTankToggle.Enabled;
     };
