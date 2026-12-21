@@ -219,6 +219,85 @@
 	Feedback(player, "Tiada item sesuai untuk dikongsi.", true);
 }
 
+// Resolves one of the six slot-5 carriables from the player's aim vector.
+// This deliberately does not trace against the world, so walls/doors do not
+// hide a glowing item from command selection. Actual movement and pickup
+// still use the normal L4B2 navigation and collision rules.
+::KirinL4B2.FindCarriableOnAimRay <- function (player, maxDistance = 4096.0)
+{
+	local anchor = GetCommandAnchor(player);
+	if (!IsAliveSurvivor(anchor))
+		return null;
+
+	local eye = anchor.EyePosition();
+	local forward = anchor.EyeAngles().Forward();
+	if (forward.Norm() <= 0.0)
+		return null;
+
+	local weaponIds = [
+		::Left4Utils.WeaponId.weapon_gascan,
+		::Left4Utils.WeaponId.weapon_cola_bottles,
+		::Left4Utils.WeaponId.weapon_gnome,
+		::Left4Utils.WeaponId.weapon_propanetank,
+		::Left4Utils.WeaponId.weapon_oxygentank,
+		::Left4Utils.WeaponId.weapon_fireworkcrate
+	];
+
+	local best = null;
+	local bestAimError = 1000000.0;
+	local bestAlong = maxDistance + 1.0;
+
+	foreach (weaponId in weaponIds)
+	{
+		local model = ::Left4Utils.GetCarriableModelById(weaponId);
+		if (!model)
+			continue;
+
+		local item = null;
+		while (item = Entities.FindByModel(item, model))
+		{
+			if (!IsValid(item) || !::Left4Bots.IsValidUseItem(item))
+				continue;
+
+			local classname = item.GetClassname();
+			if (classname.find("_spawn") != null)
+				continue;
+			if (::Left4Utils.GetWeaponSlotById(::Left4Utils.GetWeaponId(item)) != 5)
+				continue;
+
+			local delta = item.GetCenter() - eye;
+			local along = delta.x * forward.x + delta.y * forward.y + delta.z * forward.z;
+			if (along <= 0.0 || along > maxDistance)
+				continue;
+
+			local distanceSquared = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+			local lateralSquared = distanceSquared - (along * along);
+			if (lateralSquared < 0.0)
+				lateralSquared = 0.0;
+
+			// Slightly widen the aim corridor at long range, with a hard cap
+			// to avoid selecting unrelated items in a dense area.
+			local maxOffset = 64.0 + (along * 0.012);
+			if (maxOffset > 112.0)
+				maxOffset = 112.0;
+			if (lateralSquared > (maxOffset * maxOffset))
+				continue;
+
+			// Compare angular alignment first, then choose the nearer item
+			// when two candidates sit practically on the same aim line.
+			local aimError = lateralSquared / (along * along);
+			if (best == null || aimError < bestAimError ||
+				(aimError == bestAimError && along < bestAlong))
+			{
+				best = item;
+				bestAimError = aimError;
+				bestAlong = along;
+			}
+		}
+	}
+
+	return best;
+}
 ::KirinL4B2.CommandFetch <- function (player, bots)
 {
 	local receiver = GetCommandAnchor(player);
@@ -228,7 +307,24 @@
 		return;
 	}
 	local item = GetLookEntity(player);
-	if (!item || (item.GetClassname().find("weapon_") == null && ::Left4Utils.GetWeaponSlotById(::Left4Utils.GetWeaponId(item)) != 5))
+	local itemClass = IsValid(item) ? item.GetClassname() : "";
+	local slot = IsValid(item) ? ::Left4Utils.GetWeaponSlotById(::Left4Utils.GetWeaponId(item)) : -1;
+
+	// A visible weapon remains the native fetch target. When the trace is
+	// blocked (or points at a non-fetchable prop), try the same through-wall
+	// aim resolver used by the native L4B2 carry command.
+	if (!IsValid(item) || (itemClass.find("weapon_") == null && slot != 5))
+	{
+		local aimedCarry = FindCarriableOnAimRay(player);
+		if (IsValid(aimedCarry))
+		{
+			item = aimedCarry;
+			itemClass = item.GetClassname();
+			slot = ::Left4Utils.GetWeaponSlotById(::Left4Utils.GetWeaponId(item));
+		}
+	}
+
+	if (!IsValid(item) || (itemClass.find("weapon_") == null && slot != 5))
 	{
 		Feedback(player, "Pandang item yang mahu diambil.", true);
 		return;
@@ -240,7 +336,7 @@
 		return;
 	}
 	local weaponId = ::Left4Utils.GetWeaponId(item);
-	local slot = ::Left4Utils.GetWeaponSlotById(weaponId);
+	slot = ::Left4Utils.GetWeaponSlotById(weaponId);
 	local order = slot == 5 ? "carry" : "use";
 	if (::Left4Bots.BotOrderAdd(bot, order, player, item) >= 0)
 	{
@@ -254,7 +350,6 @@
 	else
 		Feedback(player, "Item itu tidak dapat dijadikan tugasan fetch.", true);
 }
-
 ::KirinL4B2.CommandObjective <- function (player, bots)
 {
 	if (!::Left4Bots.Settings.kirin_objective_helper)
