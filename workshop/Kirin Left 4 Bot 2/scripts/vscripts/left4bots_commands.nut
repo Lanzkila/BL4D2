@@ -257,23 +257,34 @@ Msg("Including left4bots_commands...\n");
 ::Left4Bots.Cmd_carry <- function (player, allBots = false, tgtBot = null, param = null)
 {
 	Logger.Debug("Cmd_carry - player: " + player.GetPlayerName() + " - allBots: " + allBots + " - tgtBot: " + tgtBot + " - param: " + param);
-	
+
 	local tTable = Left4Utils.GetLookingTargetEx(player, TRACE_MASK_NPC_SOLID);
 	if (!tTable)
 		return;
 
 	local target = null;
 
-	if (tTable["ent"])
+	// Keep the native direct-hit behavior first.
+	if (tTable["ent"] && tTable["ent"].IsValid() &&
+		Left4Utils.GetWeaponSlotById(Left4Utils.GetWeaponId(tTable["ent"])) == 5)
+		target = tTable["ent"];
+
+	// If the trace hits a wall/door, resolve a carriable item along the
+	// player's actual aim direction without requiring player-to-item LOS.
+	if (!target)
 	{
-		//local tClass = tTable["ent"].GetClassname();
-		//if (tClass.find("weapon_") != null || tClass.find("prop_physics") != null && Left4Utils.GetWeaponSlotById(Left4Utils.GetWeaponId(tTable["ent"])))
-		if (Left4Utils.GetWeaponSlotById(Left4Utils.GetWeaponId(tTable["ent"])))
-			target = tTable["ent"];
-		else
-			target = FindNearestCarriable(tTable["pos"], 130);
+		try
+		{
+			target = ::KirinL4B2.FindCarriableOnAimRay(player);
+		}
+		catch (exception)
+		{
+			Logger.Debug("Cmd_carry - Kirin aim fallback unavailable: " + exception);
+		}
 	}
-	else
+
+	// Preserve the original nearby-item fallback when no ray candidate exists.
+	if (!target && tTable["pos"])
 		target = FindNearestCarriable(tTable["pos"], 130);
 
 	if (!target)
@@ -287,12 +298,11 @@ Msg("Including left4bots_commands...\n");
 	else
 		Logger.Warning("No available bot for order of type: carry");
 }
-
 ::Left4Bots.CmdHelp_carry <- function ()
 {
 	return PRINTCOLOR_NORMAL + "<" + PRINTCOLOR_CYAN + "botsource" + PRINTCOLOR_NORMAL + "> " + PRINTCOLOR_GREEN + "carry" + PRINTCOLOR_NORMAL + "\n"
 		 + PRINTCOLOR_NORMAL + "The order is added to the given bot(s) orders queue.\n"
-		 + PRINTCOLOR_NORMAL + "The bot(s) will pick and hold the carriable item (gnome, gascan, cola, etc.) you are looking at.";
+		 + PRINTCOLOR_NORMAL + "The bot(s) will pick and hold the carriable item (gnome, gascan, cola, etc.) you are looking at. If a wall or door blocks the trace, the item can still be selected along your aim direction.";
 }
 
 ::Left4Bots.Cmd_come <- function (player, allBots = false, tgtBot = null, param = null)
