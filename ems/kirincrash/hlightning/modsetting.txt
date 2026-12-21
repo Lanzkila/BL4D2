@@ -1,0 +1,10 @@
+chapter_1 = 1
+chapter_2 = 1
+chapter_3 = 1
+chapter_4 = 1
+chapter_5 = 1
+mod_enable = 1
+z_lightning_aoe = 200
+z_lightning_damage = 20
+z_lightning_frequency = 1.0
+z_lightning_stumble = 1
