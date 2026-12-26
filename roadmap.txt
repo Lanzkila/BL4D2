@@ -1,8 +1,6 @@
 Kirin Left 4 Bot 2 — Roadmap
 
 [DONE]
-- Added boss-clear resume handling that waits for the exact Tank/Witch entity that forced the drop to die/disappear, then retries the saved item even while common infected remain.
-- Added carry-item retention for carry/fetch slot-5 orders: only Tank/Witch pauses release the item; other SI/common-horde pauses keep it held.
 - Disabled redundant chat aliases support, carriercover, squad, and rockguard using // comments; kept their handlers and automatic Rock Guard tick intact.
 - Added a shared aim-ray resolver for the six carriable slot-5 item types.
 - Connected the resolver to native L4B2 carry and Kirin fetch while retaining their normal visible-target paths.
