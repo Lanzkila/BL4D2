@@ -8,6 +8,7 @@ IncludeScript("kirin_l4b2/combat");
 IncludeScript("kirin_l4b2/navigation");
 IncludeScript("kirin_l4b2/tactics");
 IncludeScript("kirin_l4b2/operations");
+IncludeScript("kirin_l4b2/campaign");
 IncludeScript("kirin_l4b2/commands");
 
 ::KirinL4B2.RegisterCommands();
@@ -20,6 +21,13 @@ IncludeScript("kirin_l4b2/commands");
 	::KirinL4B2.OriginalRoundStart(params);
 	::KirinL4B2.ResetRoundState();
 	::KirinL4B2.Start();
+}
+
+::KirinL4B2.OriginalFinaleWin <- ::Left4Bots.Events.OnGameEvent_finale_win.bindenv(::Left4Bots.Events);
+::Left4Bots.Events.OnGameEvent_finale_win <- function (params)
+{
+	::KirinL4B2.StopCampaignTakeover("campaign completed");
+	::KirinL4B2.OriginalFinaleWin(params);
 }
 
 ::KirinL4B2.OriginalAddonStop <- ::Left4Bots.AddonStop.bindenv(::Left4Bots);
