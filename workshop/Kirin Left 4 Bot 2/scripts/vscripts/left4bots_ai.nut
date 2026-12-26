@@ -958,7 +958,6 @@ enum AI_AIM_TYPE {
 					KirinCarryResumeWeaponId = 0;
 					KirinCarryResumeOrigin = Vector(0, 0, 0);
 					KirinCarryResumeThreat = null;
-					KirinCarryResumeThreat = null;
 				}
 				
 				CarryItem = ActiveWeapon;
@@ -3375,7 +3374,6 @@ enum AI_AIM_TYPE {
 		KirinCarryResumeWeaponId = 0;
 		KirinCarryResumeOrigin = Vector(0, 0, 0);
 		KirinCarryResumeThreat = null;
-		KirinCarryResumeThreat = null;
 	}
 
 	CurrentOrder = null;
@@ -3743,7 +3741,6 @@ enum AI_AIM_TYPE {
 					KirinCarryResumeItem = null;
 					KirinCarryResumeWeaponId = 0;
 					KirinCarryResumeOrigin = Vector(0, 0, 0);
-					KirinCarryResumeThreat = null;
 					KirinCarryResumeThreat = null;
 				}
 			}
