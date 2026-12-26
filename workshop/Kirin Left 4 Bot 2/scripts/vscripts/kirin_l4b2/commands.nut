@@ -1,5 +1,8 @@
 // Kirin L4B2 extension - symbol-free chat commands and adapters.
 
+// Senarai arahan khas Kirin L4B2 yang didaftarkan sebagai Cmd_* dan CmdHelp_*.
+// Parser chat juga menggunakan senarai ini untuk mengenali arahan Kirin.
+// Tambah arahan baharu di sini supaya ia boleh didaftarkan dan diterima oleh parser.
 ::KirinL4B2.CommandNames =
 [
 	"khelp",
@@ -59,10 +62,9 @@
 	"kpreset"
 ];
 
-// Native commands routed through Kirin so a dead spectator can use the view and
-// position of the bot being watched. Commands that transfer an item to the
-// human (give/swap) deliberately stay native because there is no living human
-// receiver after death.
+// Senarai arahan native Left4Bots yang dipintas dan diproses melalui handler Kirin.
+// Ini membolehkan arahan mengikut bot sasaran, termasuk bot yang sedang ditonton spectator.
+// Arahan give/swap kekal native kerana ia memerlukan penerima manusia yang masih hidup.
 ::KirinL4B2.EnhancedNativeCommands <- [
 	"cancel",
 	"carry",
@@ -86,6 +88,9 @@
 	"witch"
 ];
 
+// Whitelist arahan global yang tidak memerlukan sasaran bot tertentu.
+// ExecuteCommand menggunakannya supaya arahan seperti kstatus, kset dan formation
+// tetap boleh berjalan walaupun nama sumber bot tidak dapat dipadankan.
 ::KirinL4B2.GlobalCommandNames <- [
 	"khelp",
 	"kstatus",
