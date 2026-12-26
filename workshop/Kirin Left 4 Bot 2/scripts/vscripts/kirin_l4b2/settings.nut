@@ -24,6 +24,7 @@
 	kirin_friendly_fire_safety = 1
 	kirin_explosive_safety = 1
 	kirin_fetch_delivery = 1
+	kirin_carry_retention = 1 // Keep slot-5 items unless a Tank/Witch forces a temporary drop.
 	kirin_squad_coordinator = 1
 	kirin_objective_helper = 1
 	kirin_adaptive_aggression = 1
