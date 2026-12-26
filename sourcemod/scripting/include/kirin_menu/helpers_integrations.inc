@@ -2123,6 +2123,99 @@ bool RSCP_QueryScript(int activator, const char[] code, char[] output, int maxle
     return accepted;
 }
 
+
+bool KirinRestArea_ToggleAimedProp(int client)
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client) || IsFakeClient(client))
+        return false;
+
+    int target = GetClientAimTarget(client, false);
+
+    if (target <= MaxClients || !IsValidEntity(target))
+    {
+        CPrintToChat(client, "{green}[Kirin Rest Area]{default} Aim satu prop dahulu.");
+        return false;
+    }
+
+    char classname[64];
+    GetEntityClassname(target, classname, sizeof(classname));
+
+    if (
+        StrContains(classname, "prop_", false) != 0 &&
+        !StrEqual(classname, "func_physbox", false) &&
+        !StrEqual(classname, "func_breakable", false)
+    )
+    {
+        CPrintToChat(client, "{green}[Kirin Rest Area]{default} Target mesti prop fizikal seperti kerusi, meja atau kereta.");
+        return false;
+    }
+
+    char code[512], result[64];
+    FormatEx(
+        code,
+        sizeof(code),
+        "if((\"DirectorScript\" in getroottable())&&(\"kuro_holy_rest_area\" in DirectorScript)&&(\"ManualRestAreaToggle\" in DirectorScript.kuro_holy_rest_area)){local state=DirectorScript.kuro_holy_rest_area.ManualRestAreaToggle(%d);self.__KeyValueFromString(\"targetname\",\"kirin_restarea_\"+state);}else{self.__KeyValueFromString(\"targetname\",\"kirin_restarea_unavailable\");}",
+        target
+    );
+
+    if (!RSCP_QueryScript(client, code, result, sizeof(result)))
+    {
+        CPrintToChat(client, "{green}[Kirin Rest Area]{default} VScript Kirin Better tidak dapat dicapai.");
+        return false;
+    }
+
+    if (StrEqual(result, "kirin_restarea_on", false))
+    {
+        CPrintToChat(client, "{green}[Kirin Rest Area]{default} Manual Rest Area {olive}ON{default} pada {olive}%s{default}. Ia akan mengikuti prop itu.", classname);
+        return true;
+    }
+
+    if (StrEqual(result, "kirin_restarea_off", false))
+    {
+        CPrintToChat(client, "{green}[Kirin Rest Area]{default} Manual Rest Area {red}OFF{default} pada prop tersebut.");
+        return true;
+    }
+
+    if (StrEqual(result, "kirin_restarea_limit", false))
+        CPrintToChat(client, "{green}[Kirin Rest Area]{default} Had 16 manual Rest Area sudah dicapai.");
+    else if (StrEqual(result, "kirin_restarea_unsupported", false))
+        CPrintToChat(client, "{green}[Kirin Rest Area]{default} Prop ini tidak disokong.");
+    else if (StrEqual(result, "kirin_restarea_invalid", false))
+        CPrintToChat(client, "{green}[Kirin Rest Area]{default} Target prop sudah tidak sah.");
+    else
+        CPrintToChat(client, "{green}[Kirin Rest Area]{default} Manual Rest Area gagal diaktifkan. Pastikan Kirin Better VPK dimuatkan.");
+
+    return false;
+}
+
+bool KirinRestArea_ClearManual(int client)
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client))
+        return false;
+
+    char code[384], result[64];
+    strcopy(
+        code,
+        sizeof(code),
+        "if((\"DirectorScript\" in getroottable())&&(\"kuro_holy_rest_area\" in DirectorScript)&&(\"ManualRestAreaClearAll\" in DirectorScript.kuro_holy_rest_area)){DirectorScript.kuro_holy_rest_area.ManualRestAreaClearAll();self.__KeyValueFromString(\"targetname\",\"kirin_restarea_cleared\");}else{self.__KeyValueFromString(\"targetname\",\"kirin_restarea_unavailable\");}"
+    );
+
+    if (!RSCP_QueryScript(client, code, result, sizeof(result)))
+    {
+        CPrintToChat(client, "{green}[Kirin Rest Area]{default} VScript Kirin Better tidak dapat dicapai.");
+        return false;
+    }
+
+    if (StrEqual(result, "kirin_restarea_cleared", false))
+    {
+        CPrintToChat(client, "{green}[Kirin Rest Area]{default} Semua Manual Rest Area sudah dipadam.");
+        return true;
+    }
+
+    CPrintToChat(client, "{green}[Kirin Rest Area]{default} Fungsi manual tidak tersedia. Pastikan Kirin Better VPK dimuatkan.");
+    return false;
+}
+
 bool RSCP_IsLoaded()
 {
     char result[64];
