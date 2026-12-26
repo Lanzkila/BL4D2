@@ -880,6 +880,8 @@
 			value = Clamp(value, 1, 20);
 		else if (key == "kirin_watchdog_backoff_seconds")
 			value = Clamp(value, 1.0, 120.0);
+		else if (key == "kirin_campaign_stuck_timeout")
+			value = Clamp(value, 15, 600);
 		else if (key == "kirin_command_cooldown_seconds")
 			value = Clamp(value, 0.0, 5.0);
 		else if (key == "kirin_leash_distance")
