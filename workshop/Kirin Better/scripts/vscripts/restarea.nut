@@ -2159,6 +2159,7 @@ DirectorScript.kuro_holy_rest_area <-
 		}
 	}
 
+
 	function ManualRestAreaToggle(entityIndex)
 	{
 		local dir = DirectorScript.kuro_holy_rest_area;
@@ -2185,17 +2186,30 @@ DirectorScript.kuro_holy_rest_area <-
 		{
 			local oldAnchor = targetScope["kirin_manual_restarea_anchor"];
 			delete targetScope["kirin_manual_restarea_anchor"];
+			local oldAnchorValid = false;
 			try
 			{
-				if (oldAnchor != null && oldAnchor.IsValid())
+				oldAnchorValid = (oldAnchor != null && oldAnchor.IsValid());
+				if (oldAnchorValid)
 				{
 					AddThinkToEnt(oldAnchor, null);
 					DoEntFire("!self", "Kill", "", 0.0, null, oldAnchor);
 				}
 			}
-			catch (error) {}
+			catch (error)
+			{
+				oldAnchorValid = false;
+			}
+			if (oldAnchorValid)
+			{
+				for (local i = dir.manual_restarea_anchors.len() - 1; i >= 0; i--)
+				{
+					if (dir.manual_restarea_anchors[i] == oldAnchor)
+						dir.manual_restarea_anchors.remove(i);
+				}
+				return "off";
+			}
 			dir.ManualRestAreaPrune();
-			return "off";
 		}
 
 		dir.ManualRestAreaPrune();
@@ -2223,13 +2237,27 @@ DirectorScript.kuro_holy_rest_area <-
 		targetScope["kirin_manual_restarea_anchor"] <- anchor;
 		dir.manual_restarea_anchors.append(anchor);
 
-		dir.GenerateSanctuaryFile();
-		dir.LoadSpecificConfigFile("kurochama/holy rest area/holy rest area.txt");
-		dir.SpawnRaphaelSanctuary2();
+		try
+		{
+			dir.GenerateSanctuaryFile();
+			dir.LoadSpecificConfigFile("kurochama/holy rest area/holy rest area.txt");
+			dir.SpawnRaphaelSanctuary2();
+		}
+		catch (error)
+		{
+			delete targetScope["kirin_manual_restarea_anchor"];
+			dir.manual_restarea_anchors.remove(dir.manual_restarea_anchors.len() - 1);
+			AddThinkToEnt(anchor, null);
+			DoEntFire("!self", "Kill", "", 0.0, null, anchor);
+			return "failed";
+		}
 
 		if (!("SanctuaryThink" in anchor.GetScriptScope()))
 		{
-			dir.ManualRestAreaClearAll();
+			delete targetScope["kirin_manual_restarea_anchor"];
+			dir.manual_restarea_anchors.remove(dir.manual_restarea_anchors.len() - 1);
+			AddThinkToEnt(anchor, null);
+			DoEntFire("!self", "Kill", "", 0.0, null, anchor);
 			return "failed";
 		}
 		return "on";
@@ -2264,7 +2292,7 @@ DirectorScript.kuro_holy_rest_area <-
 			}
 			catch (error) {}
 		}
-		dir.manual_restarea_anchors.clear();
+		dir.manual_restarea_anchors = [];
 		return removed;
 	}
 
