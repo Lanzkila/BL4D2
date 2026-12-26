@@ -23,6 +23,16 @@
 	ControlMode = "unknown"
 	RouteRecording = false
 	RouteOwner = 0
+	CampaignState =
+	{
+		active = false
+		phase = "idle"
+		leader = 0
+		lastThink = 0.0
+		lastProgressAt = 0.0
+		lastOrigin = Vector(0, 0, 0)
+		lastFlow = 0.0
+	}
 	LastThink = 0.0
 	LastCoordination = 0.0
 	LastCombat = 0.0
@@ -363,14 +373,16 @@
 	if (ControlMode == "takeover")
 	{
 		ReleaseKirinControlForTakeover();
-		::Left4Bots.Logger.Info("[Kirin AI] solo takeover: Kirin movement released to native L4B2 automation");
+		StartCampaignTakeover(Time());
+		::Left4Bots.Logger.Info("[Kirin AI] solo takeover: Kirin movement released to campaign coordinator");
 	}
 	else if (previous == "takeover")
 	{
+		StopCampaignTakeover("human returned");
 		if (("Automation" in ::Left4Bots) && !::Left4Bots.Automation.AutoStart)
 			::Left4Bots.Automation.StopTasks();
 		LastStatus = ControlMode == "human-down" ? "human needs rescue" : "human command mode";
-		::Left4Bots.Logger.Info("[Kirin AI] human returned: native takeover stopped");
+		::Left4Bots.Logger.Info("[Kirin AI] human returned: campaign takeover stopped");
 	}
 }
 
@@ -666,6 +678,7 @@
 	CommandTimes.clear();
 	CalloutTimes.clear();
 	SubsystemHealth.clear();
+	ResetCampaignTakeoverState();
 	Leader = null;
 	ControlMode = "unknown";
 	RouteRecording = false;
@@ -752,9 +765,15 @@
 	LastThink = now;
 	UpdateControlMode();
 
-	// During solo takeover Kirin deliberately stops generating autonomous
-	// movement. Original L4B2 sees an all-bot team and starts its map tasks.
-	// Explicit commands issued by a spectator are still maintained below.
+	if (ControlMode == "takeover")
+	{
+		try { CampaignTakeoverTick(now); }
+		catch (exception) { ::Left4Bots.Logger.Error("[Kirin AI] campaign takeover: " + exception); }
+	}
+
+	// During solo takeover, the campaign coordinator handles group movement
+	// while native L4B2 continues combat, rescue, doors and map objectives.
+	// Explicit spectator commands remain higher priority than campaign orders.
 	if (ControlMode == "takeover" || ::Left4Bots.Settings.kirin_command_driven || HasManualControl(now))
 	{
 		ThinkCommandDriven(now);
@@ -811,6 +830,7 @@
 
 ::KirinL4B2.Stop <- function ()
 {
+	StopCampaignTakeover("Kirin stopped");
 	::Left4Timers.RemoveTimer("KirinL4B2_Main");
 	foreach (bot in GetBots())
 	{
