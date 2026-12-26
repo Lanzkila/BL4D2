@@ -1,0 +1,46 @@
+name: Verify Kirin Better Rest Area VScript
+
+on:
+  push:
+    branches:
+      - main
+      - work/kirin-left-4-bot-2
+    paths:
+      - 'workshop/Kirin Better/scripts/vscripts/restarea.nut'
+      - 'tests/test_kirin_menu_restarea_manual.py'
+      - '.github/workflows/test-kirin-better-restarea.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-restarea:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout BL4D2
+        uses: actions/checkout@v4
+
+      - name: Run Manual Rest Area source regression tests
+        run: python3 -m unittest discover -s tests -p 'test_kirin_menu_restarea_manual.py' -v
+
+      - name: Build Squirrel compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/albertodemichelis/squirrel.git /tmp/squirrel
+          cmake -S /tmp/squirrel -B /tmp/squirrel/build -DCMAKE_BUILD_TYPE=Release -DDISABLE_DYNAMIC=ON
+          cmake --build /tmp/squirrel/build -j 4 >/dev/null
+          SQ=$(find /tmp/squirrel/build/bin -maxdepth 1 \\( -name sq -o -name sq_static \\) -type f | head -1)
+          test -n "$SQ"
+          echo "$SQ" > /tmp/kirin-squirrel-compiler
+
+      - name: Compile Kirin Better Rest Area VScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          SQ=$(cat /tmp/kirin-squirrel-compiler)
+          "$SQ" -c -o /tmp/kirin-restarea.cnut 'workshop/Kirin Better/scripts/vscripts/restarea.nut'
+          test -s /tmp/kirin-restarea.cnut
+          echo "Kirin Better Rest Area Squirrel syntax passed."
