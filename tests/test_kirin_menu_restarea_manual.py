@@ -36,6 +36,7 @@ class ManualRestAreaTests(unittest.TestCase):
         self.assertIn('dir.SpawnRaphaelSanctuary2()', manual)
         self.assertIn('"kirin_manual_restarea_target" in self.GetScriptScope()', active_spawn)
         self.assertIn("self.SetOrigin(manualTarget.GetOrigin())", active_spawn)
+        self.assertIn('DoEntFire("!self", "SetParent", "!activator", 0.0, target, anchor)', manual)
         self.assertIn("manualTarget.IsValid()", active_spawn)
 
     def test_toggle_off_and_clear_all_remove_only_manual_anchors(self):
