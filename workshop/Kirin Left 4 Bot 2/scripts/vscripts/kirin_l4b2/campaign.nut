@@ -197,10 +197,24 @@
 
 ::KirinL4B2.CampaignWatchLeader <- function (leader, now)
 {
-	if (!IsMovableBot(leader))
+	if (!IsAliveSurvivor(leader) || !::Left4Bots.IsHandledBot(leader))
 		return;
 
 	local scope = leader.GetScriptScope();
+	if (!IsMovableBot(leader))
+	{
+		// A held/incapped/staggered survivor is a rescue situation, not a route stall.
+		if (leader.IsIncapacitated() || leader.IsHangingFromLedge() ||
+			::Left4Utils.IsPlayerHeld(leader) || leader.IsStaggering() ||
+			::Left4Bots.SurvivorsHeldOrIncapped())
+		{
+			CampaignState.lastProgressAt = now;
+			CampaignState.lastOrigin = leader.GetOrigin();
+			try { CampaignState.lastFlow = GetCurrentFlowDistanceForPlayer(leader).tofloat(); }
+			catch (exception) { }
+		}
+		return;
+	}
 	local order = scope.CurrentOrder;
 	if (!order || order.OrderType != "lead" || order.From != null || order.Param1 != CampaignOrderTag)
 	{
@@ -241,9 +255,18 @@
 		CampaignReleaseToNativeAI("leader made no route progress for " + timeout + " seconds");
 }
 
+::KirinL4B2.IsCampaignTakeoverMode <- function ()
+{
+	// The coordinator is for chapter-based cooperative campaigns only.
+	return ::Left4Bots.BaseModeName == "coop" || ::Left4Bots.BaseModeName == "realism";
+}
+
 ::KirinL4B2.StartCampaignTakeover <- function (now = null)
 {
-	if (!::Left4Bots.Settings.kirin_campaign_takeover || !::Left4Bots.Settings.kirin_solo_takeover || ControlMode != "takeover")
+	if (!::Left4Bots.Settings.kirin_campaign_takeover ||
+		!::Left4Bots.Settings.kirin_solo_takeover ||
+		!IsCampaignTakeoverMode() ||
+		ControlMode != "takeover")
 		return false;
 	if (now == null)
 		now = Time();
