@@ -5,116 +5,116 @@
 // Tambah arahan baharu di sini supaya ia boleh didaftarkan dan diterima oleh parser.
 ::KirinL4B2.CommandNames =
 [
-	"khelp",
-	"kstatus",
-	"kdebug",
-	"kset",
-	"kget",
-	"kfind",
-	"kreload",
-	"kreset",
-	"rescue",
-	"role",
-	"formation",
-	"focus",
-	"tankmode",
-	"share",
-	"firesafe",
-	"fetch",
-	"regroup",
-	"cover",
-	"retreat",
+	"khelp", // Papar bantuan dan format penggunaan command.
+	"kstatus", // Papar status AI, bot, role dan mode aktif.
+	"kdebug", // Papar maklumat debug dan keadaan dalaman bot.
+	"kset", // Ubah nilai setting Kirin (admin).
+	"kget", // Semak nilai sesuatu setting.
+	"kfind", // Cari nama setting mengikut kata kunci.
+	"kreload", // Muat semula setting dan map profile (admin).
+	"kreset", // Pulihkan satu atau semua setting ke default (admin).
+	"rescue", // Arah rescue coordinator membantu survivor paling utama.
+	"role", // Tetapkan role bot: medic, assault, support atau scavenger.
+	"formation", // Pilih mode formasi pergerakan pasukan.
+	"focus", // Paksa bot fokus menyerang sasaran yang dipandang atau ancaman terdekat.
+	"tankmode", // Pilih taktik bot ketika menghadapi Tank.
+	"share", // Minta bot berkongsi item dengan survivor yang menjadi penerima.
+	"firesafe", // Hidup atau matikan keselamatan friendly-fire dan bahan letupan.
+	"fetch", // Arah bot mengambil item yang dipandang dan menghantarnya kepada survivor.
+	"regroup", // Kumpulkan bot semula mengikut formasi di lokasi pemain.
+	"cover", // Arah bot melindungi survivor dan membantu menghadapi ancaman berdekatan.
+	"retreat", // Arah bot berundur ke lokasi lebih selamat daripada ancaman.
 	// "squad", // Shortcut for role auto + kstatus.
-	"objective",
-	"aggression",
-	"escort",
+	"objective", // Masukkan interaksi butang, pintu atau objektif ke dalam queue.
+	"aggression", // Pilih tahap atau mode agresif bot.
+	"escort", // Tetapkan bot mengiringi dan mengikuti survivor sasaran.
 	// "rockguard", // RockGuardTick already runs automatically.
-	"witchmode",
-	"combatmode",
-	"guard",
+	"witchmode", // Pilih cara bot mengendalikan Witch.
+	"combatmode", // Pilih gaya pertempuran bot.
+	"guard", // Tetapkan bot sebagai bodyguard berterusan untuk survivor sasaran.
 	// "support", // Same behavior as cover.
-	"throwmode",
-	"ammo",
-	"weaponlock",
-	"t3mode",
-	"defib",
+	"throwmode", // Kawal mode penggunaan molotov, pipebomb dan bile jar.
+	"ammo", // Hidup atau matikan sistem tempahan peluru.
+	"weaponlock", // Kunci senjata bot supaya tidak ditukar; boleh pilih senjata Tier 3.
+	"t3mode", // Pilih cara bot menggunakan atau menyimpan senjata Tier 3.
+	"defib", // Arah bot yang membawa defibrillator menuju mayat survivor.
 	// "carriercover", // Same behavior as guard.
-	"doorguard",
-	"interactmode",
-	"unstuck",
-	"route",
-	"holdpos",
-	"guardpoint",
-	"kfollow",
-	"fallback",
-	"emergency",
-	"aipause",
-	"airesume",
-	"finalemode",
-	"ping",
-	"orders",
-	"priority",
-	"skiporder",
-	"leader",
-	"leash",
-	"nogo",
-	"singlefile",
-	"kpreset"
+	"doorguard", // Arah bot menjaga pintu yang dipandang atau pintu terdekat.
+	"interactmode", // Pilih cara AI mengurus interaksi dengan objek dan objektif map.
+	"unstuck", // Pulihkan bot tersekat menggunakan safe-warp ke lokasi selamat.
+	"route", // Rakam, edit, simpan, muat dan jalankan laluan bot.
+	"holdpos", // Suruh bot bertahan di kedudukan semasa dalam radius ditetapkan.
+	"guardpoint", // Tetapkan lokasi untuk bot kawal dan pertahankan.
+	"kfollow", // Tetapkan bot mengikuti pemain survivor yang dipilih.
+	"fallback", // Arah bot kembali ke lokasi selamat terakhir atau lokasi pemain.
+	"emergency", // Batalkan tugasan bot dan buat regroup kecemasan.
+	"aipause", // Pause AI bot yang dipilih dan hentikan tindakan automatiknya.
+	"airesume", // Sambung semula AI bot yang telah dipause.
+	"finalemode", // Pilih mode tingkah laku bot semasa finale.
+	"ping", // Hantar ping ancaman, item atau lokasi kepada bot.
+	"orders", // Papar arahan semasa dan queue setiap bot.
+	"priority", // Naikkan, turunkan atau tetapkan priority arahan semasa.
+	"skiporder", // Batalkan arahan semasa supaya bot beralih ke arahan seterusnya.
+	"leader", // Tetapkan atau buang human leader untuk formasi pasukan.
+	"leash", // Semak atau ubah jarak maksimum bot daripada kumpulan/leader.
+	"nogo", // Tambah, lihat, buang atau kosongkan zon yang perlu dielakkan bot.
+	"singlefile", // Aktifkan pergerakan satu barisan secara automatik di laluan sempit.
+	"kpreset" // Gunakan preset konfigurasi safe, balanced, strong atau performance.
 ];
 
 // Senarai arahan native Left4Bots yang dipintas dan diproses melalui handler Kirin.
 // Ini membolehkan arahan mengikut bot sasaran, termasuk bot yang sedang ditonton spectator.
 // Arahan give/swap kekal native kerana ia memerlukan penerima manusia yang masih hidup.
 ::KirinL4B2.EnhancedNativeCommands <- [
-	"cancel",
-	"carry",
-	"come",
-	"deploy",
-	"destroy",
-	"follow",
-	"goto",
-	"heal",
-	"hurry",
-	"lead",
-	"lock",
-	"move",
-	"scavenge",
-	"tempheal",
-	"throw",
-	"use",
-	"usereset",
-	"wait",
-	"warp",
-	"witch"
+	"cancel", // Batalkan arahan semasa, queue atau tugasan tertentu bot.
+	"carry", // Suruh bot mengambil dan memegang item carriable yang dipandang.
+	"come", // Panggil bot ke lokasi semasa pemain.
+	"deploy", // Ambil dan pasang ammo upgrade pack atau gunakan pack yang dibawa.
+	"destroy", // Suruh bot menembak gascan pada barricade yang dipandang.
+	"follow", // Suruh bot mengikuti pemain atau survivor sasaran.
+	"goto", // Suruh bot bergerak ke pemain atau lokasi sasaran.
+	"heal", // Suruh bot merawat dirinya atau survivor yang dipilih.
+	"hurry", // Hentikan tindakan dan arahan AI sementara mengikut tempoh hurry.
+	"lead", // Suruh bot memimpin pasukan mengikut aliran laluan map.
+	"lock", // Kunci sasaran tembakan bot kepada sasaran yang ditembak pemain.
+	"move", // Alias cancel all; batalkan semua arahan dan tugasan bot.
+	"scavenge", // Suruh bot mengambil gascan atau cola untuk objektif scavenge aktif.
+	"tempheal", // Suruh bot menggunakan pain pills atau adrenaline.
+	"throw", // Suruh bot membaling throwable ke lokasi yang dipandang.
+	"use", // Suruh bot mengambil item atau mengaktifkan objek yang dipandang.
+	"usereset", // Kosongkan senjata paksa supaya bot kembali ikut weapon preference.
+	"wait", // Suruh bot berhenti dan bertahan di lokasi semasa atau lokasi pilihan.
+	"warp", // Teleport bot ke pemain, lokasi pandangan atau move position.
+	"witch" // Suruh bot menyerang Witch yang dipandang.
 ];
 
 // Whitelist arahan global yang tidak memerlukan sasaran bot tertentu.
 // ExecuteCommand menggunakannya supaya arahan seperti kstatus, kset dan formation
 // tetap boleh berjalan walaupun nama sumber bot tidak dapat dipadankan.
 ::KirinL4B2.GlobalCommandNames <- [
-	"khelp",
-	"kstatus",
-	"kset",
-	"kget",
-	"kfind",
-	"kreload",
-	"kreset",
-	"formation",
-	"tankmode",
-	"firesafe",
-	"aggression",
-	"witchmode",
-	"combatmode",
-	"throwmode",
-	"ammo",
-	"t3mode",
-	"interactmode",
-	"finalemode",
-	"leader",
-	"leash",
-	"nogo",
-	"singlefile",
-	"kpreset"
+	"khelp", // Papar bantuan dan format penggunaan command.
+	"kstatus", // Papar status AI, bot, role dan mode aktif.
+	"kset", // Ubah nilai setting Kirin (admin).
+	"kget", // Semak nilai sesuatu setting.
+	"kfind", // Cari nama setting mengikut kata kunci.
+	"kreload", // Muat semula setting dan map profile (admin).
+	"kreset", // Pulihkan satu atau semua setting ke default (admin).
+	"formation", // Pilih mode formasi pergerakan pasukan.
+	"tankmode", // Pilih taktik bot ketika menghadapi Tank.
+	"firesafe", // Hidup atau matikan keselamatan friendly-fire dan bahan letupan.
+	"aggression", // Pilih tahap atau mode agresif bot.
+	"witchmode", // Pilih cara bot mengendalikan Witch.
+	"combatmode", // Pilih gaya pertempuran bot.
+	"throwmode", // Kawal mode penggunaan molotov, pipebomb dan bile jar.
+	"ammo", // Hidup atau matikan sistem tempahan peluru.
+	"t3mode", // Pilih cara bot menggunakan atau menyimpan senjata Tier 3.
+	"interactmode", // Pilih cara AI mengurus interaksi dengan objek dan objektif map.
+	"finalemode", // Pilih mode tingkah laku bot semasa finale.
+	"leader", // Tetapkan atau buang human leader untuk formasi pasukan.
+	"leash", // Semak atau ubah jarak maksimum bot daripada kumpulan/leader.
+	"nogo", // Tambah, lihat, buang atau kosongkan zon yang perlu dielakkan bot.
+	"singlefile", // Aktifkan pergerakan satu barisan secara automatik di laluan sempit.
+	"kpreset" // Gunakan preset konfigurasi safe, balanced, strong atau performance.
 ];
 
 ::KirinL4B2.GetLookTable <- function (player)
