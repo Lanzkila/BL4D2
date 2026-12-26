@@ -739,6 +739,11 @@
 	if ((now - LastCoordination) >= 0.45)
 	{
 		LastCoordination = now;
+		if (ControlMode == "takeover" && ::Left4Bots.Settings.kirin_rescue_coordinator)
+		{
+			try { RescueTick(now); }
+			catch (exception) { ::Left4Bots.Logger.Error("[Kirin AI] takeover rescue: " + exception); }
+		}
 		FetchDeliveryTick(now);
 	}
 	if ((now - LastNavigation) >= 0.65)
