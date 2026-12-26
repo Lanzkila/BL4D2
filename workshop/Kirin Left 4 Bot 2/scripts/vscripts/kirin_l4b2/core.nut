@@ -772,7 +772,13 @@
 
 	if (ControlMode == "takeover")
 	{
-		try { CampaignTakeoverTick(now); }
+		try
+		{
+			if (!CampaignState.active)
+				StartCampaignTakeover(now);
+			else
+				CampaignTakeoverTick(now);
+		}
 		catch (exception) { ::Left4Bots.Logger.Error("[Kirin AI] campaign takeover: " + exception); }
 	}
 
