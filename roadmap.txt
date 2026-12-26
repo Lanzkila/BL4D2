@@ -9,6 +9,8 @@ Kirin Left 4 Bot 2 — Roadmap
 
 [WIP]
 - WIP validation: Kirin Better Rest Area now supports manual prop anchors from Kirin Menu crosshair targeting; manual anchors reuse the original SanctuaryThink, follow the selected prop when it moves, and can be toggled off individually or cleared together.
+- [DONE] Static regression tests and Squirrel syntax compile pass for Manual Rest Area: [VScript validation](https://github.com/Lanzkila/BL4D2/actions/runs/51971817119).
+- [DONE] Modular SourcePawn menu and shared Builder compile; test suite passes. Publish was skipped on branch: [Modular build](https://github.com/Lanzkila/BL4D2/actions/runs/51971659415).
 - WIP validation: automatic Rest Area sources (medical cabinets, landmarks, finale/scavenge triggers) remain unchanged; spawn landmark cleanup must preserve tagged manual anchors.
 - Validate in-game: aim at a chair/table/vehicle prop, toggle ON, verify the same heal/revive/ammo/exorcism/protection settings work, move/throw the prop outside its original area, toggle OFF, and confirm automatic cabinet/landmark Rest Areas still work.
 - Validate in-game: delete a manually selected prop and confirm its anchor cleans itself up; confirm the 16-anchor limit and Clear All action.
