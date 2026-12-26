@@ -100,6 +100,7 @@ enum AI_AIM_TYPE {
 	scope.KirinCarryResumePending <- false;
 	scope.KirinCarryResumeItem <- null;
 	scope.KirinCarryResumeWeaponId <- 0;
+	scope.KirinCarryResumeThreat <- null;
 	scope.KirinCarryResumeOrigin <- Vector(0, 0, 0);
 	scope.HurryUntil <- 0;
 	scope.UseWeapons <- {};
@@ -956,6 +957,8 @@ enum AI_AIM_TYPE {
 					KirinCarryResumeItem = null;
 					KirinCarryResumeWeaponId = 0;
 					KirinCarryResumeOrigin = Vector(0, 0, 0);
+					KirinCarryResumeThreat = null;
+					KirinCarryResumeThreat = null;
 				}
 				
 				CarryItem = ActiveWeapon;
@@ -3371,6 +3374,8 @@ enum AI_AIM_TYPE {
 		KirinCarryResumeItem = null;
 		KirinCarryResumeWeaponId = 0;
 		KirinCarryResumeOrigin = Vector(0, 0, 0);
+		KirinCarryResumeThreat = null;
+		KirinCarryResumeThreat = null;
 	}
 
 	CurrentOrder = null;
@@ -3390,6 +3395,7 @@ enum AI_AIM_TYPE {
 		KirinCarryResumeItem = null;
 		KirinCarryResumeWeaponId = 0;
 		KirinCarryResumeOrigin = Vector(0, 0, 0);
+		KirinCarryResumeThreat = null;
 	}
 
 	L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " - Cancelling the order: " + L4B.BotOrderToString(order));
@@ -3554,6 +3560,7 @@ enum AI_AIM_TYPE {
 // Called when the bot starts the pause
 ::Left4Bots.AIFuncs.BotOnPause <- function (reason = true)
 {
+	local kirinPauseThreat = reason;
 	if (MovePos)
 		BotReset();
 
@@ -3680,6 +3687,7 @@ enum AI_AIM_TYPE {
 			KirinCarryResumeItem = ActiveWeapon;
 			KirinCarryResumeWeaponId = ActiveWeaponId;
 			KirinCarryResumeOrigin = ActiveWeapon.GetOrigin();
+			KirinCarryResumeThreat = kirinPauseThreat;
 		}
 	}
 	else
@@ -3688,6 +3696,7 @@ enum AI_AIM_TYPE {
 		KirinCarryResumeItem = null;
 		KirinCarryResumeWeaponId = 0;
 		KirinCarryResumeOrigin = Vector(0, 0, 0);
+		KirinCarryResumeThreat = null;
 	}
 
 	if (releaseCarryForBossThreat)
@@ -3734,6 +3743,8 @@ enum AI_AIM_TYPE {
 					KirinCarryResumeItem = null;
 					KirinCarryResumeWeaponId = 0;
 					KirinCarryResumeOrigin = Vector(0, 0, 0);
+					KirinCarryResumeThreat = null;
+					KirinCarryResumeThreat = null;
 				}
 			}
 			else
