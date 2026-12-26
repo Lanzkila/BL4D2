@@ -3414,6 +3414,18 @@ enum AI_AIM_TYPE {
 {
 	L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " - Cancelling all the orders with: orderType = " + orderType + ", destEnt = " + destEnt + ", param1 = " + param1);
 
+	if (KirinCarryResumePending &&
+		(!orderType || orderType == "carry" || orderType == "scavenge") &&
+		(!param1 || param1 == KirinCarryResumeWeaponId) &&
+		(!destEnt || !KirinCarryResumeItem || destEnt == KirinCarryResumeItem))
+	{
+		KirinCarryResumePending = false;
+		KirinCarryResumeItem = null;
+		KirinCarryResumeWeaponId = 0;
+		KirinCarryResumeOrigin = Vector(0, 0, 0);
+		KirinCarryResumeThreat = null;
+	}
+
 	for (local i = Orders.len() - 1; i >= 0; i--)
 	{
 		if ((!orderType || Orders[i].OrderType == orderType) && (!destEnt || Orders[i].DestEnt == destEnt) && (!param1 || Orders[i].Param1 == param1))
@@ -3429,6 +3441,18 @@ enum AI_AIM_TYPE {
 ::Left4Bots.AIFuncs.BotCancelAutoOrders <- function (orderType = null, destEnt = null, param1 = null)
 {
 	L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " - Cancelling all the auto orders with: orderType = " + orderType + ", destEnt = " + destEnt + ", param1 = " + param1);
+
+	if (KirinCarryResumePending &&
+		(!orderType || orderType == "carry" || orderType == "scavenge") &&
+		(!param1 || param1 == KirinCarryResumeWeaponId) &&
+		(!destEnt || !KirinCarryResumeItem || destEnt == KirinCarryResumeItem))
+	{
+		KirinCarryResumePending = false;
+		KirinCarryResumeItem = null;
+		KirinCarryResumeWeaponId = 0;
+		KirinCarryResumeOrigin = Vector(0, 0, 0);
+		KirinCarryResumeThreat = null;
+	}
 
 	for (local i = Orders.len() - 1; i >= 0; i--)
 	{
