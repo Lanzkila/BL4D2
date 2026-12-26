@@ -970,6 +970,10 @@
 		return;
 	}
 	// Disabled duplicate commands retained as comments: support, carriercover, squad, rockguard.
+	// Original khelp entries kept here as comments so the old command list is not lost:
+	// Squad: rescue role formation regroup cover guard escort squad focus retreat
+	// Combat: tankmode rockguard witchmode combatmode aggression support firesafe throwmode
+	// Item/Map: share fetch ammo weaponlock t3mode defib carriercover objective doorguard interactmode unstuck route
 	Feedback(player, "Sistem: khelp kstatus kdebug kget kfind | Admin: kset kreload kreset kpreset");
 	Feedback(player, "Squad: rescue role formation regroup cover guard escort focus retreat");
 	Feedback(player, "Combat: tankmode witchmode combatmode aggression firesafe throwmode");
