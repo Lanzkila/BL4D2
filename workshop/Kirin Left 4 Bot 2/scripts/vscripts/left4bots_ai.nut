@@ -97,6 +97,10 @@ enum AI_AIM_TYPE {
 	scope.SM_MoveTime <- 0;
 	scope.CarryItem <- null;
 	scope.CarryItemWeaponId <- 0;
+	scope.KirinCarryResumePending <- false;
+	scope.KirinCarryResumeItem <- null;
+	scope.KirinCarryResumeWeaponId <- 0;
+	scope.KirinCarryResumeOrigin <- Vector(0, 0, 0);
 	scope.HurryUntil <- 0;
 	scope.UseWeapons <- {};
 
@@ -931,7 +935,7 @@ enum AI_AIM_TYPE {
 						if (orderToUpdate.DestEnt == ActiveWeapon)
 						{
 							L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " - Order's " + orderToUpdate.OrderType + " DestEnt has not changed: " + L4B.BotOrderToString(orderToUpdate));
-							isCarryOrder = isCarryOrder || orderToUpdate.OrderType == "carry";
+							isCarryOrder = isCarryOrder || orderToUpdate.OrderType == "carry" || orderToUpdate.OrderType == "scavenge";
 						}
 						else
 							L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " - Unrelated order: " + L4B.BotOrderToString(orderToUpdate));
@@ -940,12 +944,19 @@ enum AI_AIM_TYPE {
 					{
 						orderToUpdate.DestEnt = ActiveWeapon;
 						L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " - Order's " + orderToUpdate.OrderType + " DestEnt has been updated: " + L4B.BotOrderToString(orderToUpdate));
-						isCarryOrder = isCarryOrder || orderToUpdate.OrderType == "carry";
+						isCarryOrder = isCarryOrder || orderToUpdate.OrderType == "carry" || orderToUpdate.OrderType == "scavenge";
 					}
 				}
 				
 				if (isCarryOrder)
 					L4B.CarryItemStart(self);
+				if (KirinCarryResumePending && isCarryOrder && ActiveWeaponId == KirinCarryResumeWeaponId)
+				{
+					KirinCarryResumePending = false;
+					KirinCarryResumeItem = null;
+					KirinCarryResumeWeaponId = 0;
+					KirinCarryResumeOrigin = Vector(0, 0, 0);
+				}
 				
 				CarryItem = ActiveWeapon;
 				CarryItemWeaponId = ActiveWeaponId;
@@ -1016,7 +1027,7 @@ enum AI_AIM_TYPE {
 					if (orderToUpdate.DestEnt == CarryItem)
 					{
 						L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " - Order's " + orderToUpdate.OrderType + " item DestEnt has not changed: " + L4B.BotOrderToString(orderToUpdate));
-						isCarryOrder = isCarryOrder || orderToUpdate.OrderType == "carry";
+						isCarryOrder = isCarryOrder || orderToUpdate.OrderType == "carry" || orderToUpdate.OrderType == "scavenge";
 					}
 					else
 						L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " - Unrelated order: " + L4B.BotOrderToString(orderToUpdate));
@@ -1025,12 +1036,19 @@ enum AI_AIM_TYPE {
 				{
 					orderToUpdate.DestEnt = CarryItem;
 					L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " - Order's " + orderToUpdate.OrderType + " item DestEnt has been updated: " + L4B.BotOrderToString(orderToUpdate));
-					isCarryOrder = isCarryOrder || orderToUpdate.OrderType == "carry";
+					isCarryOrder = isCarryOrder || orderToUpdate.OrderType == "carry" || orderToUpdate.OrderType == "scavenge";
 				}
 			}
 			
 			if (isCarryOrder)
 				L4B.CarryItemStart(self);
+			if (KirinCarryResumePending && isCarryOrder && ActiveWeaponId == KirinCarryResumeWeaponId)
+			{
+				KirinCarryResumePending = false;
+				KirinCarryResumeItem = null;
+				KirinCarryResumeWeaponId = 0;
+				KirinCarryResumeOrigin = Vector(0, 0, 0);
+			}
 		}
 	}
 
@@ -3349,6 +3367,10 @@ enum AI_AIM_TYPE {
 	{
 		L4B.CarryItemStop(self);
 		L4B.DropCarryItem(self);
+		KirinCarryResumePending = false;
+		KirinCarryResumeItem = null;
+		KirinCarryResumeWeaponId = 0;
+		KirinCarryResumeOrigin = Vector(0, 0, 0);
 	}
 
 	CurrentOrder = null;
@@ -3359,7 +3381,17 @@ enum AI_AIM_TYPE {
 {
 	if (!order)
 		return;
-	
+
+	if (KirinCarryResumePending &&
+		(order.OrderType == "carry" || order.OrderType == "scavenge") &&
+		order.Param1 == KirinCarryResumeWeaponId)
+	{
+		KirinCarryResumePending = false;
+		KirinCarryResumeItem = null;
+		KirinCarryResumeWeaponId = 0;
+		KirinCarryResumeOrigin = Vector(0, 0, 0);
+	}
+
 	L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " - Cancelling the order: " + L4B.BotOrderToString(order));
 
 	for (local i = Orders.len() - 1; i >= 0; i--)
@@ -3638,8 +3670,32 @@ enum AI_AIM_TYPE {
 		}
 	}
 
-	L4B.CarryItemStop(self);
-	L4B.DropCarryItem(self);
+	local releaseCarryForBossThreat = true;
+	if (L4B.Settings.kirin_carry_retention)
+	{
+		releaseCarryForBossThreat = (reason == "tank" || reason == "witch");
+		if (releaseCarryForBossThreat && ActiveWeapon && ActiveWeapon.IsValid() && ActiveWeaponSlot == 5)
+		{
+			KirinCarryResumePending = true;
+			KirinCarryResumeItem = ActiveWeapon;
+			KirinCarryResumeWeaponId = ActiveWeaponId;
+			KirinCarryResumeOrigin = ActiveWeapon.GetOrigin();
+		}
+	}
+	else
+	{
+		KirinCarryResumePending = false;
+		KirinCarryResumeItem = null;
+		KirinCarryResumeWeaponId = 0;
+		KirinCarryResumeOrigin = Vector(0, 0, 0);
+	}
+
+	if (releaseCarryForBossThreat)
+	{
+		L4B.CarryItemStop(self);
+		L4B.DropCarryItem(self);
+	}
+	// Non-boss SI and common-horde pauses keep the carried slot-5 item.
 
 	L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " [P] (" + reason + ")");
 	if (L4B.Settings.pause_debug)
@@ -3649,6 +3705,47 @@ enum AI_AIM_TYPE {
 // Called when the bot stops the pause
 ::Left4Bots.AIFuncs.BotOnResume <- function ()
 {
+	if (L4B.Settings.kirin_carry_retention && KirinCarryResumePending && KirinCarryResumeWeaponId > 0)
+	{
+		local resumeOrders = BotGetOrders(null, null, KirinCarryResumeWeaponId);
+		local hasResumeOrder = false;
+		foreach (resumeOrder in resumeOrders)
+		{
+			if (resumeOrder.OrderType == "carry" || resumeOrder.OrderType == "scavenge")
+			{
+				hasResumeOrder = true;
+				break;
+			}
+		}
+		if (!hasResumeOrder)
+		{
+			local resumeItem = null;
+			if (KirinCarryResumeItem && KirinCarryResumeItem.IsValid())
+				resumeItem = KirinCarryResumeItem;
+			else
+				resumeItem = L4B.GetClosestCarriableByWeaponIdWhithin(KirinCarryResumeOrigin, KirinCarryResumeWeaponId, 350);
+
+			if (resumeItem && resumeItem.IsValid())
+			{
+				if (L4B.BotOrderAdd(self, "carry", null, resumeItem) < 0)
+				{
+					L4B.Logger.Warning("[AI]" + self.GetPlayerName() + " - Kirin could not restore the dropped carry order");
+					KirinCarryResumePending = false;
+					KirinCarryResumeItem = null;
+					KirinCarryResumeWeaponId = 0;
+					KirinCarryResumeOrigin = Vector(0, 0, 0);
+				}
+			}
+			else
+			{
+				L4B.Logger.Warning("[AI]" + self.GetPlayerName() + " - Kirin could not find the dropped carry item near its last position");
+				KirinCarryResumePending = false;
+				KirinCarryResumeItem = null;
+				KirinCarryResumeWeaponId = 0;
+				KirinCarryResumeOrigin = Vector(0, 0, 0);
+			}
+		}
+	}
 	L4B.Logger.Debug("[AI]" + self.GetPlayerName() + " [->]");
 	if (L4B.Settings.pause_debug)
 		Say(self, "[->]", false);
