@@ -218,6 +218,7 @@ void Menu_SafezoneActionsHub(int client)
     menu.AddItem("heal_inside", "Heal Survivors Inside", g_bSafeZoneActive ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("revive_inside", "Revive Survivors Inside", g_bSafeZoneActive ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     menu.AddItem("remove", "Remove Safezone", g_bSafeZoneActive ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+    menu.AddItem("manual_restarea", "Manual Rest Area (Aim Prop)");
     menu.ExitBackButton = true;
     DisplayMenuRemembered(client, menu);
 }
@@ -234,9 +235,47 @@ public int Handler_SafezoneActionsHub(Menu menu, MenuAction action, int client, 
         else if (StrEqual(info, "heal_inside")) { HealSurvivorsInsideSafezone(client); Menu_SafezoneActionsHub(client); }
         else if (StrEqual(info, "revive_inside")) { ReviveSurvivorsInsideSafezone(client); Menu_SafezoneActionsHub(client); }
         else if (StrEqual(info, "remove")) { RemoveSafezone(client); Menu_SafezoneActionsHub(client); }
+        else if (StrEqual(info, "manual_restarea")) Menu_SafezoneManualRestArea(client);
     }
     else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
         SafezoneMenu(client);
+    else if (action == MenuAction_End)
+        delete menu;
+    return 0;
+}
+
+
+void Menu_SafezoneManualRestArea(int client)
+{
+    Menu menu = new Menu(Handler_SafezoneManualRestArea);
+    menu.SetTitle("== Manual Rest Area ==\\nAim at a prop, then toggle it ON/OFF.");
+    menu.AddItem("toggle_aim", "Toggle Aimed Prop ON/OFF");
+    menu.AddItem("clear_all", "Clear All Manual Areas");
+    menu.ExitBackButton = true;
+    DisplayMenuRemembered(client, menu);
+}
+
+public int Handler_SafezoneManualRestArea(Menu menu, MenuAction action, int client, int item)
+{
+    if (action == MenuAction_Select)
+    {
+        RememberMenuPage(client, menu, item);
+        char info[24];
+        menu.GetItem(item, info, sizeof(info));
+
+        if (StrEqual(info, "toggle_aim"))
+        {
+            KirinRestArea_ToggleAimedProp(client);
+            Menu_SafezoneManualRestArea(client);
+        }
+        else if (StrEqual(info, "clear_all"))
+        {
+            KirinRestArea_ClearManual(client);
+            Menu_SafezoneManualRestArea(client);
+        }
+    }
+    else if (action == MenuAction_Cancel && KirinMenu_IsParentReturn(item))
+        Menu_SafezoneActionsHub(client);
     else if (action == MenuAction_End)
         delete menu;
     return 0;
