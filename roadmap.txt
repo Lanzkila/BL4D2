@@ -9,7 +9,7 @@ Kirin Left 4 Bot 2 — Roadmap
 
 [WIP]
 - WIP validation: Campaign Takeover starts only after every human survivor is dead, chooses one movable bot to lead, and assigns the remaining bots to follow.
-- WIP validation: native L4B2 combat, rescue, checkpoint-door handling and active map objectives continue while Campaign Takeover is moving the squad.
+- WIP validation: native L4B2 combat, checkpoint-door handling and active map objectives continue while Campaign Takeover moves the squad; rescue coordination remains active for incapacitated/pinned bots.
 - WIP validation: bots wait inside the end checkpoint; the next chapter starts a fresh takeover after round reset.
 - WIP validation: a returned/defibbed human or finale completion cancels only Kirin-tagged campaign orders and stops the takeover.
 - WIP validation: if the assigned leader makes no meaningful progress for the configured timeout outside combat/rescue pauses, tagged orders are removed and vanilla AI movement takes over.
