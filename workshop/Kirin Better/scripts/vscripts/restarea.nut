@@ -1954,7 +1954,17 @@ DirectorScript.kuro_holy_rest_area <-
 										for(local checklandmark; checklandmark = Entities.FindByClassnameWithin(checklandmark, "info_landmark", self.GetOrigin(), 1000); )
 										{
 											self.GetScriptScope().landmark_remover = 0;
-											AddThinkToEnt(checklandmark, null);
+											local preserveManualAnchor = false;
+											if (checklandmark.ValidateScriptScope())
+											{
+												local checkScope = checklandmark.GetScriptScope();
+												preserveManualAnchor = (
+													"kirin_manual_restarea_manual" in checkScope &&
+													checkScope["kirin_manual_restarea_manual"] == true
+												);
+											}
+											if (!preserveManualAnchor)
+												AddThinkToEnt(checklandmark, null);
 											
 										}
 										
