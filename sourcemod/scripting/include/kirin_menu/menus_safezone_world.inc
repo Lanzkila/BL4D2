@@ -248,7 +248,7 @@ public int Handler_SafezoneActionsHub(Menu menu, MenuAction action, int client, 
 void Menu_SafezoneManualRestArea(int client)
 {
     Menu menu = new Menu(Handler_SafezoneManualRestArea);
-    menu.SetTitle("== Manual Rest Area ==\\nAim at a prop, then toggle it ON/OFF.");
+    menu.SetTitle("== Manual Rest Area ==\nAim at a prop, then toggle it ON/OFF.");
     menu.AddItem("toggle_aim", "Toggle Aimed Prop ON/OFF");
     menu.AddItem("clear_all", "Clear All Manual Areas");
     menu.ExitBackButton = true;
