@@ -64,15 +64,52 @@
 // human (give/swap) deliberately stay native because there is no living human
 // receiver after death.
 ::KirinL4B2.EnhancedNativeCommands <- [
-	"cancel", "carry", "come", "deploy", "destroy", "follow", "goto", "heal",
-	"hurry", "lead", "lock", "move", "scavenge", "tempheal", "throw", "use",
-	"usereset", "wait", "warp", "witch"
+	"cancel",
+	"carry",
+	"come",
+	"deploy",
+	"destroy",
+	"follow",
+	"goto",
+	"heal",
+	"hurry",
+	"lead",
+	"lock",
+	"move",
+	"scavenge",
+	"tempheal",
+	"throw",
+	"use",
+	"usereset",
+	"wait",
+	"warp",
+	"witch"
 ];
 
 ::KirinL4B2.GlobalCommandNames <- [
-	"khelp", "kstatus", "kset", "kget", "kfind", "kreload", "kreset", "formation", "tankmode",
-	"firesafe", "aggression", "witchmode", "combatmode", "throwmode", "ammo", "t3mode", "interactmode",
-	"finalemode", "leader", "leash", "nogo", "singlefile", "kpreset"
+	"khelp",
+	"kstatus",
+	"kset",
+	"kget",
+	"kfind",
+	"kreload",
+	"kreset",
+	"formation",
+	"tankmode",
+	"firesafe",
+	"aggression",
+	"witchmode",
+	"combatmode",
+	"throwmode",
+	"ammo",
+	"t3mode",
+	"interactmode",
+	"finalemode",
+	"leader",
+	"leash",
+	"nogo",
+	"singlefile",
+	"kpreset"
 ];
 
 ::KirinL4B2.GetLookTable <- function (player)
