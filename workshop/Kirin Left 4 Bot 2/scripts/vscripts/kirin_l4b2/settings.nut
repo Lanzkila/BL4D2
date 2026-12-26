@@ -11,6 +11,8 @@
 	kirin_max_managed_bots = 16
 	kirin_command_driven = 1
 	kirin_solo_takeover = 1
+	kirin_campaign_takeover = 1 // Lead the bot squad to each end checkpoint after all humans die.
+	kirin_campaign_stuck_timeout = 45 // Release forced campaign movement to vanilla AI after this many stalled seconds.
 	kirin_spectator_commands = 1
 
 	// 1-15: coordination core
