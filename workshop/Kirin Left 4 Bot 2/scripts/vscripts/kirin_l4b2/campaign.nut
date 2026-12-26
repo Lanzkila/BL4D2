@@ -302,7 +302,8 @@
 	}
 
 	local leader = CampaignState.leader != 0 ? g_MapScript.GetPlayerFromUserID(CampaignState.leader) : null;
-	if (!IsMovableBot(leader))
+	// Keep a leader who has already reached the end checkpoint and is holding there.
+	if (!IsAliveSurvivor(leader) || !::Left4Bots.IsHandledBot(leader) || (!IsMovableBot(leader) && !CampaignIsEndCheckpoint(leader)))
 		leader = CampaignChooseLeader(bots, now);
 
 	if (!leader)
