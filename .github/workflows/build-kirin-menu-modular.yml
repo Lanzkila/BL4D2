@@ -11,6 +11,7 @@ on:
       - 'tests/test_kirin_menu_crazy_jockey_toggle.py'
       - 'tests/test_kirin_menu_hellwitch.py'
       - 'tests/test_kirin_menu_sleep_runtime.py'
+      - 'tests/test_kirin_menu_restarea_manual.py'
       - 'tests/test_kirin_auto_clean.py'
       - '.github/workflows/build-kirin-menu-modular.yml'
   workflow_dispatch:
@@ -56,6 +57,7 @@ jobs:
           test -s "../plugins/Kirin Menu 2.0 Modular.smx"
           ls -lh "../plugins/Kirin Menu 2.0 Modular.smx"
       - name: Publish compiled Modular SMX back to BL4D2
+        if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail
