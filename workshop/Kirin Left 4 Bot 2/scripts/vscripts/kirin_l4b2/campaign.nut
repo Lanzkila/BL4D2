@@ -259,8 +259,13 @@
 
 ::KirinL4B2.CampaignTakeoverTick <- function (now, force = false)
 {
-	if (!CampaignState.active || ControlMode != "takeover")
+	if (!CampaignState.active)
 		return;
+	if (!::Left4Bots.Settings.kirin_campaign_takeover || ControlMode != "takeover")
+	{
+		StopCampaignTakeover("disabled or control mode changed");
+		return;
+	}
 	if (!force && (now - CampaignState.lastThink) < 0.9)
 		return;
 	CampaignState.lastThink = now;
