@@ -2,13 +2,61 @@
 
 ::KirinL4B2.CommandNames =
 [
-	"khelp", "kstatus", "kdebug", "kset", "kget", "kfind", "kreload", "kreset",
-	"rescue", "role", "formation", "focus", "tankmode", "share", "firesafe", "fetch",
-	"regroup", "cover", "retreat", "squad", "objective", "aggression", "escort", "rockguard",
-	"witchmode", "combatmode", "guard", "support", "throwmode", "ammo", "weaponlock", "t3mode",
-	"defib", "carriercover", "doorguard", "interactmode", "unstuck", "route",
-	"holdpos", "guardpoint", "kfollow", "fallback", "emergency", "aipause", "airesume", "finalemode",
-	"ping", "orders", "priority", "skiporder", "leader", "leash", "nogo", "singlefile", "kpreset"
+	"khelp",
+	"kstatus",
+	"kdebug",
+	"kset",
+	"kget",
+	"kfind",
+	"kreload",
+	"kreset",
+	"rescue",
+	"role",
+	"formation",
+	"focus",
+	"tankmode",
+	"share",
+	"firesafe",
+	"fetch",
+	"regroup",
+	"cover",
+	"retreat",
+	// "squad", // Shortcut for role auto + kstatus.
+	"objective",
+	"aggression",
+	"escort",
+	// "rockguard", // RockGuardTick already runs automatically.
+	"witchmode",
+	"combatmode",
+	"guard",
+	// "support", // Same behavior as cover.
+	"throwmode",
+	"ammo",
+	"weaponlock",
+	"t3mode",
+	"defib",
+	// "carriercover", // Same behavior as guard.
+	"doorguard",
+	"interactmode",
+	"unstuck",
+	"route",
+	"holdpos",
+	"guardpoint",
+	"kfollow",
+	"fallback",
+	"emergency",
+	"aipause",
+	"airesume",
+	"finalemode",
+	"ping",
+	"orders",
+	"priority",
+	"skiporder",
+	"leader",
+	"leash",
+	"nogo",
+	"singlefile",
+	"kpreset"
 ];
 
 // Native commands routed through Kirin so a dead spectator can use the view and
@@ -921,10 +969,11 @@
 		else Feedback(player, "Command: bot/bots/nama " + topic + " [parameter]");
 		return;
 	}
+	// Disabled duplicate commands retained as comments: support, carriercover, squad, rockguard.
 	Feedback(player, "Sistem: khelp kstatus kdebug kget kfind | Admin: kset kreload kreset kpreset");
-	Feedback(player, "Squad: rescue role formation regroup cover guard escort squad focus retreat");
-	Feedback(player, "Combat: tankmode rockguard witchmode combatmode aggression support firesafe throwmode");
-	Feedback(player, "Item/Map: share fetch ammo weaponlock t3mode defib carriercover objective doorguard interactmode unstuck route");
+	Feedback(player, "Squad: rescue role formation regroup cover guard escort focus retreat");
+	Feedback(player, "Combat: tankmode witchmode combatmode aggression firesafe throwmode");
+	Feedback(player, "Item/Map: share fetch ammo weaponlock t3mode defib objective doorguard interactmode unstuck route");
 	Feedback(player, "Taktik: holdpos guardpoint kfollow fallback emergency aipause airesume finalemode");
 	Feedback(player, "Operasi: ping orders priority skiporder leader leash nogo singlefile kpreset");
 }
@@ -1005,15 +1054,15 @@
 		case "regroup": CommandRegroup(player, bots); break;
 		case "cover": CommandCover(player, bots, false); break;
 		case "retreat": CommandRetreat(player, bots); break;
-		case "squad": AssignAutomaticRoles(); PrintStatus(player); break;
+		// case "squad": AssignAutomaticRoles(); PrintStatus(player); break; // Shortcut of role auto + kstatus.
 		case "objective": CommandObjective(player, bots); break;
 		case "aggression": SetMode(player, "kirin_aggression_mode", "aggression", args); break;
 		case "escort": CommandEscort(player, bots); break;
-		case "rockguard": RockGuardTick(Time()); Feedback(player, "Rock guard diperiksa."); break;
+		// case "rockguard": RockGuardTick(Time()); Feedback(player, "Rock guard diperiksa."); break; // Automatic RockGuardTick remains active.
 		case "witchmode": SetMode(player, "kirin_witch_mode", "witch", args); break;
 		case "combatmode": SetMode(player, "kirin_combat_mode", "combat", args); break;
 		case "guard": CommandCover(player, bots, true); break;
-		case "support": CommandCover(player, bots, false); break;
+		// case "support": CommandCover(player, bots, false); break; // Alias of cover.
 		case "throwmode":
 			if (!::Left4Bots.Settings.kirin_throwable_coordinator) { Feedback(player, "Throwable coordinator dimatikan.", true); break; }
 			SetMode(player, "kirin_throw_mode", "throwable", args);
@@ -1025,7 +1074,7 @@
 		case "weaponlock": CommandWeaponLock(player, bots, args); break;
 		case "t3mode": SetMode(player, "kirin_t3_mode", "t3", args); break;
 		case "defib": CommandDefib(player, bots); break;
-		case "carriercover": CommandCover(player, bots, true); break;
+		// case "carriercover": CommandCover(player, bots, true); break; // Alias of guard.
 		case "doorguard": CommandDoorGuard(player, bots, args); break;
 		case "interactmode": SetMode(player, "kirin_interact_mode", "interaction", args); break;
 		case "unstuck": CommandUnstuck(player, bots); break;
