@@ -32,7 +32,7 @@ jobs:
           git clone --depth 1 https://github.com/albertodemichelis/squirrel.git /tmp/squirrel
           cmake -S /tmp/squirrel -B /tmp/squirrel/build -DCMAKE_BUILD_TYPE=Release -DDISABLE_DYNAMIC=ON
           cmake --build /tmp/squirrel/build -j 4 >/dev/null
-          SQ=$(find /tmp/squirrel/build/bin -maxdepth 1 \\( -name sq -o -name sq_static \\) -type f | head -1)
+          SQ=$(find /tmp/squirrel/build/bin -maxdepth 1 \( -name sq -o -name sq_static \) -type f | head -1)
           test -n "$SQ"
           echo "$SQ" > /tmp/kirin-squirrel-compiler
 
