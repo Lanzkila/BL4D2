@@ -2242,6 +2242,12 @@ DirectorScript.kuro_holy_rest_area <-
 			return "failed";
 		}
 
+		// Parent first for frame-accurate movement; the thinker also validates and tracks it as a fallback.
+		try
+		{
+			DoEntFire("!self", "SetParent", "!activator", 0.0, target, anchor);
+		}
+		catch (error) {}
 		anchor.GetScriptScope()["kirin_manual_restarea_target"] <- target;
 		anchor.GetScriptScope()["kirin_manual_restarea_manual"] <- true;
 		targetScope["kirin_manual_restarea_anchor"] <- anchor;
