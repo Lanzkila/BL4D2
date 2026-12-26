@@ -503,28 +503,6 @@ DirectorScript.kuro_holy_rest_area <-
 						local entity_entityscript = owneditem.GetScriptScope();
 						entity_entityscript["SanctuaryThink"] <- function()
 						{
-							// Manual anchors follow the selected prop, so their sanctuary moves with it.
-							if ("kirin_manual_restarea_target" in self.GetScriptScope())
-							{
-								local manualTarget = null;
-								try
-								{
-									manualTarget = self.GetScriptScope()["kirin_manual_restarea_target"];
-									if (manualTarget == null || !manualTarget.IsValid())
-									{
-										AddThinkToEnt(self, null);
-										DoEntFire("!self", "Kill", "", 0.0, null, self);
-										return -1;
-									}
-									self.SetOrigin(manualTarget.GetOrigin());
-								}
-								catch (error)
-								{
-									AddThinkToEnt(self, null);
-									DoEntFire("!self", "Kill", "", 0.0, null, self);
-									return -1;
-								}
-							}
 							local dir2 = DirectorScript.kuro_holy_rest_area;
 							local entDamage = {};
 							
@@ -1604,6 +1582,28 @@ DirectorScript.kuro_holy_rest_area <-
 						local entity_entityscript = owneditem.GetScriptScope();
 						entity_entityscript["SanctuaryThink"] <- function()
 						{
+							// Manual anchors follow the selected prop, so their sanctuary moves with it.
+							if ("kirin_manual_restarea_target" in self.GetScriptScope())
+							{
+								local manualTarget = null;
+								try
+								{
+									manualTarget = self.GetScriptScope()["kirin_manual_restarea_target"];
+									if (manualTarget == null || !manualTarget.IsValid())
+									{
+										AddThinkToEnt(self, null);
+										DoEntFire("!self", "Kill", "", 0.0, null, self);
+										return -1;
+									}
+									self.SetOrigin(manualTarget.GetOrigin());
+								}
+								catch (error)
+								{
+									AddThinkToEnt(self, null);
+									DoEntFire("!self", "Kill", "", 0.0, null, self);
+									return -1;
+								}
+							}
 							local dir2 = DirectorScript.kuro_holy_rest_area;
 							local entDamage = {};
 							
