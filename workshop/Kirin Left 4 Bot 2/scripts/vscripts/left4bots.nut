@@ -585,6 +585,26 @@ IncludeScript("left4bots_settings");
 // - true: if should start the pause for any other reason
 ::Left4Bots.BotShouldStartPause <- function (bot, userid, orig, isstuck, isHealOrder = false, isLeadOrder = false, maxSeparation = 0)
 {
+	local kirinScope = bot.GetScriptScope();
+	if (Settings.kirin_carry_retention && kirinScope &&
+		("KirinCarryResumePending" in kirinScope) && kirinScope.KirinCarryResumePending)
+	{
+		// Keep the saved item as the priority, except for a nearby Tank or Witch.
+		local priorityThreat = HasTanksWithin(orig, 800);
+		if (priorityThreat)
+			return priorityThreat;
+		priorityThreat = HasWitchesWithin(orig, 300, 100);
+		if (priorityThreat)
+			return priorityThreat;
+
+		// Retain essential recovery and survivor-safety interruptions.
+		if (isstuck || bot.IsIT() ||
+			(isLeadOrder && Settings.lead_pause_behind_dist && !IsBotAheadOfHumans(userid, Settings.lead_pause_behind_dist)) ||
+			CheckSeparation_Orders(userid, maxSeparation) || BotWillUseMeds(bot) || SurvivorsHeldOrIncapped())
+			return true;
+		return false;
+	}
+
 	if (isstuck || bot.IsIT() || (isLeadOrder && Settings.lead_pause_behind_dist && !IsBotAheadOfHumans(userid, Settings.lead_pause_behind_dist)) || CheckSeparation_Orders(userid, maxSeparation) || BotWillUseMeds(bot) || SurvivorsHeldOrIncapped())
 		return true;
 
@@ -599,18 +619,14 @@ IncludeScript("left4bots_settings");
 	tmp = HasVisibleSpecialInfectedWithin(bot, orig, 400);
 	if (tmp)
 		return tmp;
-
 	tmp = HasTanksWithin(orig, 800);
 	if (tmp)
 		return tmp;
-
 	tmp = HasWitchesWithin(orig, 300, 100);
 	if (tmp)
 		return tmp;
-
 	if (HasAngryCommonsWithin(orig, 4, 160, 100))
 		return 1;
-
 	return false;
 }
 
@@ -618,6 +634,20 @@ IncludeScript("left4bots_settings");
 ::Left4Bots.BotShouldStopPause <- function (bot, userid, orig, isstuck, isHealOrder = false, isLeadOrder = false, maxSeparation = 0)
 {
 	local aw = bot.GetActiveWeapon();
+	local kirinScope = bot.GetScriptScope();
+	if (Settings.kirin_carry_retention && kirinScope &&
+		("KirinCarryResumePending" in kirinScope) && kirinScope.KirinCarryResumePending)
+	{
+		if (HasTanksWithin(orig, 800) || HasWitchesWithin(orig, 300, 100))
+			return false;
+
+		return !isstuck && !bot.IsIT() &&
+			(!isLeadOrder || Settings.lead_pause_behind_dist == 0 || IsBotAheadOfHumans(userid, Settings.lead_pause_behind_dist)) &&
+			(isHealOrder || !aw || aw.GetClassname() != "weapon_first_aid_kit") &&
+			(!maxSeparation || !CheckSeparation_Orders(userid, maxSeparation)) &&
+			!BotWillUseMeds(bot) && !SurvivorsHeldOrIncapped();
+	}
+
 	if (maxSeparation)
 		return !isstuck && !bot.IsIT() && (!isLeadOrder || Settings.lead_pause_behind_dist == 0 || IsBotAheadOfHumans(userid, Settings.lead_pause_behind_dist)) && (isHealOrder || !aw || aw.GetClassname() != "weapon_first_aid_kit") && !bot.IsInCombat() && !CheckSeparation_Orders(userid, maxSeparation) && !HasTanksWithin(orig, 800) && !BotWillUseMeds(bot) && !HasVisibleSpecialInfectedWithin(bot, orig, 400) && !HasWitchesWithin(orig, 300, 100) && !SurvivorsHeldOrIncapped();
 	else
