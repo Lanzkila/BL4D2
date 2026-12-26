@@ -583,6 +583,31 @@ IncludeScript("left4bots_settings");
 // - ent: if should start the pause (ent is the entity of the special infected / tank / witch that is the reason to start the pause)
 // - 1: if should start the pause and the reason is because of a common infected horde
 // - true: if should start the pause for any other reason
+// Checks the exact Tank/Witch entity that forced a carry-item release.
+// A boss moving out of the local pause radius must not trigger early retrieval.
+::Left4Bots.KirinCarryBossThreatAlive <- function (scope)
+{
+	if (!scope || !("KirinCarryResumeThreat" in scope))
+		return false;
+
+	local threat = scope.KirinCarryResumeThreat;
+	if (!threat || !threat.IsValid())
+		return false;
+
+	try
+	{
+		if (threat.GetClassname() == "witch")
+			return NetProps.GetPropInt(threat, "m_lifeState") == 0;
+
+		return threat.GetZombieType() == Z_TANK &&
+			!threat.IsGhost() && !threat.IsDead() && !threat.IsDying();
+	}
+	catch (exception)
+	{
+		return false;
+	}
+}
+
 ::Left4Bots.BotShouldStartPause <- function (bot, userid, orig, isstuck, isHealOrder = false, isLeadOrder = false, maxSeparation = 0)
 {
 	local kirinScope = bot.GetScriptScope();
@@ -590,6 +615,9 @@ IncludeScript("left4bots_settings");
 		("KirinCarryResumePending" in kirinScope) && kirinScope.KirinCarryResumePending)
 	{
 		// Keep the saved item as the priority, except for a nearby Tank or Witch.
+		if (::Left4Bots.KirinCarryBossThreatAlive(kirinScope))
+			return kirinScope.KirinCarryResumeThreat;
+
 		local priorityThreat = HasTanksWithin(orig, 800);
 		if (priorityThreat)
 			return priorityThreat;
@@ -638,7 +666,7 @@ IncludeScript("left4bots_settings");
 	if (Settings.kirin_carry_retention && kirinScope &&
 		("KirinCarryResumePending" in kirinScope) && kirinScope.KirinCarryResumePending)
 	{
-		if (HasTanksWithin(orig, 800) || HasWitchesWithin(orig, 300, 100))
+		if (::Left4Bots.KirinCarryBossThreatAlive(kirinScope) || HasTanksWithin(orig, 800) || HasWitchesWithin(orig, 300, 100))
 			return false;
 
 		return !isstuck && !bot.IsIT() &&
