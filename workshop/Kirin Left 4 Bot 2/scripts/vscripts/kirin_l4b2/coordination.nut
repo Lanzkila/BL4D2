@@ -469,7 +469,10 @@
 			state.fetchSlot = slot;
 		}
 		local scope = bot.GetScriptScope();
-		local carrying = scope.CarryItem && IsValid(scope.CarryItem);
+		local activeWeapon = bot.GetActiveWeapon();
+		local carrying = activeWeapon && activeWeapon.IsValid() &&
+			::Left4Utils.GetWeaponSlotById(::Left4Utils.GetWeaponId(activeWeapon)) == 5 &&
+			scope.CarryItem && IsValid(scope.CarryItem);
 		local ownsItem = false;
 		if (slot >= 0 && slot <= 4)
 		{
@@ -490,7 +493,24 @@
 			continue;
 		}
 		if (carrying)
-			::Left4Bots.DropCarryItem(bot);
+		{
+			local carryOrders = scope.BotGetOrders("carry", null, weaponId);
+			local hasMatchingCarryOrder = false;
+			foreach (carryOrder in carryOrders)
+			{
+				hasMatchingCarryOrder = true;
+				break;
+			}
+			if (hasMatchingCarryOrder)
+				scope.BotCancelOrders("carry", null, weaponId);
+
+			local active = bot.GetActiveWeapon();
+			if (IsValid(active) && ::Left4Utils.GetWeaponSlotById(::Left4Utils.GetWeaponId(active)) == 5)
+			{
+				::Left4Bots.CarryItemStop(bot);
+				::Left4Bots.DropCarryItem(bot);
+			}
+		}
 		else if (slot >= 0 && slot <= 4)
 			::Left4Bots.GiveInventoryItem(bot, state.fetchReceiver, slotNames[slot]);
 		state.fetchTarget = null;
