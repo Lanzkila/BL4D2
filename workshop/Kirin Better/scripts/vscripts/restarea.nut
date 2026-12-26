@@ -8,6 +8,8 @@ DirectorScript.kuro_holy_rest_area <-
 	finale_sanctuary = 0
 	zombie_exorcism = 1
 	sanctuary_marker = 1
+	manual_restarea_anchors = []	// Runtime anchors for manually selected props.
+	manual_restarea_limit = 16
 	divine_protection = 0
 	
 	FireButton = 1
@@ -501,6 +503,28 @@ DirectorScript.kuro_holy_rest_area <-
 						local entity_entityscript = owneditem.GetScriptScope();
 						entity_entityscript["SanctuaryThink"] <- function()
 						{
+							// Manual anchors follow the selected prop, so their sanctuary moves with it.
+							if ("kirin_manual_restarea_target" in self.GetScriptScope())
+							{
+								local manualTarget = null;
+								try
+								{
+									manualTarget = self.GetScriptScope()["kirin_manual_restarea_target"];
+									if (manualTarget == null || !manualTarget.IsValid())
+									{
+										AddThinkToEnt(self, null);
+										DoEntFire("!self", "Kill", "", 0.0, null, self);
+										return -1;
+									}
+									self.SetOrigin(manualTarget.GetOrigin());
+								}
+								catch (error)
+								{
+									AddThinkToEnt(self, null);
+									DoEntFire("!self", "Kill", "", 0.0, null, self);
+									return -1;
+								}
+							}
 							local dir2 = DirectorScript.kuro_holy_rest_area;
 							local entDamage = {};
 							
@@ -2109,6 +2133,141 @@ DirectorScript.kuro_holy_rest_area <-
 		}
 	}
 	
+
+	function ManualRestAreaPrune()
+	{
+		local dir = DirectorScript.kuro_holy_rest_area;
+		for (local i = dir.manual_restarea_anchors.len() - 1; i >= 0; i--)
+		{
+			local anchor = dir.manual_restarea_anchors[i];
+			local valid = false;
+			try
+			{
+				valid = (anchor != null && anchor.IsValid());
+				if (valid && ("kirin_manual_restarea_target" in anchor.GetScriptScope()))
+				{
+					local target = anchor.GetScriptScope()["kirin_manual_restarea_target"];
+					valid = (target != null && target.IsValid());
+				}
+			}
+			catch (error)
+			{
+				valid = false;
+			}
+			if (!valid)
+				dir.manual_restarea_anchors.remove(i);
+		}
+	}
+
+	function ManualRestAreaToggle(entityIndex)
+	{
+		local dir = DirectorScript.kuro_holy_rest_area;
+		local target = null;
+		try
+		{
+			target = EntIndexToHScript(entityIndex);
+		}
+		catch (error)
+		{
+			return "invalid";
+		}
+		if (target == null || !target.IsValid())
+			return "invalid";
+
+		local classname = target.GetClassname();
+		if (classname.find("prop_") != 0 && classname != "func_physbox" && classname != "func_breakable")
+			return "unsupported";
+		if (!target.ValidateScriptScope())
+			return "failed";
+
+		local targetScope = target.GetScriptScope();
+		if ("kirin_manual_restarea_anchor" in targetScope)
+		{
+			local oldAnchor = targetScope["kirin_manual_restarea_anchor"];
+			delete targetScope["kirin_manual_restarea_anchor"];
+			try
+			{
+				if (oldAnchor != null && oldAnchor.IsValid())
+				{
+					AddThinkToEnt(oldAnchor, null);
+					DoEntFire("!self", "Kill", "", 0.0, null, oldAnchor);
+				}
+			}
+			catch (error) {}
+			dir.ManualRestAreaPrune();
+			return "off";
+		}
+
+		dir.ManualRestAreaPrune();
+		if (dir.manual_restarea_anchors.len() >= dir.manual_restarea_limit)
+			return "limit";
+
+		local anchor = null;
+		try
+		{
+			anchor = SpawnEntityFromTable("info_landmark", { origin = target.GetOrigin() });
+		}
+		catch (error)
+		{
+			return "failed";
+		}
+		if (anchor == null || !anchor.IsValid() || !anchor.ValidateScriptScope())
+		{
+			if (anchor != null && anchor.IsValid())
+				DoEntFire("!self", "Kill", "", 0.0, null, anchor);
+			return "failed";
+		}
+
+		anchor.GetScriptScope()["kirin_manual_restarea_target"] <- target;
+		anchor.GetScriptScope()["kirin_manual_restarea_manual"] <- true;
+		targetScope["kirin_manual_restarea_anchor"] <- anchor;
+		dir.manual_restarea_anchors.append(anchor);
+
+		dir.GenerateSanctuaryFile();
+		dir.LoadSpecificConfigFile("kurochama/holy rest area/holy rest area.txt");
+		dir.SpawnRaphaelSanctuary2();
+
+		if (!("SanctuaryThink" in anchor.GetScriptScope()))
+		{
+			dir.ManualRestAreaClearAll();
+			return "failed";
+		}
+		return "on";
+	}
+
+	function ManualRestAreaClearAll()
+	{
+		local dir = DirectorScript.kuro_holy_rest_area;
+		local removed = 0;
+		for (local i = dir.manual_restarea_anchors.len() - 1; i >= 0; i--)
+		{
+			local anchor = dir.manual_restarea_anchors[i];
+			try
+			{
+				if (anchor != null && anchor.IsValid())
+				{
+					local anchorScope = anchor.GetScriptScope();
+					if ("kirin_manual_restarea_target" in anchorScope)
+					{
+						local target = anchorScope["kirin_manual_restarea_target"];
+						if (target != null && target.IsValid() && target.ValidateScriptScope())
+						{
+							local targetScope = target.GetScriptScope();
+							if ("kirin_manual_restarea_anchor" in targetScope && targetScope["kirin_manual_restarea_anchor"] == anchor)
+								delete targetScope["kirin_manual_restarea_anchor"];
+						}
+					}
+					AddThinkToEnt(anchor, null);
+					DoEntFire("!self", "Kill", "", 0.0, null, anchor);
+					removed++;
+				}
+			}
+			catch (error) {}
+		}
+		dir.manual_restarea_anchors.clear();
+		return removed;
+	}
+
 	function OnGameEvent_player_hurt(event)
 	{
 		local dir = DirectorScript.kuro_holy_rest_area;
