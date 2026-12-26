@@ -76,6 +76,19 @@
 	return true;
 }
 
+::KirinL4B2.CampaignHasActiveAutomationTask <- function ()
+{
+	if (!("Automation" in ::Left4Bots) || !("CurrentTasks" in ::Left4Bots.Automation))
+		return false;
+
+	foreach (id, task in ::Left4Bots.Automation.CurrentTasks)
+	{
+		if (task && task.IsStarted())
+			return true;
+	}
+	return false;
+}
+
 ::KirinL4B2.CampaignChooseLeader <- function (bots, now)
 {
 	local best = null;
@@ -292,6 +305,34 @@
 		if (CampaignAllAtEndCheckpoint(bots))
 			CampaignEnterCheckpointHold(bots);
 		return;
+	}
+
+	if (CampaignAllAtEndCheckpoint(bots))
+	{
+		CampaignEnterCheckpointHold(bots);
+		return;
+	}
+
+	// Let L4B2 map/objective tasks (heal, scavenge and scripted objectives)
+	// finish before putting the campaign lead/follow orders back on the squad.
+	if (CampaignHasActiveAutomationTask())
+	{
+		if (CampaignState.phase != "objective")
+		{
+			CampaignCancelAllTaggedOrders();
+			CampaignState.phase = "objective";
+			CampaignState.leader = 0;
+			LastStatus = "campaign objective";
+			::Left4Bots.Logger.Info("[Kirin AI] Campaign Takeover paused for an active L4B2 automation task");
+		}
+		return;
+	}
+	if (CampaignState.phase == "objective")
+	{
+		CampaignState.phase = "travel";
+		CampaignState.leader = 0;
+		CampaignState.lastProgressAt = now;
+		::Left4Bots.Logger.Info("[Kirin AI] Campaign Takeover resumed after the map objective");
 	}
 
 	// Spectator-issued orders temporarily take priority; do not overwrite them.
